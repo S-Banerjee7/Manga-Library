@@ -2,9 +2,9 @@
 
 ## Version 0.2.0
 
-Verified on 15 December 2026 with Java 25, native MySQL 8.4 and Chromium. The desktop package build ran 17 passing Java tests with two Docker tests skipped. Vitest passed and Vite built production assets. All four Playwright scenarios passed in 33.9 seconds, including live provider lookup, JSON recovery and desktop and mobile label editing. The offline suite also passed from the extracted Linux package. The layout was checked at 360, 390 and 1300 pixels.
+Verified on 15 December 2026 with Java 25, native MySQL 8.4 and Chromium. The desktop package build ran 18 passing Java tests with two Docker tests skipped. Vitest passed and Vite built production assets. All four Playwright scenarios passed, including live provider lookup, JSON recovery and desktop and mobile label editing. The offline suite also passed from the extracted Linux package. The layout was checked at 360, 390 and 1300 pixels.
 
-The native HTTP regression passed with a synthetic catalogue. A candidate scored 0 with no overlap, 12 with a matching genre and 26 with a matching genre and tag. A backup round trip kept that score. Clearing the signals returned the score to 0. The tests also checked source inheritance, revisions and filtering. The Spring Batch path scanned a complete local v1 catalogue. Compose configuration validated. Docker Engine was unavailable.
+The V4 upgrade normalized cached genre slugs in an existing MySQL installation. The native HTTP regression passed with a synthetic catalogue. A candidate scored 0 with no overlap, 12 with a matching genre and 26 with a matching genre and tag. A backup round trip kept that score. Clearing the signals returned the score to 0. The tests also checked source inheritance, revisions and filtering. The Spring Batch path scanned a complete local v1 catalogue. Compose configuration validated. Docker Engine was unavailable.
 
 ## Version 0.1.0 baseline
 

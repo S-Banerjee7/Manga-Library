@@ -80,6 +80,7 @@ class MangaBaka implements MetadataProvider {
     return StreamSupport.stream(n.path(key).spliterator(), false)
         .map(x -> key.equals("titles") ? x.path("title").asString("") : x.asString(""))
         .filter(s -> !s.isBlank())
+        .map(s -> key.equals("genres") ? s.replace('_', ' ') : s)
         .distinct()
         .limit(80)
         .collect(Collectors.joining(", "));

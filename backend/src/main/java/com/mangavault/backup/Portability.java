@@ -105,7 +105,7 @@ class Portability {
                 + " duplicate key update id=id",
             manga,
             Objects.toString(r.get("source_title"), title),
-            r.get("source_genres"),
+            r.get("source_genres") instanceof String genres ? genres.replace('_', ' ') : null,
             r.get("source_tags"),
             r.get("source_format"),
             url.startsWith("https://mangabaka.org/") ? url : "",

@@ -4,7 +4,7 @@ Updated 15 December 2026. This is a working release for private local use. See P
 
 ## Implemented
 
-- Spring Boot 4.0.10 with Java 25, MySQL 8.4, three Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
+- Spring Boot 4.0.10 with Java 25, MySQL 8.4, four Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
 - UTF-8 pasted and uploaded TXT, CSV and JSON lists. Preview, manual fixes, raw labels, decimal positions, flagged review, duplicate policies, persistent worker, progress, pause, resume, cancellation, conflict logs and revision-guarded rollback.
 - MangaBaka catalogue search, post-import enrichment, manual correction, optional Spring Batch JSONL scan, scheduled refresh, remote JPEG display and source links. Cached personal data stays available during outages.
 - A single-JAR Linux option with embedded Vite assets. Genres & Tags supports title-level and library-wide edits, source reset, counts, combined filters and recommendation signals.
