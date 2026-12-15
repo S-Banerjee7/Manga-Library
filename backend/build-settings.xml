@@ -1,0 +1,24 @@
+<settings xmlns="http://maven.apache.org/SETTINGS/1.2.0">
+  <!-- Try the public Google Cloud copy before Central on shared build runners.
+       Maven's default Central remains available for artifacts missing here. -->
+  <profiles>
+    <profile>
+      <id>shared-runner</id>
+      <repositories>
+        <repository>
+          <id>central-google</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+          <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+      </repositories>
+      <pluginRepositories>
+        <pluginRepository>
+          <id>central-google</id>
+          <url>https://maven-central.storage-download.googleapis.com/maven2/</url>
+          <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+      </pluginRepositories>
+    </profile>
+  </profiles>
+  <activeProfiles><activeProfile>shared-runner</activeProfile></activeProfiles>
+</settings>
