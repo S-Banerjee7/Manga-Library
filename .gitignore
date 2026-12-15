@@ -24,3 +24,14 @@ private/
 *.jsonl.zst
 *.jar
 *.zip
+
+# Keep downloaded exports and hand-written imports out of the public repo.
+.env.*
+!.env.example
+mangavault.json
+mangavault.csv
+mangavault.txt
+/*.csv
+/*.txt
+/*.json
+/*.sql

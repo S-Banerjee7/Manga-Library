@@ -2,6 +2,18 @@
 
 A private, self-hosted tracker for manga, manhwa and manhua. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Try it online
+
+[Open MangaVault in GitHub Codespaces](https://codespaces.new/S-Banerjee7/Manga-Library)
+
+1. Sign in to GitHub, review the machine choice and quota, then choose **Create codespace**. Your browser opens the editor. Docker, Spring Boot and MySQL run in the codespace.
+2. Let the first build finish. In the file explorer, open the generated **.env** file and copy the value after **ADMIN_PASSWORD=**. Keep the file private.
+3. Open the **Ports** tab in the bottom panel. Check that **MangaVault (8088)** is **Private** and click its globe icon to open the app in a new tab. Sign in as **admin**. If the page opened early, refresh after startup. To retry startup, run `bash scripts/preview.sh` in the codespace terminal.
+4. The new library is empty. Try **Explore** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore JSON** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
+5. Export a backup before deleting or rebuilding the codespace. [Stop or delete the codespace](https://github.com/codespaces) when finished. Stopping ends active compute usage. Storage can still count toward your [GitHub quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
+
+The app uses the same Compose services as the local setup. Only the web port is forwarded. Keep the [forwarded port private](https://docs.github.com/en/codespaces/reference/security-in-github-codespaces).
+
 ## Run without Docker
 
 Use the [Linux setup guide](START-HERE.md) for a single Spring Boot process serving the React app at http://127.0.0.1:8080. It uses Java 25 and MySQL 8.4. Building from source also requires Maven and Node. The packaged desktop build includes all frontend assets.

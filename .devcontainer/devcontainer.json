@@ -1,0 +1,14 @@
+{
+  "name": "MangaVault private preview",
+  "image": "mcr.microsoft.com/devcontainers/universal:linux",
+  "remoteUser": "codespace",
+  "postStartCommand": "bash scripts/preview.sh",
+  "forwardPorts": [8088],
+  "portsAttributes": {
+    "8088": {
+      "label": "MangaVault",
+      "onAutoForward": "notify"
+    }
+  },
+  "otherPortsAttributes": { "onAutoForward": "ignore" }
+}
