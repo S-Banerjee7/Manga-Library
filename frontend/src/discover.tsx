@@ -141,6 +141,7 @@ export function Discover({
   );
 }
 export function Backup() {
+  const admin = useData<{ role: string }>("me").data?.role === "ADMIN";
   const [backup, set] = useState<{
     version: number;
     entries: unknown[];
@@ -166,53 +167,70 @@ export function Backup() {
           ))}
         </div>
       </section>
-      <section className="panel stack">
-        <h2>Restore JSON</h2>
-        <p>
-          Use a trusted MangaVault export. Restore requires an empty library.
-          Use the Import Center to merge reading progress instead.
-        </p>
-        <input
-          aria-label="Backup file"
-          type="file"
-          accept=".json"
-          onChange={async (e) => {
-            set(null);
-            const f = e.target.files?.[0];
-            if (!f) return;
-            try {
-              const b = JSON.parse(await f.text());
-              if (
-                ![1, 2].includes(b.version) ||
-                ![b.entries, b.history, b.chapters].every(Array.isArray)
-              )
-                throw Error();
-              set(b);
-            } catch {
-              notify("Invalid backup file");
-            }
-          }}
-        />
-        {backup && (
-          <>
-            <p>
-              {backup.entries.length} titles · {backup.chapters.length} chapter
-              records · {backup.history.length} changes
-            </p>
-            <Button
-              onClick={async () => {
+      {admin && (
+        <section className="panel stack">
+          <h2>Restore or apply metadata</h2>
+          <p>
+            Use a trusted MangaVault export. Restore requires an empty library.
+            Apply metadata fills matching titles from a v3 file and keeps your
+            reading progress, ratings and custom edits.
+          </p>
+          <input
+            aria-label="Backup file"
+            type="file"
+            accept=".json"
+            onChange={async (e) => {
+              set(null);
+              const f = e.target.files?.[0];
+              if (!f) return;
+              try {
+                const b = JSON.parse(await f.text());
                 if (
-                  confirm("Restore this backup?") &&
-                  (await save("restore", backup, "POST", "Library restored"))
+                  ![1, 2, 3].includes(b.version) ||
+                  ![b.entries, b.history, b.chapters].every(Array.isArray)
                 )
-                  set(null);
-              }}
-            >
-              Restore library
-            </Button>
-          </>
-        )}
-      </section>
+                  throw Error();
+                set(b);
+              } catch {
+                notify("Invalid backup file");
+              }
+            }}
+          />
+          {backup && (
+            <>
+              <p>
+                {backup.entries.length} titles · {backup.chapters.length}{" "}
+                chapter records · {backup.history.length} changes
+              </p>
+              {backup.version === 3 && (
+                <Button
+                  onClick={async () => {
+                    const result = await save("enrich", backup, "POST", "");
+                    if (typeof result === "number")
+                      notify(
+                        "Applied metadata to " + result + " matching titles.",
+                      );
+                  }}
+                >
+                  Apply metadata
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                onClick={async () => {
+                  if (
+                    confirm("Restore this backup?") &&
+                    (await save("restore", backup, "POST", "Library restored"))
+                  )
+                    set(null);
+                }}
+              >
+                Restore library
+              </Button>
+            </>
+          )}
+        </section>
+      )}
       <Link to="/imports">Import Center →</Link>
     </div>
   );

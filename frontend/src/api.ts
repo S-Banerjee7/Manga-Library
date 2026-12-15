@@ -20,6 +20,15 @@ export type Comic = {
 };
 export type Entry = Comic & {
   chapter: string;
+  feed?: string;
+  checked?: string;
+  problem?: string;
+  latest?: string;
+  has_art?: boolean;
+  external_cover?: string;
+  source_url?: string;
+  publication_override?: string;
+  summary_override?: string;
   rating: number | null;
   status: string;
   notes: string | null;
@@ -98,7 +107,7 @@ export async function request<T>(
     body: form ? data : JSON.stringify(data),
   });
   if (!res.ok) {
-    if ((res.status === 401 || res.status === 403) && url !== "login") {
+    if (res.status === 401 && url !== "login") {
       useUI.setState({ logged: false });
       client.clear();
       void session();
@@ -126,8 +135,9 @@ export async function session() {
     setTimeout(session, 5000);
   }
 }
-export function useData<T>(url: string, poll?: number) {
+export function useData<T>(url: string, poll?: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: [url],
     queryFn: () => request<T>(url),
     refetchInterval: poll || false,

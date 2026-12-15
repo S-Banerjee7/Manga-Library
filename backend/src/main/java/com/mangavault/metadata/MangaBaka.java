@@ -35,7 +35,7 @@ class MangaBaka implements MetadataProvider {
     rest =
         RestClient.builder()
             .baseUrl("https://api.mangabaka.org/v1/series")
-            .defaultHeader("User-Agent", "MangaVault/0.2 personal tracker")
+            .defaultHeader("User-Agent", "MangaVault/0.3 personal tracker")
             .requestFactory(f)
             .build();
   }
@@ -72,7 +72,8 @@ class MangaBaka implements MetadataProvider {
 
   static boolean valid(JsonNode n) {
     return n.path("state").asString("").equals("active")
-        && Set.of("manga", "manhwa", "manhua", "oel", "other").contains(n.path("type").asString(""))
+        && Set.of("manga", "manhwa", "manhua", "oel", "novel", "other")
+            .contains(n.path("type").asString(""))
         && !n.path("content_rating").asString("").equals("pornographic");
   }
 
@@ -106,13 +107,18 @@ class MangaBaka implements MetadataProvider {
               : "";
     }
     String url = n.path("canonical_url").asString("");
+    String tags = join(n, "tags");
+    if (tags.contains("Overpowered Male Lead")) tags += ", OP MC";
+    if (tags.contains("Male Protagonist")) tags += ", Male MC";
+    Taxonomy labels = Taxonomy.from(join(n, "genres"), tags);
+    String mu = n.path("source").path("manga_updates").path("id").asString("");
     return new Comic(
         n.path("id").asLong(),
         n.path("title").asString(),
         join(n, "titles"),
         n.path("type").asString(),
-        join(n, "genres"),
-        join(n, "tags"),
+        labels.genre(),
+        labels.tags(),
         join(n, "authors"),
         join(n, "artists"),
         n.path("description").asString("").replaceAll("<[^>]{1,500}>", ""),
@@ -121,6 +127,7 @@ class MangaBaka implements MetadataProvider {
         n.path("year").isNumber() ? n.path("year").asInt() : null,
         n.path("status").asString(""),
         n.path("rating").isNumber() ? n.path("rating").asDouble() : null,
-        n.path("total_chapters").isIntegralNumber() ? n.path("total_chapters").asInt() : null);
+        n.path("total_chapters").isIntegralNumber() ? n.path("total_chapters").asInt() : null,
+        mu.matches("[a-z0-9]{1,12}") ? mu : null);
   }
 }

@@ -1,0 +1,290 @@
+import { useState, useEffect, useRef, type RefObject } from "react";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { UserRound, Search, SlidersHorizontal } from "lucide-react";
+import { useData, save, notify } from "./api";
+import { Button } from "./components/ui/button";
+import type { Index } from "./genres";
+type Me = {
+  username: string;
+  display_name: string;
+  avatar: string;
+  role: string;
+};
+
+export function Photo({
+  label,
+  choose,
+  size = 900,
+}: {
+  label: string;
+  choose: (s: string) => void;
+  size?: number;
+}) {
+  return (
+    <label>
+      {label}
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        onChange={async (ev) => {
+          const file = ev.currentTarget.files?.[0];
+          if (!file) return;
+          ev.currentTarget.value = "";
+          try {
+            if (file.size > 16 * 1024 * 1024) throw Error();
+            const image = await createImageBitmap(file);
+            const scale = Math.min(
+              1,
+              size / Math.max(image.width, image.height),
+            );
+            const layer = document.createElement("canvas");
+            layer.width = Math.max(1, image.width * scale);
+            layer.height = Math.max(1, image.height * scale);
+            layer
+              .getContext("2d")!
+              .drawImage(image, 0, 0, layer.width, layer.height);
+            image.close();
+            choose(layer.toDataURL("image/jpeg", 0.86));
+          } catch {
+            notify("Choose a JPEG, WebP or PNG under 16 MB.");
+          }
+        }}
+      />
+    </label>
+  );
+}
+
+export function Account() {
+  const { data: me } = useData<Me>("me");
+  const ref = useRef<HTMLDetailsElement>(null);
+  const { pathname } = useLocation();
+  useEffect(() => {
+    if (ref.current) ref.current.open = false;
+  }, [pathname]);
+  return (
+    <details
+      ref={ref}
+      className="account"
+      onBlur={(ev) => {
+        if (!ev.currentTarget.contains(ev.relatedTarget))
+          ev.currentTarget.open = false;
+      }}
+      onKeyDown={(ev) => {
+        if (ev.key === "Escape") ev.currentTarget.open = false;
+      }}
+    >
+      <summary className="avatar" aria-label="Account menu">
+        {me?.avatar ? <img src={me.avatar} alt="" /> : <UserRound />}
+      </summary>
+      <div className="popover stack">
+        <strong>{me?.display_name || me?.username}</strong>
+        <Link to="/profile">Profile</Link>
+        <Link to="/settings">Settings</Link>
+      </div>
+    </details>
+  );
+}
+
+function Readers() {
+  const { data } = useData<Me[]>("admin/readers");
+  return (
+    <section className="stack panel">
+      <h2>Reader accounts</h2>
+      <p>Each reader has a private library and a separate sign-in.</p>
+      <div className="row wrap">
+        {data?.map((r) => (
+          <span key={r.username} className="chip">
+            {r.username} · {r.role.toLowerCase()}
+          </span>
+        ))}
+      </div>
+      <form
+        className="stack"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const form = ev.currentTarget;
+          if (
+            await save(
+              "admin/readers",
+              Object.fromEntries(new FormData(form)),
+              "POST",
+              "Account created",
+            )
+          )
+            form.reset();
+        }}
+      >
+        <label>
+          Username
+          <input
+            name="username"
+            required
+            minLength={3}
+            maxLength={40}
+            autoComplete="off"
+          />
+        </label>
+        <label>
+          Initial password
+          <input
+            name="password"
+            required
+            minLength={14}
+            type="password"
+            placeholder="At least 14 characters"
+            autoComplete="new-password"
+          />
+        </label>
+        <Button>Create reader</Button>
+      </form>
+    </section>
+  );
+}
+export function Profile() {
+  const { data: me } = useData<Me>("me");
+  const [photo, choose] = useState<string>();
+  if (!me) return <div className="skeleton" />;
+  const pic = photo ?? me.avatar;
+  return (
+    <div className="stack profile">
+      <h1>Profile</h1>
+      <form
+        className="stack panel"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const form = ev.currentTarget;
+          if (
+            await save(
+              "me",
+              { ...Object.fromEntries(new FormData(form)), avatar: pic },
+              "PUT",
+              "Profile updated",
+            )
+          ) {
+            for (const x of form.querySelectorAll<HTMLInputElement>(
+              "input[type=password]",
+            ))
+              x.value = "";
+          }
+        }}
+      >
+        <div className="row wrap">
+          <span className="avatar">
+            {pic ? <img src={pic} alt="Profile" /> : <UserRound />}
+          </span>
+          <strong>@{me.username}</strong>
+          {pic && (
+            <button type="button" onClick={() => choose("")}>
+              Remove photo
+            </button>
+          )}
+        </div>
+        <Photo label="Profile picture" choose={choose} size={320} />
+        <label>
+          Display name
+          <input
+            name="displayName"
+            maxLength={70}
+            defaultValue={me.display_name || ""}
+          />
+        </label>
+        <details>
+          <summary>Change password</summary>
+          <div className="stack">
+            <label>
+              Current password
+              <input
+                name="current"
+                type="password"
+                autoComplete="current-password"
+              />
+            </label>
+            <label>
+              New password
+              <input
+                name="password"
+                type="password"
+                minLength={14}
+                placeholder="At least 14 characters"
+                autoComplete="new-password"
+              />
+            </label>
+          </div>
+        </details>
+        <Button>Save profile</Button>
+      </form>
+      {me.role === "ADMIN" && <Readers />}
+    </div>
+  );
+}
+
+export function Finder({
+  field,
+}: {
+  field: RefObject<HTMLInputElement | null>;
+}) {
+  const nav = useNavigate(),
+    [open, toggle] = useState(false);
+  const { data } = useData<Index>("labels");
+  return (
+    <form
+      className="search"
+      onKeyDown={(ev) => {
+        if (ev.key === "Escape") toggle(false);
+      }}
+      onSubmit={(ev) => {
+        ev.preventDefault();
+        const query = new URLSearchParams();
+        const term = field.current!.value.trim();
+        if (term) query.set(open ? "name" : "q", term);
+        for (const [k, v] of new FormData(ev.currentTarget))
+          if (v) query.set(k, String(v));
+        nav("/library?" + query);
+        ev.currentTarget.reset();
+        toggle(false);
+      }}
+    >
+      <button aria-label="Run search">
+        <Search />
+      </button>
+      <input
+        ref={field}
+        placeholder={open ? "Title or alias…" : "Search your library…"}
+        aria-label="Search library"
+      />
+      <kbd>Ctrl K</kbd>
+      <button
+        type="button"
+        aria-label="Search filters"
+        aria-expanded={open}
+        onClick={() => toggle(!open)}
+      >
+        <SlidersHorizontal />
+      </button>
+      {open && (
+        <div className="popover stack">
+          <h3>Search by title and labels</h3>
+          {(["genres", "tags"] as const).map((k) => (
+            <label key={k}>
+              {k === "genres" ? "Genre" : "Tag"}
+              <select name={k}>
+                <option value="">All {k}</option>
+                {data?.[k].map((t) => (
+                  <option key={t.name} value={t.name}>
+                    {t.name} ({t.count})
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          <div className="row between">
+            <button type="reset" onClick={() => toggle(false)}>
+              Clear
+            </button>
+            <Button>Search</Button>
+          </div>
+        </div>
+      )}
+    </form>
+  );
+}

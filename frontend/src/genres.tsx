@@ -36,6 +36,7 @@ function Editor({
 }) {
   const values = split(e[kind]),
     custom = (kind === "genres" ? e.genre_override : e.tag_override) != null;
+  const [expanded, showAll] = useState(false);
   const [editing, edit] = useState(false),
     [draft, set] = useState<string[]>([]),
     [name, input] = useState(""),
@@ -49,7 +50,11 @@ function Editor({
     edit(true);
   };
   const add = () => {
-    const next = [...draft];
+    if (kind === "genres" && split(name).length > 1) {
+      notify("Choose one genre. Add other terms as tags.");
+      return null;
+    }
+    const next = kind === "genres" && name.trim() ? [] : [...draft];
     for (const label of split(name)) {
       if (label.length > 150) {
         notify("Use up to 150 characters per label");
@@ -96,36 +101,42 @@ function Editor({
         )}
       </div>
       <div className="chips">
-        {(editing ? draft : values).map((t, i) =>
-          editing ? (
-            <span key={t} className="chip">
-              <button
-                title={"Rename " + t}
-                onClick={() => {
-                  const next = add();
-                  if (next) {
-                    set(next.filter((_, j) => i !== j));
-                    input(t);
-                    field.current?.focus();
-                    requestAnimationFrame(() => field.current?.select());
-                  }
-                }}
-              >
+        {(editing ? draft : expanded ? values : values.slice(0, 12)).map(
+          (t, i) =>
+            editing ? (
+              <span key={t} className="chip">
+                <button
+                  title={"Rename " + t}
+                  onClick={() => {
+                    const next = add();
+                    if (next) {
+                      set(next.filter((_, j) => i !== j));
+                      input(t);
+                      field.current?.focus();
+                      requestAnimationFrame(() => field.current?.select());
+                    }
+                  }}
+                >
+                  {t}
+                </button>
+                <button
+                  type="button"
+                  aria-label={"Remove " + t}
+                  onClick={() => set(draft.filter((_, j) => j !== i))}
+                >
+                  <X />
+                </button>
+              </span>
+            ) : (
+              <Link className="chip" key={t} to={link(kind, t)}>
                 {t}
-              </button>
-              <button
-                type="button"
-                aria-label={"Remove " + t}
-                onClick={() => set(draft.filter((_, j) => j !== i))}
-              >
-                <X />
-              </button>
-            </span>
-          ) : (
-            <Link className="chip" key={t} to={link(kind, t)}>
-              {t}
-            </Link>
-          ),
+              </Link>
+            ),
+        )}
+        {!editing && values.length > 12 && (
+          <button className="chip" onClick={() => showAll(!expanded)}>
+            {expanded ? "Show fewer" : "+" + (values.length - 12) + " more"}
+          </button>
         )}
         {!(editing ? draft : values).length && <p>No {kind} assigned.</p>}
       </div>
@@ -147,7 +158,9 @@ function Editor({
               list={kind + "-suggestions"}
               aria-label={"New " + single(kind)}
               placeholder={
-                "Enter a " + single(kind) + " or paste a comma-separated list"
+                kind === "genres"
+                  ? "Choose one genre"
+                  : "Enter a tag or paste a comma-separated list"
               }
             />
             <datalist id={kind + "-suggestions"}>

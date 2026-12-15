@@ -20,6 +20,7 @@ class Frontend {
     "/history",
     "/backup",
     "/updates",
+    "/profile",
     "/settings"
   })
   String index() {

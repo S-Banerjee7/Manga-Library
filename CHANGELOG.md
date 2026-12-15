@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · 16 December 2026
+
+- Added invited readers, profile photos, custom covers and editable metadata.
+- Introduced release sources, manual and paginated chapter lists, publication tracking and a single primary genre. Additional genres migrate to tags.
+- Added mobile and desktop search, filters, view controls and cover previews. Updated the product name to MangaVault.
+- Added v3 portable exports and metadata-only merge. Older personal backups remain readable.
+
 ## 0.2.0 · 15 December 2026
 
 - Added Genres & Tags, individual and bulk edits, provider reset, usage counts, filters and recommendation scoring from personal selections.

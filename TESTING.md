@@ -1,5 +1,15 @@
 # Verification report
 
+## Version 0.3.0
+
+Tested on 16 December 2026 with Java 25, MySQL 8.4 and Chromium against disposable schemas. The native build passed 21 Java tests. Two Testcontainers tests required Docker and were skipped locally. Vitest and the production Vite build passed.
+
+The native HTTP regression checked label weighting, revisions, import conflict handling, progress, rollback, backups and filters. A separate exercise created 15 reader accounts and used 15 concurrent sessions to add the same synthetic title with different progress, read their shelves repeatedly and export. Other owners' entries and release lists were unavailable. Reader requests to the admin account list and catalogue scan were denied. This checks functional isolation on one host. It does not measure production capacity.
+
+A synthetic 600-entry import from the previous backup format received a v3 metadata merge. All 600 progress labels survived unchanged. The 300 provisional matches were visible for review and confirmation removed one flag. A manual feed round trip preserved decimals, order and the latest listed chapter.
+
+The offline Playwright suite exercises title creation, profile pictures, cover uploads, source removal, manual releases, combined search, label editing, list and table views, progress, recovery and mobile navigation. The live scenario checks catalogue lookup, cover rendering, recommendation and add. Responsive inspection covered the library, title, genres, profile, chapter manager and imports at 375 px and desktop details at 1280 px. API checks covered MangaBaka, MangaUpdates and MangaDex with public test series. Results and coverage can change.
+
 ## Version 0.2.0
 
 Verified on 15 December 2026 with Java 25, native MySQL 8.4 and Chromium. The desktop package build ran 18 passing Java tests with two Docker tests skipped. Vitest passed and Vite built production assets. All four Playwright scenarios passed, including live provider lookup, JSON recovery and desktop and mobile label editing. The offline suite also passed from the extracted Linux package. The layout was checked at 360, 390 and 1300 pixels.

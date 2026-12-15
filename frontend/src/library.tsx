@@ -1,3 +1,5 @@
+import { Releases, status, publications } from "./releases";
+import { SlidersHorizontal, Table2 } from "lucide-react";
 import { LabelEditor, type Index } from "./genres";
 import { useState, useEffect, type ReactNode } from "react";
 import {
@@ -45,14 +47,22 @@ export function Empty({ children }: { children: ReactNode }) {
 }
 export function Cover({ item }: { item: Comic }) {
   const [failed, set] = useState("");
-  return item.cover && failed !== item.cover ? (
+  const e = item as Entry;
+  const src = e.has_art
+    ? "/api/library/" + e.id + "/art?v=" + e.revision
+    : e.external_cover
+      ? "/api/library/" + e.id + "/source-cover?v=" + e.revision
+      : item.cover
+        ? "/api/covers/" + ("manga" in item ? item.manga : item.id)
+        : "";
+  return src && failed !== src ? (
     <img
       className="cover"
       referrerPolicy="no-referrer"
       loading="lazy"
-      src={"/api/covers/" + ("manga" in item ? item.manga : item.id)}
+      src={src}
       alt={item.title}
-      onError={() => set(item.cover!)}
+      onError={() => set(src)}
     />
   ) : (
     <div className="cover placeholder">
@@ -126,14 +136,38 @@ function Favorite({ e }: { e: Entry }) {
 function Card({ e }: { e: Entry }) {
   return (
     <article className="book">
-      <Link to={"/title/" + e.id}>
-        <Cover item={e} />
+      <Link className="coverLink" to={"/title/" + e.id}>
+        <div className="coverFrame">
+          <Cover item={e} />
+          <div className="peek" aria-hidden="true">
+            <b>{e.genres || e.format || e.status}</b>
+            <span>
+              {e.summary || e.notes || e.tags || "Open for chapter history"}
+            </span>
+            <small>{e.authors || status(e)}</small>
+          </div>
+        </div>
         <h3>{e.canonical || e.title}</h3>
       </Link>
       <div className="row between">
-        <p>Ch. {e.chapter || "—"}</p>
+        <p className="chapterMini">
+          Ch. {e.chapter || "—"}{" "}
+          <span title="Latest listed">/ {e.latest || "—"}</span>
+        </p>
         <Favorite e={e} />
       </div>
+      <small className="pub">
+        {status(e)}{" "}
+        {e.genres && (
+          <>
+            {" "}
+            ·{" "}
+            <Link to={"/library?genres=" + encodeURIComponent(e.genres)}>
+              {e.genres}
+            </Link>
+          </>
+        )}
+      </small>
       <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
     </article>
   );
@@ -383,9 +417,10 @@ function Records({ e }: { e: Entry }) {
   );
 }
 export function Library({ mode }: { mode: string }) {
-  const [table, showTable] = useState(false);
+  const [table, showTable] = useState(false),
+    [expanded, toggle] = useState(false);
   const [params] = useSearchParams(),
-    [q, setQ] = useState(params.get("q") || ""),
+    [q, setQ] = useState(params.get("name") || params.get("q") || ""),
     [filters, set] = useState<Record<string, string>>({
       genres: params.get("genres") || "",
       tags: params.get("tags") || "",
@@ -395,7 +430,8 @@ export function Library({ mode }: { mode: string }) {
     [list, view] = useState(false),
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
-    setQ(params.get("q") || "");
+    setQ(params.get("name") || params.get("q") || "");
+    toggle(params.has("genres") || params.has("tags"));
     set({
       genres: params.get("genres") || "",
       tags: params.get("tags") || "",
@@ -405,11 +441,11 @@ export function Library({ mode }: { mode: string }) {
   }, [params]);
   useEffect(() => {
     const t = setTimeout(() => {
-      set((f) => ({ ...f, q }));
+      set((f) => ({ ...f, [params.has("name") ? "name" : "q"]: q }));
       num(0);
     }, 300);
     return () => clearTimeout(t);
-  }, [q]);
+  }, [q, params]);
   const [bulkRating, chooseRating] = useState("4.5");
   const chapters = mode === "chapters",
     size = chapters ? 12 : 24;
@@ -450,60 +486,124 @@ export function Library({ mode }: { mode: string }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        {filter(
-          "genres",
-          "All genres",
-          (labels?.genres || []).map((t) => t.name).sort(),
-        )}
-        {filter(
-          "tags",
-          "All tags",
-          (labels?.tags || []).map((t) => t.name).sort(),
-        )}
-        {filter("status", "All statuses", statuses)}
-        {filter("format", "All formats", [
-          "manga",
-          "manhwa",
-          "manhua",
-          "oel",
-          "other",
-        ])}
-        {filter("rating", "Any rating", [
-          "none",
-          "1",
-          "1.5",
-          "2",
-          "2.5",
-          "3",
-          "3.5",
-          "4",
-          "4.5",
-          "5",
-        ])}
         {filter("sort", "Newest", [
           "Title",
           "Rating",
           "Chapter",
+          "Latest release",
           "Last read",
           "Modified",
+          "Oldest",
         ])}
-        {!chapters && (
+        <div className="row viewbar">
           <button
-            title="Change view"
-            onClick={() => {
-              showTable(false);
-              view(!list);
+            title="Filters"
+            aria-label="Filters"
+            aria-expanded={expanded}
+            onClick={() => toggle(!expanded)}
+          >
+            <SlidersHorizontal />
+            {[
+              "genres",
+              "tags",
+              "format",
+              "publication",
+              "rating",
+              "status",
+            ].filter((k) => filters[k]).length || ""}
+          </button>
+          {!chapters && mode !== "review" && (
+            <>
+              <button
+                title="Grid"
+                aria-pressed={!list && !table}
+                onClick={() => {
+                  view(false);
+                  showTable(false);
+                }}
+              >
+                <LayoutGrid />
+              </button>
+              <button
+                title="List"
+                aria-pressed={list && !table}
+                onClick={() => {
+                  view(true);
+                  showTable(false);
+                }}
+              >
+                <List />
+              </button>
+              <button
+                title="Table"
+                aria-pressed={table}
+                onClick={() => showTable(true)}
+              >
+                <Table2 />
+              </button>
+            </>
+          )}
+        </div>
+      </div>
+      {expanded && (
+        <div className="row wrap filters extra">
+          {filter(
+            "genres",
+            "All genres",
+            (labels?.genres || []).map((t) => t.name).sort(),
+          )}
+          {filter(
+            "tags",
+            "All tags",
+            (labels?.tags || []).map((t) => t.name).sort(),
+          )}
+          {filter("status", "All statuses", statuses)}
+          {filter("format", "All formats", [
+            "manga",
+            "manhwa",
+            "manhua",
+            "oel",
+            "novel",
+            "other",
+          ])}
+          {filter("rating", "Any rating", [
+            "none",
+            "1",
+            "1.5",
+            "2",
+            "2.5",
+            "3",
+            "3.5",
+            "4",
+            "4.5",
+            "5",
+          ])}
+          <select
+            aria-label="Publication"
+            value={filters.publication || ""}
+            onChange={(ev) => {
+              set({ ...filters, publication: ev.target.value });
+              num(0);
             }}
           >
-            {list ? <LayoutGrid /> : <List />}
+            <option value="">Publication</option>
+            {Object.entries(publications).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
+            ))}
+          </select>
+          <button
+            onClick={() => {
+              set({});
+              setQ("");
+              num(0);
+            }}
+          >
+            Clear filters
           </button>
-        )}
-        {mode === "library" && (
-          <button onClick={() => showTable(!table)}>
-            {table ? "Cards" : "Table"}
-          </button>
-        )}
-      </div>
+        </div>
+      )}
       <div className="row between wrap">
         <p>
           {data?.total ?? "…"} titles{" "}
@@ -597,7 +697,9 @@ export function Library({ mode }: { mode: string }) {
                 {[
                   "Title",
                   "Chapter",
-                  "Total",
+                  "Latest listed",
+                  "Publication",
+                  "Reported total",
                   "Status",
                   "Rating",
                   "Last read",
@@ -613,6 +715,8 @@ export function Library({ mode }: { mode: string }) {
                     <Link to={"/title/" + e.id}>{e.title}</Link>
                   </td>
                   <td>{e.chapter || "—"}</td>
+                  <td>{e.latest || "—"}</td>
+                  <td>{status(e)}</td>
                   <td>{e.total ?? "—"}</td>
                   <td>{e.status}</td>
                   <td>{e.rating ?? "—"}</td>
@@ -647,8 +751,8 @@ export function Library({ mode }: { mode: string }) {
                 <h3>{e.canonical || e.title}</h3>
               </Link>
               <p>
-                {e.status} · Ch. {e.chapter || "—"}{" "}
-                {e.total ? " / " + e.total : ""} · Last read {date(e.last_read)}
+                {e.status} · Ch. {e.chapter || "—"} / {e.latest || "—"} ·{" "}
+                {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
                 value={e.rating}
@@ -726,7 +830,7 @@ export function Details() {
           <p>
             {[
               e.format,
-              e.publication,
+              status(e),
               e.authors,
               e.community ? "Community " + e.community + "/100" : "",
               e.total ? e.total + " total chapters" : "",
@@ -734,8 +838,40 @@ export function Details() {
               .filter(Boolean)
               .join(" · ") || "Metadata " + e.sync_state}
           </p>
+          {e.canonical && e.title !== e.canonical && (
+            <small>Saved as {e.title}</small>
+          )}
+          {e.manga && e.sync_state === "review" && (
+            <div className="row wrap sourceBox">
+              <p>Check this suggested match</p>
+              <button
+                onClick={() =>
+                  save(
+                    "library/" + e.id + "/confirm",
+                    { revision: e.revision },
+                    "POST",
+                    "Match confirmed",
+                  )
+                }
+              >
+                Confirm match
+              </button>
+              <button onClick={() => set(true)}>Find another</button>
+            </div>
+          )}
           <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
-          <h3>Current chapter</h3>
+          <div className="row wrap">
+            <strong>Current chapter · {e.chapter || "—"}</strong>
+            <span className="chip">Latest · {e.latest || "—"}</span>
+          </div>
+          {e.summary && (
+            <details className="plot">
+              <summary>
+                <h2>Synopsis</h2>
+                <p className="summaryLead">{e.summary}</p>
+              </summary>
+            </details>
+          )}
           <Progress e={e} />
           <Records e={e} />
           <div className="row wrap">
@@ -758,14 +894,12 @@ export function Details() {
         </div>
       </div>
       {match && <Discover target={e} done={() => set(false)} />}
+      <Releases key={e.id} e={e} />
       <div id="labels">
         <LabelEditor e={e} key={e.id} />
       </div>
-      {e.summary && (
+      {e.aliases && (
         <section className="panel stack">
-          <h2>Synopsis</h2>
-          <p>{e.summary}</p>
-
           <details>
             <summary>Other names</summary>
             {e.aliases}

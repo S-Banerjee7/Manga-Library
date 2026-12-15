@@ -47,7 +47,7 @@ public class Labels {
     return s == null ? null : join(split(s));
   }
 
-  static String join(List<String> labels) {
+  public static String join(List<String> labels) {
     if (labels == null || labels.size() > 180)
       throw new IllegalArgumentException("Use at most 180 labels.");
     var values = new LinkedHashMap<String, String>();
@@ -90,6 +90,8 @@ public class Labels {
   public void edit(long owner, long id, Change change) {
     String col = column(change.kind);
     library.lock(owner, id, change.revision);
+    if (!change.reset && change.kind.equals("genres") && join(change.values).contains(","))
+      throw new IllegalArgumentException("Select one genre. Add other labels as tags.");
     write(owner, id, col, change.reset ? null : join(change.values));
   }
 

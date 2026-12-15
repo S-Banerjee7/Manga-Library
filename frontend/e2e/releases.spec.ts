@@ -1,0 +1,77 @@
+import { test, expect } from "@playwright/test";
+test("manual feed, progress, source change, profile and multi-field search", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.TEST_DISPOSABLE !== "yes",
+    "Requires a disposable installation",
+  );
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/");
+  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await click("Sign in");
+  await click("Add title");
+  const dialog = page.getByRole("dialog");
+  const name = "Forest " + Date.now();
+  await dialog.getByLabel("Title", { exact: true }).fill(name);
+  await dialog.getByLabel("Current chapter").fill("3.5");
+  await dialog.getByLabel("Genre", { exact: true }).fill("Adventure");
+  await dialog.getByLabel("Tags", { exact: true }).fill("Maps, Mountains");
+  await dialog
+    .getByLabel("Series link")
+    .fill("https://example.org/comics/forest");
+  await dialog.getByText("Manual chapter list").click();
+  await dialog.getByLabel("Released chapters").fill("4, 3.5, 2, 4, 1");
+  await dialog.getByLabel("Publication status").selectOption("hiatus");
+  await dialog
+    .getByLabel("Plot summary")
+    .fill("A long walk through the forest.");
+  await dialog.getByLabel("Cover art").setInputFiles("public/icon.png");
+  await expect(dialog.locator("img")).toBeVisible();
+  await click("Add to library");
+  await expect(page.locator(".releaseRow")).toHaveCount(4);
+  await expect(page.locator(".detail img")).toHaveAttribute("src", /art\?v=/);
+  await expect
+    .poll(() =>
+      page
+        .locator(".detail img")
+        .evaluate((el) => (el as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.locator(".releaseRow").first().getByRole("button").click();
+  await expect(page.locator(".releaseRow.current")).toContainText("Ch. 4");
+  await click("Edit source & details");
+  await click("Remove source");
+  await click("Save source & details");
+  await expect(page.getByText("Tracking off", { exact: true })).toBeVisible();
+  await expect(page.getByLabel(/Current chapter for/)).toHaveValue("4");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByLabel("Search library").fill(name);
+  await click("Search filters");
+  await page.locator(".popover select[name=genres]").selectOption("Adventure");
+  await page.locator(".popover select[name=tags]").selectOption("Maps");
+  await click("Search");
+  await expect(page.locator(".book")).toHaveCount(1);
+  await page.getByTitle("List", { exact: true }).click();
+  await expect(page.locator(".linebook")).toContainText("Hiatus");
+  await page.getByTitle("Table", { exact: true }).click();
+  await expect(page.locator("tbody")).toContainText(name);
+  await page.getByLabel("Account menu").click();
+  await page.getByRole("link", { name: "Profile", exact: true }).click();
+  await page.getByLabel("Profile picture").setInputFiles("public/icon.png");
+  await expect(page.locator(".profile .avatar img")).toBeVisible();
+  await click("Save profile");
+  await expect(page.locator("header .avatar img")).toBeVisible();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await click("Remove photo");
+  await click("Save profile");
+  await expect(page.locator("header .avatar img")).toHaveCount(0);
+  await page.goto("/library");
+  await page.getByRole("heading", { name, exact: true }).click();
+  page.on("dialog", (d) => d.accept());
+  await click("Remove");
+  await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();
+});

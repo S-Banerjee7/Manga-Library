@@ -1,6 +1,5 @@
 package com.mangavault.metadata;
 
-
 import com.mangavault.auth.Owner;
 import java.nio.file.*;
 import java.util.*;
@@ -102,7 +101,7 @@ class DumpMatcher {
         scanned++;
         if (!node.has("title") || !node.has("id"))
           throw new IllegalArgumentException("Expected v1 series objects");
-        if (!MangaBaka.valid(node)) continue;
+        if (!MangaBaka.valid(node) || "novel".equals(node.path("type").asString(""))) continue;
         Set<String> hits = new HashSet<>();
         hits.addAll(names.getOrDefault(normalized(node.path("title").asString("")), Set.of()));
         for (var alias : node.path("titles")) {

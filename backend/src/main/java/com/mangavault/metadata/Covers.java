@@ -10,7 +10,8 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-class Covers {
+public class Covers {
+  final com.mangavault.auth.Owner owner;
   final JdbcTemplate db;
   final MetadataProvider metadata;
   private final HttpClient client =
@@ -19,6 +20,25 @@ class Covers {
           .followRedirects(HttpClient.Redirect.NEVER)
           .build();
 
+  public static boolean allowed(String url) {
+    return url != null
+        && (url.matches("https://cdn\\.mangaupdates\\.com/image/[a-zA-Z0-9_-]+\\.jpg")
+            || url.matches(
+                "https://uploads\\.mangadex\\.org/covers/[a-f0-9-]{36}/[a-f0-9-]{36}\\.(jpg|png|jpeg)\\.256\\.jpg"));
+  }
+
+  @GetMapping("/api/library/{id}/source-cover")
+  ResponseEntity<byte[]> external(@PathVariable long id) {
+    var url =
+        db.queryForObject(
+            "select external_cover from entries where owner=? and id=?",
+            String.class,
+            owner.id(),
+            id);
+    if (!metadata.enabled() || !allowed(url)) return ResponseEntity.notFound().build();
+    return download(url);
+  }
+
   @GetMapping("/api/covers/{id}")
   ResponseEntity<byte[]> cover(@PathVariable long id) {
     if (!metadata.enabled()) return ResponseEntity.notFound().build();
@@ -26,6 +46,10 @@ class Covers {
     if (url == null
         || !url.matches("https://cdn\\.mangabaka\\.org/plain/w360/[a-zA-Z0-9_-]+=*\\.jpg"))
       return ResponseEntity.notFound().build();
+    return download(url);
+  }
+
+  private ResponseEntity<byte[]> download(String url) {
     try {
       var response =
           client.send(

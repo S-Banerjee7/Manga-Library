@@ -5,7 +5,7 @@ Verified on 15 December 2026 against a native Java 25 build and MySQL 8.4 test i
 | Decision | Reason and limits |
 | --- | --- |
 | Spring Boot 4.0.10 and Java 25 | [System requirements](https://docs.spring.io/spring-boot/4.0/system-requirements.html) cover this runtime. The Maven build, Flyway MySQL module, Connector/J and generated OpenAPI endpoint ran together. Springdoc 3.0.3 serves authenticated documentation. |
-| Single administrator | Matches a private installation and avoids open registration. Additional accounts and separate user management are deferred. |
+| Invited readers | One bootstrap administrator creates separate reader credentials. Personal data is scoped by account. Public catalogue records and provider release caches are shared. |
 | MySQL job tables | Per-row audit, pause, replay and reverse operations need durable application state. Spring Batch handles the separate offline catalogue scan. |
 | Separate metadata phase | The title and progress are usable before external calls finish. Provider failure never discards a title. This deliberately moves provider review after confirmation. |
 | Fixed catalogue integration | [MangaBaka API](https://mangabaka.org/developers) supplies unauthenticated catalogue search and individual records. Live checks covered a manhwa, a manga and ambiguous search results. v1 has the desired title, genre and tag fields. Keep the adapter replaceable because the [dump reference](https://mangabaka.org/developers/dumps) calls this shape legacy. |

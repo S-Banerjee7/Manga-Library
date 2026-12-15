@@ -1,0 +1,197 @@
+package com.mangavault.metadata;
+
+import com.github.benmanes.caffeine.cache.*;
+import java.net.URI;
+import java.time.*;
+import java.util.*;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.JsonNode;
+
+@Component
+public class ReleaseClient {
+  static final String MU = "https://api.mangaupdates.com/v1/";
+  static final String DEX = "https://api.mangadex.org/manga/";
+  private final RestClient client;
+  private final MetadataProvider provider;
+  private long after;
+  private final Cache<String, Map<String, Object>> titles =
+      Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(6)).maximumSize(200).build();
+
+  ReleaseClient(MetadataProvider provider) {
+    this.provider = provider;
+    var f = new SimpleClientHttpRequestFactory();
+    f.setConnectTimeout(5500);
+    f.setReadTimeout(14000);
+    client =
+        RestClient.builder()
+            .requestFactory(f)
+            .defaultHeader("User-Agent", "MangaVault/0.3 (personal chapter tracker)")
+            .build();
+  }
+
+  // Arbitrary sites are bookmarks. Only fixed API endpoints receive remote requests.
+  public static String url(String input) {
+    if (input == null || input.isBlank()) return null;
+    var value = input.strip();
+    try {
+      URI u = URI.create(value);
+      if ("https".equalsIgnoreCase(u.getScheme())
+          && u.getHost() != null
+          && u.getUserInfo() == null
+          && u.getPort() == -1
+          && value.length() <= 1400) return value;
+    } catch (RuntimeException ignored) {
+    }
+    throw new IllegalArgumentException("Use a full HTTPS series URL.");
+  }
+
+  public static String identify(String input) {
+    if (url(input) == null) return null;
+    URI uri = URI.create(input.strip());
+    var host = uri.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+    String[] p = uri.getPath().split("/");
+    if (p.length >= 3) {
+      if (host.equals("mangaupdates.com")
+          && p[1].equals("series")
+          && p[2].matches("[a-zA-Z0-9]{1,12}")) return "mu:" + p[2].toLowerCase(Locale.ROOT);
+      if (host.equals("mangadex.org")
+          && p[1].equals("title")
+          && p[2].matches("(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))
+        return "dex:" + p[2].toLowerCase(Locale.ROOT);
+      if (host.equals("mangabaka.org")
+          && p[1].matches("series|manga|manhwa|manhua|novel|other|oel")
+          && p[2].matches("[0-9]{1,12}")) return "mb:" + p[2];
+    }
+    return "custom";
+  }
+
+  public static String link(String key) {
+    if (key == null) return null;
+    if (key.startsWith("mu:")) return "https://www.mangaupdates.com/series/" + key.substring(3);
+    if (key.startsWith("dex:")) return "https://mangadex.org/title/" + key.substring(4);
+    return null;
+  }
+
+  private synchronized JsonNode fetch(String url, Object body) {
+    if (!provider.enabled()) throw new IllegalArgumentException("External lookups are disabled.");
+    try {
+      long wait = after - System.currentTimeMillis();
+      if (wait > 0) Thread.sleep(wait);
+      after = System.currentTimeMillis() + 1800;
+      return body == null
+          ? client.get().uri(URI.create(url)).retrieve().body(JsonNode.class)
+          : client
+              .post()
+              .uri(URI.create(url))
+              .contentType(MediaType.APPLICATION_JSON)
+              .body(body)
+              .retrieve()
+              .body(JsonNode.class);
+    } catch (InterruptedException e) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException();
+    } catch (RuntimeException e) {
+      throw new IllegalArgumentException(
+          "Provider unavailable. Check the series link or try later.");
+    }
+  }
+
+  public Map<String, Object> metadata(String key) {
+    return titles.get(
+        key,
+        k -> {
+          var m = new HashMap<String, Object>();
+          List<String> genres = new ArrayList<>(), tags = new ArrayList<>();
+          if (k.startsWith("mu:")) {
+            var n = fetch(MU + "series/" + Long.parseLong(k.substring(3), 36), null);
+            m.put("title", n.path("title").asString(""));
+            m.put("summary", n.path("description").asString(""));
+            m.put("externalCover", n.path("image").path("url").path("original").asString(""));
+            for (var g : n.path("genres")) genres.add(g.path("genre").asString(""));
+            for (var t : n.path("categories"))
+              if (tags.size() < 65 && t.path("votes").asInt(0) > 0)
+                tags.add(t.path("category").asString(""));
+            if (n.path("completed").asBoolean(false)) m.put("publication", "completed");
+          } else if (k.startsWith("dex:")) {
+            var n = fetch(DEX + k.substring(4) + "?includes%5B%5D=cover_art", null).path("data");
+            var a = n.path("attributes");
+            m.put(
+                "title",
+                a.path("title")
+                    .path("en")
+                    .asString(
+                        a.path("title").propertyNames().stream()
+                            .findFirst()
+                            .map(z -> a.path("title").path(z).asString(""))
+                            .orElse("")));
+            m.put("summary", a.path("description").path("en").asString(""));
+            m.put("publication", a.path("status").asString("").replace("ongoing", "releasing"));
+            for (var g : a.path("tags")) {
+              var attr = g.path("attributes");
+              (attr.path("group").asString("").equals("genre") ? genres : tags)
+                  .add(attr.path("name").path("en").asString(""));
+            }
+            for (var r : n.path("relationships"))
+              if (r.path("type").asString("").equals("cover_art"))
+                m.put(
+                    "externalCover",
+                    "https://uploads.mangadex.org/covers/"
+                        + k.substring(4)
+                        + "/"
+                        + r.path("attributes").path("fileName").asString("")
+                        + ".256.jpg");
+          } else throw new IllegalArgumentException("Choose a supported series link.");
+          var t = Taxonomy.from(String.join(", ", genres), String.join(", ", tags));
+          m.put("genre", t.genre());
+          m.put("tags", t.tags());
+          return m;
+        });
+  }
+
+  record Release(String label, String date, String title) {}
+
+  record Page(List<Release> items, boolean more) {}
+
+  Page page(String key, int page) {
+    int size = 100;
+    boolean mu = key.startsWith("mu:");
+    JsonNode data =
+        mu
+            ? fetch(
+                MU + "releases/search",
+                Map.of(
+                    "search_type",
+                    "series",
+                    "search",
+                    String.valueOf(Long.parseLong(key.substring(3), 36)),
+                    "perpage",
+                    size,
+                    "page",
+                    page))
+            : fetch(
+                DEX
+                    + key.substring(4)
+                    + "/feed?translatedLanguage%5B%5D=en&limit=100&order%5Bchapter%5D=desc&offset="
+                    + ((page - 1) * size),
+                null);
+    var nodes = data.path(mu ? "results" : "data");
+    if (!nodes.isArray()) throw new IllegalArgumentException("Unexpected provider response");
+    var list = new ArrayList<Release>();
+    for (var node : nodes) {
+      var r = node.path(mu ? "record" : "attributes");
+      String label = r.path("chapter").asString("").strip();
+      String date = r.path(mu ? "release_date" : "publishAt").asString("");
+      if (!label.isEmpty() && label.length() <= 100)
+        list.add(
+            new Release(
+                label,
+                date.substring(0, Math.min(10, date.length())),
+                mu ? "" : r.path("title").asString("")));
+    }
+    return new Page(
+        list, nodes.size() > 0 && page * size < data.path(mu ? "total_hits" : "total").asInt(0));
+  }
+}

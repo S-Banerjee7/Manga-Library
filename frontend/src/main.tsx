@@ -21,11 +21,8 @@ import {
   Sparkles,
   ChartColumn,
   Settings,
-  Search,
   Plus,
-  UserRound,
   Menu,
-  X,
   History,
   DatabaseBackup,
   LogOut,
@@ -36,8 +33,9 @@ import {
 } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
-import { z } from "zod";
-import { client, session, useUI, request, save, notify } from "./api";
+import { Account, Profile, Finder } from "./controls";
+import { TitleDialog } from "./releases";
+import { client, session, useUI, request, notify } from "./api";
 import { Button } from "./components/ui/button";
 import {
   Dashboard,
@@ -75,7 +73,7 @@ const links = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/icon.png" alt="" /> MangaVault<span>AI</span>
+      <img src="/icon.png" alt="" /> MangaVault
     </div>
   );
 }
@@ -123,57 +121,6 @@ function Login() {
     </div>
   );
 }
-function Add({ close }: { close: () => void }) {
-  const nav = useNavigate(),
-    ref = useRef<HTMLDialogElement>(null);
-  useEffect(() => {
-    ref.current?.showModal();
-  }, []);
-  return (
-    <dialog ref={ref} onCancel={close}>
-      <form
-        className="stack"
-        onSubmit={async (ev) => {
-          ev.preventDefault();
-          const data = Object.fromEntries(new FormData(ev.currentTarget));
-          if (!z.string().trim().min(1).max(500).safeParse(data.title).success)
-            return notify("Enter a title");
-          const id = await save("library", data, "POST", "Added to library");
-          if (id) {
-            close();
-            nav("/title/" + id);
-          }
-        }}
-      >
-        <div className="row between">
-          <h2>Add title</h2>
-          <button type="button" aria-label="Close" onClick={close}>
-            <X />
-          </button>
-        </div>
-        <label>
-          Title
-          <input
-            name="title"
-            required
-            maxLength={500}
-            autoFocus
-            placeholder="Solo Leveling"
-          />
-        </label>
-        <label>
-          Current chapter
-          <input
-            name="chapter"
-            maxLength={100}
-            placeholder="121 or a special label"
-          />
-        </label>
-        <Button>Add to library</Button>
-      </form>
-    </dialog>
-  );
-}
 function Preferences() {
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
@@ -197,7 +144,8 @@ function Preferences() {
       <h2>Data & privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
-        server. Set METADATA_ENABLED=false on the server for offline tracking.
+        server. Series IDs go to MangaUpdates or MangaDex for chapter updates.
+        Set METADATA_ENABLED=false on the server for offline tracking.
         Recommendations run locally in Java.
       </p>
       <Link to="/backup">Backup & restore →</Link>
@@ -286,29 +234,12 @@ function Shell() {
         >
           <Menu />
         </button>
-        <form
-          className="search"
-          onSubmit={(ev) => {
-            ev.preventDefault();
-            nav("/library?q=" + encodeURIComponent(field.current!.value));
-            field.current!.value = "";
-          }}
-        >
-          <Search />
-          <input
-            ref={field}
-            placeholder="Search titles, authors, or genres…"
-            aria-label="Search library"
-          />
-          <kbd>Ctrl K</kbd>
-        </form>
+        <Finder field={field} />
         <Button onClick={() => toggle(true)} aria-label="Add title">
           <Plus />
           <span>Add title</span>
         </Button>
-        <Link title="Settings" className="avatar" to="/settings">
-          <UserRound />
-        </Link>
+        <Account />
       </header>
       <motion.main
         inert={saving}
@@ -334,6 +265,7 @@ function Shell() {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/backup" element={<Backup />} />
+            <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
             <Route path="/updates" element={<Updates />} />
@@ -347,6 +279,14 @@ function Shell() {
             rel="noreferrer"
           >
             MangaBaka · CC BY-NC-SA 4.0
+          </a>{" "}
+          · Releases via{" "}
+          <a href="https://www.mangaupdates.com/" rel="noreferrer">
+            MangaUpdates
+          </a>{" "}
+          and{" "}
+          <a href="https://mangadex.org/" rel="noreferrer">
+            MangaDex
           </a>{" "}
           · Artwork belongs to its respective owners.
         </footer>
@@ -364,7 +304,7 @@ function Shell() {
         </button>
       </div>
       {saving && <div className="saving" aria-label="Saving" />}
-      {add && <Add close={() => toggle(false)} />}
+      {add && <TitleDialog close={() => toggle(false)} />}
     </div>
   );
 }

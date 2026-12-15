@@ -35,9 +35,9 @@ Once Spring finishes starting, open [MangaVault](http://127.0.0.1:8080). Sign in
 
 ## 3. Load your reading list
 
-Open **Backup & Restore → Restore JSON** in an empty library. Choose a trusted MangaVault backup file, check the title count and click **Restore library**. Restore once. Use **Import Center** for subsequent plain text lists. A match review spreadsheet is for inspection only.
+Open **Backup & Restore → Restore library** in an empty library. Choose a trusted MangaVault backup file, check the title count and click **Restore library**. Restore once. Use **Import Center** for subsequent plain text lists. A match review spreadsheet is for inspection only.
 
-Online metadata is enabled by default. Spring requests records by provider ID, searches unmatched titles and loads artwork from MangaBaka. Local labels, progress, notes and ratings stay in MySQL. To start without external lookups run `METADATA_ENABLED=false bash scripts/start.sh`. In this mode the backup still provides saved genres and tags. New online matches, uncached recommendations and covers need connectivity.
+Online metadata is enabled by default. Spring requests records by provider ID, searches unmatched titles and loads artwork from MangaBaka. Release lookups use MangaUpdates or MangaDex. Local labels, progress, notes and ratings stay in MySQL. To start without external lookups run `METADATA_ENABLED=false bash scripts/start.sh`. In this mode the backup still provides saved genres and tags. New online matches, uncached recommendations and covers need connectivity.
 
 Browse **Genres & Tags**. Select any label to filter your library or use its pencil to rename or remove it across titles. Open a title to edit its own genres or tags. Saving a list protects that list during sync. Reset it to resume following MangaBaka. To correct a catalogue link, open the title and select **Review match**.
 

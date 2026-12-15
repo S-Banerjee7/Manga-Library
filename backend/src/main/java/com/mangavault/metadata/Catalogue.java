@@ -39,10 +39,10 @@ public class Catalogue {
   private void upsert(Comic c) {
     db.update(
         """
-        insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total)
-        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
+        insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id)
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
         genres=n.genres,tags=n.tags,authors=n.authors,artists=n.artists,summary=n.summary,cover=n.cover,url=n.url,published=n.published,
-        publication=n.publication,community=n.community,total=n.total,refreshed=now(6)
+        publication=n.publication,community=n.community,total=n.total,mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
         """,
         c.id(),
         c.title(),
@@ -58,7 +58,8 @@ public class Catalogue {
         c.year(),
         c.publication(),
         c.community(),
-        c.total());
+        c.total(),
+        c.muId());
   }
 
   public static int confidence(String query, Comic c) {
@@ -140,10 +141,18 @@ public class Catalogue {
         finish(id, title, (long) row.get("manga"));
         return;
       }
-      var hits = provider.search(title);
+      boolean novel = key(title).endsWith(" novel");
+      String searchTitle = novel ? title.substring(0, title.length() - 6).strip() : title;
+      var hits = provider.search(searchTitle);
       hits.forEach(this::save);
-      var exact = hits.stream().filter(c -> confidence(title, c) >= 96).toList();
-      if (exact.size() == 1 && hits.size() < 20 && key(exact.getFirst().title()).equals(key(title)))
+      var exact =
+          hits.stream()
+              .filter(c -> novel == "novel".equals(c.format()))
+              .filter(c -> confidence(searchTitle, c) >= 96)
+              .toList();
+      if (exact.size() == 1
+          && hits.size() < 20
+          && key(exact.getFirst().title()).equals(key(searchTitle)))
         finish(id, title, exact.getFirst().id());
       else review(id);
     } catch (org.springframework.dao.DuplicateKeyException e) {

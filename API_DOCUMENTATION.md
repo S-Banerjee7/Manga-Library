@@ -36,7 +36,17 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
-| /restore | POST | Personal JSON export version 1 or 2. Empty library required. |
+| /restore | POST | Administrator only. Personal JSON v1–3 into an empty library. |
+| /enrich | POST | Administrator only. Apply a trusted v3 catalogue to matching entries. Returns the count. |
+| /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
+| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. |
+| /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover and art. |
+| /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
+| /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |
+| /library/{id}/confirm | POST | Accept a suggested catalogue match with revision. |
+| /library/{id}/releases | GET, POST | Return the current feed or queue a check. POST with more=true to fetch another page. |
+| /library/{id}/art | GET | Uploaded cover for an owned title. |
+| /library/{id}/source-cover | GET | Proxy an approved provider cover for an owned title. |
 
 ## Example bodies
 

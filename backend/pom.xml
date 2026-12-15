@@ -1,7 +1,7 @@
 <project xmlns="http://maven.apache.org/POM/4.0.0">
   <modelVersion>4.0.0</modelVersion>
   <parent><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-parent</artifactId><version>4.0.10</version><relativePath/></parent>
-  <groupId>com.mangavault</groupId><artifactId>mangavault</artifactId><version>0.2.0</version>
+  <groupId>com.mangavault</groupId><artifactId>mangavault</artifactId><version>0.3.0</version>
   <properties><java.version>25</java.version><maven.compiler.proc>full</maven.compiler.proc></properties>
   <dependencies>
     <dependency><groupId>org.springframework.boot</groupId><artifactId>spring-boot-starter-webmvc</artifactId></dependency>

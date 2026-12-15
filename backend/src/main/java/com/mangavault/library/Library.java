@@ -32,13 +32,18 @@ public class Library {
 
   public record Chapter(String label, boolean read, int order) {}
 
-  static final String FROM = " from entries e left join catalogue c on c.id=e.manga ";
+  static final String FROM =
+      " from entries e left join catalogue c on c.id=e.manga left join release_feeds rf on"
+          + " rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id)) left join artwork a on"
+          + " a.entry_id=e.id ";
   static final String COLUMNS =
-      "select e.*, c.title"
-          + " canonical,c.aliases,c.cover,c.summary,coalesce(e.genre_override,c.genres,'')"
-          + " genres,coalesce(e.tag_override,c.tags,'') tags,c.genres source_genres,c.tags"
-          + " source_tags,c.format,c.authors,c.artists,c.community,c.total,c.url,c.publication,c.published,c.refreshed"
-          + " ";
+      "select e.*, c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
+          + " has_art,coalesce(e.summary_override,c.summary)"
+          + " summary,rf.latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
+          + " feed,coalesce(e.genre_override,c.genres,'') genres,coalesce(e.tag_override,c.tags,'')"
+          + " tags,c.genres source_genres,c.tags"
+          + " source_tags,c.format,c.authors,c.artists,c.community,c.total,c.url,coalesce(e.publication_override,c.publication)"
+          + " publication,c.published,c.refreshed ";
   public static final List<String> STATUSES =
       List.of(
           "Unclassified",
@@ -57,7 +62,7 @@ public class Library {
     if (!q.isBlank()) {
       sql +=
           " and (locate(?,concat_ws('"
-              + " ',e.title,e.notes,e.shelves,c.title,c.aliases,coalesce(e.genre_override,c.genres),coalesce(e.tag_override,c.tags),c.authors,c.artists,c.summary))>0"
+              + " ',e.title,e.notes,e.shelves,c.title,c.aliases,coalesce(e.genre_override,c.genres),coalesce(e.tag_override,c.tags),c.authors,c.artists,coalesce(e.summary_override,c.summary)))>0"
               + " or match(e.title,e.notes) against (? in boolean mode))";
       args.add(q);
       args.add("\"" + q.replaceAll("[^\\p{L}\\p{N} ]", " ") + "\"");
@@ -80,11 +85,21 @@ public class Library {
               : " and " + key + "=?";
       args.add(val);
     }
+    if (!f.getOrDefault("publication", "").isBlank()) {
+      sql += " and coalesce(e.publication_override,c.publication)=?";
+      args.add(f.get("publication"));
+    }
+    if (!f.getOrDefault("name", "").isBlank()) {
+      sql += " and locate(?,concat_ws(' ',e.title,c.title,c.aliases))>0";
+      args.add(f.get("name"));
+    }
     if ("true".equals(f.get("favorite"))) sql += " and favorite=1";
     if ("true".equals(f.get("recent"))) sql += " and last_read is not null";
     String sort =
         switch (f.getOrDefault("sort", "")) {
           case "Title" -> "e.title";
+          case "Latest release" -> "cast(rf.latest as decimal(30,12)) desc";
+          case "Oldest" -> "e.added";
           case "Rating" -> "rating desc";
           case "Chapter" -> "position_num desc";
           case "Last read" -> "last_read desc";
@@ -189,6 +204,7 @@ public class Library {
 
   public void remove(long owner, long id, long rev) {
     lock(owner, id, rev);
+    db.update("delete from release_feeds where feed_key=?", "local:" + id);
     db.update("delete from entries where id=?", id);
   }
 

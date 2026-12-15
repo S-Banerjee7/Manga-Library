@@ -44,12 +44,13 @@ export function ImportCenter() {
     [busy, wait] = useState(false),
     [flagged, filter] = useState(false);
   const file = useRef<HTMLInputElement>(null);
+  const admin = useData<{ role: string }>("me").data?.role === "ADMIN";
   const { data: dump } = useData<{
     available: boolean;
     state: string;
     scanned: number;
     matched: number;
-  }>("catalogue/dump", 5000);
+  }>("catalogue/dump", 5000, admin);
   const { data: jobs } = useData<Job[]>("imports", 2500);
   const needs = (r: Preview) =>
     r.decision !== "skip" &&

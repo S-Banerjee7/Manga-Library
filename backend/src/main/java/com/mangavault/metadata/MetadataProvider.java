@@ -18,7 +18,8 @@ public interface MetadataProvider {
       Integer year,
       String publication,
       Double community,
-      Integer total) {}
+      Integer total,
+      String muId) {}
 
   List<Comic> search(String q);
 

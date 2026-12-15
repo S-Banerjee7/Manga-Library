@@ -19,6 +19,11 @@ class BackupApi {
         .body(service.export(owner.id(), format));
   }
 
+  @PostMapping("/api/enrich")
+  int enrich(@RequestBody Portability.Backup backup) {
+    return service.enrich(owner.id(), backup);
+  }
+
   @PostMapping("/api/restore")
   int restore(@RequestBody Portability.Backup backup) {
     return service.restore(owner.id(), backup);

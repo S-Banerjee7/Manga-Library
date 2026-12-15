@@ -1,6 +1,26 @@
-# MangaVault AI
+# MangaVault
 
 A private, self-hosted tracker for manga, manhwa and manhua. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
+
+## Upgrade an existing installation
+
+Export your private JSON first. In your existing Codespace, keep the same project folder, database volume and .env file. Run
+
+```sh
+git pull --ff-only origin main
+bash scripts/preview.sh
+```
+
+Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Use **Restore library** only for an empty library. Keep backups and reading lists outside Git.
+
+## Readers and release tracking
+
+- Open the account menu → **Profile** to change your photo, display name or password. The administrator can create readers with separate credentials. Readers can export their own data. The administrator imports full backups into their own library and manages the shared public catalogue. Open registration is disabled.
+- Use **Add title** with just a name or paste a series URL and choose **Load details**. MangaBaka provides catalogue metadata and a MangaUpdates link when available. MangaUpdates and MangaDex series links also support direct lookups. Select a publication status or leave the catalogue default.
+- **Released chapters** separates reading progress, highest listed numeric chapter and reported total. Select **Set progress** on any row. Load more pages for older releases. A list can be incomplete, contain ranges or lag an official release. Chapter content stays on the source site.
+- **Edit source & details** lets you change the URL, turn tracking off, upload artwork, or paste chapter numbers separated by commas or newlines. Other HTTPS sites are saved as bookmarks for manual lists. The server only calls configured provider APIs. Remote cover availability varies.
+- A single genre describes each classified title. Additional provider genres become tags. To review a suggested edition, open **Match Review** and confirm it or search for a different one.
+- Automatic feeds share a cache across readers. The scheduler checks a feed approximately every eight hours while the server runs. A manual request prioritizes a check with a five-minute cooldown. The initial queue takes time for large libraries. MangaDex uses English releases. MangaUpdates uses its series release index. No missing chapter numbers are generated.
 
 ## Try it online
 
@@ -9,7 +29,7 @@ A private, self-hosted tracker for manga, manhwa and manhua. MangaVault imports 
 1. Sign in to GitHub, review the machine choice and quota, then choose **Create codespace**. Your browser opens the editor. Docker, Spring Boot and MySQL run in the codespace.
 2. Let the first build finish. In the file explorer, open the generated **.env** file and copy the value after **ADMIN_PASSWORD=**. Keep the file private.
 3. Open the **Ports** tab in the bottom panel. Check that **MangaVault (8088)** is **Private** and click its globe icon to open the app in a new tab. Sign in as **admin**. If the page opened early, refresh after startup. To retry startup, run `bash scripts/preview.sh` in the codespace terminal.
-4. The new library is empty. Try **Explore** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore JSON** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
+4. The new library is empty. Try **Explore** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore library** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
 5. Export a backup before deleting or rebuilding the codespace. [Stop or delete the codespace](https://github.com/codespaces) when finished. Stopping ends active compute usage. Storage can still count toward your [GitHub quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
 
 The app uses the same Compose services as the local setup. Only the web port is forwarded. Keep the [forwarded port private](https://docs.github.com/en/codespaces/reference/security-in-github-codespaces).
@@ -42,7 +62,7 @@ docker compose up -d --build --wait
 
 Open [MangaVault](http://127.0.0.1:8088), use **admin** and read **ADMIN_PASSWORD** from the generated **.env** file. Keep it private. Python is optional if you copy **.env.example** to **.env** yourself and fill in three different random secrets of 24–64 ASCII characters. Initial setup creates the account only once. Changing the environment later does not reset a database password or an existing account.
 
-The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
+The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Spring also sends public series identifiers to MangaUpdates and MangaDex for enabled feeds. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
 
 ## Try a small list first
 
@@ -63,7 +83,7 @@ The server binds to loopback. To turn off all external metadata requests before 
 6. **Explore** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
 7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.
 
-For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore JSON** on an empty library for a full personal export.
+For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore library** on an empty library for a full personal export.
 
 ## Project guide
 
@@ -71,4 +91,4 @@ For CSV, use title and chapter as the first two columns. A header beginning with
 - [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [REST reference](API_DOCUMENTATION.md)
 - [Project scope](PROJECT_SPEC.md) · [Change history](CHANGELOG.md) · [Contributor guidance](AGENTS.md)
 
-Metadata comes from [MangaBaka](https://mangabaka.org/). This build targets personal, non-commercial use. Review its [data license](https://mangabaka.org/about/data-license) and applicable rights before using the catalogue elsewhere. The source archive contains no provider catalogue, copyrighted chapter scans, personal lists, database dumps or credentials.
+Metadata and release references come from [MangaBaka](https://mangabaka.org/), [MangaUpdates](https://www.mangaupdates.com/) and [MangaDex](https://mangadex.org/). This build targets personal, non-commercial use. Review its [data license](https://mangabaka.org/about/data-license) and applicable rights before using the catalogue elsewhere. The source archive contains no provider catalogue, copyrighted chapter scans, personal lists, database dumps or credentials.

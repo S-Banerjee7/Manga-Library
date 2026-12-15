@@ -70,12 +70,21 @@ class Security {
                         "/history",
                         "/backup",
                         "/updates",
+                        "/profile",
                         "/settings")
                     .permitAll()
                     .requestMatchers("/api/session", "/api/login", "/actuator/health", "/error")
                     .permitAll()
+                    .requestMatchers(
+                        "/api/admin/**",
+                        "/api/catalogue/dump",
+                        "/api/restore",
+                        "/api/enrich",
+                        "/v3/**",
+                        "/swagger-ui/**")
+                    .hasRole("ADMIN")
                     .anyRequest()
-                    .hasRole("ADMIN"))
+                    .authenticated())
         .formLogin(
             f ->
                 f.loginProcessingUrl("/api/login")
