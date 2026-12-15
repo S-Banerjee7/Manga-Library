@@ -1,0 +1,21 @@
+.env
+.env.local
+*.log
+node_modules/
+target/
+dist/
+playwright-report/
+test-results/
+backups/
+.idea/
+*.iml
+.DS_Store
+storage/*
+!storage/.gitkeep
+
+# Private imports, snapshots and local runtime
+private/
+*.sql.gz
+*.jsonl
+*.backup.json
+*.reading.txt
