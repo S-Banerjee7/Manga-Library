@@ -19,3 +19,8 @@ private/
 *.jsonl
 *.backup.json
 *.reading.txt
+
+*MangaVault-Match-Review.csv
+*.jsonl.zst
+*.jar
+*.zip

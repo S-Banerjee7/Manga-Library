@@ -1,0 +1,39 @@
+# Architecture
+
+## One deployable backend
+
+With the desktop Maven profile Spring serves the packaged React files and forwards client routes to the index page. In Compose the browser loads the Vite build from Nginx and uses relative /api paths. Nginx forwards requests to Spring MVC. Only the web port is published on loopback. MySQL 8.4 uses InnoDB, utf8mb4 and a named volume. The test and development paths can also run all three processes natively.
+
+The backend is a Java 25 modular monolith. The auth package uses Spring Security sessions, BCrypt, a Spring Data JPA account repository, Hibernate validation and MapStruct profile mapping. Public registration is closed. The first administrator comes from the environment. Services obtain the authenticated owner's ID on the server. The remaining modules use parameterized Spring JDBC queries and transaction management. Writes use request records. Many read projections use SQL maps. A complete typed response layer remains work for the next API revision.
+
+## Data ownership and consistency
+
+Accounts own library entries, job logs and recommendation feedback. Catalogue IDs reference MangaBaka. Entries retain a private title key, reading status, raw chapter string, optional precise DECIMAL position, nullable DECIMAL rating, favorite state, notes, collection labels and revision. An owner can link a provider ID once. Cached catalogue data never supplies a personal rating or current position. Deleting an entry cascades to its chapter records and history. Job logs survive to support audits and safe retries.
+
+Progress actions lock the entry and compare its revision. A bulk request sorts IDs before locking and commits atomically. Undo restores the last eligible manual position and marks the original history event undone. A title at chapter 121 has no inferred list of 121 read records. Deleting a chapter record leaves progress intact.
+
+## Import sequence
+
+The browser decodes UTF-8 and requests preview. The server normalizes whitespace, keeps numeric title components, identifies special labels and compares case-folded NFKC keys against existing and preceding rows. Plain text is retained per row. JSON and CSV preserve parsed row content, with serialization differences possible. Fuzzy names are for provider suggestions only.
+
+Confirmation transactionally stages jobs and items. A scheduled worker takes 100 rows under a locked job, updates progress, records previous values and commits counters together. The durable state is in MySQL. After restart, running jobs continue from pending rows. Cancel leaves already committed work. Rollback walks applied rows in reverse. The expected revision advances only for consecutive changes by the same import. Any intervening manual edit protects that entry. Manual progress history remains separate from imported activity.
+
+## Catalogue
+
+MetadataProvider isolates the remote client. Spring RestClient fetches public series results. Caffeine retains up to 300 search results for six hours. Resilience4j limits request frequency. Failed lookups back off before entering review. Exact, unique active comic titles in a bounded result set are eligible for automatic linking. Aliases, initials and Jaro-Winkler similarity are heuristic review hints. Ambiguity leaves a local entry intact. Results are bounded, so manually confirm important links. A Spring Batch tasklet can stream a local v1 JSONL file in a background thread. Only requested, uniquely matched series are retained. This optional scan may be rerun after interruption.
+
+The catalogue stores top-level descriptive fields and remote artwork references. A fixed-host, no-redirect JPEG endpoint limits response bytes and sends no-store. The scheduled refresh checks stale catalogue rows and records increases in reported chapter totals. A provider total may include specials or corrections. It does not establish the latest readable chapter or an accurate unread count.
+
+## Genre and tag ownership
+
+Migration V3 adds nullable personal lists on entries. A null list inherits MangaBaka metadata, a saved list takes priority, and an empty string explicitly clears the field. Each list is independent. The label index counts each label once per title. Search, filters, exports and recommendations use the effective labels. Bulk edits lock affected entries and check the observed count. Edits increase the revision, so subsequent rollback cannot silently overwrite them.
+
+## Recommendations and eventual AI
+
+RecommendationProvider ranks up to 1,000 cached candidates. Ratings, completion, favorite flags and explicit reactions contribute preference weights. The ranker weighs tags at 40%, genres at 32%, authors at 16% and format at 12%, normalized over available fields. Logarithmic scaling moderates the influence of common labels. Hide, like and dislike remove the reacted title from the current feed. Like and dislike also influence related candidates. Local title keys, aliases and IDs exclude known entries. The score is a ranking aid. Imported chapter counts are never interpreted as reading frequency.
+
+The optional RecommendationReranker and EmbeddingProvider contracts reserve future integration points. A local Spring AI or Ollama adapter should operate on a small verified candidate set, check permissions and validate returned IDs, with Java ranking as fallback. No inference service is installed or invoked.
+
+## Client
+
+React Router handles navigation, TanStack Query manages REST data and invalidation, Zustand holds transient session and save status, TanStack Table paginates previews, and Recharts displays personal distributions. Tailwind, CSS tokens, a local shadcn-style button using Radix Slot and CVA, self-hosted Inter, Lucide and Motion form the interface. Analytics and import tools load on demand. The theme preference is browser-local. Application records live in MySQL.

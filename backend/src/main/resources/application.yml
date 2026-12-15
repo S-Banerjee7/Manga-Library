@@ -1,0 +1,28 @@
+spring:
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/mangavault?allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
+    username: ${DB_USER:vault}
+    password: ${DB_PASSWORD}
+  jpa:
+    open-in-view: false
+    hibernate.ddl-auto: validate
+  batch:
+    job.enabled: false
+    jdbc.initialize-schema: never
+  task.scheduling.pool.size: 3
+  jackson.time-zone: UTC
+server:
+  servlet.session:
+    timeout: 8h
+    cookie:
+      http-only: true
+      same-site: strict
+      secure: ${COOKIE_SECURE:false}
+  error.include-message: never
+  tomcat.max-http-form-post-size: 1MB
+management.endpoints.web.exposure.include: health
+vault:
+  password: ${ADMIN_PASSWORD}
+  metadata: ${METADATA_ENABLED:true}
+  interval: ${METADATA_INTERVAL_MS:2600}
+  refresh-days: ${METADATA_REFRESH_DAYS:7}

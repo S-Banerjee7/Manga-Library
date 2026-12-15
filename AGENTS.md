@@ -1,0 +1,1 @@
+Keep one modular Spring Boot 4 / Java 25 application and a Vite React client. All business rules and provider requests belong on the server. Preserve raw chapter labels. Never run tests against personal data. Add migrations instead of rewriting applied ones. Update TESTING.md and DEVELOPMENT_STATUS.md after verification. Never commit secrets, database dumps or personal lists.

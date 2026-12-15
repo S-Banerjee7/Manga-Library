@@ -1,0 +1,69 @@
+# REST API
+
+See [the generated OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
+
+## Session sequence
+
+1. GET /api/session. Keep the session cookie and the returned csrf string.
+2. POST /api/login with form fields username and password and the X-CSRF-TOKEN header. Success returns 204. Invalid credentials return 401.
+3. Fetch /api/session again to get the new token. Include it in X-CSRF-TOKEN for all subsequent writes. Use the same site and session cookie.
+4. POST /api/logout with the token. Refresh session state before the next login.
+
+All paths below use the /api prefix. Send JSON unless a route specifies otherwise. Responses for writes are often empty. The browser refreshes affected queries after saving.
+
+| Path | Method | Data |
+| --- | --- | --- |
+| /profile | GET | Username and role |
+| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, recent, page and size. Page starts at zero and size is capped at 100. Returns rows and total. |
+| /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
+| /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
+| /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
+| /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
+| /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |
+| /history | GET | Optional id filter. Returns the most recent 200 changes. |
+| /imports/preview | POST | text and format, one of txt, csv and json |
+| /imports | POST, GET | POST rows from preview with policy keep, replace, higher, skip or ask. GET recent job counts and states. |
+| /imports/{id} | GET | Personal job log and originals |
+| /imports/{id}/{action} | POST | pause, resume, cancel, retry or rollback |
+| /catalogue/dump | GET, POST | Local file availability and progress, or start a scan |
+| /explore | GET | Optional q. Returns online flag and hits with title match hints. |
+| /library/{id}/sync | POST | Queue a metadata check |
+| /covers/{id} | GET | JPEG for a known provider ID, subject to availability |
+| /labels | GET | Genres and tags with distinct title counts, ordered by usage |
+| /labels | PUT | Rename across the owner’s matching entries. Send kind, from, to and the last observed count. A null to removes the label. |
+| /library/{id}/labels | PUT | Set one list using kind, revision and values. Set reset to true to inherit metadata. |
+| /recommendations | GET | Ranked catalogue candidates with score and reason |
+| /feedback/{id} | POST | reaction query parameter like, dislike or hide |
+| /analytics, /updates | GET | Personal aggregates and observed provider total increases |
+| /export/{format} | GET | Download json, csv or txt |
+| /restore | POST | Personal JSON export version 1 or 2. Empty library required. |
+
+## Example bodies
+
+Set personal tags on a title using its current revision
+
+```json
+{"kind":"tags","revision":2,"values":["Time Travel","Found Family"]}
+```
+
+Use `genres` or `tags` as kind. An empty values array clears that list. Each list accepts up to 180 labels of 1–150 characters each without commas, with a combined limit of 15,000 characters. Names are deduplicated without regard to case. A bulk change locks the matching rows and checks the affected count before writing. Reload after a conflict.
+
+Preview a list
+
+```json
+{"text":"Solo leveling 121\n86 12","format":"txt"}
+```
+
+Advance an entry at revision zero
+
+```json
+[{"id":1,"revision":0,"action":"add","amount":1}]
+```
+
+Set a non-numeric position without inferring chapter records
+
+```json
+[{"id":1,"revision":1,"action":"set","label":"Side Story 2"}]
+```
+
+Use current IDs and revisions from your installation. Status 400 means invalid input, 401 a missing session, 403 a rejected request, 404 a missing record and 409 a duplicate or concurrency conflict. On conflict re-read before editing. Never blindly replay a progress increment.

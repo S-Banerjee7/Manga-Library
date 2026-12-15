@@ -1,0 +1,402 @@
+import { useEffect, useRef, useState, lazy, Suspense } from "react";
+import { createRoot } from "react-dom/client";
+import { QueryClientProvider } from "@tanstack/react-query";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  Link,
+  NavLink,
+  useNavigate,
+  useLocation,
+} from "react-router-dom";
+import {
+  LayoutDashboard,
+  LibraryBig,
+  Layers,
+  Upload,
+  Heart,
+  Folder,
+  Compass,
+  Sparkles,
+  ChartColumn,
+  Settings,
+  Search,
+  Plus,
+  UserRound,
+  Menu,
+  X,
+  History,
+  DatabaseBackup,
+  LogOut,
+  ScanSearch,
+  Tags,
+  PanelLeft,
+  Bell,
+} from "lucide-react";
+import { motion, MotionConfig } from "motion/react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { client, session, useUI, request, save, notify } from "./api";
+import { Button } from "./components/ui/button";
+import {
+  Dashboard,
+  Library,
+  Details,
+  HistoryPage,
+  Updates,
+  Collections,
+} from "./library";
+import { Genres } from "./genres";
+const ImportCenter = lazy(() =>
+  import("./imports").then((m) => ({ default: m.ImportCenter })),
+);
+const Analytics = lazy(() => import("./analytics"));
+import { Discover, Backup } from "./discover";
+import "@fontsource-variable/inter";
+import "./style.css";
+const links = [
+  ["", "Dashboard", LayoutDashboard],
+  ["library", "My Library", LibraryBig],
+  ["chapters", "Chapter Manager", Layers],
+  ["imports", "Import Center", Upload],
+  ["favorites", "Favorites", Heart],
+  ["collections", "Collections", Folder],
+  ["genres", "Genres & Tags", Tags],
+  ["explore", "Explore", Compass],
+  ["picks", "For You", Sparkles],
+  ["analytics", "Analytics", ChartColumn],
+  ["review", "Match Review", ScanSearch],
+  ["history", "Reading History", History],
+  ["backup", "Backup & Restore", DatabaseBackup],
+  ["updates", "Recently Updated", Bell],
+  ["settings", "Settings", Settings],
+] as const;
+function Brand() {
+  return (
+    <div className="brand">
+      <img src="/icon.png" alt="" /> MangaVault<span>AI</span>
+    </div>
+  );
+}
+function Login() {
+  const {
+    register,
+    handleSubmit,
+    formState: { isSubmitting },
+  } = useForm<{ username: string; password: string }>();
+  return (
+    <div className="login">
+      <form
+        className="panel stack"
+        onSubmit={handleSubmit(async (v) => {
+          try {
+            await request("login", "POST", new URLSearchParams(v));
+            await session();
+          } catch (e) {
+            notify((e as Error).message);
+          }
+        })}
+      >
+        <Brand />
+        <h1>Welcome back</h1>
+        <label>
+          Username
+          <input
+            required
+            autoComplete="username"
+            defaultValue="admin"
+            {...register("username")}
+          />
+        </label>
+        <label>
+          Password
+          <input
+            type="password"
+            autoComplete="current-password"
+            required
+            {...register("password")}
+          />
+        </label>
+        <Button disabled={isSubmitting}>Sign in</Button>
+      </form>
+    </div>
+  );
+}
+function Add({ close }: { close: () => void }) {
+  const nav = useNavigate(),
+    ref = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog ref={ref} onCancel={close}>
+      <form
+        className="stack"
+        onSubmit={async (ev) => {
+          ev.preventDefault();
+          const data = Object.fromEntries(new FormData(ev.currentTarget));
+          if (!z.string().trim().min(1).max(500).safeParse(data.title).success)
+            return notify("Enter a title");
+          const id = await save("library", data, "POST", "Added to library");
+          if (id) {
+            close();
+            nav("/title/" + id);
+          }
+        }}
+      >
+        <div className="row between">
+          <h2>Add title</h2>
+          <button type="button" aria-label="Close" onClick={close}>
+            <X />
+          </button>
+        </div>
+        <label>
+          Title
+          <input
+            name="title"
+            required
+            maxLength={500}
+            autoFocus
+            placeholder="Solo Leveling"
+          />
+        </label>
+        <label>
+          Current chapter
+          <input
+            name="chapter"
+            maxLength={100}
+            placeholder="121 or a special label"
+          />
+        </label>
+        <Button>Add to library</Button>
+      </form>
+    </dialog>
+  );
+}
+function Preferences() {
+  const [theme, set] = useState(localStorage.theme || "dark");
+  return (
+    <div className="panel stack">
+      <h2>Appearance</h2>
+      <label>
+        Theme
+        <select
+          value={theme}
+          onChange={(e) => {
+            set(e.target.value);
+            localStorage.theme = e.target.value;
+            document.documentElement.dataset.theme = e.target.value;
+          }}
+        >
+          <option value="dark">Dark</option>
+          <option value="oled">OLED black</option>
+          <option value="light">Light</option>
+        </select>
+      </label>
+      <h2>Data & privacy</h2>
+      <p>
+        When metadata is enabled, title searches go to MangaBaka through your
+        server. Set METADATA_ENABLED=false on the server for offline tracking.
+        Recommendations run locally in Java.
+      </p>
+      <Link to="/backup">Backup & restore →</Link>
+      <Button
+        variant="outline"
+        onClick={async () => {
+          await request("logout", "POST");
+          client.clear();
+          await session();
+        }}
+      >
+        <LogOut /> Sign out
+      </Button>
+    </div>
+  );
+}
+function Shell() {
+  const saving = useUI((s) => s.saving);
+  const { pathname } = useLocation(),
+    nav = useNavigate(),
+    menu = useUI((s) => s.menu);
+  const [add, toggle] = useState(false),
+    [compact, collapse] = useState(false),
+    field = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    useUI.setState({ menu: false });
+    window.scrollTo(0, 0);
+  }, [pathname]);
+  useEffect(() => {
+    const hot = (ev: KeyboardEvent) => {
+      if ((ev.metaKey || ev.ctrlKey) && ev.key === "k") {
+        ev.preventDefault();
+        field.current?.focus();
+      }
+      if (ev.key === "Escape") useUI.setState({ menu: false });
+    };
+    window.addEventListener("keydown", hot);
+    return () => window.removeEventListener("keydown", hot);
+  }, []);
+  const title = links.find(([p]) => "/" + p === pathname)?.[1];
+  return (
+    <div
+      className={"shell " + (compact ? "compact " : "") + (menu ? "menu" : "")}
+    >
+      {menu && (
+        <button
+          aria-label="Close navigation"
+          className="scrim"
+          onClick={() => useUI.setState({ menu: false })}
+        />
+      )}
+      <aside>
+        <Link to="/">
+          <Brand />
+        </Link>
+        <nav>
+          {links.map(([path, name, Icon], i) => (
+            <div key={path} className={path === "settings" ? "bottom" : ""}>
+              {(path === "explore" || path === "review") && (
+                <small>{path === "explore" ? "Discover" : "Manage"}</small>
+              )}
+              <NavLink
+                to={"/" + path}
+                title={name}
+                onClick={() => useUI.setState({ menu: false })}
+              >
+                <Icon />
+                <span>{name}</span>
+              </NavLink>
+            </div>
+          ))}
+        </nav>
+      </aside>
+      <header>
+        <button
+          aria-label="Toggle sidebar"
+          className="desktop"
+          onClick={() => collapse(!compact)}
+        >
+          <PanelLeft />
+        </button>
+        <button
+          aria-label="Menu"
+          className="mobile"
+          onClick={() => useUI.setState({ menu: true })}
+        >
+          <Menu />
+        </button>
+        <form
+          className="search"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            nav("/library?q=" + encodeURIComponent(field.current!.value));
+            field.current!.value = "";
+          }}
+        >
+          <Search />
+          <input
+            ref={field}
+            placeholder="Search titles, authors, or genres…"
+            aria-label="Search library"
+          />
+          <kbd>Ctrl K</kbd>
+        </form>
+        <Button onClick={() => toggle(true)} aria-label="Add title">
+          <Plus />
+          <span>Add title</span>
+        </Button>
+        <Link title="Settings" className="avatar" to="/settings">
+          <UserRound />
+        </Link>
+      </header>
+      <motion.main
+        inert={saving}
+        aria-busy={saving}
+        key={pathname}
+        initial={{ opacity: 0, y: 4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18 }}
+      >
+        {title && <h1>{title}</h1>}
+        <Suspense fallback={<div className="skeleton" />}>
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            {["library", "favorites", "chapters", "review"].map((p) => (
+              <Route key={p} path={"/" + p} element={<Library mode={p} />} />
+            ))}
+            <Route path="/imports" element={<ImportCenter />} />
+            <Route path="/title/:id" element={<Details />} />
+            <Route path="/explore" element={<Discover />} />
+            <Route path="/picks" element={<Discover picks />} />
+            <Route path="/genres" element={<Genres />} />
+            <Route path="/collections" element={<Collections />} />
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/analytics" element={<Analytics />} />
+            <Route path="/backup" element={<Backup />} />
+            <Route path="/settings" element={<Preferences />} />
+            <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
+            <Route path="/updates" element={<Updates />} />
+          </Routes>
+        </Suspense>
+        <footer>
+          Catalogue data via{" "}
+          <a
+            href="https://mangabaka.org/about/data-license"
+            target="_blank"
+            rel="noreferrer"
+          >
+            MangaBaka · CC BY-NC-SA 4.0
+          </a>{" "}
+          · Artwork belongs to its respective owners.
+        </footer>
+      </motion.main>
+      <div className="dock">
+        {links.slice(0, 4).map(([p, name, Icon], i) => (
+          <NavLink key={p} to={"/" + p}>
+            <Icon />
+            {["Home", "Library", "Chapters", "Import"][i]}
+          </NavLink>
+        ))}
+        <button onClick={() => useUI.setState({ menu: true })}>
+          <Menu />
+          More
+        </button>
+      </div>
+      {saving && <div className="saving" aria-label="Saving" />}
+      {add && <Add close={() => toggle(false)} />}
+    </div>
+  );
+}
+function App() {
+  const { ready, logged, message } = useUI();
+  return (
+    <>
+      {!ready ? (
+        <div className="login">
+          <Brand />
+        </div>
+      ) : logged ? (
+        <Shell />
+      ) : (
+        <Login />
+      )}
+      {message && (
+        <div role="status" className="toast">
+          {message}
+        </div>
+      )}
+    </>
+  );
+}
+document.documentElement.dataset.theme = localStorage.theme || "dark";
+void session();
+createRoot(document.getElementById("root")!).render(
+  <QueryClientProvider client={client}>
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+    </MotionConfig>
+  </QueryClientProvider>,
+);

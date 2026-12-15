@@ -1,0 +1,330 @@
+package com.mangavault.library;
+
+import com.mangavault.importer.Parser;
+import java.math.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+@Service
+@RequiredArgsConstructor
+@Transactional
+public class Library {
+  private final JdbcTemplate db;
+
+  public record Page(List<Map<String, Object>> rows, long total) {}
+
+  public record Add(String title, String chapter, Long manga) {}
+
+  public record Edit(
+      Long revision,
+      String status,
+      BigDecimal rating,
+      Boolean favorite,
+      String notes,
+      String shelves,
+      Long manga,
+      String title) {}
+
+  public record Step(long id, long revision, String action, String label, Integer amount) {}
+
+  public record Chapter(String label, boolean read, int order) {}
+
+  static final String FROM = " from entries e left join catalogue c on c.id=e.manga ";
+  static final String COLUMNS =
+      "select e.*, c.title"
+          + " canonical,c.aliases,c.cover,c.summary,coalesce(e.genre_override,c.genres,'')"
+          + " genres,coalesce(e.tag_override,c.tags,'') tags,c.genres source_genres,c.tags"
+          + " source_tags,c.format,c.authors,c.artists,c.community,c.total,c.url,c.publication,c.published,c.refreshed"
+          + " ";
+  public static final List<String> STATUSES =
+      List.of(
+          "Unclassified",
+          "Reading",
+          "Completed",
+          "Plan to Read",
+          "On Hold",
+          "Dropped",
+          "Rereading");
+
+  public Page list(long owner, Map<String, String> f) {
+    String sql = FROM + "where e.owner=?";
+    var args = new ArrayList<Object>();
+    args.add(owner);
+    String q = f.getOrDefault("q", "").strip();
+    if (!q.isBlank()) {
+      sql +=
+          " and (locate(?,concat_ws('"
+              + " ',e.title,e.notes,e.shelves,c.title,c.aliases,coalesce(e.genre_override,c.genres),coalesce(e.tag_override,c.tags),c.authors,c.artists,c.summary))>0"
+              + " or match(e.title,e.notes) against (? in boolean mode))";
+      args.add(q);
+      args.add("\"" + q.replaceAll("[^\\p{L}\\p{N} ]", " ") + "\"");
+    }
+    for (String key :
+        List.of("status", "format", "sync_state", "rating", "shelves", "genres", "tags")) {
+      String val = f.getOrDefault(key, "");
+      if (val.isBlank()) continue;
+      if (key.equals("rating") && val.equals("none")) {
+        sql += " and rating is null";
+        continue;
+      }
+      sql +=
+          key.equals("genres") || key.equals("tags") || key.equals("shelves")
+              ? " and find_in_set(?,replace("
+                  + (key.equals("genres")
+                      ? "coalesce(e.genre_override,c.genres)"
+                      : key.equals("tags") ? "coalesce(e.tag_override,c.tags)" : "e.shelves")
+                  + ",', ',','))>0"
+              : " and " + key + "=?";
+      args.add(val);
+    }
+    if ("true".equals(f.get("favorite"))) sql += " and favorite=1";
+    if ("true".equals(f.get("recent"))) sql += " and last_read is not null";
+    String sort =
+        switch (f.getOrDefault("sort", "")) {
+          case "Title" -> "e.title";
+          case "Rating" -> "rating desc";
+          case "Chapter" -> "position_num desc";
+          case "Last read" -> "last_read desc";
+          case "Modified" -> "modified desc";
+          default -> "e.added desc";
+        };
+    long count = db.queryForObject("select count(*)" + sql, Long.class, args.toArray());
+    int size = Math.clamp(Integer.parseInt(f.getOrDefault("size", "24")), 1, 100);
+    int page = Math.max(0, Integer.parseInt(f.getOrDefault("page", "0")));
+    args.add(size);
+    args.add((long) page * size);
+    return new Page(
+        db.queryForList(
+            COLUMNS + sql + " order by " + sort + ",e.id desc limit ? offset ?", args.toArray()),
+        count);
+  }
+
+  public Map<String, Object> one(long owner, long id) {
+    return db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id);
+  }
+
+  public Map<String, Object> lock(long owner, long id, long rev) {
+    var e = db.queryForMap("select * from entries where owner=? and id=? for update", owner, id);
+    if (((Number) e.get("revision")).longValue() != rev) throw new IllegalStateException();
+    return e;
+  }
+
+  public long add(long owner, Add a) {
+    String title = Parser.clean(a.title), label = Parser.clean(a.chapter);
+    Parser.validate(title, label);
+    db.update(
+        "insert into entries(owner,title,title_key,chapter,position_num,manga,sync_state)"
+            + " values(?,?,?,?,?,?,?)",
+        owner,
+        title,
+        Parser.key(title),
+        label,
+        Parser.number(label),
+        a.manga,
+        a.manga == null ? "queued" : "matched");
+    return db.queryForObject("select last_insert_id()", Long.class);
+  }
+
+  public record Score(long id, long revision) {}
+
+  public record Ratings(List<Score> titles, BigDecimal rating) {}
+
+  public void rate(long owner, Ratings request) {
+    if (request.titles == null || request.titles.isEmpty() || request.titles.size() > 100)
+      throw new IllegalArgumentException("Select between one and 100 titles");
+    checkRating(request.rating);
+    for (var s : request.titles.stream().sorted(Comparator.comparingLong(Score::id)).toList()) {
+      lock(owner, s.id, s.revision);
+      db.update(
+          "update entries set rating=?,modified=now(6),revision=revision+1 where id=?",
+          request.rating,
+          s.id);
+    }
+  }
+
+  static void checkRating(BigDecimal value) {
+    if (value != null
+        && (value.compareTo(BigDecimal.ONE) < 0
+            || value.compareTo(BigDecimal.valueOf(5)) > 0
+            || value.remainder(new BigDecimal("0.5")).signum() != 0))
+      throw new IllegalArgumentException("Use half stars from 1 to 5");
+  }
+
+  public List<?> updates(long owner) {
+    return db.queryForList(
+        "select e.id,e.title,e.chapter,u.before_total,u.after_total,u.detected from updates_feed u"
+            + " join entries e on e.manga=u.manga where e.owner=? and u.detected>=e.added order by"
+            + " u.detected desc limit 100",
+        owner);
+  }
+
+  public void edit(long owner, long id, Edit a) {
+    if (a.revision == null) throw new IllegalArgumentException("Missing revision");
+    var old = lock(owner, id, a.revision);
+    checkRating(a.rating);
+    if (a.status == null || !STATUSES.contains(a.status))
+      throw new IllegalArgumentException("Unknown reading status");
+    String title = Parser.clean(a.title);
+    Parser.validate(title, "");
+    Long manga = a.manga == null ? (Long) old.get("manga") : a.manga;
+    boolean relink = !Objects.equals(old.get("manga"), manga);
+    db.update(
+        "update entries set"
+            + " title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
+            + " where id=?",
+        title,
+        Parser.key(title),
+        a.status,
+        a.rating,
+        Boolean.TRUE.equals(a.favorite),
+        a.notes,
+        a.shelves,
+        manga,
+        relink ? "matched" : old.get("sync_state"),
+        id);
+  }
+
+  public void remove(long owner, long id, long rev) {
+    lock(owner, id, rev);
+    db.update("delete from entries where id=?", id);
+  }
+
+  public void move(long owner, Step s) {
+    var e = lock(owner, s.id, s.revision);
+    String old = (String) e.get("chapter");
+    String label =
+        switch (s.action) {
+          case "set" -> Parser.clean(s.label);
+          case "reset" -> "";
+          case "add" -> {
+            BigDecimal n = old.isEmpty() ? BigDecimal.ZERO : Parser.number(old);
+            if (n == null || s.amount == null)
+              throw new IllegalArgumentException("Set a numeric position first");
+            var value = n.add(BigDecimal.valueOf(s.amount)).max(BigDecimal.ZERO).toPlainString();
+            if (Parser.number(value) == null)
+              throw new IllegalArgumentException("Position out of range");
+            yield value;
+          }
+          case "undo" -> {
+            var h =
+                db.queryForMap(
+                    "select * from history where entry_id=? and undone=0 and source='manual' order"
+                        + " by id desc limit 1",
+                    s.id);
+            if (!old.equals(h.get("current_label")))
+              throw new IllegalArgumentException("Progress has since changed");
+            db.update("update history set undone=1 where id=?", h.get("id"));
+            db.update("update entries set last_read=? where id=?", h.get("prior_read"), s.id);
+            yield (String) h.get("previous");
+          }
+          default -> throw new IllegalArgumentException("Unknown action");
+        };
+    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : "manual");
+  }
+
+  public void bulk(long owner, List<Step> steps) {
+    steps.stream().sorted(Comparator.comparingLong(Step::id)).forEach(s -> move(owner, s));
+  }
+
+  public void change(long id, String old, String label, String source) {
+    Parser.validate("entry", label);
+    db.update(
+        "insert into history(entry_id,previous,current_label,source,prior_read) select"
+            + " id,chapter,?,?,last_read from entries where id=? and chapter=?",
+        label,
+        source,
+        id,
+        old);
+    db.update(
+        "update entries set"
+            + " chapter=?,position_num=?,last_read=if(?='manual',now(6),last_read),modified=now(6),revision=revision+1"
+            + " where id=?",
+        label,
+        Parser.number(label),
+        source,
+        id);
+  }
+
+  public List<Map<String, Object>> history(long owner, Long id) {
+    return db.queryForList(
+        "select h.*,e.title from history h join entries e on e.id=h.entry_id where e.owner=? and (?"
+            + " is null or e.id=?) order by h.id desc limit 200",
+        owner,
+        id,
+        id);
+  }
+
+  public List<Map<String, Object>> chapters(long owner, long id) {
+    return db.queryForList(
+        "select ch.* from chapters ch join entries e on e.id=ch.entry_id where owner=? and e.id=?"
+            + " order by sort_no,ch.id",
+        owner,
+        id);
+  }
+
+  public void chapter(long owner, long id, Long key, Chapter c) {
+    if (db.update(
+            "update entries set modified=now(6),revision=revision+1 where owner=? and id=?",
+            owner,
+            id)
+        == 0) throw new NoSuchElementException();
+    if (c == null) {
+      db.update("delete from chapters where entry_id=? and id=?", id, key);
+      return;
+    }
+    if (Parser.clean(c.label).isEmpty() || c.label.length() > 100)
+      throw new IllegalArgumentException("Invalid chapter label");
+    if (key == null)
+      db.update(
+          "insert into chapters(entry_id,label,is_read,sort_no) values(?,?,?,?)",
+          id,
+          c.label,
+          c.read,
+          c.order);
+    else if (db.update(
+            "update chapters set label=?,is_read=?,sort_no=? where entry_id=? and id=?",
+            c.label,
+            c.read,
+            c.order,
+            id,
+            key)
+        == 0) throw new NoSuchElementException();
+  }
+
+  public Map<String, Object> stats(long owner) {
+    var result =
+        db.queryForMap(
+            "select count(*) total,coalesce(sum(status='Reading'),0)"
+                + " reading,coalesce(sum(status='Completed'),0) completed,round(avg(rating),2)"
+                + " average,coalesce(sum(sync_state='review'),0) review from entries where owner=?",
+            owner);
+    result.put(
+        "ratings",
+        db.queryForList(
+            "select coalesce(cast(rating as char),'Unrated') name,count(*) value from entries where"
+                + " owner=? group by rating order by rating",
+            owner));
+    result.put(
+        "statuses",
+        db.queryForList(
+            "select status name,count(*) value from entries where owner=? group by status", owner));
+    result.put(
+        "collections",
+        db
+            .queryForList(
+                "select distinct shelves from entries where owner=? and shelves<>''",
+                String.class,
+                owner)
+            .stream()
+            .flatMap(x -> Arrays.stream(x.split(",")))
+            .map(String::strip)
+            .filter(x -> !x.isBlank())
+            .distinct()
+            .sorted()
+            .toList());
+    return result;
+  }
+}

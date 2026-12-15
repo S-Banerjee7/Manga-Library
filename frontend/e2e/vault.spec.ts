@@ -1,0 +1,140 @@
+import { test, expect } from "@playwright/test";
+test.beforeEach(async ({ page }) => {
+  test.skip(
+    process.env.TEST_DISPOSABLE !== "yes",
+    "Requires an isolated test installation",
+  );
+  await page.goto("/");
+  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
+});
+test("import, search, edit progress, undo, rate, records, export and restore", async ({
+  page,
+}) => {
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const title = "Vault Test " + Date.now();
+  await page.getByText("Import list", { exact: true }).click();
+  await page.getByLabel("Paste your list").fill(title + " 121");
+  await button("Preview import").click();
+  await expect(page.getByLabel("Chapter 1")).toHaveValue("121");
+  await expect(page.getByLabel("Title 1")).toHaveValue(title);
+  await button("Confirm import").click();
+  await expect(page.getByText(/1 applied/).first()).toBeVisible();
+  await page.getByLabel("Search library").fill(title);
+  await page.getByLabel("Search library").press("Enter");
+  await page.getByRole("heading", { name: title }).click();
+  await button("Rate 4.5").click();
+  await expect(button("Clear rating")).toHaveText("4.5");
+  await page.getByLabel("Reading status").selectOption("Reading");
+  await page.getByLabel("Notes").fill("Keep this note");
+  await button("Save details").click();
+  await expect(page.getByRole("status")).toHaveText("Saved");
+  await page
+    .getByRole("link", { name: "Chapter Manager", exact: true })
+    .click();
+  await page.getByLabel("Filter titles").fill(title);
+  const item = page.locator("article").filter({ hasText: title });
+  await item.getByText("+1", { exact: true }).click();
+  await expect(item.getByLabel(/Current chapter/)).toHaveValue("122");
+  await item.getByText("Undo", { exact: true }).click();
+  await expect(item.getByLabel(/Current chapter/)).toHaveValue("121");
+  await item.getByText(/Chapter records/).click();
+  await item.getByLabel("Chapter label").fill("120.10");
+  await item.getByText("Add record").click();
+  await item.getByText("Edit", { exact: true }).click();
+  await item.getByLabel("Chapter label").fill("Bonus 1");
+  await item.getByText("Update record").click();
+  await item.getByLabel("Read Bonus 1").click();
+  await expect(item.getByLabel("Read Bonus 1")).toBeChecked();
+  page.on("dialog", (d) => d.accept());
+  await item.getByTitle("Remove chapter").click();
+  await expect(item.getByText("Chapter records (0)")).toBeVisible();
+  const response = await page.request.get("/api/export/json");
+  const backup = await response.json();
+  expect(backup.entries.find((x: any) => x.title === title)).toMatchObject({
+    chapter: "121",
+    rating: 4.5,
+    notes: "Keep this note",
+  });
+  await item.getByRole("heading", { name: title }).click();
+  await button("Remove").click();
+  await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();
+  if (backup.entries.length === 1) {
+    await page.goto("/backup");
+    await page.getByLabel("Backup file").setInputFiles({
+      name: "test.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+    await button("Restore library").click();
+    await expect(page.getByRole("status")).toHaveText("Library restored");
+    const restored = await (await page.request.get("/api/export/json")).json();
+    expect(restored.entries[0]).toMatchObject({
+      title,
+      chapter: "121",
+      rating: 4.5,
+      status: "Reading",
+      notes: "Keep this note",
+    });
+    expect(restored.history.length).toBe(2);
+  }
+});
+test("phone navigation, file import preview and correction", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "list.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("86 12\nSolo Leveling 121.5\nUnknown"),
+  });
+  await page.getByText("Preview import").click();
+  await expect(page.getByLabel("Title 1")).toHaveValue("86");
+  await expect(page.getByLabel("Chapter 2")).toHaveValue("121.5");
+  await expect(page.getByText("Confirm import")).toBeDisabled();
+  await page.getByLabel("Chapter 3").fill("Prologue");
+  await page.getByText("Confirm split").click();
+  await expect(page.getByText("Confirm import")).toBeEnabled();
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(390);
+  await page.getByRole("link", { name: "Chapters", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Chapter Manager" }),
+  ).toBeVisible();
+});
+test("live match, cover, recommendation and add", async ({ page }) => {
+  test.skip(process.env.TEST_LIVE !== "yes");
+  await page.getByRole("button", { name: "Add title" }).click();
+  await page.getByRole("dialog").getByLabel("Title").fill("Solo leveling");
+  await page.getByLabel("Current chapter").fill("121");
+  await page.getByText("Add to library").click();
+  await expect(page.getByRole("heading", { name: "Synopsis" })).toBeVisible({
+    timeout: 40000,
+  });
+  await expect
+    .poll(() =>
+      page
+        .locator(".detail img")
+        .evaluateAll((xs) => (xs[0] as HTMLImageElement)?.naturalWidth || 0),
+    )
+    .toBeGreaterThan(0);
+  await page.getByRole("button", { name: "Review match" }).click();
+  await page.getByRole("button", { name: "Use match" }).first().click();
+  await expect(
+    page.getByRole("button", { name: "Review match" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Rate 5", exact: true }).click();
+  await expect(page.getByLabel("Clear rating")).toHaveText("5");
+  await page.getByRole("link", { name: "For You" }).click();
+  const first = page.locator("article").first();
+  await expect(first).toContainText("Shared interests");
+  const name = await first.locator("h3").innerText();
+  await first.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to library");
+  await page.goto("/library");
+  await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
+});

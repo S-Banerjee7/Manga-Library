@@ -1,0 +1,57 @@
+name: mangavault
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run scripts/init.py}
+      MYSQL_DATABASE: mangavault
+      MYSQL_USER: vault
+      MYSQL_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+    command: ["--character-set-server=utf8mb4", "--collation-server=utf8mb4_0900_ai_ci"]
+    volumes:
+      - database:/var/lib/mysql
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u vault mangavault -e 'SELECT 1'"]
+      interval: 5s
+      timeout: 4s
+      retries: 30
+  backend:
+    build: ./backend
+    volumes:
+      - ./storage:/data:ro
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/mangavault?allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:?Set ADMIN_PASSWORD}
+      METADATA_ENABLED: ${METADATA_ENABLED:-true}
+      METADATA_INTERVAL_MS: ${METADATA_INTERVAL_MS:-2600}
+      METADATA_REFRESH_DAYS: ${METADATA_REFRESH_DAYS:-7}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      TZ: UTC
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+  web:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "127.0.0.1:${APP_PORT:-8088}:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+volumes:
+  database:

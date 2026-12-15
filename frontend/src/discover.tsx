@@ -1,0 +1,219 @@
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { Plus, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
+import { type Entry, type Comic, useData, save, update, notify } from "./api";
+import { Button } from "./components/ui/button";
+import { Cover, Empty } from "./library";
+type Search = { online: boolean; hits: { comic: Comic; confidence: number }[] };
+export function Discover({
+  picks = false,
+  target,
+  done,
+}: {
+  picks?: boolean;
+  target?: Entry;
+  done?: () => void;
+}) {
+  const [q, set] = useState(target?.title || ""),
+    [format, filter] = useState("");
+  const { data, isError } = useData<Search | Comic[]>(
+    picks ? "recommendations" : "explore?q=" + encodeURIComponent(q),
+  );
+  const hits = (
+    Array.isArray(data)
+      ? data.map((comic) => ({ comic, confidence: 0 }))
+      : data?.hits || []
+  ).filter((x) => !format || x.comic.format === format);
+  return (
+    <div className="stack">
+      {target && <h2>Match “{target.title}”</h2>}
+      <div className="row wrap">
+        {!picks && (
+          <form
+            className="row grow"
+            onSubmit={(ev) => {
+              ev.preventDefault();
+              set(String(new FormData(ev.currentTarget).get("q")).trim());
+            }}
+          >
+            <input
+              name="q"
+              defaultValue={q}
+              placeholder="Find a series on MangaBaka"
+              aria-label="Catalogue query"
+            />
+            <Button>Search</Button>
+          </form>
+        )}
+        <select
+          aria-label="Filter format"
+          value={format}
+          onChange={(e) => filter(e.target.value)}
+        >
+          <option value="">All formats</option>
+          <option>manga</option>
+          <option>manhwa</option>
+          <option>manhua</option>
+        </select>
+      </div>
+      <p>
+        {picks
+          ? "Local similarity scores use your ratings, favorites, genres, tags, authors and format. They are not probabilities."
+          : data && !Array.isArray(data) && !data.online
+            ? "Offline · Showing cached titles."
+            : q
+              ? "MangaBaka · Title similarity is a guide. Check the format and authors."
+              : "Popular on MangaBaka"}
+      </p>
+      {isError ? (
+        <Empty>Could not load the catalogue.</Empty>
+      ) : !data ? (
+        <div className="skeleton" />
+      ) : !hits.length ? (
+        <Empty>No candidates found.</Empty>
+      ) : (
+        <div className="gridbooks">
+          {hits.map(({ comic: c, confidence }) => (
+            <article className="book stack small" key={c.id}>
+              <a href={c.url || undefined} target="_blank" rel="noreferrer">
+                <Cover item={c} />
+                <h3>{c.title}</h3>
+              </a>
+              <p>
+                {c.format} {confidence ? " · " + confidence + "/100" : ""}
+                {picks ? " · " + c.score + "/100" : ""}
+              </p>
+              <p>{c.reason || c.authors || c.genres}</p>
+              <details>
+                <summary>Synopsis</summary>
+                <p>{c.summary || "Unavailable"}</p>
+              </details>
+              {target ? (
+                <Button
+                  onClick={async () => {
+                    if (await update(target, { manga: c.id })) done?.();
+                  }}
+                >
+                  Use match
+                </Button>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    save(
+                      "library",
+                      { title: c.title, chapter: "", manga: c.id },
+                      "POST",
+                      "Added to library",
+                    )
+                  }
+                >
+                  <Plus /> Add
+                </Button>
+              )}
+              {picks && (
+                <div className="row between">
+                  {(
+                    [
+                      ["like", ThumbsUp],
+                      ["dislike", ThumbsDown],
+                      ["hide", EyeOff],
+                    ] as const
+                  ).map(([name, Icon]) => (
+                    <button
+                      key={name}
+                      title={name}
+                      onClick={() =>
+                        save("feedback/" + c.id + "?reaction=" + name, {})
+                      }
+                    >
+                      <Icon />
+                    </button>
+                  ))}
+                </div>
+              )}
+            </article>
+          ))}
+        </div>
+      )}
+      {!target && <Link to="/library">My Library →</Link>}
+    </div>
+  );
+}
+export function Backup() {
+  const [backup, set] = useState<{
+    version: number;
+    entries: unknown[];
+    history: unknown[];
+    chapters: unknown[];
+  } | null>(null);
+  return (
+    <div className="stack">
+      <section className="panel stack">
+        <h2>Export your library</h2>
+        <p>
+          JSON includes personal ratings, notes, collections, genres, tags,
+          metadata IDs, chapter records and progress history. CSV is for
+          spreadsheets. TXT recreates your simple title and chapter list.
+        </p>
+        <div className="row wrap">
+          {["json", "csv", "txt"].map((f) => (
+            <Button asChild key={f}>
+              <a href={"/api/export/" + f} download>
+                <Download /> {f.toUpperCase()}
+              </a>
+            </Button>
+          ))}
+        </div>
+      </section>
+      <section className="panel stack">
+        <h2>Restore JSON</h2>
+        <p>
+          Use a trusted MangaVault export. Restore requires an empty library.
+          Use the Import Center to merge reading progress instead.
+        </p>
+        <input
+          aria-label="Backup file"
+          type="file"
+          accept=".json"
+          onChange={async (e) => {
+            set(null);
+            const f = e.target.files?.[0];
+            if (!f) return;
+            try {
+              const b = JSON.parse(await f.text());
+              if (
+                ![1, 2].includes(b.version) ||
+                ![b.entries, b.history, b.chapters].every(Array.isArray)
+              )
+                throw Error();
+              set(b);
+            } catch {
+              notify("Invalid backup file");
+            }
+          }}
+        />
+        {backup && (
+          <>
+            <p>
+              {backup.entries.length} titles · {backup.chapters.length} chapter
+              records · {backup.history.length} changes
+            </p>
+            <Button
+              onClick={async () => {
+                if (
+                  confirm("Restore this backup?") &&
+                  (await save("restore", backup, "POST", "Library restored"))
+                )
+                  set(null);
+              }}
+            >
+              Restore library
+            </Button>
+          </>
+        )}
+      </section>
+      <Link to="/imports">Import Center →</Link>
+    </div>
+  );
+}

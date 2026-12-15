@@ -1,0 +1,82 @@
+package com.mangavault.library;
+
+import static com.mangavault.library.Library.*;
+
+import com.mangavault.auth.Owner;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api")
+class LibraryApi {
+  private final Library service;
+  private final Owner owner;
+
+  @GetMapping("/library")
+  Page list(@RequestParam Map<String, String> f) {
+    return service.list(owner.id(), f);
+  }
+
+  @PostMapping("/library")
+  long add(@RequestBody Add a) {
+    return service.add(owner.id(), a);
+  }
+
+  @GetMapping("/library/{id}")
+  Object one(@PathVariable long id) {
+    return service.one(owner.id(), id);
+  }
+
+  @PutMapping("/library/{id}")
+  void edit(@PathVariable long id, @RequestBody Edit a) {
+    service.edit(owner.id(), id, a);
+  }
+
+  @DeleteMapping("/library/{id}")
+  void remove(@PathVariable long id, @RequestParam long revision) {
+    service.remove(owner.id(), id, revision);
+  }
+
+  @PostMapping("/progress")
+  void steps(@RequestBody List<Step> steps) {
+    service.bulk(owner.id(), steps);
+  }
+
+  @GetMapping("/history")
+  Object history(@RequestParam(required = false) Long id) {
+    return service.history(owner.id(), id);
+  }
+
+  @GetMapping("/library/{id}/chapters")
+  Object chapters(@PathVariable long id) {
+    return service.chapters(owner.id(), id);
+  }
+
+  @PutMapping("/library/{id}/chapters")
+  void save(
+      @PathVariable long id, @RequestParam(required = false) Long key, @RequestBody Chapter c) {
+    service.chapter(owner.id(), id, key, c);
+  }
+
+  @DeleteMapping("/library/{id}/chapters")
+  void delete(@PathVariable long id, @RequestParam long key) {
+    service.chapter(owner.id(), id, key, null);
+  }
+
+  @GetMapping("/updates")
+  Object updates() {
+    return service.updates(owner.id());
+  }
+
+  @PutMapping("/ratings")
+  void rate(@RequestBody Ratings request) {
+    service.rate(owner.id(), request);
+  }
+
+  @GetMapping("/analytics")
+  Object stats() {
+    return service.stats(owner.id());
+  }
+}

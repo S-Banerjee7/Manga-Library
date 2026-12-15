@@ -1,0 +1,62 @@
+# MangaVault AI
+
+A private, self-hosted tracker for manga, manhwa and manhua. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
+
+## Run without Docker
+
+Use the [Linux setup guide](START-HERE.md) for a single Spring Boot process serving the React app at http://127.0.0.1:8080. It uses Java 25 and MySQL 8.4. Building from source also requires Maven and Node. The packaged desktop build includes all frontend assets.
+
+## Genres and tags
+
+MangaBaka supplies initial genres and tags when a title is matched. Open **Genres & Tags** to browse counts, search, filter and edit across your library. Use **Add to title** to assign labels, including to an unmatched entry. Edit the two lists independently on a title page. A saved personal list survives metadata refreshes. **Reset to source** restores provider updates for that list. Removing a label across the library changes all currently affected titles.
+
+**For You** uses your current genres and tags along with ratings, favorites, reading status, authors and format. It looks for the same labels on retrieved candidates. A custom tag can help organize your library immediately. For it to affect a candidate's score, that candidate must have the matching tag. Explore more titles to expand the local candidate pool.
+
+## Run with Docker Compose
+
+Use Docker with the Compose v2 plugin, plus Python 3 for one-time password generation. From the extracted project root on Linux, run
+
+```sh
+python3 scripts/init.py
+docker compose up -d --build --wait
+```
+
+On Windows with Docker Desktop in Linux container mode, run these in PowerShell
+
+```powershell
+py -3 scripts/init.py
+docker compose up -d --build --wait
+```
+
+Open [MangaVault](http://127.0.0.1:8088), use **admin** and read **ADMIN_PASSWORD** from the generated **.env** file. Keep it private. Python is optional if you copy **.env.example** to **.env** yourself and fill in three different random secrets of 24–64 ASCII characters. Initial setup creates the account only once. Changing the environment later does not reset a database password or an existing account.
+
+The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
+
+## Try a small list first
+
+1. Open **Import Center** and paste the following lines. You can also drop a UTF-8 file.
+
+   ```text
+   Solo leveling 121
+   Nano Machine 230
+   86 12
+   20th Century Boys 100
+   A Sample Title 120.10
+   ```
+
+2. Select **Preview import**. Inspect the title and chapter columns. Correct ambiguous splits, then confirm or skip each flagged row. Keep existing chapters is the default. Duplicate policies apply to the title after editing. The server checks again at write time.
+3. Confirm. Jobs run in the background. **Cancel** stops remaining work. **Rollback** reverses unchanged entries from that job. Save the job log if you need to inspect conflicts. Review decimal labels manually if the numbers compare equal but have different text.
+4. **My Library** opens a title's details. Set a reading status, rate in half-stars, enter notes and add comma-separated collections. **Match Review** lists unresolved online lookups. Review match on any detail page can correct a link.
+5. In **Chapter Manager**, try **+1** followed by **Undo**. Progress and individual chapter records are independent. Choose several rows on one page for bulk actions.
+6. **Explore** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
+7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.
+
+For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore JSON** on an empty library for a full personal export.
+
+## Project guide
+
+- [Status and known limits](DEVELOPMENT_STATUS.md) · [Test report](TESTING.md) · [Roadmap](ROADMAP.md)
+- [Architecture](ARCHITECTURE.md) · [Decisions](DECISIONS.md) · [REST reference](API_DOCUMENTATION.md)
+- [Project scope](PROJECT_SPEC.md) · [Change history](CHANGELOG.md) · [Contributor guidance](AGENTS.md)
+
+Metadata comes from [MangaBaka](https://mangabaka.org/). This build targets personal, non-commercial use. Review its [data license](https://mangabaka.org/about/data-license) and applicable rights before using the catalogue elsewhere. The source archive contains no provider catalogue, copyrighted chapter scans, personal lists, database dumps or credentials.

@@ -1,0 +1,176 @@
+import { create } from "zustand";
+import { useQuery, QueryClient } from "@tanstack/react-query";
+export type Comic = {
+  id: number;
+  title: string;
+  cover?: string;
+  format?: string;
+  genres?: string;
+  tags?: string;
+  authors?: string;
+  artists?: string;
+  community?: number;
+  summary?: string;
+  total?: number;
+  url?: string;
+  publication?: string;
+  aliases?: string;
+  score?: number;
+  reason?: string;
+};
+export type Entry = Comic & {
+  chapter: string;
+  rating: number | null;
+  status: string;
+  notes: string | null;
+  shelves: string | null;
+  favorite: boolean;
+  revision: number;
+  manga: number | null;
+  canonical?: string;
+  genre_override?: string | null;
+  tag_override?: string | null;
+  sync_state: string;
+  added: string;
+  last_read?: string;
+  modified: string;
+};
+export type Page = { rows: Entry[]; total: number };
+type Count = { name: string; value: number };
+export type Stats = {
+  total: number;
+  average: number | null;
+  completed: number;
+  reading: number;
+  review: number;
+  ratings: Count[];
+  statuses: Count[];
+  collections: string[];
+};
+export const statuses = [
+  "Unclassified",
+  "Reading",
+  "Completed",
+  "Plan to Read",
+  "On Hold",
+  "Dropped",
+  "Rereading",
+];
+export const client = new QueryClient({
+  defaultOptions: {
+    queries: { retry: false, staleTime: 10000, refetchOnWindowFocus: false },
+  },
+});
+export const useUI = create<{
+  saving: boolean;
+  message: string;
+  logged: boolean;
+  ready: boolean;
+  menu: boolean;
+}>(() => ({
+  saving: false,
+  message: "",
+  logged: false,
+  ready: false,
+  menu: false,
+}));
+let timer: number,
+  csrf = "";
+export function notify(message: string) {
+  clearTimeout(timer);
+  useUI.setState({ message });
+  timer = window.setTimeout(() => useUI.setState({ message: "" }), 4400);
+}
+export async function request<T>(
+  url: string,
+  method = "GET",
+  data?: unknown,
+): Promise<T> {
+  const form = data instanceof URLSearchParams;
+  const res = await fetch("/api/" + url, {
+    method,
+    headers: {
+      "X-CSRF-TOKEN": csrf,
+      "Content-Type": form
+        ? "application/x-www-form-urlencoded"
+        : "application/json",
+    },
+    body: form ? data : JSON.stringify(data),
+  });
+  if (!res.ok) {
+    if ((res.status === 401 || res.status === 403) && url !== "login") {
+      useUI.setState({ logged: false });
+      client.clear();
+      void session();
+    }
+    const error = await res.json().catch(() => ({}));
+    throw Error(
+      error.message ||
+        (url === "login"
+          ? "Check your username and password."
+          : "Request failed (" + res.status + "). Please try again."),
+    );
+  }
+  const text = await res.text();
+  return text ? JSON.parse(text) : (undefined as T);
+}
+export async function session() {
+  try {
+    const data = await request<{ csrf: string; authenticated: boolean }>(
+      "session",
+    );
+    csrf = data.csrf;
+    useUI.setState({ ready: true, logged: data.authenticated });
+  } catch {
+    notify("Cannot reach Spring Boot. Retrying…");
+    setTimeout(session, 5000);
+  }
+}
+export function useData<T>(url: string, poll?: number) {
+  return useQuery({
+    queryKey: [url],
+    queryFn: () => request<T>(url),
+    refetchInterval: poll || false,
+  });
+}
+export async function save(
+  url: string,
+  body?: unknown,
+  method = "POST",
+  message = "Saved",
+) {
+  if (useUI.getState().saving) return false;
+  useUI.setState({ saving: true });
+  try {
+    const result = await request(url, method, body);
+    if (message) notify(message);
+    await client.invalidateQueries({
+      predicate: (q) => !String(q.queryKey[0]).startsWith("explore"),
+    });
+    return result ?? true;
+  } catch (err) {
+    notify((err as Error).message);
+    return false;
+  } finally {
+    useUI.setState({ saving: false });
+  }
+}
+export function update(e: Entry, patch: Partial<Entry>) {
+  const { title, status, rating, favorite, notes, shelves, revision, manga } = {
+    ...e,
+    ...patch,
+  };
+  return save(
+    "library/" + e.id,
+    { title, status, rating, favorite, notes, shelves, revision, manga },
+    "PUT",
+  );
+}
+export const date = (s?: string) =>
+  s
+    ? new Date(s).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      })
+    : "—";

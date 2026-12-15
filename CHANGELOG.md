@@ -1,0 +1,18 @@
+# Changelog
+
+## 0.2.0 · 15 December 2026
+
+- Added Genres & Tags, individual and bulk edits, provider reset, usage counts, filters and recommendation scoring from personal selections.
+- Added version 2 JSON backups with source metadata, personal labels and support for version 1 restores.
+- Improved local alias matching, cover references and ambiguous special chapter handling.
+- Added an embedded client option for Linux and browser and API regression tests.
+
+## 0.1.0 · 15 December 2026
+
+- Started the Java 25, Spring Boot 4, MySQL 8.4 and React TypeScript monorepo.
+- Added administrator sessions, portable exports, Flyway migrations and local deployment files.
+- Added durable text, CSV and JSON imports, duplicate policies, reversible progress and manual conflict review.
+- Integrated MangaBaka lookup, local catalogue matching, cover streaming and Java recommendations.
+- Added responsive library views, chapters, history, collections, ratings, filters and analytics.
+- Fixed a MySQL reserved name, unsupported cover URL format, narrow mobile filters, overly broad search results, rapid save conflicts and rollback of repeated updates to one title.
+- Added Maven, Vitest, Playwright, native API and 10,000-entry benchmark checks.

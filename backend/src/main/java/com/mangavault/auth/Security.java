@@ -1,0 +1,106 @@
+package com.mangavault.auth;
+
+import java.security.Principal;
+import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.ApplicationRunner;
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.core.userdetails.*;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.web.bind.annotation.*;
+
+@Configuration
+class Security {
+  @Bean
+  BCryptPasswordEncoder passwordEncoder() {
+    return new BCryptPasswordEncoder(12);
+  }
+
+  @Bean
+  ApplicationRunner bootstrap(
+      Accounts accounts,
+      BCryptPasswordEncoder encoder,
+      @Value("${vault.password}") String password) {
+    return args -> {
+      if (accounts.count() == 0) {
+        if (password.length() < 14
+            || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+          throw new IllegalStateException(
+              "Set ADMIN_PASSWORD to 14–72 bytes, minimum 14 characters");
+        accounts.save(new Account(encoder.encode(password)));
+      }
+    };
+  }
+
+  @Bean
+  UserDetailsService users(Accounts accounts) {
+    return name -> {
+      Account a =
+          accounts
+              .findByUsername(name)
+              .orElseThrow(() -> new UsernameNotFoundException("Invalid login"));
+      return User.withUsername(a.username).password(a.passwordHash).roles(a.role).build();
+    };
+  }
+
+  @Bean
+  SecurityFilterChain chain(HttpSecurity http) throws Exception {
+    return http.authorizeHttpRequests(
+            a ->
+                a.requestMatchers(
+                        "/",
+                        "/index.html",
+                        "/assets/**",
+                        "/icon.png",
+                        "/dusk.webp",
+                        "/library",
+                        "/title/*",
+                        "/chapters",
+                        "/imports",
+                        "/favorites",
+                        "/collections",
+                        "/genres",
+                        "/explore",
+                        "/picks",
+                        "/analytics",
+                        "/review",
+                        "/history",
+                        "/backup",
+                        "/updates",
+                        "/settings")
+                    .permitAll()
+                    .requestMatchers("/api/session", "/api/login", "/actuator/health", "/error")
+                    .permitAll()
+                    .anyRequest()
+                    .hasRole("ADMIN"))
+        .formLogin(
+            f ->
+                f.loginProcessingUrl("/api/login")
+                    .successHandler((q, r, a) -> r.setStatus(204))
+                    .failureHandler((q, r, e) -> r.setStatus(401)))
+        .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
+        .exceptionHandling(e -> e.authenticationEntryPoint((q, r, x) -> r.setStatus(401)))
+        .requestCache(c -> c.disable())
+        .build();
+  }
+}
+
+@RestController
+@lombok.RequiredArgsConstructor
+class SessionApi {
+  private final ProfileMapper mapper;
+  private final Accounts accounts;
+
+  @GetMapping("/api/profile")
+  ProfileMapper.Profile profile(Principal user) {
+    return mapper.view(accounts.findByUsername(user.getName()).orElseThrow());
+  }
+
+  @GetMapping("/api/session")
+  Map<String, Object> session(CsrfToken token, Principal user) {
+    return Map.of("csrf", token.getToken(), "authenticated", user != null);
+  }
+}

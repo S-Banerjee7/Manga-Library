@@ -1,0 +1,62 @@
+# Verification report
+
+## Version 0.2.0
+
+Verified on 15 December 2026 with Java 25, native MySQL 8.4 and Chromium. The desktop package build ran 17 passing Java tests with two Docker tests skipped. Vitest passed and Vite built production assets. All four Playwright scenarios passed in 33.9 seconds, including live provider lookup, JSON recovery and desktop and mobile label editing. The offline suite also passed from the extracted Linux package. The layout was checked at 360, 390 and 1300 pixels.
+
+The native HTTP regression passed with a synthetic catalogue. A candidate scored 0 with no overlap, 12 with a matching genre and 26 with a matching genre and tag. A backup round trip kept that score. Clearing the signals returned the score to 0. The tests also checked source inheritance, revisions and filtering. The Spring Batch path scanned a complete local v1 catalogue. Compose configuration validated. Docker Engine was unavailable.
+
+## Version 0.1.0 baseline
+
+Run on 15 December 2026. The native environment provided Debian 13 on x86-64. It reported an AMD EPYC 9V45, nine logical CPUs available to the process and approximately 9.7 GiB memory. The tests used a disposable local MySQL 8.4.13.1 installation, Zulu Java 25.0.5.1, Maven 3.9.12, Node 24.24, Vite 7.3.8 and Chromium through Playwright. No user library was required.
+
+| Check | Actual result |
+| --- | --- |
+| Maven clean verify | Build passed. 16 tests passed, including parser variants and Mockito ranking. Two Docker-dependent tests skipped. |
+| Flyway and startup | Applied both schema migrations. Tested clean startup and restart with existing data. |
+| Frontend | TypeScript and production Vite build passed. Vitest and React Testing Library passed the rating test. npm production audit reported zero known vulnerabilities at check time. |
+| Playwright | Three workflows passed in 39.4 seconds on the final Vite run. Desktop import, progress, undo, rating, notes, chapter creation, label change, read status, removal and JSON recovery. Mobile file preview and correction at 390 × 844. Live provider matching, synopsis, rendered JPEG, five-star rating, recommendation and add. |
+| Native HTTP regression | Checked unauthenticated access, CSRF, profile, CSV and JSON parsing, case-insensitive duplicates, idempotent reimport, three same-title updates and rollback, stale revision rejection, bulk rating, invalid rating, pause, resume, cancellation and downloads. Passed. |
+| Native Nginx | Config syntax passed with native paths and loopback upstream. Served production assets, authenticated in Chromium, loaded the dashboard and verified two remote images. Repeated after Spring Boot restart. |
+| Backup | JSON restore into an empty library preserved rating, position, notes, status and history. A separate native mysqldump and mysql import into a fresh schema retained all three test entries and both history records. |
+| Catalogue | Live searches returned real results. Solo leveling 121 matched MangaBaka ID 3397. The input 86 12 was parsed correctly and left for manual review. A local 30-record JSONL sample matched Solo Leveling while online requests were disabled. |
+| Docker | Compose v2.39.4 config validation passed. Docker Engine was unavailable. No container builds, Compose startup, Compose backup scripts, Testcontainers execution or remote GitHub Actions run were verified. |
+
+The dedicated Browser plugin was unavailable. Playwright used an npm-distributed Chromium executable after the default binary proved unavailable. Browser runs exercised actual Spring Boot REST APIs and MySQL. No mock server or seeded production rows were used.
+
+## Large import
+
+A single run used 10,000 generated titles, 100-row job transactions, a 300 ms worker delay, JDBC batch rewriting, local storage and disabled metadata. Preview took 0.16 seconds, confirmation and staging 0.22 seconds, and total elapsed time including polling was 35.09 seconds. All 10,000 applied, with zero skipped or failed. The median observed retrieval of the first 24 entries was 26.49 ms over 44 HTTP samples during import. One manual change to 120.10 was retained during rollback. The other 9,999 titles were removed.
+
+This measures the local import path, not catalogue enrichment, full browser rendering of a huge file or concurrent multi-user capacity. This run preceded the additional per-row guard for chained rollback. Re-test on the intended hardware before predicting throughput.
+
+## Reproduce
+
+From the project root with Java 25, Maven and Node 24
+
+```sh
+mvn -B -ntp -f backend/pom.xml clean verify
+cd frontend
+npm ci
+npm test
+npm run build
+npm audit --omit=dev
+npx playwright install chromium
+```
+
+For Playwright start a **fresh, disposable** instance using DEPLOYMENT.md. Export the initial ADMIN_PASSWORD to the test process. Use an empty database so the personal restore branch is exercised. In frontend run
+
+```sh
+TEST_DISPOSABLE=yes TEST_URL=http://127.0.0.1:8088 TEST_LIVE=yes npm run e2e
+```
+
+For Vite use its URL and port instead. TEST_LIVE=yes requires access to the live metadata service. Omit it for the three offline workflows. Set CHROMIUM_BIN to a local Chromium executable if needed. On Windows use PowerShell environment variables such as `$env:TEST_DISPOSABLE='yes'`. Keep test logs private. Never use an existing personal installation as the test target.
+
+The Python regression and benchmark clients require requests. Install it in a temporary virtual environment. Set ADMIN_PASSWORD and run against separate empty disposable native backends with METADATA_ENABLED=false. API_PORT defaults to 8080. The benchmark uses port 8090 and requires an empty schema.
+
+```sh
+TEST_DISPOSABLE=yes API_PORT=8080 python3 scripts/check_api.py
+TEST_DISPOSABLE=yes BENCH_PORT=8090 python3 scripts/benchmark.py
+```
+
+A Docker daemon enables the two integration tests automatically. The CI workflow runs the offline browser path on a fresh Compose installation. The exact image build and CI workflow still need a Docker host.

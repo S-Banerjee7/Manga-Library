@@ -1,0 +1,125 @@
+package com.mangavault.metadata;
+
+import com.github.benmanes.caffeine.cache.*;
+import io.github.resilience4j.ratelimiter.*;
+import java.time.Duration;
+import java.util.*;
+import java.util.stream.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClient;
+import tools.jackson.databind.*;
+
+@Component
+class MangaBaka implements MetadataProvider {
+  final RestClient rest;
+  final Cache<String, List<Comic>> cache =
+      Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(6)).maximumSize(300).build();
+  final RateLimiter limiter;
+  final boolean active;
+
+  MangaBaka(@Value("${vault.metadata}") boolean active, @Value("${vault.interval}") long interval) {
+    this.active = active;
+    limiter =
+        RateLimiter.of(
+            "mangabaka",
+            RateLimiterConfig.custom()
+                .limitForPeriod(1)
+                .limitRefreshPeriod(Duration.ofMillis(Math.max(2200, interval)))
+                .timeoutDuration(Duration.ofSeconds(6))
+                .build());
+    var f = new SimpleClientHttpRequestFactory();
+    f.setConnectTimeout(6000);
+    f.setReadTimeout(10000);
+    rest =
+        RestClient.builder()
+            .baseUrl("https://api.mangabaka.org/v1/series")
+            .defaultHeader("User-Agent", "MangaVault/0.2 personal tracker")
+            .requestFactory(f)
+            .build();
+  }
+
+  public boolean enabled() {
+    return active;
+  }
+
+  private synchronized JsonNode fetch(String path, String q) {
+    if (!active || !limiter.acquirePermission()) throw new IllegalStateException();
+    return rest.get().uri(path, q).retrieve().body(JsonNode.class).path("data");
+  }
+
+  public Comic get(long id) {
+    return comic(fetch("/{id}", String.valueOf(id)));
+  }
+
+  public List<Comic> search(String q) {
+    return cache.get(
+        q,
+        k -> {
+          JsonNode array =
+              fetch(
+                  k.isBlank()
+                      ? "/search?sort_by=popularity_asc&limit=30"
+                      : "/search?q={q}&limit=20",
+                  k);
+          if (!array.isArray()) throw new IllegalStateException();
+          var results = new ArrayList<Comic>();
+          for (var n : array) if (valid(n)) results.add(comic(n));
+          return results;
+        });
+  }
+
+  static boolean valid(JsonNode n) {
+    return n.path("state").asString("").equals("active")
+        && Set.of("manga", "manhwa", "manhua", "oel", "other").contains(n.path("type").asString(""))
+        && !n.path("content_rating").asString("").equals("pornographic");
+  }
+
+  static String join(JsonNode n, String key) {
+    return StreamSupport.stream(n.path(key).spliterator(), false)
+        .map(x -> key.equals("titles") ? x.path("title").asString("") : x.asString(""))
+        .filter(s -> !s.isBlank())
+        .distinct()
+        .limit(80)
+        .collect(Collectors.joining(", "));
+  }
+
+  static Comic comic(JsonNode n) {
+    if (!valid(n)) throw new IllegalArgumentException("Not an active comic");
+    String cover =
+        n.path("cover")
+            .path("url_template")
+            .asString("")
+            .replace("{width}", "360")
+            .replace("{format}", "jpg");
+    if (!cover.startsWith("https://cdn.mangabaka.org/")) {
+      String raw = n.path("cover").path("raw").path("url").asString("");
+      cover =
+          raw.startsWith("https://images.mangabaka.dev/")
+              ? "https://cdn.mangabaka.org/plain/w360/"
+                  + Base64.getUrlEncoder()
+                      .withoutPadding()
+                      .encodeToString(raw.getBytes(java.nio.charset.StandardCharsets.UTF_8))
+                  + ".jpg"
+              : "";
+    }
+    String url = n.path("canonical_url").asString("");
+    return new Comic(
+        n.path("id").asLong(),
+        n.path("title").asString(),
+        join(n, "titles"),
+        n.path("type").asString(),
+        join(n, "genres"),
+        join(n, "tags"),
+        join(n, "authors"),
+        join(n, "artists"),
+        n.path("description").asString("").replaceAll("<[^>]{1,500}>", ""),
+        cover,
+        url.startsWith("https://mangabaka.org/") ? url : "",
+        n.path("year").isNumber() ? n.path("year").asInt() : null,
+        n.path("status").asString(""),
+        n.path("rating").isNumber() ? n.path("rating").asDouble() : null,
+        n.path("total_chapters").isIntegralNumber() ? n.path("total_chapters").asInt() : null);
+  }
+}
