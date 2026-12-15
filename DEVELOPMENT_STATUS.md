@@ -13,9 +13,9 @@ Updated 15 December 2026. This is a working release for private local use. See P
 - Explore, local content recommendations and feedback. Java interfaces reserve local model integration points. No model is required.
 - TXT, CSV and JSON downloads, personal JSON restore, SQL backup and fresh-schema restore scripts. Local Git history, Nginx, Compose, CI configuration, user documentation and authenticated OpenAPI.
 
-## Verified and blocked
+## Verification
 
-The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. Docker Engine was missing. The Compose configuration validates, but the image build, container health checks and two Docker-only integration tests still need execution. No live service was deployed.
+The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. GitHub Actions verified the Docker builds, MySQL Testcontainers tests, Compose health checks and offline browser workflows. The packaged Linux application also passed the live provider test. No live service was deployed.
 
 ## Known limits and remaining work
 
@@ -26,4 +26,4 @@ The [test report](TESTING.md) records native backend, MySQL, Chromium, local Ngi
 - Collections currently use comma-separated labels. More advanced sorting, density, saved filters, fuzzy library search, collection ordering, extensive metadata overrides, multi-provider configuration and customizable dashboard sections remain open.
 - Recommendations use fixed weights and a bounded pool. Personalization depends on available metadata and ratings. Advanced diversity, editable preference weights, feedback reversal, quality evaluation and semantic ranking remain open.
 - Portable JSON recovery requires an empty library. It excludes account credentials, recommendation feedback, job logs and full provider snapshots. Use full SQL dumps for complete server recovery. Scheduled retention, encryption automation, restore comparison and very large JSON streaming remain open.
-- No Ollama, local language model, vector store or assistant is active. The next tasks are Docker verification, additional catalogue checks and expanded regression coverage. See ROADMAP.md.
+- No Ollama, local language model, vector store or assistant is active. The next tasks are a Docker volume recovery drill, additional catalogue checks and expanded regression coverage. See ROADMAP.md.

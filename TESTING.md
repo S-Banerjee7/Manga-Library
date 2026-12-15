@@ -4,7 +4,9 @@
 
 Verified on 15 December 2026 with Java 25, native MySQL 8.4 and Chromium. The desktop package build ran 18 passing Java tests with two Docker tests skipped. Vitest passed and Vite built production assets. All four Playwright scenarios passed, including live provider lookup, JSON recovery and desktop and mobile label editing. The offline suite also passed from the extracted Linux package. The layout was checked at 360, 390 and 1300 pixels.
 
-The V4 upgrade normalized cached genre slugs in an existing MySQL installation. The native HTTP regression passed with a synthetic catalogue. A candidate scored 0 with no overlap, 12 with a matching genre and 26 with a matching genre and tag. A backup round trip kept that score. Clearing the signals returned the score to 0. The tests also checked source inheritance, revisions and filtering. The Spring Batch path scanned a complete local v1 catalogue. Compose configuration validated. Docker Engine was unavailable.
+The V4 upgrade normalized cached genre slugs in an existing MySQL installation. The native HTTP regression passed with a synthetic catalogue. A candidate scored 0 with no overlap, 12 with a matching genre and 26 with a matching genre and tag. A backup round trip kept that score. Clearing the signals returned the score to 0. The tests also checked source inheritance, revisions and filtering. The Spring Batch path scanned a complete local v1 catalogue. Compose configuration validated locally. Docker Engine was unavailable on the native test host.
+
+[GitHub Actions run 49601596230](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49601596230) verified the full container build for commit 580b9e4. All 20 Java tests passed, including both MySQL Testcontainers tests. The frontend tests and build passed. Compose reported MySQL, the backend and the web service healthy. All three offline Playwright tests passed through the web container. The external provider case runs separately in the native suite. The production npm audit reported zero known vulnerabilities at the time of the run.
 
 ## Version 0.1.0 baseline
 
@@ -59,4 +61,4 @@ TEST_DISPOSABLE=yes API_PORT=8080 python3 scripts/check_api.py
 TEST_DISPOSABLE=yes BENCH_PORT=8090 python3 scripts/benchmark.py
 ```
 
-A Docker daemon enables the two integration tests automatically. The CI workflow runs the offline browser path on a fresh Compose installation. The exact image build and CI workflow still need a Docker host.
+A Docker daemon enables the two integration tests automatically. The CI workflow runs the offline browser path on a fresh Compose installation. The Docker-specific SQL backup and restore scripts still need a separate recovery drill.

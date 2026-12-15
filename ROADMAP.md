@@ -6,7 +6,7 @@ Phases 1 through 8 have runnable code. The acceptance path spans login, personal
 
 ## Next iteration
 
-1. Run full Compose and Testcontainers verification on a Docker host. Add a restore drill to CI. Expand typed API projections, explicit provider errors, audit records and password rotation.
+1. Add a full MySQL dump and restore drill to the Compose CI job. Expand typed API projections, explicit provider errors, audit records and password rotation.
 2. Harden import review with local alias candidates, per-row provider previews, a correction queue for failed decisions, and streaming preview for very large files. Automate full catalogue regression checks.
 3. Extend discovery beyond the cached candidate pool. Add editable preference weights, blocked genres, diversity controls, held-out evaluation and feedback management.
 4. Add reliable source-specific chapter feeds only where verified. Expand collection management, activity analytics, saved searches, bulk chapter record operations and dashboard customization.
