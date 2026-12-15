@@ -132,7 +132,7 @@ class DumpMatcher {
                       wanted.get(name),
                       owner,
                       name);
-              com.mangavault.library.Library.adoptFavorites(db, c.id());
+              com.mangavault.library.Library.adoptFavorite(db, wanted.get(name));
             });
       } catch (org.springframework.dao.DuplicateKeyException ignored) {
         /* Another entry already has this identity. */

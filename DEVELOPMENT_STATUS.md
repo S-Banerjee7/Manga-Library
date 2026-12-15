@@ -17,7 +17,7 @@ Updated 16 December 2026. This is a working release for private local use. See P
 
 ## Verification
 
-The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. For the prior release GitHub Actions verified the Docker builds, MySQL Testcontainers tests, Compose health checks and offline browser workflows. The packaged Linux application also passed the live provider test. No live service was deployed.
+The synchronized Discover test verified separate marks and progress for 15 concurrent readers on one series. The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. For the prior release GitHub Actions verified the Docker builds, MySQL Testcontainers tests, Compose health checks and offline browser workflows. The packaged Linux application also passed the live provider test. No live service was deployed.
 
 ## Known limits and remaining work
 

@@ -100,7 +100,7 @@ public class Details {
       if (f.manga == null || !source.equals("mb:" + f.manga))
         throw new IllegalArgumentException("Load details from this MangaBaka link before saving.");
       db.update("update entries set manga=?,sync_state='matched' where id=?", f.manga, id);
-      Library.adoptFavorites(db, f.manga);
+      Library.adoptFavorite(db, id);
     }
     releases.source(id, f.url, Boolean.TRUE.equals(f.disabled), f.manual);
     releases.queue((String) library.one(owner.id(), id).get("feed"));

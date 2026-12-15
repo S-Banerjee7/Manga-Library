@@ -58,7 +58,10 @@ public class Catalogue {
         """,
         c.id(),
         old);
-    com.mangavault.library.Library.adoptFavorites(db, c.id());
+    for (long id :
+        db.queryForList("select id from entries where manga=? order by id", Long.class, c.id())) {
+      com.mangavault.library.Library.adoptFavorite(db, id);
+    }
     db.update(
         "insert ignore into feedback(owner,manga,reaction) select owner,?,reaction from feedback"
             + " where manga=?",
@@ -252,6 +255,6 @@ public class Catalogue {
         manga,
         id,
         title);
-    com.mangavault.library.Library.adoptFavorites(db, manga);
+    com.mangavault.library.Library.adoptFavorite(db, id);
   }
 }

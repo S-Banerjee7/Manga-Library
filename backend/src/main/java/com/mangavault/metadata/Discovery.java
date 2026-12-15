@@ -10,6 +10,7 @@ import java.util.concurrent.*;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 
@@ -192,7 +193,7 @@ public class Discovery {
   public record Mark(String kind, boolean value, Long revision) {}
 
   @PutMapping("/{id}/mark")
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   void mark(@PathVariable long id, @RequestBody Mark change) {
     long account = owner.id();
     long key = catalogue.canonical(id);
@@ -202,8 +203,9 @@ public class Discovery {
           case "favorite" -> "favorite";
           default -> throw new IllegalArgumentException("Unknown action.");
         };
+    // Use the same lock order as add and provider reconciliation, before writing marks.
+    var row = db.queryForMap("select * from catalogue where id=? for update", key);
     if (field.equals("favorite")) {
-      var row = db.queryForMap("select * from catalogue where id=?", key);
       var entry = library.linked(account, List.of(row)).get(key);
       if (entry != null) {
         long entryId = ((Number) entry.get("id")).longValue();
@@ -236,7 +238,7 @@ public class Discovery {
   }
 
   @PostMapping("/{id}/add")
-  @Transactional
+  @Transactional(isolation = Isolation.READ_COMMITTED)
   long add(@PathVariable long id) {
     long account = owner.id(), key = catalogue.canonical(id);
     var c = db.queryForMap("select * from catalogue where id=? for update", key);

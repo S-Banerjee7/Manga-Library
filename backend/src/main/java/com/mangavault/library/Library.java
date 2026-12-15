@@ -188,19 +188,19 @@ public class Library {
         a.manga,
         a.manga == null ? "queued" : "matched");
     long id = db.queryForObject("select last_insert_id()", Long.class);
-    if (a.manga != null) adoptFavorites(db, a.manga);
+    if (a.manga != null) adoptFavorite(db, id);
     return id;
   }
 
-  /** Transfer each reader's own mark when any import or match links this series. */
-  public static void adoptFavorites(JdbcTemplate db, long manga) {
+  /** Transfer this entry's own mark when any import or match links this series. */
+  public static void adoptFavorite(JdbcTemplate db, long entryId) {
     db.update(
         """
         update entries e join reader_marks m on e.owner=m.owner and e.manga=m.manga
         set e.favorite=true,e.revision=e.revision+1,m.favorite=false
-        where m.manga=? and m.favorite=true
+        where e.id=? and m.favorite=true
         """,
-        manga);
+        entryId);
   }
 
   public record Score(long id, long revision) {}
@@ -260,7 +260,7 @@ public class Library {
         manga,
         relink ? "matched" : old.get("sync_state"),
         id);
-    if (relink) adoptFavorites(db, manga);
+    if (relink) adoptFavorite(db, id);
   }
 
   public void remove(long owner, long id, long rev) {

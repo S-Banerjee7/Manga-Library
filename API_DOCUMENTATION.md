@@ -41,7 +41,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
-| /restore | POST | Administrator only. Personal JSON v1–3 into an empty library. |
+| /restore | POST | Administrator only. Personal JSON v1–4 into an empty library. |
 | /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. |

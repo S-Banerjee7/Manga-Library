@@ -6,6 +6,10 @@ Verified 16 December 2026 on Java 25, native MySQL 8.4 and Chromium with disposa
 
 All four live feeds returned 24 cards with both providers responding. The inspected desktop grid loaded all 24 images. Manual browser automation checked cover previews, shuffle, and mobile widths of 340 and 390 pixels. The repeatable browser test also checks 360 pixels. A separate two-account API check confirmed bookmark and favorite isolation, idempotent add and retention of both marks when provider IDs converge. External coverage varies.
 
+A simultaneous save test found a MySQL lock-order conflict. Discover now takes the catalogue lock first and transfers a favorite only for the linked entry. A synchronized 15-reader test passed with individual fractional progress and varied combinations of bookmarks and favorites. This checks correctness under contention on a test machine. It does not guarantee cloud capacity.
+
+To repeat, use a fresh disposable native server with metadata disabled, no other readers, and Python requests installed. With ADMIN_PASSWORD already exported in the test shell, run `TEST_DISPOSABLE=yes API_PORT=8080 python3 scripts/check_discover.py`. This creates fifteen test accounts. Use a new database for every run.
+
 The combined HTTPS Compose configuration and Caddyfile validated locally. The six container image tags listed Arm64 support when checked. No hosting account, public VM or certificate was provisioned.
 
 ## Version 0.3.0

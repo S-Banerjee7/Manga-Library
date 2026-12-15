@@ -265,7 +265,7 @@ class Portability {
           "review".equals(r.get("sync_state")) ? "review" : "matched",
           manga,
           entry.get("id"));
-      com.mangavault.library.Library.adoptFavorites(db, manga.longValue());
+      com.mangavault.library.Library.adoptFavorite(db, ((Number) entry.get("id")).longValue());
       count++;
     }
     return count;
