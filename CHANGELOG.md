@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0 · 16 December 2026
+
+- Added four rotating format feeds, search, shuffle, previews, bookmark and favorite controls, mobile tabs and reduced-motion support.
+- Linked Discover cards to existing chapters and personal metadata. Added private saved marks to JSON v4, retaining support for v1 through v3.
+- Added a cloud setup guide and optional HTTPS Compose configuration.
+
 ## 0.3.0 · 16 December 2026
 
 - Added invited readers, profile photos, custom covers and editable metadata.

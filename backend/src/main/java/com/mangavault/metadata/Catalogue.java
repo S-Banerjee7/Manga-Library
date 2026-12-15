@@ -16,13 +16,81 @@ import org.springframework.stereotype.Service;
 public class Catalogue {
   final JdbcTemplate db;
   final MetadataProvider provider;
+  final ReleaseClient releases;
+
+  Comic refresh(long id) {
+    return id < 0 ? releases.refresh(id) : provider.get(id);
+  }
+
+  // When both sources identify the same edition, retain one catalogue row.
+  public long canonical(long id) {
+    if (id >= 0) return id;
+    var matches =
+        db.queryForList(
+            "select id from catalogue where mu_id=? and id>0 order by id limit 1",
+            Long.class,
+            Long.toString(-id, 36));
+    return matches.isEmpty() ? id : matches.getFirst();
+  }
+
+  private void consolidate(Comic c) {
+    if (c.id() <= 0 || c.muId() == null) return;
+    long old = -Long.parseLong(c.muId(), 36);
+    if (db.queryForList(
+            "select id from catalogue where id=? and format=? for update",
+            Long.class,
+            old,
+            c.format())
+        .isEmpty()) return;
+    db.update(
+        """
+        update entries e left join entries other on other.owner=e.owner and other.manga=?
+        set e.manga=?,e.revision=e.revision+1 where e.manga=? and other.id is null
+        """,
+        c.id(),
+        c.id(),
+        old);
+    db.update(
+        """
+        insert into reader_marks(owner,manga,bookmark,favorite)
+        select src.owner,?,src.bookmark,src.favorite from reader_marks src where src.manga=?
+        on duplicate key update bookmark=greatest(reader_marks.bookmark,src.bookmark),favorite=greatest(reader_marks.favorite,src.favorite)
+        """,
+        c.id(),
+        old);
+    com.mangavault.library.Library.adoptFavorites(db, c.id());
+    db.update(
+        "insert ignore into feedback(owner,manga,reaction) select owner,?,reaction from feedback"
+            + " where manga=?",
+        c.id(),
+        old);
+    db.update("delete from feedback where manga=?", old);
+    db.update("update updates_feed set manga=? where manga=?", c.id(), old);
+    db.update(
+        "insert ignore into discover_pool(manga) select ? from discover_pool where manga=?",
+        c.id(),
+        old);
+    db.update(
+        "delete from catalogue where id=? and not exists(select 1 from entries where manga=?)",
+        old,
+        old);
+  }
 
   @Value("${vault.refresh-days}")
   int days;
 
   final org.springframework.transaction.support.TransactionTemplate tx;
 
-  public void save(Comic c) {
+  public synchronized long storeForDiscovery(Comic c) {
+    long id = canonical(c.id());
+    if (id == c.id()) save(c);
+    db.update(
+        "insert into discover_pool(manga) values(?) on duplicate key update fetched=now()", id);
+    return id;
+  }
+
+  public synchronized void save(Comic c) {
+    if (c.id() < 0 && canonical(c.id()) != c.id()) return;
     tx.executeWithoutResult(
         status -> {
           if (c.total() != null)
@@ -33,6 +101,7 @@ public class Catalogue {
                 c.id(),
                 c.total());
           upsert(c);
+          consolidate(c);
         });
   }
 
@@ -127,8 +196,9 @@ public class Catalogue {
               Math.max(1, days));
       if (!stale.isEmpty())
         try {
-          save(provider.get(stale.getFirst()));
+          save(refresh(stale.getFirst()));
         } catch (RuntimeException ignored) {
+          db.update("update catalogue set refreshed=now() where id=?", stale.getFirst());
         }
       return;
     }
@@ -137,7 +207,7 @@ public class Catalogue {
     String title = (String) row.get("title");
     try {
       if (row.get("manga") != null) {
-        save(provider.get((long) row.get("manga")));
+        save(refresh((long) row.get("manga")));
         finish(id, title, (long) row.get("manga"));
         return;
       }
@@ -182,5 +252,6 @@ public class Catalogue {
         manga,
         id,
         title);
+    com.mangavault.library.Library.adoptFavorites(db, manga);
   }
 }

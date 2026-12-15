@@ -1,5 +1,13 @@
 # Verification report
 
+## Version 0.4.0
+
+Verified 16 December 2026 on Java 25, native MySQL 8.4 and Chromium with disposable schemas. The native suite passed 21 Java tests with Docker-only cases skipped. The Vite production build, Vitest and HTTP regression passed. Five offline Playwright scenarios passed, including backup restore, keeping saved titles out of the library, explicit add, fractional progress, favorite synchronization and bookmark removal. The live match, image, recommendation and add scenario passed separately.
+
+All four live feeds returned 24 cards with both providers responding. The inspected desktop grid loaded all 24 images. Manual browser automation checked cover previews, shuffle, and mobile widths of 340 and 390 pixels. The repeatable browser test also checks 360 pixels. A separate two-account API check confirmed bookmark and favorite isolation, idempotent add and retention of both marks when provider IDs converge. External coverage varies.
+
+The combined HTTPS Compose configuration and Caddyfile validated locally. The six container image tags listed Arm64 support when checked. No hosting account, public VM or certificate was provisioned.
+
 ## Version 0.3.0
 
 Tested on 16 December 2026 with Java 25, MySQL 8.4 and Chromium against disposable schemas. The native build passed 21 Java tests. Two Testcontainers tests required Docker and were skipped locally. Vitest and the production Vite build passed.

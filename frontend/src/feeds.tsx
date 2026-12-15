@@ -1,0 +1,420 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, useSearchParams, useNavigate } from "react-router-dom";
+import {
+  Bookmark,
+  Check,
+  Heart,
+  Plus,
+  Shuffle,
+  Search,
+  ExternalLink,
+  X,
+  BookOpen,
+} from "lucide-react";
+import { type Comic, type Entry, save, useData, useUI } from "./api";
+import { Button } from "./components/ui/button";
+import { Cover, Empty } from "./library";
+import { publications } from "./releases";
+
+export const formats = ["manga", "manhwa", "manhua", "novel"] as const;
+export type CardData = {
+  comic: Comic;
+  entry?: Entry;
+  bookmark: boolean;
+  favorite: boolean;
+};
+type Response = { cards: CardData[]; sources: string[] };
+const display = (card: CardData) =>
+  card.entry?.canonical || card.entry?.title || card.comic.title;
+const split = (text?: string) =>
+  (text || "")
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+function Mark({
+  card,
+  kind,
+}: {
+  card: CardData;
+  kind: "bookmark" | "favorite";
+}) {
+  const Icon = kind === "favorite" ? Heart : Bookmark;
+  const active = card[kind];
+  const action = active
+    ? "Remove " + kind
+    : kind === "bookmark"
+      ? "Bookmark"
+      : "Favorite";
+  return (
+    <button
+      className={"mark " + kind}
+      title={action}
+      aria-label={action + " · " + display(card)}
+      aria-pressed={active}
+      onClick={() =>
+        save(
+          "discover/" + card.comic.id + "/mark",
+          { kind, value: !active, revision: card.entry?.revision },
+          "PUT",
+          active
+            ? "Removed from " + kind + "s"
+            : kind === "bookmark"
+              ? "Bookmarked"
+              : "Added to favorites",
+        )
+      }
+    >
+      <Icon fill={active ? "currentColor" : "none"} />
+    </button>
+  );
+}
+export function TitleBookmark({ entry }: { entry: Entry }) {
+  const { data } = useData<CardData[]>(
+    "discover/cards?ids=" + entry.manga,
+    undefined,
+    !!entry.manga,
+  );
+  return data?.[0] ? <Mark card={data[0]} kind="bookmark" /> : null;
+}
+function Actions({
+  card,
+  detail = false,
+}: {
+  card: CardData;
+  detail?: boolean;
+}) {
+  const nav = useNavigate();
+  return (
+    <div className="tileActions">
+      {card.entry ? (
+        <Link className="openEntry" to={"/title/" + card.entry.id}>
+          <Check /> {detail ? "Open in library" : "In library"}
+        </Link>
+      ) : (
+        <button
+          className="addEntry"
+          onClick={async () => {
+            const id = await save(
+              "discover/" + card.comic.id + "/add",
+              {},
+              "POST",
+              "Added to library",
+            );
+            if (detail && typeof id === "number") nav("/title/" + id);
+          }}
+        >
+          <Plus />
+          {detail ? "Add to library" : "Add"}
+        </button>
+      )}
+      <Mark card={card} kind="bookmark" />
+      <Mark card={card} kind="favorite" />
+    </div>
+  );
+}
+function Preview({ card, close }: { card: CardData; close: () => void }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const c = card.comic,
+    meta = card.entry || c;
+  const message = useUI((s) => s.message);
+  useEffect(() => {
+    ref.current?.showModal();
+  }, []);
+  return (
+    <dialog
+      className="discoveryDetail"
+      aria-label="Series details"
+      ref={ref}
+      onCancel={close}
+      onClick={(ev) => {
+        if (ev.target === ev.currentTarget) close();
+      }}
+    >
+      <section className="stack">
+        <div className="row between">
+          <small>
+            {c.format?.toUpperCase()} ·{" "}
+            {c.id < 0 ? "MangaUpdates" : "MangaBaka"}
+          </small>
+          <button aria-label="Close preview" onClick={close}>
+            <X />
+          </button>
+        </div>
+        <div className="featureTitle">
+          <Cover item={meta} />
+          <div className="stack small">
+            <h2>{display(card)}</h2>
+            {meta.authors && <p>{meta.authors}</p>}
+            <p>
+              {[
+                publications[meta.publication || ""] || meta.publication,
+                meta.total ? meta.total + " chapters" : "",
+                meta.community ? meta.community + "/100" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+            </p>
+            {card.entry && (
+              <p>
+                Last read {card.entry.chapter || "—"} · Latest{" "}
+                {card.entry.latest || "—"}
+              </p>
+            )}
+            {meta.genres && (
+              <Link
+                className="chip"
+                to={"/library?genres=" + encodeURIComponent(meta.genres)}
+              >
+                {meta.genres}
+              </Link>
+            )}
+            {c.url && (
+              <a target="_blank" rel="noreferrer" href={c.url}>
+                Source <ExternalLink />
+              </a>
+            )}
+          </div>
+        </div>
+        <Actions card={card} detail />
+        {message && <small>{message}</small>}
+        <h3>Synopsis</h3>
+        <p className="fullPlot">
+          {meta.summary || "No synopsis from this source yet."}
+        </p>
+        <h3>Tags</h3>
+        <div className="chips">
+          {split(meta.tags).map((t) => (
+            <Link
+              className="chip"
+              to={"/library?tags=" + encodeURIComponent(t)}
+              key={t}
+            >
+              {t}
+            </Link>
+          ))}
+          {!meta.tags && <p>No tags listed.</p>}
+        </div>
+      </section>
+    </dialog>
+  );
+}
+export function DiscoveryTile({
+  card,
+  reason,
+}: {
+  card: CardData;
+  reason?: string;
+}) {
+  const [show, open] = useState(false);
+  const c = card.comic,
+    e = card.entry,
+    meta =
+      e && !e.manga
+        ? {
+            ...c,
+            ...e,
+            cover: undefined,
+            summary: e.summary ?? c.summary,
+            genres: e.genre_override ?? c.genres,
+            tags: e.tag_override ?? c.tags,
+          }
+        : e || c,
+    name = display(card);
+  const body = (
+    <>
+      <div className="coverFrame">
+        <Cover
+          item={e && !e.manga && !e.has_art && !e.external_cover ? c : meta}
+        />
+        {e && (
+          <span className="readingPill">
+            <BookOpen />
+            Ch. {e.chapter || "—"}
+            {e.latest && " / " + e.latest}
+          </span>
+        )}
+        <div className="peek" aria-hidden="true">
+          <b>{meta.genres || c.format}</b>
+          <span>{meta.summary || meta.tags || meta.authors}</span>
+          <small>{split(meta.tags).slice(0, 2).join(" · ")}</small>
+        </div>
+      </div>
+      <h3>{name}</h3>
+    </>
+  );
+  return (
+    <article className="book discoveryTile">
+      {e ? (
+        <Link className="coverLink" to={"/title/" + e.id}>
+          {body}
+        </Link>
+      ) : (
+        <button
+          className="coverLink"
+          aria-label={"Details · " + name}
+          onClick={() => open(true)}
+        >
+          {body}
+        </button>
+      )}
+      <small className="tileGenre">
+        {meta.genres && (
+          <Link to={"/library?genres=" + encodeURIComponent(meta.genres)}>
+            {meta.genres}
+          </Link>
+        )}
+        {meta.genres && " · "}
+        {publications[meta.publication || ""] || meta.publication || c.format}
+      </small>
+      <Actions card={card} />
+      {reason && <p>{reason}</p>}
+      {show && <Preview card={card} close={() => open(false)} />}
+    </article>
+  );
+}
+function Cards({ cards }: { cards: CardData[] }) {
+  return (
+    <div className="gridbooks feedGrid">
+      {cards.map((c) => (
+        <DiscoveryTile key={c.comic.id} card={c} />
+      ))}
+    </div>
+  );
+}
+export function Feed({ format }: { format: string }) {
+  const [params, change] = useSearchParams();
+  const term = params.get("q") || "";
+  const round = Number(params.get("mix")) || 0;
+  const path =
+    "discover/feed?" +
+    new URLSearchParams({
+      format,
+      q: term,
+      shuffle: String(Math.min(1000000, Math.max(0, Math.floor(round)))),
+    });
+  const { data, isError, isFetching, refetch } = useData<Response>(
+    path,
+    term ? undefined : 30 * 60 * 1000,
+  );
+  return (
+    <div className="stack">
+      <div className="row wrap between feedHead">
+        <form
+          key={term}
+          className="row feedSearch"
+          onSubmit={(ev) => {
+            ev.preventDefault();
+            const q = String(new FormData(ev.currentTarget).get("q")).trim();
+            change(q ? { q } : {});
+          }}
+        >
+          <button aria-label="Search discover">
+            <Search />
+          </button>
+          <input
+            type="search"
+            name="q"
+            maxLength={250}
+            defaultValue={term}
+            placeholder={"Search " + format + "…"}
+            aria-label="Search discover titles"
+          />
+          {term && (
+            <button
+              type="button"
+              aria-label="Clear search"
+              onClick={() => change({})}
+            >
+              <X />
+            </button>
+          )}
+        </form>
+        <Button
+          onClick={() =>
+            change({ mix: String((round + 1) % 999999) }, { replace: true })
+          }
+          disabled={isFetching}
+        >
+          <Shuffle />
+          Shuffle
+        </Button>
+      </div>
+      <nav aria-label="Discover formats" className="formatTabs">
+        {formats.map((k) => (
+          <NavLink key={k} to={"/discover/" + k}>
+            {k}
+          </NavLink>
+        ))}
+      </nav>
+      <div className="row between wrap feedNote">
+        <small>
+          {term
+            ? "Results for “" + term + "”"
+            : data?.sources.length
+              ? "Rotates every 30 minutes"
+              : "Discover"}
+          {data && " · " + (data.sources.join(" + ") || "Cached titles")}
+        </small>
+        <Link to="/bookmarks">
+          <Bookmark />
+          Bookmarks
+        </Link>
+      </div>
+      {isError ? (
+        <Empty>
+          <p>Unable to load titles.</p>
+          <button onClick={() => refetch()}>Retry</button>
+        </Empty>
+      ) : !data ? (
+        <div
+          className="gridbooks feedGrid"
+          aria-label="Loading titles"
+          aria-busy="true"
+        >
+          {Array.from({ length: 12 }, (_, i) => (
+            <div className="skeleton cover" key={i} />
+          ))}
+        </div>
+      ) : data.cards.length ? (
+        <Cards cards={data.cards} />
+      ) : (
+        <Empty>
+          <p>
+            {term
+              ? "No matching series. Try another title."
+              : "No titles available for this format yet. Check online metadata settings or try again."}
+          </p>
+          <button onClick={() => refetch()}>Retry</button>
+        </Empty>
+      )}
+    </div>
+  );
+}
+export function Saved({ favorites = false }: { favorites?: boolean }) {
+  const { data, isError } = useData<CardData[]>(
+    "discover/saved?kind=" + (favorites ? "favorite" : "bookmark"),
+  );
+  if (isError) return <p>Could not load saved titles.</p>;
+  if (!data) return <div className="skeleton" />;
+  if (!data.length)
+    return favorites ? null : (
+      <Empty>
+        <p>Bookmark titles in Discover to come back to them.</p>
+        <Link to="/discover/manga">Discover manga →</Link>
+      </Empty>
+    );
+  return (
+    <section className="stack savedTitles">
+      {favorites ? (
+        <h2>Favorites from Discover</h2>
+      ) : (
+        <p>
+          {data.length} saved ·{" "}
+          <Link to="/discover/manga">Browse Discover →</Link>
+        </p>
+      )}
+      <Cards cards={data} />
+      {favorites && <h2>Library favorites</h2>}
+    </section>
+  );
+}

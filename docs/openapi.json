@@ -34,6 +34,47 @@
         }
       }
     },
+    "/api/me": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "operationId": "details",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "profiles"
+        ],
+        "operationId": "update",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/library/{id}": {
       "get": {
         "tags": [
@@ -150,6 +191,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Change"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/library/{id}/details": {
+      "put": {
+        "tags": [
+          "details"
+        ],
+        "operationId": "edit_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fields"
               }
             }
           },
@@ -314,6 +389,104 @@
         }
       }
     },
+    "/api/discover/{id}/mark": {
+      "put": {
+        "tags": [
+          "discovery"
+        ],
+        "operationId": "mark",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Mark"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/titles": {
+      "post": {
+        "tags": [
+          "details"
+        ],
+        "operationId": "add",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Fields"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/sources/lookup": {
+      "post": {
+        "tags": [
+          "release-api"
+        ],
+        "operationId": "lookup",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/restore": {
       "post": {
         "tags": [
@@ -407,7 +580,7 @@
         "tags": [
           "library-api"
         ],
-        "operationId": "add",
+        "operationId": "add_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -457,6 +630,113 @@
         }
       }
     },
+    "/api/library/{id}/releases": {
+      "get": {
+        "tags": [
+          "release-api"
+        ],
+        "operationId": "list_1",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "release-api"
+        ],
+        "operationId": "refresh",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          },
+          {
+            "name": "more",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/{id}/confirm": {
+      "post": {
+        "tags": [
+          "details"
+        ],
+        "operationId": "confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
     "/api/imports": {
       "get": {
         "tags": [
@@ -480,7 +760,7 @@
         "tags": [
           "import-api"
         ],
-        "operationId": "confirm",
+        "operationId": "confirm_1",
         "requestBody": {
           "content": {
             "application/json": {
@@ -600,6 +880,69 @@
         }
       }
     },
+    "/api/enrich": {
+      "post": {
+        "tags": [
+          "backup-api"
+        ],
+        "operationId": "enrich",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Backup"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int32"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/discover/{id}/add": {
+      "post": {
+        "tags": [
+          "discovery"
+        ],
+        "operationId": "add_2",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "integer",
+                  "format": "int64"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/catalogue/dump": {
       "get": {
         "tags": [
@@ -624,6 +967,47 @@
           "dump-api"
         ],
         "operationId": "start",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        }
+      }
+    },
+    "/api/admin/readers": {
+      "get": {
+        "tags": [
+          "profiles"
+        ],
+        "operationId": "readers",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "profiles"
+        ],
+        "operationId": "create",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Create"
+              }
+            }
+          },
+          "required": true
+        },
         "responses": {
           "200": {
             "description": "OK"
@@ -722,12 +1106,76 @@
         }
       }
     },
+    "/api/library/{id}/source-cover": {
+      "get": {
+        "tags": [
+          "covers"
+        ],
+        "operationId": "external",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/library/{id}/art": {
+      "get": {
+        "tags": [
+          "pictures"
+        ],
+        "operationId": "show",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int64"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "image/jpeg": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/imports/{id}": {
       "get": {
         "tags": [
           "import-api"
         ],
-        "operationId": "details",
+        "operationId": "details_1",
         "parameters": [
           {
             "name": "id",
@@ -845,6 +1293,126 @@
         }
       }
     },
+    "/api/discover/saved": {
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "operationId": "saved",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "bookmark"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Card"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/discover/feed": {
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "operationId": "feed",
+        "parameters": [
+          {
+            "name": "format",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": ""
+            }
+          },
+          {
+            "name": "shuffle",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "format": "int32",
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Shelf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/discover/cards": {
+      "get": {
+        "tags": [
+          "discovery"
+        ],
+        "operationId": "cards",
+        "parameters": [
+          {
+            "name": "ids",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "array",
+              "items": {
+                "type": "integer",
+                "format": "int64"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Card"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/covers/{id}": {
       "get": {
         "tags": [
@@ -927,6 +1495,23 @@
           }
         }
       },
+      "Change": {
+        "type": "object",
+        "properties": {
+          "displayName": {
+            "type": "string"
+          },
+          "avatar": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          },
+          "current": {
+            "type": "string"
+          }
+        }
+      },
       "Edit": {
         "type": "object",
         "properties": {
@@ -958,24 +1543,49 @@
           }
         }
       },
-      "Change": {
+      "Fields": {
         "type": "object",
         "properties": {
+          "title": {
+            "type": "string"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "manga": {
+            "type": "integer",
+            "format": "int64"
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
           },
-          "kind": {
+          "genre": {
             "type": "string"
           },
-          "values": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
+          "tags": {
+            "type": "string"
           },
-          "reset": {
+          "summary": {
+            "type": "string"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "disabled": {
             "type": "boolean"
+          },
+          "manual": {
+            "type": "string"
+          },
+          "art": {
+            "type": "string"
+          },
+          "externalCover": {
+            "type": "string"
           }
         }
       },
@@ -1012,6 +1622,21 @@
           }
         }
       },
+      "Mark": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "value": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Backup": {
         "type": "object",
         "properties": {
@@ -1034,6 +1659,13 @@
             }
           },
           "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": {}
+            }
+          },
+          "marks": {
             "type": "array",
             "items": {
               "type": "object",
@@ -1131,6 +1763,17 @@
           }
         }
       },
+      "Create": {
+        "type": "object",
+        "properties": {
+          "username": {
+            "type": "string"
+          },
+          "password": {
+            "type": "string"
+          }
+        }
+      },
       "CsrfToken": {
         "type": "object",
         "properties": {
@@ -1169,6 +1812,42 @@
           "total": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Card": {
+        "type": "object",
+        "properties": {
+          "comic": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "entry": {
+            "type": "object",
+            "additionalProperties": {}
+          },
+          "bookmark": {
+            "type": "boolean"
+          },
+          "favorite": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Shelf": {
+        "type": "object",
+        "properties": {
+          "cards": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Card"
+            }
+          },
+          "sources": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         }
       }

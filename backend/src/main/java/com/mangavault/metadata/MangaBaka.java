@@ -35,7 +35,7 @@ class MangaBaka implements MetadataProvider {
     rest =
         RestClient.builder()
             .baseUrl("https://api.mangabaka.org/v1/series")
-            .defaultHeader("User-Agent", "MangaVault/0.3 personal tracker")
+            .defaultHeader("User-Agent", "MangaVault/0.4 personal tracker")
             .requestFactory(f)
             .build();
   }
@@ -68,6 +68,21 @@ class MangaBaka implements MetadataProvider {
           for (var n : array) if (valid(n)) results.add(comic(n));
           return results;
         });
+  }
+
+  List<Comic> browse(String format, int page, String query) {
+    String path =
+        "/search?type="
+            + format
+            + "&limit=24&page="
+            + page
+            + (query.isBlank() ? "&sort_by=popularity_asc" : "&q={q}");
+    var rows = fetch(path, query);
+    if (!rows.isArray()) throw new IllegalArgumentException("Unavailable catalogue");
+    List<Comic> hits = new ArrayList<>();
+    for (var row : rows)
+      if (valid(row) && format.equals(row.path("type").asString(""))) hits.add(comic(row));
+    return List.copyOf(hits);
   }
 
   static boolean valid(JsonNode n) {

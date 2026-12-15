@@ -1405,3 +1405,338 @@ main > .profile {
 .pub a {
   text-transform: capitalize;
 }
+
+/* Discovery and saved titles */
+aside {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+aside nav a {
+  min-height: 37px;
+  font-size: 0.92rem;
+}
+aside nav small {
+  margin-block: 15px 5px;
+}
+aside > a {
+  height: 68px;
+}
+aside nav a svg {
+  width: 18px;
+  height: 18px;
+}
+.feedHead {
+  gap: 10px;
+}
+.feedSearch {
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  background: var(--card);
+  padding: 0 12px;
+  flex: 1;
+  max-width: 530px;
+  gap: 10px;
+}
+.feedSearch:focus-within {
+  border-color: var(--accent);
+}
+.feedSearch input[type="search"] {
+  border: 0;
+  background: none;
+  box-shadow: none;
+  flex: 1;
+  padding-inline: 0;
+}
+.feedNote {
+  gap: 5px;
+}
+.feedNote a {
+  font-size: 0.87rem;
+}
+.formatTabs {
+  display: none;
+}
+.discoveryTile {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+}
+.discoveryTile > .coverLink {
+  display: block;
+  text-align: left;
+  width: 100%;
+  font-size: 1rem;
+  color: var(--fg);
+}
+.discoveryTile > .coverLink h3 {
+  min-height: 2.8em;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.coverFrame {
+  border-radius: 12px;
+  isolation: isolate;
+}
+.discoveryTile .coverFrame {
+  overflow: hidden;
+  background: var(--card);
+}
+.discoveryTile .cover {
+  border: 0;
+}
+.discoveryTile .coverLink:hover .cover {
+  transform: scale(1.035);
+}
+.discoveryTile .peek {
+  z-index: 1;
+}
+.readingPill {
+  position: absolute;
+  bottom: 8px;
+  left: 8px;
+  padding: 5px 8px;
+  border: 1px solid #ffffff36;
+  background: #100c22ee;
+  border-radius: 7px;
+  font-size: 0.77rem;
+  color: white;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  max-width: calc(100% - 16px);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.readingPill svg {
+  width: 14px;
+  height: 14px;
+  color: #cdabff;
+}
+.tileGenre {
+  display: block;
+  text-transform: capitalize;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tileActions {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  margin-top: auto;
+}
+.tileActions button,
+.tileActions a,
+.mark {
+  height: 37px;
+  border-radius: 9px;
+  font-size: 0.88rem;
+}
+.tileActions .openEntry,
+.tileActions .addEntry {
+  padding: 0 7px;
+  gap: 4px;
+  flex: 1;
+  justify-content: center;
+  color: var(--accent);
+  background: var(--active);
+  font-weight: 550;
+}
+.tileActions .openEntry {
+  color: #50c8a1;
+  background: #21986c1f;
+}
+:root[data-theme="light"] .tileActions .openEntry {
+  color: #127356;
+}
+.mark {
+  width: 36px;
+  flex: none;
+}
+.mark:hover,
+.mark[aria-pressed="true"] {
+  background: var(--card);
+}
+.mark.bookmark[aria-pressed="true"] {
+  color: var(--accent);
+}
+.mark.favorite[aria-pressed="true"] {
+  color: #fa628b;
+}
+.tileActions svg {
+  width: 17px;
+  height: 17px;
+}
+.savedTitles {
+  margin-bottom: 24px;
+}
+.discoveryDetail {
+  width: min(94vw, 710px);
+  padding: 0;
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+}
+.discoveryDetail section {
+  padding: 23px;
+  gap: 16px;
+}
+.featureTitle {
+  display: grid;
+  grid-template-columns: 27% minmax(0, 1fr);
+  gap: 20px;
+  align-items: center;
+}
+.featureTitle h2,
+.featureTitle p,
+.fullPlot {
+  overflow-wrap: anywhere;
+}
+.featureTitle .chip {
+  align-self: start;
+}
+.fullPlot {
+  white-space: pre-line;
+  max-height: 250px;
+  overflow: auto;
+  padding-right: 5px;
+}
+.discoveryDetail .tileActions {
+  gap: 12px;
+}
+.discoveryDetail .tileActions button,
+.discoveryDetail .tileActions a {
+  height: 43px;
+}
+.discoveryDetail .mark {
+  width: 43px;
+  border: 1px solid var(--border);
+}
+@media (max-width: 960px) {
+  .formatTabs {
+    display: flex;
+    flex-direction: row;
+    flex: none;
+    gap: 3px;
+    background: var(--card);
+    border: 1px solid var(--border);
+    padding: 4px;
+    border-radius: 12px;
+  }
+  .formatTabs a {
+    flex: 1;
+    justify-content: center;
+    min-height: 36px;
+    font-size: 0.9rem;
+    padding: 0;
+    text-transform: capitalize;
+  }
+  .formatTabs a.active {
+    color: var(--accent);
+  }
+  .tileActions .mark {
+    height: 40px;
+    width: 34px;
+  }
+  .tileActions .openEntry,
+  .tileActions .addEntry {
+    font-size: 0.84rem;
+    height: 40px;
+    padding: 0 4px;
+  }
+}
+@media (max-width: 500px) {
+  .feedHead .primary {
+    padding: 9px 11px;
+  }
+  .feedNote {
+    gap: 8px;
+  }
+  .feedNote small {
+    font-size: 0.78rem;
+  }
+  .feedNote a {
+    font-size: 0.83rem;
+  }
+  .featureTitle {
+    grid-template-columns: 32% 1fr;
+    gap: 14px;
+    align-items: start;
+  }
+  .featureTitle h2 {
+    font-size: 1.15rem;
+  }
+  .discoveryDetail section {
+    padding: 17px;
+  }
+  .feedGrid .tileActions .openEntry svg {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled):active,
+  .dock a:active,
+  aside nav a:active,
+  .chip:active {
+    scale: 0.96;
+  }
+  button,
+  .dock a,
+  aside nav a,
+  .chip {
+    transition:
+      scale 0.14s ease,
+      background-color 0.18s,
+      color 0.18s;
+  }
+  .mark[aria-pressed="true"] svg {
+    animation: bookmarkTap 0.27s ease-out;
+  }
+  .discoveryDetail[open],
+  .titleDialog[open],
+  .popover {
+    animation: surfaceIn 0.18s ease-out;
+  }
+  .feedGrid > .discoveryTile {
+    animation: surfaceIn 0.22s ease-out backwards;
+  }
+  .feedGrid > .discoveryTile:nth-child(2) {
+    animation-delay: 0.035s;
+  }
+  .feedGrid > .discoveryTile:nth-child(3) {
+    animation-delay: 0.07s;
+  }
+  .feedGrid > .discoveryTile:nth-child(4) {
+    animation-delay: 0.105s;
+  }
+  @keyframes bookmarkTap {
+    0% {
+      transform: scale(0.72);
+    }
+    55% {
+      transform: scale(1.16);
+    }
+    100% {
+      transform: scale(1);
+    }
+  }
+  @keyframes surfaceIn {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    scroll-behavior: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}

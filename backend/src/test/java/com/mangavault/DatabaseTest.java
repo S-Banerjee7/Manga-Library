@@ -35,6 +35,53 @@ class DatabaseTest {
   @Autowired Imports imports;
   @Autowired JdbcTemplate jdbc;
 
+  @Autowired com.mangavault.metadata.Catalogue catalogue;
+
+  @Test
+  void mergeProviderRecordsWithoutLosingMarks() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'", Long.class);
+    var positive =
+        new com.mangavault.metadata.MetadataProvider.Comic(
+            1234,
+            "Orchid",
+            "",
+            "manhwa",
+            "Action",
+            "Maps",
+            "",
+            "",
+            "Synopsis",
+            "",
+            "",
+            null,
+            null,
+            null,
+            null,
+            "abc");
+    long negative = -Long.parseLong("abc", 36);
+    jdbc.update(
+        "insert into catalogue(id,title,format,mu_id) values(?, 'Orchid','manhwa','abc')",
+        negative);
+    jdbc.update("insert into catalogue(id,title,format) values(1234,'Orchid','manhwa')");
+    jdbc.update(
+        "insert into reader_marks(owner,manga,bookmark,favorite)"
+            + " values(?,?,true,false),(?,1234,false,true)",
+        owner,
+        negative,
+        owner);
+    catalogue.storeForDiscovery(positive);
+    assertEquals(1234L, catalogue.canonical(negative));
+    assertEquals(
+        1L,
+        jdbc.queryForObject(
+            "select count(*) from reader_marks where owner=? and manga=1234 and bookmark and"
+                + " favorite",
+            Long.class,
+            owner));
+    assertEquals(
+        0L, jdbc.queryForObject("select count(*) from catalogue where id=?", Long.class, negative));
+  }
+
   @Test
   void protectedRoutes() throws Exception {
     mvc.perform(get("/api/library")).andExpect(status().isUnauthorized());

@@ -64,6 +64,8 @@ class Security {
                         "/collections",
                         "/genres",
                         "/explore",
+                        "/discover/*",
+                        "/bookmarks",
                         "/picks",
                         "/analytics",
                         "/review",

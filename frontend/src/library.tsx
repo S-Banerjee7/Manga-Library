@@ -1,3 +1,4 @@
+import { TitleBookmark } from "./feeds";
 import { Releases, status, publications } from "./releases";
 import { SlidersHorizontal, Table2 } from "lucide-react";
 import { LabelEditor, type Index } from "./genres";
@@ -687,7 +688,9 @@ export function Library({ mode }: { mode: string }) {
         <Empty>
           {mode === "review"
             ? "No matches awaiting review."
-            : "No titles found."}
+            : mode === "favorites"
+              ? "No library favorites yet."
+              : "No titles found."}
         </Empty>
       ) : table ? (
         <div className="overflow-x-auto">
@@ -825,7 +828,10 @@ export function Details() {
         <div className="stack">
           <div className="row between">
             <h1>{e.canonical || e.title}</h1>
-            <Favorite e={e} />
+            <div className="row">
+              <TitleBookmark entry={e} />
+              <Favorite e={e} />
+            </div>
           </div>
           <p>
             {[
@@ -887,7 +893,7 @@ export function Details() {
             </button>
             {e.url && (
               <a href={e.url} target="_blank" rel="noreferrer">
-                MangaBaka ↗
+                {e.manga && e.manga < 0 ? "MangaUpdates" : "MangaBaka"} ↗
               </a>
             )}
           </div>

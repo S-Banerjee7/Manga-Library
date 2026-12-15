@@ -1,3 +1,4 @@
+import { DiscoveryTile, type CardData } from "./feeds";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { Plus, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
@@ -24,6 +25,12 @@ export function Discover({
       ? data.map((comic) => ({ comic, confidence: 0 }))
       : data?.hits || []
   ).filter((x) => !format || x.comic.format === format);
+  const ids = hits.map((x) => x.comic.id).join(",");
+  const { data: cards } = useData<CardData[]>(
+    "discover/cards?ids=" + ids,
+    undefined,
+    !!ids && !target,
+  );
   return (
     <div className="stack">
       {target && <h2>Match “{target.title}”</h2>}
@@ -54,6 +61,7 @@ export function Discover({
           <option>manga</option>
           <option>manhwa</option>
           <option>manhua</option>
+          <option>novel</option>
         </select>
       </div>
       <p>
@@ -73,67 +81,69 @@ export function Discover({
         <Empty>No candidates found.</Empty>
       ) : (
         <div className="gridbooks">
-          {hits.map(({ comic: c, confidence }) => (
-            <article className="book stack small" key={c.id}>
-              <a href={c.url || undefined} target="_blank" rel="noreferrer">
-                <Cover item={c} />
-                <h3>{c.title}</h3>
-              </a>
-              <p>
-                {c.format} {confidence ? " · " + confidence + "/100" : ""}
-                {picks ? " · " + c.score + "/100" : ""}
-              </p>
-              <p>{c.reason || c.authors || c.genres}</p>
-              <details>
-                <summary>Synopsis</summary>
-                <p>{c.summary || "Unavailable"}</p>
-              </details>
-              {target ? (
-                <Button
-                  onClick={async () => {
-                    if (await update(target, { manga: c.id })) done?.();
-                  }}
-                >
-                  Use match
-                </Button>
-              ) : (
-                <Button
-                  variant="outline"
-                  onClick={() =>
-                    save(
-                      "library",
-                      { title: c.title, chapter: "", manga: c.id },
-                      "POST",
-                      "Added to library",
-                    )
-                  }
-                >
-                  <Plus /> Add
-                </Button>
-              )}
-              {picks && (
-                <div className="row between">
-                  {(
-                    [
-                      ["like", ThumbsUp],
-                      ["dislike", ThumbsDown],
-                      ["hide", EyeOff],
-                    ] as const
-                  ).map(([name, Icon]) => (
-                    <button
-                      key={name}
-                      title={name}
-                      onClick={() =>
-                        save("feedback/" + c.id + "?reaction=" + name, {})
-                      }
+          {hits.map(({ comic: c, confidence }) => {
+            const card = cards?.find((x) => x.comic.id === c.id);
+            return (
+              <div className="stack small" key={c.id}>
+                {target ? (
+                  <article className="book stack small">
+                    <a
+                      href={c.url || undefined}
+                      target="_blank"
+                      rel="noreferrer"
                     >
-                      <Icon />
-                    </button>
-                  ))}
-                </div>
-              )}
-            </article>
-          ))}
+                      <Cover item={c} />
+                      <h3>{c.title}</h3>
+                    </a>
+                    <p>
+                      {c.format} {confidence ? " · " + confidence + "/100" : ""}
+                      {picks ? " · " + c.score + "/100" : ""}
+                    </p>
+                    <p>{c.reason || c.authors || c.genres}</p>
+                    <details>
+                      <summary>Synopsis</summary>
+                      <p>{c.summary || "Unavailable"}</p>
+                    </details>
+                    <Button
+                      onClick={async () => {
+                        if (await update(target, { manga: c.id })) done?.();
+                      }}
+                    >
+                      Use match
+                    </Button>
+                  </article>
+                ) : card ? (
+                  <DiscoveryTile
+                    card={card}
+                    reason={picks ? c.reason : undefined}
+                  />
+                ) : (
+                  <div className="skeleton" />
+                )}
+                {picks && (
+                  <div className="row between">
+                    {(
+                      [
+                        ["like", ThumbsUp],
+                        ["dislike", ThumbsDown],
+                        ["hide", EyeOff],
+                      ] as const
+                    ).map(([name, Icon]) => (
+                      <button
+                        key={name}
+                        title={name}
+                        onClick={() =>
+                          save("feedback/" + c.id + "?reaction=" + name, {})
+                        }
+                      >
+                        <Icon />
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       )}
       {!target && <Link to="/library">My Library →</Link>}
@@ -153,9 +163,10 @@ export function Backup() {
       <section className="panel stack">
         <h2>Export your library</h2>
         <p>
-          JSON includes personal ratings, notes, collections, genres, tags,
-          metadata IDs, chapter records and progress history. CSV is for
-          spreadsheets. TXT recreates your simple title and chapter list.
+          JSON includes bookmarks, favorites, personal ratings, notes,
+          collections, genres, tags, metadata IDs, chapter records and progress
+          history. CSV is for spreadsheets. TXT recreates your simple title and
+          chapter list.
         </p>
         <div className="row wrap">
           {["json", "csv", "txt"].map((f) => (
@@ -172,8 +183,8 @@ export function Backup() {
           <h2>Restore or apply metadata</h2>
           <p>
             Use a trusted MangaVault export. Restore requires an empty library.
-            Apply metadata fills matching titles from a v3 file and keeps your
-            reading progress, ratings and custom edits.
+            Apply metadata fills matching titles from a v3 or newer file and
+            keeps your reading progress, ratings and custom edits.
           </p>
           <input
             aria-label="Backup file"
@@ -186,7 +197,7 @@ export function Backup() {
               try {
                 const b = JSON.parse(await f.text());
                 if (
-                  ![1, 2, 3].includes(b.version) ||
+                  ![1, 2, 3, 4].includes(b.version) ||
                   ![b.entries, b.history, b.chapters].every(Array.isArray)
                 )
                   throw Error();
@@ -202,7 +213,7 @@ export function Backup() {
                 {backup.entries.length} titles · {backup.chapters.length}{" "}
                 chapter records · {backup.history.length} changes
               </p>
-              {backup.version === 3 && (
+              {backup.version >= 3 && (
                 <Button
                   onClick={async () => {
                     const result = await save("enrich", backup, "POST", "");

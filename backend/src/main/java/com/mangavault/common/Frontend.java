@@ -14,6 +14,8 @@ class Frontend {
     "/collections",
     "/genres",
     "/explore",
+    "/discover/*",
+    "/bookmarks",
     "/picks",
     "/analytics",
     "/review",

@@ -1,0 +1,94 @@
+import { test, expect } from "@playwright/test";
+
+test("Discover keeps bookmarks and favorites separate, then follows library progress", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.TEST_DISPOSABLE !== "yes",
+    "Requires an empty disposable server",
+  );
+  const button = (name: string) =>
+    page.getByRole("button", { name, exact: true });
+  const title = "Orchid Test";
+  const card = page.locator(".discoveryTile").filter({ hasText: title });
+  await page.goto("/backup");
+  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await button("Sign in").click();
+  page.on("dialog", (d) => d.accept());
+  const backup = {
+    version: 4,
+    entries: [],
+    history: [],
+    chapters: [],
+    marks: [
+      {
+        manga: 9900990001,
+        source_title: title,
+        source_genres: "Action",
+        source_tags: "Maps, Travel",
+        source_summary: "A test expedition.",
+        source_format: "manhwa",
+        bookmark: true,
+        favorite: false,
+      },
+    ],
+  };
+  await page
+    .getByLabel("Backup file")
+    .setInputFiles({
+      name: "marks.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+  await button("Restore library").click();
+  await expect(page.getByRole("status")).toHaveText("Library restored");
+  await page.goto("/bookmarks");
+  await card.locator(".coverLink").click();
+  await expect(page.getByRole("dialog")).toContainText("A test expedition.");
+  await expect(page.getByRole("dialog")).toContainText("Travel");
+  await button("Close preview").click();
+  await card.locator(".mark.favorite").click();
+  await expect(card.locator(".mark.favorite")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  expect((await (await page.request.get("/api/library")).json()).total).toBe(0);
+  await page.goto("/favorites");
+  await card.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(page.getByRole("status")).toHaveText("Added to library");
+  await page.goto("/bookmarks");
+  await expect(card.locator(".mark.favorite")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await card.getByText("In library").click();
+  await page.getByLabel(/Current chapter for/).fill("41.5");
+  await button("Set chapter").click();
+  await expect(page.getByLabel(/Current chapter for/)).toHaveValue("41.5");
+  await expect
+    .poll(
+      async () =>
+        (await (await page.request.get("/api/export/json")).json()).entries[0]
+          .chapter,
+    )
+    .toBe("41.5");
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/discover/manhwa?q=Orchid");
+  await expect(card.locator(".readingPill")).toContainText("41.5");
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth),
+  ).toBeLessThanOrEqual(360);
+  await card.locator(".mark.favorite").click();
+  await expect(card.locator(".mark.favorite")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await card.locator(".coverLink").click();
+  await page.locator(".mark.bookmark").click();
+  await expect(page.locator(".mark.bookmark")).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await button("Remove").click();
+  await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();
+});

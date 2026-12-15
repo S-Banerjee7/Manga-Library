@@ -7,6 +7,7 @@ import {
   Route,
   Link,
   NavLink,
+  Navigate,
   useNavigate,
   useLocation,
 } from "react-router-dom";
@@ -17,7 +18,11 @@ import {
   Upload,
   Heart,
   Folder,
-  Compass,
+  BookOpen,
+  PanelsTopLeft,
+  ScrollText,
+  BookText,
+  Bookmark,
   Sparkles,
   ChartColumn,
   Settings,
@@ -50,6 +55,7 @@ const ImportCenter = lazy(() =>
   import("./imports").then((m) => ({ default: m.ImportCenter })),
 );
 const Analytics = lazy(() => import("./analytics"));
+import { Feed, Saved, formats } from "./feeds";
 import { Discover, Backup } from "./discover";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -59,9 +65,13 @@ const links = [
   ["chapters", "Chapter Manager", Layers],
   ["imports", "Import Center", Upload],
   ["favorites", "Favorites", Heart],
+  ["bookmarks", "Bookmarks", Bookmark],
   ["collections", "Collections", Folder],
   ["genres", "Genres & Tags", Tags],
-  ["explore", "Explore", Compass],
+  ["discover/manga", "Manga", BookOpen],
+  ["discover/manhwa", "Manhwa", PanelsTopLeft],
+  ["discover/manhua", "Manhua", ScrollText],
+  ["discover/novel", "Novel", BookText],
   ["picks", "For You", Sparkles],
   ["analytics", "Analytics", ChartColumn],
   ["review", "Match Review", ScanSearch],
@@ -165,7 +175,6 @@ function Preferences() {
 function Shell() {
   const saving = useUI((s) => s.saving);
   const { pathname } = useLocation(),
-    nav = useNavigate(),
     menu = useUI((s) => s.menu);
   const [add, toggle] = useState(false),
     [compact, collapse] = useState(false),
@@ -204,8 +213,16 @@ function Shell() {
         <nav>
           {links.map(([path, name, Icon], i) => (
             <div key={path} className={path === "settings" ? "bottom" : ""}>
-              {(path === "explore" || path === "review") && (
-                <small>{path === "explore" ? "Discover" : "Manage"}</small>
+              {(path === "discover/manga" ||
+                path === "picks" ||
+                path === "review") && (
+                <small>
+                  {path === "discover/manga"
+                    ? "Discover"
+                    : path === "picks"
+                      ? "Insights"
+                      : "Manage"}
+                </small>
               )}
               <NavLink
                 to={"/" + path}
@@ -254,11 +271,31 @@ function Shell() {
           <Routes>
             <Route path="/" element={<Dashboard />} />
             {["library", "favorites", "chapters", "review"].map((p) => (
-              <Route key={p} path={"/" + p} element={<Library mode={p} />} />
+              <Route
+                key={p}
+                path={"/" + p}
+                element={
+                  <>
+                    {p === "favorites" && <Saved favorites />}
+                    <Library mode={p} />
+                  </>
+                }
+              />
             ))}
             <Route path="/imports" element={<ImportCenter />} />
             <Route path="/title/:id" element={<Details />} />
-            <Route path="/explore" element={<Discover />} />
+            <Route
+              path="/explore"
+              element={<Navigate replace to="/discover/manga" />}
+            />
+            {formats.map((format) => (
+              <Route
+                key={format}
+                path={"/discover/" + format}
+                element={<Feed key={format} format={format} />}
+              />
+            ))}
+            <Route path="/bookmarks" element={<Saved />} />
             <Route path="/picks" element={<Discover picks />} />
             <Route path="/genres" element={<Genres />} />
             <Route path="/collections" element={<Collections />} />

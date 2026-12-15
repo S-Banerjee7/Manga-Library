@@ -28,7 +28,7 @@ public class ReleaseClient {
     client =
         RestClient.builder()
             .requestFactory(f)
-            .defaultHeader("User-Agent", "MangaVault/0.3 (personal chapter tracker)")
+            .defaultHeader("User-Agent", "MangaVault/0.4 (personal chapter tracker)")
             .build();
   }
 
@@ -97,6 +97,75 @@ public class ReleaseClient {
       throw new IllegalArgumentException(
           "Provider unavailable. Check the series link or try later.");
     }
+  }
+
+  // Negative IDs are local keys for MangaUpdates-only records. The public ID is base 36.
+  static MetadataProvider.Comic comic(JsonNode n) {
+    long id = n.path("series_id").asLong(0);
+    String name = n.path("title").asString("").strip();
+    String format = n.path("type").asString("").toLowerCase(Locale.ROOT);
+    String image = n.path("image").path("url").path("original").asString("");
+    String mu = Long.toString(id, 36);
+    List<String> genres = new ArrayList<>(), tags = new ArrayList<>();
+    for (var g : n.path("genres")) genres.add(g.path("genre").asString(""));
+    for (var t : n.path("categories"))
+      if (tags.size() < 60 && t.path("votes").asInt(0) > 0)
+        tags.add(t.path("category").asString(""));
+    if (id < 1
+        || id > 9007199254740991L
+        || name.isEmpty()
+        || name.length() > 500
+        || genres.stream().anyMatch(g -> g.equalsIgnoreCase("Hentai"))) return null;
+    var labels = Taxonomy.from(String.join(", ", genres), String.join(", ", tags));
+    String description =
+        n.path("description")
+            .asString("")
+            .replaceAll("<[^>]{1,500}>", "")
+            .replaceAll("\\[([^\\]]+)\\]\\([^)]+\\)", "$1");
+    String state = n.path("completed").asBoolean(false) ? "completed" : null;
+    int year = n.path("year").asInt(0);
+    return new MetadataProvider.Comic(
+        -id,
+        name,
+        "",
+        format,
+        labels.genre(),
+        labels.tags(),
+        "",
+        "",
+        description,
+        Covers.allowed(image) ? image : "",
+        link("mu:" + mu),
+        year > 0 ? year : null,
+        state,
+        n.path("bayesian_rating").isNumber() ? n.path("bayesian_rating").asDouble() * 10 : null,
+        null,
+        mu);
+  }
+
+  List<MetadataProvider.Comic> browse(String format, int page, String query) {
+    String type = Character.toUpperCase(format.charAt(0)) + format.substring(1);
+    var args = new HashMap<String, Object>();
+    args.put("type", List.of(type));
+    args.put("page", page);
+    args.put("perpage", 25);
+    if (!query.isBlank()) args.put("search", query);
+    else args.put("orderby", "rating");
+    var results = fetch(MU + "series/search", args).path("results");
+    if (!results.isArray()) throw new IllegalArgumentException("Unavailable catalogue");
+    var out = new ArrayList<MetadataProvider.Comic>();
+    for (var row : results) {
+      var c = comic(row.path("record"));
+      if (c != null && format.equals(c.format())) out.add(c);
+    }
+    return List.copyOf(out);
+  }
+
+  MetadataProvider.Comic refresh(long id) {
+    var result = comic(fetch(MU + "series/" + Math.negateExact(id), null));
+    if (result == null || result.id() != id)
+      throw new IllegalArgumentException("Series unavailable");
+    return result;
   }
 
   public Map<String, Object> metadata(String key) {

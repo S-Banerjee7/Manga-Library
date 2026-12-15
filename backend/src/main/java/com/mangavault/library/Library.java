@@ -121,6 +121,53 @@ public class Library {
     return db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id);
   }
 
+  // Resolve public cards to exactly the same projection as the title page.
+  public Map<Long, Map<String, Object>> linked(long owner, List<Map<String, Object>> comics) {
+    Map<Long, Map<String, Object>> result = new HashMap<>();
+    if (comics.isEmpty()) return result;
+    String slots = String.join(",", Collections.nCopies(comics.size(), "?"));
+    List<Object> args = new ArrayList<>();
+    args.add(owner);
+    for (var c : comics) args.add(c.get("id"));
+    for (var c : comics) args.add("mu:" + c.get("mu_id"));
+    for (var c : comics)
+      args.add(
+          Parser.key((String) c.get("title")) + ("novel".equals(c.get("format")) ? " novel" : ""));
+    var rows =
+        db.queryForList(
+            COLUMNS
+                + FROM
+                + "where e.owner=? and (e.manga in ("
+                + slots
+                + ") or (e.manga is null and (e.feed_override in ("
+                + slots
+                + ") or e.title_key in ("
+                + slots
+                + ")))) order by e.manga is null,e.id",
+            args.toArray());
+    for (var c : comics) {
+      long id = ((Number) c.get("id")).longValue();
+      for (var e : rows) {
+        boolean same = Objects.equals(e.get("manga"), id);
+        if (e.get("manga") == null) {
+          var source = e.get("feed_override");
+          same = c.get("mu_id") != null && ("mu:" + c.get("mu_id")).equals(source);
+          if (source == null)
+            same =
+                e.get("title_key")
+                    .equals(
+                        Parser.key((String) c.get("title"))
+                            + ("novel".equals(c.get("format")) ? " novel" : ""));
+        }
+        if (same) {
+          result.put(id, e);
+          break;
+        }
+      }
+    }
+    return result;
+  }
+
   public Map<String, Object> lock(long owner, long id, long rev) {
     var e = db.queryForMap("select * from entries where owner=? and id=? for update", owner, id);
     if (((Number) e.get("revision")).longValue() != rev) throw new IllegalStateException();
@@ -140,7 +187,20 @@ public class Library {
         Parser.number(label),
         a.manga,
         a.manga == null ? "queued" : "matched");
-    return db.queryForObject("select last_insert_id()", Long.class);
+    long id = db.queryForObject("select last_insert_id()", Long.class);
+    if (a.manga != null) adoptFavorites(db, a.manga);
+    return id;
+  }
+
+  /** Transfer each reader's own mark when any import or match links this series. */
+  public static void adoptFavorites(JdbcTemplate db, long manga) {
+    db.update(
+        """
+        update entries e join reader_marks m on e.owner=m.owner and e.manga=m.manga
+        set e.favorite=true,e.revision=e.revision+1,m.favorite=false
+        where m.manga=? and m.favorite=true
+        """,
+        manga);
   }
 
   public record Score(long id, long revision) {}
@@ -200,6 +260,7 @@ public class Library {
         manga,
         relink ? "matched" : old.get("sync_state"),
         id);
+    if (relink) adoptFavorites(db, manga);
   }
 
   public void remove(long owner, long id, long rev) {

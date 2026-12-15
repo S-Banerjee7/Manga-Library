@@ -26,6 +26,11 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /imports/{id} | GET | Personal job log and originals |
 | /imports/{id}/{action} | POST | pause, resume, cancel, retry or rollback |
 | /catalogue/dump | GET, POST | Local file availability and progress, or start a scan |
+| /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q and shuffle. Returns cards and responding provider names. |
+| /discover/cards | GET | Comma-separated ids, up to 100. Each card includes a public comic, the current reader’s linked entry if available, bookmark and favorite state. |
+| /discover/saved | GET | kind=bookmark or favorite. Library favorites are returned by the library filter. |
+| /discover/{id}/mark | PUT | kind, boolean value and current entry revision for a linked favorite. |
+| /discover/{id}/add | POST | Add explicitly or return an existing entry ID. Negative catalogue keys represent MangaUpdates records pending reconciliation. |
 | /explore | GET | Optional q. Returns online flag and hits with title match hints. |
 | /library/{id}/sync | POST | Queue a metadata check |
 | /covers/{id} | GET | JPEG for a known provider ID, subject to availability |
@@ -37,7 +42,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
 | /restore | POST | Administrator only. Personal JSON v1–3 into an empty library. |
-| /enrich | POST | Administrator only. Apply a trusted v3 catalogue to matching entries. Returns the count. |
+| /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover and art. |

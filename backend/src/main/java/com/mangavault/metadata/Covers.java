@@ -1,5 +1,6 @@
 package com.mangavault.metadata;
 
+import com.github.benmanes.caffeine.cache.*;
 import java.net.URI;
 import java.net.http.*;
 import java.time.Duration;
@@ -14,6 +15,13 @@ public class Covers {
   final com.mangavault.auth.Owner owner;
   final JdbcTemplate db;
   final MetadataProvider metadata;
+  // Only public, allowlisted artwork is cached. Uploaded images stay owner-scoped.
+  private final Cache<String, byte[]> art =
+      Caffeine.newBuilder()
+          .maximumWeight(24L * 1024 * 1024)
+          .weigher((String key, byte[] value) -> value.length)
+          .expireAfterWrite(Duration.ofMinutes(45))
+          .build();
   private final HttpClient client =
       HttpClient.newBuilder()
           .connectTimeout(Duration.ofSeconds(6))
@@ -43,13 +51,23 @@ public class Covers {
   ResponseEntity<byte[]> cover(@PathVariable long id) {
     if (!metadata.enabled()) return ResponseEntity.notFound().build();
     String url = db.queryForObject("select cover from catalogue where id=?", String.class, id);
+    if (id < 0 && allowed(url)) return download(url);
     if (url == null
         || !url.matches("https://cdn\\.mangabaka\\.org/plain/w360/[a-zA-Z0-9_-]+=*\\.jpg"))
       return ResponseEntity.notFound().build();
     return download(url);
   }
 
+  private ResponseEntity<byte[]> jpeg(byte[] bytes) {
+    return ResponseEntity.ok()
+        .cacheControl(CacheControl.noStore())
+        .contentType(MediaType.IMAGE_JPEG)
+        .body(bytes);
+  }
+
   private ResponseEntity<byte[]> download(String url) {
+    var hit = art.getIfPresent(url);
+    if (hit != null) return jpeg(hit);
     try {
       var response =
           client.send(
@@ -64,10 +82,8 @@ public class Covers {
           return ResponseEntity.notFound().build();
         byte[] bytes = input.readNBytes(2097153);
         if (bytes.length > 2097152) return ResponseEntity.badRequest().build();
-        return ResponseEntity.ok()
-            .cacheControl(CacheControl.noStore())
-            .contentType(MediaType.IMAGE_JPEG)
-            .body(bytes);
+        art.put(url, bytes);
+        return jpeg(bytes);
       }
     } catch (InterruptedException e) {
       Thread.currentThread().interrupt();

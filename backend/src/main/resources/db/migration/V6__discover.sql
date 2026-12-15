@@ -1,0 +1,15 @@
+CREATE INDEX catalogue_source ON catalogue(mu_id, format);
+CREATE INDEX catalogue_format ON catalogue(format, refreshed);
+CREATE TABLE discover_pool (
+ manga BIGINT PRIMARY KEY, fetched DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+ FOREIGN KEY(manga) REFERENCES catalogue(id) ON DELETE CASCADE
+);
+CREATE TABLE reader_marks (
+ owner BIGINT NOT NULL, manga BIGINT NOT NULL,
+ bookmark BOOLEAN NOT NULL DEFAULT FALSE,
+ favorite BOOLEAN NOT NULL DEFAULT FALSE,
+ changed DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6),
+ PRIMARY KEY(owner, manga), INDEX(owner, changed),
+ FOREIGN KEY(owner) REFERENCES accounts(id) ON DELETE CASCADE,
+ FOREIGN KEY(manga) REFERENCES catalogue(id) ON DELETE CASCADE
+);

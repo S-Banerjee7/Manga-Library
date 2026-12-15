@@ -1,6 +1,16 @@
 # MangaVault
 
-A private, self-hosted tracker for manga, manhwa and manhua. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
+A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
+
+## Discover
+
+Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. The selection rotates every 30 minutes. Use **Shuffle** to change it immediately or search inside a format.
+
+- Bookmark a title for later or tap its heart to favorite it. Both are personal. Only **Add** puts a discovery into **My Library**.
+- An existing match shows your last read chapter and the latest known release when available. The cover opens your original library record. Check **Match Review** if an imported name or translation has not been linked correctly.
+- Spring retrieves public metadata from MangaBaka and MangaUpdates. A source may lack tags, artwork or a publication status. Previously fetched discovery results can be browsed during an outage.
+
+For a cloud setup without installing Docker on your computer, see the [server and HTTPS guide](HOSTING.md).
 
 ## Upgrade an existing installation
 
@@ -11,7 +21,7 @@ git pull --ff-only origin main
 bash scripts/preview.sh
 ```
 
-Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Use **Restore library** only for an empty library. Keep backups and reading lists outside Git.
+Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Use **Restore library** only for an empty library. Keep backups and reading lists outside Git.
 
 ## Readers and release tracking
 
@@ -29,7 +39,7 @@ Flyway migrates the current schema. On port 8088, sign in again. **Backup & Rest
 1. Sign in to GitHub, review the machine choice and quota, then choose **Create codespace**. Your browser opens the editor. Docker, Spring Boot and MySQL run in the codespace.
 2. Let the first build finish. In the file explorer, open the generated **.env** file and copy the value after **ADMIN_PASSWORD=**. Keep the file private.
 3. Open the **Ports** tab in the bottom panel. Check that **MangaVault (8088)** is **Private** and click its globe icon to open the app in a new tab. Sign in as **admin**. If the page opened early, refresh after startup. To retry startup, run `bash scripts/preview.sh` in the codespace terminal.
-4. The new library is empty. Try **Explore** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore library** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
+4. The new library is empty. Try **Discover** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore library** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka and MangaUpdates. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
 5. Export a backup before deleting or rebuilding the codespace. [Stop or delete the codespace](https://github.com/codespaces) when finished. Stopping ends active compute usage. Storage can still count toward your [GitHub quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
 
 The app uses the same Compose services as the local setup. Only the web port is forwarded. Keep the [forwarded port private](https://docs.github.com/en/codespaces/reference/security-in-github-codespaces).
@@ -80,7 +90,7 @@ The server binds to loopback. To turn off all external metadata requests before 
 3. Confirm. Jobs run in the background. **Cancel** stops remaining work. **Rollback** reverses unchanged entries from that job. Save the job log if you need to inspect conflicts. Review decimal labels manually if the numbers compare equal but have different text.
 4. **My Library** opens a title's details. Set a reading status, rate in half-stars, enter notes and add comma-separated collections. **Match Review** lists unresolved online lookups. Review match on any detail page can correct a link.
 5. In **Chapter Manager**, try **+1** followed by **Undo**. Progress and individual chapter records are independent. Choose several rows on one page for bulk actions.
-6. **Explore** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
+6. **Discover** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
 7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.
 
 For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore library** on an empty library for a full personal export.
