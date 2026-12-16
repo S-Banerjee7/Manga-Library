@@ -161,7 +161,7 @@ public class Releases {
         db.queryForList(
             """
              select distinct s.feed, f.priority_at,f.due from reading_sources s left join release_feeds f on s.feed=f.feed_key
-             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'nu:%' or s.feed like 'wt:%') and (f.due is null or f.due<=now())
+             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'mad:%' or s.feed like 'nu:%' or s.feed like 'wt:%') and (f.due is null or f.due<=now())
              order by f.priority_at desc, f.due, s.feed limit 1
             """);
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);

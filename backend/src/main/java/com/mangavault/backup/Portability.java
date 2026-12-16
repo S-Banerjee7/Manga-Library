@@ -27,7 +27,7 @@ class Portability {
       List<Map<String, Object>> entries,
       List<Map<String, Object>> chapters,
       List<Map<String, Object>> history,
-      List<Map<String, Object>> marks) {}
+      List<Map<String, Object>> marks, List<String> collections) {}
 
   @Transactional(readOnly = true)
   public String export(long owner, String format) throws IOException {
@@ -67,7 +67,8 @@ class Portability {
                        c.summary source_summary,c.publication source_publication,c.total source_total,c.mu_id
                     from reader_marks m join catalogue c on m.manga=c.id where m.owner=? and (m.favorite or m.bookmark)
                     """,
-                    owner)));
+                    owner),
+                db.queryForList("select name from collection_names where owner=?", String.class, owner)));
       }
       case "txt" -> {
         for (var r : rows)
@@ -103,17 +104,51 @@ class Portability {
 
   @Transactional
   public int restore(long owner, Backup b) {
+    return restoreMode(owner, b, "restore", unused -> {});
+  }
+
+  @Transactional
+  public int restoreMode(long owner, Backup b, String mode, java.util.function.IntConsumer progress) {
+    boolean merge = "merge".equals(mode), replace = "replace".equals(mode);
+    if (!merge && !replace && !"restore".equals(mode)) throw new IllegalArgumentException("Unknown mode");
     if ((b.version < 1 || b.version > 4)
         || b.entries == null
         || b.entries.size() > 50000
         || b.chapters == null
         || b.history == null) throw new IllegalArgumentException("Invalid backup");
-    if (db.queryForObject("select count(*) from entries where owner=?", Long.class, owner) > 0)
-      throw new IllegalArgumentException("Restore requires an empty library");
+    db.queryForObject("select id from accounts where id=? for update", Long.class, owner);
+    if (!db.queryForList("select id from jobs where owner=? and state in ('running','paused','reversing') for update", owner).isEmpty())
+      throw new IllegalArgumentException("Finish or cancel active imports first.");
+    var existing = db.queryForList("select title_key,manga from entries where owner=? for update", owner);
+    if (!merge && !replace && !existing.isEmpty())
+      throw new IllegalArgumentException("Your library has titles. Choose Merge to keep them.");
+    if (replace) {
+      if (b.entries.isEmpty()) throw new IllegalArgumentException("Cannot replace with an empty library.");
+      db.update("delete f from release_feeds f join entries e on f.feed_key=concat('local:',e.id) where e.owner=?", owner);
+      db.update("delete from entries where owner=?", owner);
+      db.update("delete from reader_marks where owner=?", owner);
+      db.update("delete from collection_names where owner=?", owner);
+    }
+    Set<String> titles = new HashSet<>();
+    Set<Long> links = new HashSet<>();
+    if (merge) for (var row : existing) {
+      titles.add((String)row.get("title_key"));
+      if (row.get("manga") instanceof Number n) links.add(n.longValue());
+    }
+    int processed = 0;
+    long total = b.entries.size() + (long)b.chapters.size() + b.history.size()
+        + (b.marks == null ? 0 : b.marks.size());
     Map<Object, Long> ids = new HashMap<>();
+    Set<Object> seen = new HashSet<>();
     for (var r : b.entries) {
+      progress.accept((int)(processed++ * 99L / total));
+      if (r.get("id") == null || !seen.add(r.get("id"))) throw new IllegalArgumentException("Missing or duplicate backup ID");
       String title = (String) r.get("title");
       Number manga = (Number) r.get("manga");
+      String key = Parser.key(Parser.clean(title));
+      if (merge && (titles.contains(key) || manga != null && links.contains(manga.longValue()))) continue;
+      titles.add(key);
+      if (manga != null) links.add(manga.longValue());
       if (manga != null) cache(r);
       String genre = (String) r.get("genre_override"), tags = (String) r.get("tag_override");
       if (genre != null && genre.contains(",")) {
@@ -131,7 +166,7 @@ class Portability {
           owner,
           id,
           new Library.Edit(
-              0L,
+              db.queryForObject("select revision from entries where id=?", Long.class, id),
               (String) r.get("status"),
               r.get("rating") == null ? null : new java.math.BigDecimal(r.get("rating").toString()),
               Boolean.TRUE.equals(r.get("favorite")),
@@ -179,14 +214,21 @@ class Portability {
             chapters.toString());
       }
     }
-    for (var c : b.chapters)
+    for (var c : b.chapters) {
+      progress.accept((int)(processed++ * 99L / total));
+      if (!seen.contains(c.get("entry_id"))) throw new IllegalArgumentException("Unknown chapter owner");
+      if (!ids.containsKey(c.get("entry_id"))) continue;
       db.update(
           "insert into chapters(entry_id,label,is_read,sort_no) values(?,?,?,?)",
           ids.get(c.get("entry_id")),
           c.get("label"),
           c.get("is_read"),
           c.get("sort_no"));
-    for (var h : b.history)
+    }
+    for (var h : b.history) {
+      progress.accept((int)(processed++ * 99L / total));
+      if (!seen.contains(h.get("entry_id"))) throw new IllegalArgumentException("Unknown history owner");
+      if (!ids.containsKey(h.get("entry_id"))) continue;
       db.update(
           "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone)"
               + " values(?,?,?,?,?,?,?)",
@@ -197,9 +239,12 @@ class Portability {
           h.get("happened"),
           h.get("prior_read"),
           h.get("undone"));
+    }
     if (b.version >= 4 && b.marks != null) {
       if (b.marks.size() > 50000) throw new IllegalArgumentException("Invalid marks");
       for (var mark : b.marks) {
+        progress.accept((int)(processed++ * 99L / total));
+        if (merge && !db.queryForList("select manga from reader_marks where owner=? and manga=?", owner, mark.get("manga")).isEmpty()) continue;
         cache(mark);
         db.update(
             "insert into reader_marks(owner,manga,bookmark,favorite) values(?,?,?,?) as n on"
@@ -210,6 +255,13 @@ class Portability {
             mark.get("favorite"));
       }
     }
+    if (b.collections != null) for (String name : b.collections) {
+      if (name.isBlank() || name.length()>100 || name.contains(","))
+        throw new IllegalArgumentException("Invalid collection name.");
+      db.update("insert into collection_names(owner,name) values(?,?) on duplicate key update name=name",
+          owner,name.strip());
+    }
+    progress.accept(99);
     return ids.size();
   }
 

@@ -71,7 +71,7 @@ public class Discussion {
             if(c.removed,null,a.role) author_role,if(c.removed,null,a.badges) badges,c.author=? mine
             from (select id from comments where topic=? and parent is null order by id desc limit 20 offset ?) roots
             join comments c on (c.id=roots.id or c.parent=roots.id)
-            join accounts a on a.id=c.author where c.topic=?
+            left join accounts a on a.id=c.author where c.topic=?
             order by roots.id desc,c.id
             """,
             uid,

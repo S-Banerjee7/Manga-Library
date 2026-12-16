@@ -32,6 +32,9 @@ class SeriesPages {
   static Target target(URI uri) {
     String host = uri.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
     String path = uri.getRawPath();
+    if (host.equals("madnovels.com") && path.matches("/novel/[a-zA-Z0-9_-]{1,420}/?"))
+      return new Target("mad", "https://madnovels.com/rss/novel/" +
+          path.substring(7).replaceFirst("/$", "") + ".xml");
     if (host.equals("novelupdates.com") && path.matches("/series/[A-Za-z0-9_-]{1,420}/?"))
       return new Target("nu", "https://www.novelupdates.com" + path.replaceFirst("/?$", "/"));
     if ((host.equals("webtoons.com") || host.equals("m.webtoons.com") || host.equals("us.webtoons.com"))
@@ -45,7 +48,7 @@ class SeriesPages {
   }
 
   static boolean supports(String key) {
-    return key != null && (key.startsWith("nu:") || key.startsWith("wt:"));
+    return key != null && (key.startsWith("nu:") || key.startsWith("wt:") || key.startsWith("mad:"));
   }
 
   private static final Pattern TITLE = Pattern.compile("(?:^|&)title_no=([0-9]{1,12})(?:&|$)");
@@ -73,35 +76,62 @@ class SeriesPages {
       Document doc = Jsoup.connect(t.endpoint())
           .userAgent("MangaVault/0.7 (personal reading tracker)")
           .timeout(10000).followRedirects(false).maxBodySize(1500000)
-          .parser(novel ? Parser.htmlParser() : Parser.xmlParser()).get();
-      return novel ? novel(doc) : webtoon(doc);
+          .ignoreContentType(true).parser(novel ? Parser.htmlParser() : Parser.xmlParser()).get();
+      if (novel) return novel(doc);
+      if (t.kind().equals("mad")) return mad(doc);
+      return webtoon(doc);
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException();
     } catch (Exception ex) {
-      throw new IllegalArgumentException("Could not load this series. Check the link or save it with manual chapters.");
+      if (t.kind().equals("nu"))
+        throw new IllegalArgumentException("NovelUpdates did not return a readable series page. Try the alternate novel source or paste the public listing below.");
+      throw new IllegalArgumentException("No readable feed for this series. Check the URL or paste a public listing.");
     }
   }
 
   static Series novel(Document doc) {
     var labels = Taxonomy.from(String.join(", ", doc.select("#seriesgenre a").eachText()),
         String.join(", ", doc.select("#showtags a").stream().limit(60).map(Element::text).toList()));
-    var details = details(doc.select(".seriestitlenu").text(), doc.select("#editdescription").text());
+    String title = doc.select(".seriestitlenu, h1.entry-title").text();
+    if (title.isBlank()) title = doc.select("meta[property=og:title]").attr("content").replaceFirst(" - Novel Updates$", "");
+    String summary = doc.select("#editdescription").text();
+    if (summary.isBlank()) summary = doc.select("meta[property=og:description]").attr("content");
+    var details = details(title, summary);
+    String status = doc.select("#editstatus").text().toLowerCase(Locale.ROOT);
+    if (status.contains("ongoing")) details.put("publication","releasing");
+    else if (status.contains("completed")) details.put("publication","completed");
     details.put("genre", labels.genre());
     details.put("tags", labels.tags());
     var image = doc.select(".seriesimg img").attr("src");
     if (Covers.allowed(image)) details.put("externalCover", image);
     var releases = new ArrayList<Release>();
-    for (Element row : doc.select("#myTable tbody tr, table.tablesorter tbody tr")) {
+    for (Element row : doc.select("#myTable tr, table.tablesorter tr, #myTable1 tr")) {
       var cells = row.select("td");
       if (cells.size() < 3) continue;
-      String raw = cells.last().text().strip();
+      String raw = row.select(".chp-release").text().strip();
+      if (raw.isBlank()) raw = cells.get(2).text().strip();
       // Keep volume-qualified and special labels intact. Never invent a global chapter number.
       String label = raw.replaceFirst("(?i)^(?:c|ch\\.?|chapter)\\s*(?=[0-9])", "");
       if (!label.isBlank() && label.length() <= 100)
         releases.add(new Release(label, cells.first().text(), cells.get(1).text()));
     }
     return new Series(details, releases);
+  }
+
+  static Series mad(Document doc) {
+    var channel = doc.selectFirst("channel");
+    if (channel == null) throw new IllegalArgumentException("Missing novel feed");
+    var title = channel.selectFirst("title").text().replaceFirst("(?i)\\s*[-|–—]\\s*MADNovels.*$", "");
+    var data = details(title, Jsoup.parse(channel.select("channel > description").text()).text());
+    var chapters = new ArrayList<Release>();
+    for (Element item : channel.select("item")) {
+      String raw = item.select("title").text();
+      var chapter = EPISODE.matcher(raw);
+      if (chapter.find()) chapters.add(new Release(chapter.group(1), "", raw));
+    }
+    if (chapters.isEmpty()) throw new IllegalArgumentException("Missing chapter labels.");
+    return new Series(data, chapters);
   }
 
   static Series webtoon(Document doc) {

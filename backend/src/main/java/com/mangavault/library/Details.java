@@ -96,7 +96,7 @@ public class Details {
         external,
         id);
     String source = ReleaseClient.identify(f.url);
-    if (source != null && source.startsWith("nu:") && !Boolean.TRUE.equals(f.disabled))
+    if (source != null && (source.startsWith("nu:") || source.startsWith("mad:")) && !Boolean.TRUE.equals(f.disabled))
       db.update("update entries set edition='novel' where id=? and manga is null", id);
     if (source != null && source.startsWith("mb:")) {
       if (f.manga == null || !source.equals("mb:" + f.manga))

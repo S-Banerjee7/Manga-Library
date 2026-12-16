@@ -74,4 +74,18 @@ class ReleaseTest {
     assertEquals("50", w.releases().getFirst().label());
     assertEquals("49", w.releases().getLast().label());
   }
+  @Test
+  void translatedNovelFeed() {
+    String link = "https://madnovels.com/novel/fabre-in-sacheons-tang/";
+    assertEquals("https://madnovels.com/rss/novel/fabre-in-sacheons-tang.xml",
+        SeriesPages.target(java.net.URI.create(link)).endpoint());
+    var feed = SeriesPages.mad(org.jsoup.Jsoup.parse("""
+      <rss><channel><title>Spring - MADNovels</title><description>Description</description>
+      <item><title>Chapter 35.10: Summer</title></item>
+      <item><title>Announcement</title></item></channel></rss>
+      """, "", org.jsoup.parser.Parser.xmlParser()));
+    assertEquals("Spring",feed.details().get("title"));
+    assertEquals(1,feed.releases().size());
+    assertEquals("35.10",feed.releases().getFirst().label());
+  }
 }
