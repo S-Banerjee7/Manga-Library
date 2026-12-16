@@ -30,7 +30,8 @@ public class Covers {
 
   public static boolean allowed(String url) {
     return url != null
-        && (url.matches("https://cdn\\.mangaupdates\\.com/image/[a-zA-Z0-9_-]+\\.jpg")
+        && (url.matches("https://(www[.])?novelupdates[.]com/wp-content/uploads/[a-zA-Z0-9_/-]+[.]jpe?g")
+            || url.matches("https://cdn\\.mangaupdates\\.com/image/[a-zA-Z0-9_-]+\\.jpg")
             || url.matches(
                 "https://uploads\\.mangadex\\.org/covers/[a-f0-9-]{36}/[a-f0-9-]{36}\\.(jpg|png|jpeg)\\.256\\.jpg"));
   }

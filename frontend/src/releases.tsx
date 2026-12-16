@@ -90,10 +90,10 @@ export function TitleDialog({
         ...old,
         ...hit,
         title: old.title || hit.title,
-        publication: hit.publication || "",
-        summary: hit.summary || "",
+        publication: hit.publication || old.publication,
+        summary: hit.summary || old.summary,
       }));
-      cover(hit.externalCover || "");
+      if (hit.externalCover) cover(hit.externalCover);
       loaded(true);
       notify("Loaded " + hit.title + ". Check details before saving.");
     } catch (error) {
@@ -192,7 +192,7 @@ export function TitleDialog({
           <p>
             {disabled
               ? "Release tracking is off."
-              : "Use MangaUpdates, MangaDex (English) or MangaBaka to fill details. Other HTTPS links are bookmarks with manual chapters."}
+              : "Paste a NovelUpdates series, WEBTOON series list, MangaUpdates, MangaDex (English) or MangaBaka link. Other sites support manual lists."}
           </p>
           {!disabled && (
             <details open={!!initial}>
@@ -206,8 +206,8 @@ export function TitleDialog({
                 />
               </label>
               <p>
-                Use commas or new lines. Clear the series link first to replace
-                an automatic feed.
+                Use commas or new lines. For NovelUpdates and WEBTOON, a manual
+                list takes priority. Clear this list to resume automatic checks.
               </p>
             </details>
           )}
@@ -343,7 +343,7 @@ export function Latest({
 }
 export function Releases({ e }: { e: Entry }) {
   const path = "library/" + e.id + "/releases",
-    auto = !!e.feed && /^(mu|dex):/.test(e.feed);
+    auto = !!e.feed && /^(mu|dex|nu|wt):/.test(e.feed);
   const [edit, show] = useState(false),
     [q, filter] = useState(""),
     [reverse, flip] = useState(false),
@@ -369,7 +369,9 @@ export function Releases({ e }: { e: Entry }) {
   if (reverse) matches.reverse();
   const readLabels = new Set(data?.readLabels);
   const link = data?.url || e.source_url;
-  const provider = e.feed?.startsWith("mu:")
+  const provider = e.feed?.startsWith("nu:") ? "NovelUpdates"
+    : e.feed?.startsWith("wt:") ? "WEBTOON"
+    : e.feed?.startsWith("mu:")
     ? "MangaUpdates"
     : e.feed?.startsWith("dex:")
       ? "MangaDex · EN"
@@ -383,6 +385,8 @@ export function Releases({ e }: { e: Entry }) {
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
+          {e.feed && /^(nu|wt):/.test(e.feed) &&
+            <small>Recent listings only. Older chapters may be missing.</small>}
           <p>
             {link ? (
               <a href={link} target="_blank" rel="noreferrer">

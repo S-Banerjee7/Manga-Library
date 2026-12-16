@@ -1,3 +1,4 @@
+import { Published, publishedOrder } from "./Published";
 import { TitleBookmark } from "./feeds";
 import { Releases, status, publications } from "./releases";
 import { SlidersHorizontal, Table2 } from "lucide-react";
@@ -420,6 +421,7 @@ function Records({ e }: { e: Entry }) {
   );
 }
 const libraryKeys = [
+  "minPublished", "maxPublished", "sort",
   "genres",
   "tags",
   "shelves",
@@ -447,7 +449,7 @@ export function Library({ mode }: { mode: string }) {
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
-    toggle(libraryKeys.some((key) => params.has(key)));
+    toggle(libraryKeys.some((key) => !["minPublished","maxPublished","sort"].includes(key) && params.has(key)));
     set(libraryFilters(params));
     num(0);
   }, [params]);
@@ -502,7 +504,7 @@ export function Library({ mode }: { mode: string }) {
           "Title",
           "Rating",
           "Chapter",
-          "Latest release",
+          publishedOrder,
           "Last read",
           "Modified",
           "Oldest",
@@ -516,6 +518,7 @@ export function Library({ mode }: { mode: string }) {
           >
             <SlidersHorizontal />
             {[
+              "minPublished", "maxPublished",
               "genres",
               "tags",
               "format",
@@ -557,8 +560,17 @@ export function Library({ mode }: { mode: string }) {
           )}
         </div>
       </div>
-      {expanded && (
+      {(expanded || filters.sort === publishedOrder || filters.minPublished || filters.maxPublished) && (
         <div className="row wrap filters extra">
+          <Published values={filters} change={(key, value) => {
+            set({ ...filters, [key]: value, sort: filters.sort || publishedOrder });
+            num(0);
+          }} />
+          {!expanded && (filters.minPublished || filters.maxPublished) &&
+            <button onClick={() => {set({...filters, minPublished:"", maxPublished:""}); num(0);}}>
+              Clear range
+            </button>}
+          {expanded && <>
           {filter(
             "genres",
             "All genres",
@@ -614,6 +626,7 @@ export function Library({ mode }: { mode: string }) {
           >
             Clear filters
           </button>
+          </>}
         </div>
       )}
       <div className="row between wrap">

@@ -1,3 +1,4 @@
+import { Published, publishedOrder } from "./Published";
 import { Badges } from "./badges";
 import { useState, useEffect, useRef, type RefObject } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -267,6 +268,14 @@ export function Finder({
         if (term) query.set(open ? "name" : "q", term);
         for (const [k, v] of new FormData(ev.currentTarget))
           if (v) query.set(k, String(v));
+        if (query.has("minPublished") || query.has("maxPublished")) {
+          if (query.has("minPublished") && query.has("maxPublished") &&
+              Number(query.get("minPublished")) > Number(query.get("maxPublished"))) {
+            notify("Minimum published chapter exceeds maximum.");
+            return;
+          }
+          query.set("sort", publishedOrder);
+        }
         nav("/library?" + query);
         ev.currentTarget.reset();
         toggle(false);
@@ -305,6 +314,7 @@ export function Finder({
               </select>
             </label>
           ))}
+          <Published />
           <div className="row between">
             <button type="reset" onClick={() => toggle(false)}>
               Clear

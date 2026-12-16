@@ -52,6 +52,8 @@ public class ReleaseClient {
     if (url(input) == null) return null;
     URI uri = URI.create(input.strip());
     var host = uri.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+    var target = SeriesPages.target(uri);
+    if (target != null) return target.key();
     String[] p = uri.getPath().split("/");
     if (p.length >= 3) {
       if (host.equals("mangaupdates.com")

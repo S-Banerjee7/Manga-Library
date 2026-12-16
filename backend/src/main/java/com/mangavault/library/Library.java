@@ -57,6 +57,18 @@ public class Library {
           "Dropped",
           "Rereading");
 
+  // Match the Latest badge. A known release always takes priority over a catalogue estimate.
+  static final String PUBLISHED =
+      "coalesce(cast(regexp_substr(rf.listed_label,'^[0-9]+([.][0-9]+)?') as decimal(30,12)),"
+          + "case when coalesce(e.feed_override,'')<>'off' and c.total>0 then c.total end)";
+
+  static BigDecimal bound(String raw) {
+    if (raw == null || raw.isBlank()) return null;
+    if (!raw.matches("[0-9]{1,18}([.][0-9]{1,12})?"))
+      throw new IllegalArgumentException("Enter a nonnegative chapter number.");
+    return new BigDecimal(raw);
+  }
+
   public Page list(long owner, Map<String, String> f) {
     String sql = FROM + "where e.owner=?";
     var args = new ArrayList<Object>();
@@ -114,12 +126,21 @@ public class Library {
     }
     if ("true".equals(f.get("favorite"))) sql += " and favorite=1";
     if ("true".equals(f.get("recent"))) sql += " and last_read is not null";
+    BigDecimal min = bound(f.get("minPublished")), max = bound(f.get("maxPublished"));
+    if (min != null && max != null && min.compareTo(max) > 0)
+      throw new IllegalArgumentException("Minimum published chapter exceeds maximum.");
+    if (min != null) {
+      sql += " and " + PUBLISHED + ">=?";
+      args.add(min);
+    }
+    if (max != null) {
+      sql += " and " + PUBLISHED + "<=?";
+      args.add(max);
+    }
     String sort =
         switch (f.getOrDefault("sort", "")) {
           case "Title" -> "e.title";
-          case "Latest release" ->
-              "cast(regexp_substr(rf.listed_label,'^[0-9]+([.][0-9]+)?') as decimal(30,12))"
-                  + " desc,rf.listed_label desc";
+          case "Latest release", "Published chapters" -> PUBLISHED + " desc,rf.listed_label desc";
           case "Oldest" -> "e.added";
           case "Rating" -> "rating desc";
           case "Chapter" -> "position_num desc";

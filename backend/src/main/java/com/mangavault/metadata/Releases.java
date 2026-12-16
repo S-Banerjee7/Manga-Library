@@ -19,6 +19,7 @@ public class Releases {
   final JdbcTemplate db;
   final com.mangavault.common.WorkWindow window;
   final ReleaseClient client;
+  final SeriesPages pages;
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
@@ -94,6 +95,8 @@ public class Releases {
       key = "off";
       site = null;
     } else if (key != null && key.startsWith("mb:")) key = null;
+    // Preserve manual lists from older backups where these hosts were bookmarks.
+    if (SeriesPages.supports(key) && manual != null && !manual.isBlank()) key = "custom";
     if (manual != null && !manual.isBlank() && key != null && !"custom".equals(key) && !disabled)
       throw new IllegalArgumentException("Clear manual chapters or remove the automatic URL.");
     boolean local = "custom".equals(key) || (key == null && manual != null && !manual.isBlank());
@@ -140,7 +143,7 @@ public class Releases {
   }
 
   public void queue(String key) {
-    if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:")) || !provider.enabled())
+    if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)) || !provider.enabled())
       return;
     db.update(
         """
@@ -158,14 +161,14 @@ public class Releases {
         db.queryForList(
             """
              select distinct s.feed, f.priority_at,f.due from reading_sources s left join release_feeds f on s.feed=f.feed_key
-             where (s.feed like 'mu:%' or s.feed like 'dex:%') and (f.due is null or f.due<=now())
+             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'nu:%' or s.feed like 'wt:%') and (f.due is null or f.due<=now())
              order by f.priority_at desc, f.due, s.feed limit 1
             """);
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);
   }
 
   synchronized void load(String key, boolean more) {
-    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:")))
+    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)))
       return;
     var state =
         db.queryForList(
@@ -178,11 +181,17 @@ public class Releases {
             : Integer.valueOf(1);
     if (page == null) return;
     try {
-      var batch = client.page(key, page);
+      ReleaseClient.Page batch;
+      if (SeriesPages.supports(key)) {
+        String url = db.queryForObject("select source_url from entries where feed_override=? limit 1",
+            String.class, key);
+        if (!key.equals(ReleaseClient.identify(url))) return;
+        batch = new ReleaseClient.Page(pages.read(url).releases(), false);
+      } else batch = client.page(key, page);
       var rows = new ArrayList<>(batch.items());
       var old = read(key);
       if (!more && rows.isEmpty() && !old.isEmpty()) throw new IllegalStateException();
-      if (more || batch.more()) rows.addAll(old);
+      if (more || batch.more() || SeriesPages.supports(key)) rows.addAll(old);
       Integer next = batch.more() ? Integer.valueOf(page + 1) : null;
       if (!more
           && batch.more()
@@ -232,6 +241,7 @@ class ReleaseApi {
   final Library library;
   final Releases releases;
   final ReleaseClient client;
+  final SeriesPages pages;
   final Catalogue catalogue;
   final MetadataProvider provider;
 
@@ -261,8 +271,9 @@ class ReleaseApi {
     String k = ReleaseClient.identify(req.get("url"));
     if (k == null || k.equals("custom"))
       throw new IllegalArgumentException(
-          "This site can be saved as a reading link. Use a MangaBaka, MangaUpdates or MangaDex link"
+          "This site can be saved as a reading link. Use a NovelUpdates, WEBTOON, MangaBaka, MangaUpdates or MangaDex link"
               + " for automatic details.");
+    if (SeriesPages.supports(k)) return pages.read(req.get("url")).details();
     if (!k.startsWith("mb:")) return client.metadata(k);
     try {
       var comic = provider.get(Long.parseLong(k.substring(3)));

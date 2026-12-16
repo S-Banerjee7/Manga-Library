@@ -42,4 +42,36 @@ class ReleaseTest {
     var c = new ReleaseClient.Release("Prologue", "", "");
     assertEquals(List.of(b, a, c), Releases.sorted(List.of(c, a, b, a)));
   }
+
+  @Test
+  void novelAndWebtoonSeries() {
+    String novel = "https://www.novelupdates.com/series/" + "long-title-".repeat(14);
+    String web = "https://www.webtoons.com/en/fantasy/spring/list?title_no=123";
+    assertTrue(ReleaseClient.identify(novel).startsWith("nu:"));
+    assertTrue(ReleaseClient.identify(novel).length() <= 65);
+    assertEquals(ReleaseClient.identify(novel), ReleaseClient.identify(novel + "/?pg=2"));
+    assertTrue(ReleaseClient.identify(web).startsWith("wt:"));
+    assertEquals(ReleaseClient.identify(web), ReleaseClient.identify(web.replace("/list", "/rss")));
+    assertEquals("custom", ReleaseClient.identify(web.replace("title_no", "page")));
+    var n = SeriesPages.novel(org.jsoup.Jsoup.parse("""
+        <h1 class="seriestitlenu">An Autumn Leaf</h1><div id="editdescription">A story.</div>
+        <div id="seriesgenre"><a>Fantasy</a></div><div id="showtags"><a>Magic</a></div>
+        <table id="myTable"><tbody>
+        <tr><td>12/16/26</td><td>Group</td><td><span>c45.10</span></td></tr>
+        <tr><td>12/14/26</td><td>Group</td><td>v2c4</td></tr></tbody></table>
+        """));
+    assertEquals("An Autumn Leaf", n.details().get("title"));
+    assertEquals("Magic", n.details().get("tags"));
+    assertEquals("45.10", n.releases().getFirst().label());
+    assertEquals("v2c4", n.releases().getLast().label());
+    var w = SeriesPages.webtoon(org.jsoup.Jsoup.parse("""
+        <rss><channel><title>Spring</title><description>Test</description>
+        <item><title>Ep. 50 - Sunset</title><link>https://www.webtoons.com/?episode_no=51</link></item>
+        <item><title>Forest</title><link>https://www.webtoons.com/?episode_no=49</link></item>
+        </channel></rss>
+        """, "", org.jsoup.parser.Parser.xmlParser()));
+    assertEquals("Spring", w.details().get("title"));
+    assertEquals("50", w.releases().getFirst().label());
+    assertEquals("49", w.releases().getLast().label());
+  }
 }
