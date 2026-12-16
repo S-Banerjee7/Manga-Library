@@ -1,5 +1,11 @@
 # Verification report
 
+## Recovery and profile changes · 16 December 2026
+
+[GitHub verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49792732221) passed 29 Java tests, Vitest, the production frontend build, Docker Compose, seven offline browser scenarios and the production dependency audit. Tests start with an empty username and explicitly enter the administrator username. Source parsers use offline fixtures. Live access from Render depends on each provider.
+
+[Extended workflow run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49793173817) passed on disposable data. The final Playwright scenario also tests copied chapter rows, collection creation, membership, rename and deletion, merge keeping personal progress, the 100% indicator, refusal of unconfirmed replacement, rollback on an invalid chapter reference, successful replacement, denial of reader-initiated deletion, typed confirmation, deleted account sign-out and quick logout.
+
 ## Reader, release-source and hosting checks · 16 December 2026
 
 [Verification run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49777414682) passed 28 Java tests, one Vitest test, the TypeScript and Vite build, Docker Compose startup, seven Playwright scenarios and the production dependency audit. Two opt-in browser scenarios were skipped. The new reader test uses separate contexts, checks invalid and duplicate submissions, and verifies only the newest sign-in survives. Database tests exercise inclusive bounds, unknowns, suffixes, ranges and pagination. Provider parsing uses offline HTML and RSS fixtures. No live coverage guarantee is implied.

@@ -88,4 +88,15 @@ class ReleaseTest {
     assertEquals(1,feed.releases().size());
     assertEquals("35.10",feed.releases().getFirst().label());
   }
+  @Test
+  void publicNovelPageIncludesLatestOutsideFirstPage() {
+    var result = SeriesPages.madPage(org.jsoup.Jsoup.parse("""
+      <meta property="og:description" content="A story."><h1>Spring</h1>
+      <a href="/one">Chapter 1</a><a href="/two">Chapter 2</a>
+      <a href="/latest">Chapter 350: Summer</a><a href="/info">About chapter 400</a>
+      """));
+    assertEquals("A story.",result.details().get("summary"));
+    assertEquals("350",result.releases().getFirst().label());
+    assertEquals(3,result.releases().size());
+  }
 }

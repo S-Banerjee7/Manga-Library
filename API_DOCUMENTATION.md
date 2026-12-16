@@ -45,7 +45,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
-| /restore | POST | Administrator only. Personal JSON v1–4 into an empty library. |
+| /restore | POST | Legacy synchronous restore for administrators. Personal JSON v1–4 into an empty library. |
+| /admin/restoration | POST | Start a personal JSON job with mode=restore, merge or replace. Replacement requires confirm=REPLACE. One running job per server. |
+| /admin/restoration | GET | Current administrator’s last job on this process. Returns id, stage, percent, added and message. |
+| /admin/readers/{id} | DELETE | Administrator only. Supply the exact username in a JSON username field. Only standard reader accounts can be removed. |
+| /collections | GET, POST | Read personal collection counts. Write action, name and next for rename or ids for add/remove. Actions include create, rename, add, remove and delete. |
+| /sources/listing | POST | Parse copied public chapter rows from the text field. Returns manual labels and available details. |
 | /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers/{id} | GET | Admin only. Up to 30 recent updates, chapter changes and visible comments per category. |

@@ -73,13 +73,17 @@ class SeriesPages {
       if (wait > 0) Thread.sleep(wait);
       next = System.currentTimeMillis() + 2500;
       boolean novel = t.kind().equals("nu");
-      Document doc = Jsoup.connect(t.endpoint())
-          .userAgent("MangaVault/0.7 (personal reading tracker)")
-          .timeout(10000).followRedirects(false).maxBodySize(1500000)
-          .ignoreContentType(true).parser(novel ? Parser.htmlParser() : Parser.xmlParser()).get();
-      if (novel) return novel(doc);
-      if (t.kind().equals("mad")) return mad(doc);
-      return webtoon(doc);
+      if (t.kind().equals("mad")) {
+        try {
+          return mad(download(t.endpoint(), false));
+        } catch (java.io.IOException | RuntimeException unavailable) {
+          // The RSS endpoint is generated only from a validated public series slug.
+          String page = t.endpoint().replace("/rss/novel/", "/novel/");
+          return madPage(download(page.substring(0, page.length()-4), true));
+        }
+      }
+      Document doc = download(t.endpoint(), novel);
+      return novel ? novel(doc) : webtoon(doc);
     } catch (InterruptedException ex) {
       Thread.currentThread().interrupt();
       throw new IllegalStateException();
@@ -88,6 +92,28 @@ class SeriesPages {
         throw new IllegalArgumentException("NovelUpdates did not return a readable series page. Try the alternate novel source or paste the public listing below.");
       throw new IllegalArgumentException("No readable feed for this series. Check the URL or paste a public listing.");
     }
+  }
+
+  private Document download(String url, boolean html) throws java.io.IOException {
+    return Jsoup.connect(url)
+        .userAgent("MangaVault/0.7 (personal reading tracker)")
+        .timeout(8500).followRedirects(false).maxBodySize(1500000)
+        .ignoreContentType(true).parser(html ? Parser.htmlParser() : Parser.xmlParser()).get();
+  }
+
+  static Series madPage(Document doc) {
+    String title = doc.select("h1").stream().map(Element::text).filter(t -> !t.isBlank())
+        .findFirst().orElse("");
+    String summary = doc.select("meta[property=og:description],meta[name=description]").attr("content");
+    var data = details(title, summary);
+    var chapters = new ArrayList<Release>();
+    for (var link : doc.select("a[href]")) {
+      String raw = link.text();
+      var chapter = EPISODE.matcher(raw);
+      if (chapter.lookingAt()) chapters.add(new Release(chapter.group(1), "", raw));
+    }
+    if (chapters.isEmpty()) throw new IllegalArgumentException("No visible releases.");
+    return new Series(data, Releases.sorted(chapters));
   }
 
   static Series novel(Document doc) {

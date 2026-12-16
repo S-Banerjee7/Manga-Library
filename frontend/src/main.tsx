@@ -155,7 +155,8 @@ function Preferences() {
           <option value="light">Light</option>
         </select>
       </label>
-      <p>These preferences apply to this browser. Library defaults apply when you reopen My Library.</p>
+      <h2>Reading preferences</h2>
+      <p>Saved in this browser. Library defaults apply when you reopen My Library.</p>
       <div className="prefGrid">
         {[
           ["vaultView","Default library view",["grid","list","table"]],
@@ -186,7 +187,7 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
-      <h2>Data & privacy</h2>
+      <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
         server. Series IDs go to MangaUpdates or MangaDex for chapter updates. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.

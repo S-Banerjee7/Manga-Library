@@ -162,14 +162,15 @@ class Portability {
               new Library.Add(
                   title, (String) r.get("chapter"), manga == null ? null : manga.longValue()));
       if (ids.put(r.get("id"), id) != null) throw new IllegalArgumentException("Duplicate ID");
+      var inserted = db.queryForMap("select revision,favorite from entries where id=?", id);
       library.edit(
           owner,
           id,
           new Library.Edit(
-              db.queryForObject("select revision from entries where id=?", Long.class, id),
+              ((Number)inserted.get("revision")).longValue(),
               (String) r.get("status"),
               r.get("rating") == null ? null : new java.math.BigDecimal(r.get("rating").toString()),
-              Boolean.TRUE.equals(r.get("favorite")),
+              Boolean.TRUE.equals(r.get("favorite")) || Boolean.TRUE.equals(inserted.get("favorite")),
               (String) r.get("notes"),
               (String) r.get("shelves"),
               manga == null ? null : manga.longValue(),

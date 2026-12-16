@@ -4,7 +4,7 @@ Use a private, invitation-only library. The root Dockerfile builds the Vite clie
 
 ## Configure a free web service
 
-1. Use the repository root, branch `main`, Docker runtime and `./Dockerfile`. Choose a US region close to the database. Select Free. Use a single instance. Check the current [Render limits](https://render.com/docs/free) and the database dashboard before relying on free usage.
+1. Use the repository root, branch `improve/reader-sources` for this release, Docker runtime and `./Dockerfile`. Choose a US region close to the database. Select Free. Use a single instance. Check the current [Render limits](https://render.com/docs/free) and the database dashboard before relying on free usage.
 2. Use the [Render Environment page](https://render.com/docs/configure-environment-variables) for the following settings. Copy the host, database name and username from Enzonic's Connect tab. Replace placeholders in the table. Never commit actual connection settings.
 
 | Variable | Value |
@@ -27,4 +27,4 @@ Use a private, invitation-only library. The root Dockerfile builds the Vite clie
 
 The Docker image pauses polling after two idle minutes and uses at most four database connections. Free compute can sleep. Automatic updates are best effort and resume on activity. Closing the browser reduces polling. The account limit prevents further creation and never removes existing accounts. A banned account still counts. Five accounts do not guarantee free operation.
 
-Prefer a fresh personal JSON export before switching from Codespaces. Restore only to an empty library. Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Keep Telegram and local inference separate from this small container. Future clients should use authenticated Spring services with account-scoped access.
+Prefer a fresh personal JSON export before switching from Codespaces. Choose Merge if the destination already contains titles. See the [recovery guide](README.md#move-your-codespaces-library). Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Keep Telegram and local inference separate from this small container. Future clients should use authenticated Spring services with account-scoped access.

@@ -2,13 +2,31 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Move your Codespaces library
+
+Download JSON from **Backup & Restore** in Codespaces. Open the hosted app, sign in as the administrator and use **Backup & Restore** to select the file. Choose a mode after reviewing the counts.
+
+| Mode | What happens to your current library |
+| --- | --- |
+| Restore | Requires zero titles. Imports the backup into that account. |
+| Merge | Adds missing titles. An existing normalized title or linked catalogue ID wins. Progress, notes and history for skipped duplicates stay as they were. |
+| Replace | Rebuilds your titles, collections, chapter records, history and bookmarks from the file. Download the current library, verify the file, type REPLACE and confirm before continuing. |
+
+Wait for 100% and check a few titles and chapter labels. The counter uses processed records and reaches 100% after the database commits. You can return to the page while the server is running. A restart clears the status. Check the actual library before retrying. Keep the original export until you have verified the result. Personal exports exclude accounts, passwords, comments, job logs and recommendation feedback. Use private SQL backups for complete server recovery.
+
+## Collections and preferences
+
+In **Collections**, create a named collection, search your library, check titles and choose **Add selected**. Switch to **In this collection** to remove titles. Rename or delete the collection without deleting titles. Titles may belong to several collections.
+
+**Settings** saves theme, default view, order, page size, text size, motion and refresh preferences in this browser. **Log out** is below Settings in the avatar menu and sidebar. Sign-in starts empty unless your browser fills saved credentials. To remove a reader, open **Admin → Readers**, select their account, open **Delete reader**, type the exact username and confirm. This permanently removes their private library and comment text. Replies by others are preserved.
+
 ## Reader sign-in and chapter filters
 
 Under **Admin → Readers**, enter a username such as `reader_k`. Use 3–40 English letters, digits, dots, dashes or underscores and start with a letter or digit. Use **Display name** for spaces. The password needs at least 14 characters excluding outer spaces and at most 72 UTF-8 bytes. A later login ends the previous browser session on its next API request. Tabs in one browser can share a session.
 
 In **My Library**, select **Published chapters** in the existing sort menu. The same range appears under **Filters** and in the top search filters. For up to 20, leave Min empty and enter 20 in Max. For 45–50, fill both. For at least 50, enter 50 in Min only. Bounds are inclusive. The highest known release takes precedence, then a reported catalogue total if available and tracking is on. Unknown counts are excluded from ranges. **Chapter** sorts personal progress.
 
-For **NovelUpdates**, paste an HTTPS series URL. For **WEBTOON**, paste the series list URL with its title number. Choose **Load details**, review and save. These sources supply recent listings only. Availability depends on the source. Novel volume labels remain intact and are not converted to global numbers. Manual chapters take priority for these links. Clear them to use automatic checks. Re-save older bookmarks to enable the new integrations.
+For **NovelUpdates**, paste an HTTPS series URL. If the site is unavailable, choose **Try MADNovels feed** and check the translated title before saving. The alternate uses a matching URL slug and can include premium releases. Or open **Import copied novel listing**, paste the visible title through the release rows and choose **Read listing**. Check the manual labels before saving. For **WEBTOON**, paste the series list URL with its title number. Choose **Load details**, review and save. These sources supply recent listings only. Availability depends on the source. Novel volume labels remain intact and are not converted to global numbers. Manual chapters take priority for these links. Clear them to use automatic checks. Re-save older bookmarks to enable the new integrations.
 
 See [Render with Enzonic MySQL](RENDER.md) for single-service hosting and verification.
 
@@ -49,7 +67,7 @@ git pull --ff-only origin main
 bash scripts/preview.sh
 ```
 
-Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Use **Restore library** only for an empty library. Keep backups and reading lists outside Git.
+Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Choose **Merge** to add missing titles or **Replace** to rebuild the personal library. Keep backups and reading lists outside Git.
 
 ## Readers and release tracking
 
@@ -121,7 +139,7 @@ The server binds to loopback. To turn off all external metadata requests before 
 6. **Discover** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
 7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.
 
-For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore library** on an empty library for a full personal export.
+For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use the recovery modes above for a full personal export.
 
 ## Project guide
 

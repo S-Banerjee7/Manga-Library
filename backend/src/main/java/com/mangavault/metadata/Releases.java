@@ -303,7 +303,7 @@ class ReleaseApi {
     String k = ReleaseClient.identify(req.get("url"));
     if (k == null || k.equals("custom"))
       throw new IllegalArgumentException(
-          "This site can be saved as a reading link. Use a NovelUpdates, WEBTOON, MangaBaka, MangaUpdates or MangaDex link"
+          "This site can be saved as a reading link. Use a NovelUpdates, MADNovels, WEBTOON, MangaBaka, MangaUpdates or MangaDex link"
               + " for automatic details.");
     if (SeriesPages.supports(k)) return pages.read(req.get("url")).details();
     if (!k.startsWith("mb:")) return client.metadata(k);

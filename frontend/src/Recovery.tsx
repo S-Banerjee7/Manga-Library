@@ -33,7 +33,7 @@ export function Recovery({backup, clear}: {backup:unknown; clear:()=>void}) {
           timer = window.setTimeout(poll, 1200);
         } else if (state.stage !== "idle") {
           setJob(state);
-          fail("");
+          if (running) fail("");
           if (state.stage === "done" && running) {
             clear();
             notify("Library restored");
