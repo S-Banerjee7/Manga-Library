@@ -11,6 +11,10 @@ Checked 16 December 2026. Free plans change. Check the plan screen before creati
 3. For a free hostname choose [No-IP Free](https://www.noip.com/free) and point it to the VM address. Confirm it every 30 days. You can also use the DuckDNS instructions in the guide. These are subdomains. Neither includes compute.
 4. Verify HTTPS, add a test reader, exercise a public metadata lookup and confirm that progress stays private. Test a full restore separately before inviting people. Deallocate unused VMs from the portal. Disks and reserved addresses can continue consuming credit.
 
+## If you want your own domain
+
+Eligible students can check [Namecheap Education](https://nc.me/faq) directly or via GitHub Education. The standard .me bundle is free for one year. Stick to just the free .me option. The [registration instructions](https://www.namecheap.com/support/knowledgebase/article.aspx/9687/35/how-to-register-a-domain-via-our-educational-promotion-at-ncme/) note that extra domains trigger a card request. Check the renewal price before claiming. Use DNS to point the domain to the server. GitHub Pages alone cannot run Spring Boot or MySQL.
+
 ## For a short Railway test
 
 [Railway Free](https://docs.railway.com/pricing/free-plan) includes a hosted subdomain and supports a web service and [MySQL](https://docs.railway.com/databases/mysql) in the same project. The 30-day trial has a one-time USD 5 credit. The subsequent Free plan includes USD 5 of usage per month and limits each service to 0.5 GB RAM. There is one 0.5 GB volume. Services can sleep and can stop when credit runs out. A limited trial can restrict outgoing catalogue requests. Railway warns of deletion of trial volumes 30 days after credit expiry. Keep independent backups.

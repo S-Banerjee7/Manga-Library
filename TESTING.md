@@ -4,6 +4,8 @@
 
 On 16 December 2026 the Vite production build, Vitest and six offline Playwright scenarios passed with Java 25 and disposable native MySQL 8.4. The new 360 px test covers deferral, undo, confirmation, switching format, retaining a decimal position and manual release range, linking by catalogue URL, spoiler controls, activity and page width. The HTTP regression includes separate readers, moderation, cross-edition replies and unauthorized edits. A public catalogue response was also parsed through the Java adapter to check string-valued chapter totals.
 
+The separate live Playwright scenario passed for matching, loading a cover, rating, finding recommendations and adding a title. Two live edition lookups kept the same synthetic fractional position. One returned both a chapter feed and a reported count. The other returned only a reported count. The offline correction test also covers switching the analytics period and following a format link into a filtered library.
+
 The optional single-service cloud Dockerfile and external hosting accounts have not been deployed. The standard Compose workflow is verified separately by GitHub Actions.
 
 ## Version 0.4.0

@@ -86,6 +86,11 @@ test("correct an edition on mobile, undo, discuss and inspect activity", async (
   await page.goto("/analytics");
   await expect(page.getByText("Reading activity")).toBeVisible();
   await expect(page.getByText(/1 progress update/)).toBeVisible();
+  await page.getByLabel("Activity period").selectOption("7");
+  await expect(page.getByText(/1 progress update/)).toBeVisible();
+  await page.locator("a.metricBar").filter({ hasText: "novel" }).click();
+  await expect(page.getByLabel("All formats")).toHaveValue("novel");
+  await expect(page.locator(".book")).toHaveCount(1);
   await page.goto(titleURL);
   await button("Remove").click();
   await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();

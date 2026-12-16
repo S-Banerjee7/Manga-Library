@@ -419,27 +419,36 @@ function Records({ e }: { e: Entry }) {
     </details>
   );
 }
+const libraryKeys = [
+  "genres",
+  "tags",
+  "shelves",
+  "format",
+  "status",
+  "publication",
+  "rating",
+];
+function libraryFilters(params: URLSearchParams): Record<string, string> {
+  const filters = Object.fromEntries(
+    libraryKeys.map((key) => [key, params.get(key) ?? ""]),
+  );
+  filters.rating = filters.rating.replace(/\.0$/, "");
+  return filters;
+}
+
 export function Library({ mode }: { mode: string }) {
   const [table, showTable] = useState(false),
     [expanded, toggle] = useState(false);
   const [params] = useSearchParams(),
     [q, setQ] = useState(params.get("name") || params.get("q") || ""),
-    [filters, set] = useState<Record<string, string>>({
-      genres: params.get("genres") || "",
-      tags: params.get("tags") || "",
-      shelves: params.get("shelves") || "",
-    }),
+    [filters, set] = useState<Record<string, string>>(libraryFilters(params)),
     [page, num] = useState(0),
     [list, view] = useState(false),
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
-    toggle(params.has("genres") || params.has("tags"));
-    set({
-      genres: params.get("genres") || "",
-      tags: params.get("tags") || "",
-      shelves: params.get("shelves") || "",
-    });
+    toggle(libraryKeys.some((key) => params.has(key)));
+    set(libraryFilters(params));
     num(0);
   }, [params]);
   useEffect(() => {
