@@ -17,7 +17,8 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select username,display_name,role,avatar from accounts where id=?", owner.id());
+        "select username,display_name,role,avatar,badges,muted from accounts where id=?",
+        owner.id());
   }
 
   record Change(String displayName, String avatar, String password, String current) {}
@@ -68,6 +69,13 @@ class Profiles {
 
   @GetMapping("/api/admin/readers")
   Object readers() {
-    return db.queryForList("select username,role from accounts order by id");
+    return db.queryForList(
+"""
+select a.id,a.username,a.display_name,a.role,a.banned,a.muted,a.badges,a.last_login,
+ (select count(*) from entries where owner=a.id) titles,
+ (select count(*) from comments where author=a.id and removed=false) posts,
+ (select max(last_read) from entries where owner=a.id) last_read
+from accounts a order by a.role,a.username
+""");
   }
 }

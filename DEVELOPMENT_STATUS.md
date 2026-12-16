@@ -1,15 +1,18 @@
-# Development status · 0.5.0
+# Development status · 0.6.0
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
 ## Implemented
+
+- Administrator-only account and activity controls, role-based comment labels, custom reader badges, mute and ban actions, session revocation and moderation history.
+- Discover exclusions with a searchable restore list. Lettered release ordering and cached feed repair. See [verification](TESTING.md) for the mobile and multi-account checks.
 
 - Edition-aware match correction, one-step undo, queue filters and inline review actions.
 - Shared edition discussions with replies, spoiler toggles, editing, deletion and moderation. Separate catalogue totals and numbered releases with source warnings.
 - Optional root Dockerfile for running the packaged web service against external MySQL. See [hosting without a card](NO-CARD.md) for limits.
 
 - Reader profiles and passwords, admin-created accounts, cover uploads, label-aware search, manual chapter lists, paginated provider feeds, source switching, publication overrides, responsive detail and library views, portable v4 backups and non-destructive metadata merge.
-- Spring Boot 4.0.10 with Java 25, MySQL 8.4, seven Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
+- Spring Boot 4.0.10 with Java 25, MySQL 8.4, eight Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
 - UTF-8 pasted and uploaded TXT, CSV and JSON lists. Preview, manual fixes, raw labels, decimal positions, flagged review, duplicate policies, persistent worker, progress, pause, resume, cancellation, conflict logs and revision-guarded rollback.
 - MangaBaka catalogue search, post-import enrichment, manual correction, optional Spring Batch JSONL scan, scheduled refresh, remote JPEG display and source links. Cached personal data stays available during outages.
 - A single-JAR Linux option with embedded Vite assets. Genres & Tags supports title-level and library-wide edits, source reset, counts, combined filters and recommendation signals.

@@ -68,7 +68,7 @@ public class Discussion {
             """
             select c.id,c.parent,c.body,c.spoiler,c.removed,c.created,c.edited,
             if(c.removed,null,coalesce(nullif(a.display_name,''),concat('Reader ',a.id))) name,
-            c.author=? mine
+            if(c.removed,null,a.role) author_role,if(c.removed,null,a.badges) badges,c.author=? mine
             from (select id from comments where topic=? and parent is null order by id desc limit 20 offset ?) roots
             join comments c on (c.id=roots.id or c.parent=roots.id)
             join accounts a on a.id=c.author where c.topic=?
@@ -88,11 +88,18 @@ public class Discussion {
             "select count(*) from comments where topic=? and parent is null", Long.class, key));
   }
 
+  void checkPosting() {
+    if (db.queryForObject("select muted from accounts where id=?", Boolean.class, owner.id()))
+      throw new org.springframework.web.server.ResponseStatusException(
+          org.springframework.http.HttpStatus.FORBIDDEN, "Posting is paused.");
+  }
+
   @PostMapping
   long post(
       @PathVariable long series,
       @RequestParam(required = false) Long entry,
       @RequestBody Message message) {
+    checkPosting();
     String key = topic(series, entry);
     long uid = owner.id();
     if (message.parent != null) {
@@ -125,6 +132,7 @@ public class Discussion {
       @PathVariable long id,
       @RequestParam(required = false) Long entry,
       @RequestBody Message message) {
+    checkPosting();
     if (db.update(
             "update comments set body=?,spoiler=?,edited=now(6) where id=? and topic=? and author=?"
                 + " and removed=false",

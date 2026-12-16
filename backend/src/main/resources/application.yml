@@ -22,6 +22,7 @@ server:
   tomcat.max-http-form-post-size: 1MB
 management.endpoints.web.exposure.include: health
 vault:
+  idle-seconds: ${VAULT_IDLE_SECONDS:0}
   password: ${ADMIN_PASSWORD}
   metadata: ${METADATA_ENABLED:true}
   interval: ${METADATA_INTERVAL_MS:2600}

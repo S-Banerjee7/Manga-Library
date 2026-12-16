@@ -15,6 +15,8 @@ public class Account {
   Long id;
 
   String username, passwordHash, role;
+  boolean banned;
+  long sessionVersion;
 
   public String getUsername() {
     return username;

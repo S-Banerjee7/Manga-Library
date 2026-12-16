@@ -39,9 +39,7 @@ public class Library {
   static final String COLUMNS =
       "select e.*, c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
           + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
-          + " source_label,coalesce(e.position_num>cast(trim(substring_index(replace(rf.latest,'–','-'),'-',-1))"
-          + " as decimal(30,12)),false)"
-          + " source_behind,trim(substring_index(replace(rf.latest,'–','-'),'-',-1))"
+          + " source_label,rf.listed_label"
           + " latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
           + " feed,coalesce(e.genre_override,c.genres,'') genres,coalesce(e.tag_override,c.tags,'')"
           + " tags,c.genres source_genres,c.tags source_tags,coalesce(c.format,e.edition)"
@@ -120,8 +118,8 @@ public class Library {
         switch (f.getOrDefault("sort", "")) {
           case "Title" -> "e.title";
           case "Latest release" ->
-              "cast(trim(substring_index(replace(rf.latest,'–','-'),'-',-1)) as decimal(30,12))"
-                  + " desc";
+              "cast(regexp_substr(rf.listed_label,'^[0-9]+([.][0-9]+)?') as decimal(30,12))"
+                  + " desc,rf.listed_label desc";
           case "Oldest" -> "e.added";
           case "Rating" -> "rating desc";
           case "Chapter" -> "position_num desc";
@@ -135,13 +133,25 @@ public class Library {
     args.add(size);
     args.add((long) page * size);
     return new Page(
-        db.queryForList(
-            COLUMNS + sql + " order by " + sort + ",e.id desc limit ? offset ?", args.toArray()),
+        db
+            .queryForList(
+                COLUMNS + sql + " order by " + sort + ",e.id desc limit ? offset ?", args.toArray())
+            .stream()
+            .map(Library::releaseState)
+            .toList(),
         count);
   }
 
+  static Map<String, Object> releaseState(Map<String, Object> e) {
+    e.put(
+        "source_behind",
+        com.mangavault.metadata.Releases.ahead(
+            (String) e.get("chapter"), (String) e.get("source_label")));
+    return e;
+  }
+
   public Map<String, Object> one(long owner, long id) {
-    return db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id);
+    return releaseState(db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id));
   }
 
   // Resolve public cards to exactly the same projection as the title page.
@@ -186,7 +196,7 @@ public class Library {
                             + ("novel".equals(c.get("format")) ? " novel" : ""));
         }
         if (same) {
-          result.put(id, e);
+          result.put(id, releaseState(e));
           break;
         }
       }

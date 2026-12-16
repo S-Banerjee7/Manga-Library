@@ -84,9 +84,11 @@ public class Insights {
                   ? "No listed release"
                   : read.signum() < 0
                       ? "No numeric progress"
-                      : latest.compareTo(read) > 0
+                      : Releases.compare((String) row.get("latest"), label) > 0
                           ? "New chapters"
-                          : latest.compareTo(read) < 0 ? "Source behind" : "Caught up");
+                          : Releases.compare((String) row.get("latest"), label) < 0
+                              ? "Source behind"
+                              : "Caught up");
     }
     var activity =
         db.queryForList(

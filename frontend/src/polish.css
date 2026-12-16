@@ -392,3 +392,281 @@
     scroll-behavior: auto !important;
   }
 }
+
+.rank {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 3px 9px;
+  font-size: 0.77rem;
+  font-weight: 650;
+  border-radius: 100px;
+  line-height: 1.45;
+  color: var(--badge, var(--accent));
+  background: color-mix(in srgb, currentColor 11%, var(--card));
+  border: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  overflow-wrap: anywhere;
+}
+.rank svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+.rank.staff {
+  --badge: #ffcf75;
+}
+.rank1 {
+  --badge: #55d7bd;
+}
+.rank2 {
+  --badge: #86bffb;
+}
+:root[data-theme="light"] .rank.staff {
+  --badge: #894800;
+}
+:root[data-theme="light"] .rank1 {
+  --badge: #10644c;
+}
+:root[data-theme="light"] .rank2 {
+  --badge: #125596;
+}
+.discoveryTile {
+  position: relative;
+  min-width: 0;
+}
+.discoveryTile .banTitle {
+  position: absolute;
+  right: 6px;
+  top: 6px;
+  z-index: 3;
+  width: 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  background: #100e19dc;
+  color: #fff;
+  border: 1px solid #ffffff42;
+  border-radius: 50%;
+  box-shadow: 0 2px 8px #0003;
+}
+.discoveryTile .banTitle:hover,
+.discoveryTile .banTitle:focus-visible {
+  background: #ad2749;
+  color: white;
+}
+.adminPage,
+.adminPage .panel,
+.readerCard,
+.auditRow,
+.adminPage label,
+.adminPage select,
+.adminPage input,
+.comment strong,
+.profile strong {
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+.adminPage h1 svg {
+  color: var(--accent);
+  width: 1em;
+  height: 1em;
+}
+.adminTabs {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--side);
+  width: fit-content;
+  max-width: 100%;
+}
+.adminTabs a,
+.adminPage summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--sub);
+  border-radius: 10px;
+  padding: 10px 15px;
+  min-height: 43px;
+}
+.adminTabs a[aria-current],
+.adminTabs a:hover {
+  background: var(--active);
+  color: var(--accent);
+}
+.adminPage summary {
+  color: var(--accent);
+  justify-content: flex-start;
+  padding: 0;
+}
+.adminPage details[open] summary {
+  margin-bottom: 14px;
+}
+.adminPage select,
+.adminPage input {
+  width: 100%;
+}
+.adminSearch {
+  position: relative;
+  max-width: 460px;
+}
+.adminSearch input {
+  padding-left: 42px;
+}
+.adminSearch svg {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--sub);
+  pointer-events: none;
+}
+.readerList,
+.adminGrid,
+.adminActions {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+}
+.adminGrid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 390px), 1fr));
+  align-items: start;
+}
+.adminActions {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 176px), 1fr));
+  gap: 9px;
+}
+.adminActions button {
+  white-space: normal;
+  padding: 10px;
+  font-size: 0.89rem;
+}
+.readerCard {
+  display: grid;
+  gap: 12px;
+  color: var(--fg);
+  transition: border-color 0.15s;
+}
+.readerCard:hover {
+  border-color: var(--accent);
+}
+.readerCard .row,
+.comment .row {
+  gap: 8px;
+}
+.readerCard strong {
+  font-size: 1.15rem;
+}
+.readerCard svg,
+.adminPage h2 svg {
+  color: var(--accent);
+}
+.readerCard .rank svg {
+  color: inherit;
+}
+.activityList {
+  max-height: 65vh;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.auditRow {
+  padding: 12px 2px;
+  border-top: 1px solid var(--border);
+}
+.auditRow p {
+  margin: 4px 0;
+  white-space: pre-wrap;
+}
+.auditRow button,
+.adminPage button {
+  min-height: 40px;
+}
+@media (max-width: 640px) {
+  .adminTabs {
+    width: 100%;
+    gap: 3px;
+  }
+  .adminTabs a {
+    flex: 1;
+    flex-direction: column;
+    font-size: 0.8rem;
+    gap: 5px;
+    padding: 7px 0;
+    white-space: nowrap;
+  }
+  .adminPage .stack,
+  .adminPage.stack,
+  .profile.stack {
+    gap: 15px;
+  }
+  .adminPage .panel,
+  .profile .panel {
+    padding: 16px;
+  }
+  .profile .avatar {
+    width: 58px;
+    height: 58px;
+  }
+  .adminPage input,
+  .adminPage select,
+  .profile input,
+  input[type="search"],
+  .discussion textarea {
+    font-size: 16px;
+  }
+  .comment button,
+  .releaseRow button,
+  .reviewSummary button,
+  .tileActions button,
+  .tileActions a,
+  .account .popover a {
+    min-height: 40px;
+  }
+  .discoveryTile .banTitle {
+    width: 38px;
+    height: 38px;
+  }
+  .comment,
+  .releaseRow span {
+    overflow-wrap: anywhere;
+  }
+  .account .popover {
+    gap: 6px;
+  }
+  .account .popover a {
+    display: flex;
+    align-items: center;
+  }
+  .dock {
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  main {
+    padding-bottom: calc(110px + env(safe-area-inset-bottom));
+  }
+  .discoveryDetail,
+  .titleDialog {
+    max-height: 88dvh;
+  }
+}
+@media (max-width: 375px) {
+  .adminTabs a {
+    font-size: 0.73rem;
+  }
+  .feedGrid .tileActions {
+    gap: 0;
+  }
+  .feedGrid .tileActions .addEntry,
+  .feedGrid .tileActions .openEntry {
+    padding-inline: 4px;
+  }
+  .feedGrid .tileActions .addEntry svg {
+    display: none;
+  }
+}

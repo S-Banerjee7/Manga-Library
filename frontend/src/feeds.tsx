@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useSearchParams, useNavigate } from "react-router-dom";
 import {
   Bookmark,
+  Ban,
   Check,
   Heart,
   Plus,
@@ -206,9 +207,11 @@ function Preview({ card, close }: { card: CardData; close: () => void }) {
 export function DiscoveryTile({
   card,
   reason,
+  canBan,
 }: {
   card: CardData;
   reason?: string;
+  canBan?: boolean;
 }) {
   const [show, open] = useState(false);
   const c = card.comic,
@@ -249,6 +252,30 @@ export function DiscoveryTile({
   );
   return (
     <article className="book discoveryTile">
+      {canBan && (
+        <button
+          className="banTitle"
+          title="Ban from Discover"
+          aria-label={"Ban from Discover · " + name}
+          onClick={() => {
+            if (
+              confirm(
+                "Hide “" +
+                  name +
+                  "” from Discover for all readers? You can restore it in Admin → Banned titles.",
+              )
+            )
+              void save(
+                "admin/bans/" + c.id,
+                {},
+                "PUT",
+                "Hidden from Discover",
+              );
+          }}
+        >
+          <Ban size={17} />
+        </button>
+      )}
       {e ? (
         <Link className="coverLink" to={"/title/" + e.id}>
           {body}
@@ -277,16 +304,17 @@ export function DiscoveryTile({
     </article>
   );
 }
-function Cards({ cards }: { cards: CardData[] }) {
+function Cards({ cards, canBan }: { cards: CardData[]; canBan?: boolean }) {
   return (
     <div className="gridbooks feedGrid">
       {cards.map((c) => (
-        <DiscoveryTile key={c.comic.id} card={c} />
+        <DiscoveryTile key={c.comic.id} card={c} canBan={canBan} />
       ))}
     </div>
   );
 }
 export function Feed({ format }: { format: string }) {
+  const admin = useData<{ role: string }>("me").data?.role === "ADMIN";
   const [params, change] = useSearchParams();
   const term = params.get("q") || "";
   const round = Number(params.get("mix")) || 0;
@@ -381,7 +409,7 @@ export function Feed({ format }: { format: string }) {
           ))}
         </div>
       ) : data.cards.length ? (
-        <Cards cards={data.cards} />
+        <Cards cards={data.cards} canBan={admin} />
       ) : (
         <Empty>
           <p>

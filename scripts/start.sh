@@ -2,7 +2,7 @@
 # Run the same Spring Boot application with the embedded Vite build.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-jar=backend/target/mangavault-0.5.0.jar
+jar=backend/target/mangavault-0.6.0.jar
 if [[ ! -r "$jar" ]] || ! command -v java >/dev/null; then
   echo 'Java 25 and the desktop build are required. See START-HERE.md.' >&2
   exit 1

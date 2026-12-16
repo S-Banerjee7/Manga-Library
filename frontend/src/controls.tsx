@@ -1,3 +1,4 @@
+import { Badges } from "./badges";
 import { useState, useEffect, useRef, type RefObject } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { UserRound, Search, SlidersHorizontal } from "lucide-react";
@@ -9,6 +10,8 @@ type Me = {
   display_name: string;
   avatar: string;
   role: string;
+  badges?: string;
+  muted?: boolean;
 };
 
 export function Photo({
@@ -79,25 +82,20 @@ export function Account() {
       <div className="popover stack">
         <strong>{me?.display_name || me?.username}</strong>
         <Link to="/profile">Profile</Link>
+        {me?.role === "ADMIN" && <Link to="/admin">Admin panel</Link>}
         <Link to="/settings">Settings</Link>
       </div>
     </details>
   );
 }
 
-function Readers() {
-  const { data } = useData<Me[]>("admin/readers");
+export function Readers() {
   return (
-    <section className="stack panel">
-      <h2>Reader accounts</h2>
-      <p>Each reader has a private library and a separate sign-in.</p>
-      <div className="row wrap">
-        {data?.map((r) => (
-          <span key={r.username} className="chip">
-            {r.username} · {r.role.toLowerCase()}
-          </span>
-        ))}
-      </div>
+    <section className="stack">
+      <p>
+        Readers have separate libraries and sign-ins. Administrators can review
+        activity.
+      </p>
       <form
         className="stack"
         onSubmit={async (ev) => {
@@ -173,6 +171,7 @@ export function Profile() {
             {pic ? <img src={pic} alt="Profile" /> : <UserRound />}
           </span>
           <strong>@{me.username}</strong>
+          <Badges role={me.role} badges={me.badges} />
           {pic && (
             <button type="button" onClick={() => choose("")}>
               Remove photo
@@ -213,7 +212,18 @@ export function Profile() {
         </details>
         <Button>Save profile</Button>
       </form>
-      {me.role === "ADMIN" && <Readers />}
+      {me.role === "ADMIN" ? (
+        <section className="panel stack">
+          <h2>Reader accounts</h2>
+          <Link to="/admin">Manage readers and banned titles →</Link>
+          <Readers />
+        </section>
+      ) : (
+        <p>
+          Admins can manage your account and review recent library changes,
+          chapter activity and comments. {me.muted ? "Posting is paused." : ""}
+        </p>
+      )}
     </div>
   );
 }

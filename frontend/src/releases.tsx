@@ -33,7 +33,13 @@ export const publications: Record<string, string> = {
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
 type Chapter = { label: string; title: string; date: string };
-type Feed = { enabled: boolean; url?: string; items: Chapter[]; more: boolean };
+type Feed = {
+  enabled: boolean;
+  url?: string;
+  items: Chapter[];
+  readLabels: string[];
+  more: boolean;
+};
 type Lookup = {
   title: string;
   genre?: string;
@@ -361,6 +367,7 @@ export function Releases({ e }: { e: Entry }) {
       (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
     );
   if (reverse) matches.reverse();
+  const readLabels = new Set(data?.readLabels);
   const link = data?.url || e.source_url;
   const provider = e.feed?.startsWith("mu:")
     ? "MangaUpdates"
@@ -467,9 +474,7 @@ export function Releases({ e }: { e: Entry }) {
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
               const current = e.chapter === r.label;
-              const read =
-                current ||
-                (!!e.chapter && Number(e.chapter) >= Number(r.label));
+              const read = current || readLabels.has(r.label);
               return (
                 <div
                   key={r.label}

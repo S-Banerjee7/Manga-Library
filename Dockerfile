@@ -16,7 +16,9 @@ RUN mvn -s build-settings.xml -ntp -B package -Pdesktop -DskipTests
 FROM eclipse-temurin:25-jre
 COPY --from=build /app/backend/target/mangavault-*.jar /app.jar
 ENV COOKIE_SECURE=true \
-    JAVA_TOOL_OPTIONS="-Xmx232m -Xss512k -XX:ActiveProcessorCount=1" \
+    JAVA_TOOL_OPTIONS="-Xmx164m -Xss512k -XX:ActiveProcessorCount=1 -XX:TieredStopAtLevel=1 -XX:+UseSerialGC" \
+    SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT=30000 \
+    VAULT_IDLE_SECONDS=120 \
     SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=4 \
     SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0 \
     SERVER_TOMCAT_THREADS_MAX=24 \

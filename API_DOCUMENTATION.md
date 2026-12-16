@@ -48,6 +48,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /restore | POST | Administrator only. Personal JSON v1–4 into an empty library. |
 | /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
+| /admin/readers/{id} | GET | Admin only. Up to 30 recent updates, chapter changes and visible comments per category. |
+| /admin/readers/{id} | PUT | Admin only, standard targets. Send action `profile` with username, displayName and badges (up to three, 24 characters each), `reset password` with password, or `remove photo`, `sign out`, `ban`, `unban`, `mute` or `unmute`. |
+| /admin/readers/{id}/comments/{comment} | DELETE | Admin only. Remove the selected reader's comment. |
+| /admin/bans | GET | Admin only. List hidden catalogue titles. |
+| /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
+| /admin/log | GET | Admin only. Latest 80 moderation actions. |
 | /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover and art. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |

@@ -35,12 +35,13 @@ import {
   Tags,
   PanelLeft,
   Bell,
+  ShieldCheck,
 } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Account, Profile, Finder } from "./controls";
 import { TitleDialog } from "./releases";
-import { client, session, useUI, request, notify } from "./api";
+import { client, session, useUI, request, notify, useData } from "./api";
 import { Button } from "./components/ui/button";
 import {
   Dashboard,
@@ -54,6 +55,7 @@ import { Genres } from "./genres";
 const ImportCenter = lazy(() =>
   import("./imports").then((m) => ({ default: m.ImportCenter })),
 );
+const Admin = lazy(() => import("./admin"));
 const Analytics = lazy(() => import("./analytics"));
 import { Feed, Saved, formats } from "./feeds";
 import { Discover, Backup } from "./discover";
@@ -80,6 +82,7 @@ const links = [
   ["history", "Reading History", History],
   ["backup", "Backup & Restore", DatabaseBackup],
   ["updates", "Recently Updated", Bell],
+  ["admin", "Admin panel", ShieldCheck],
   ["settings", "Settings", Settings],
 ] as const;
 function Brand() {
@@ -175,6 +178,8 @@ function Preferences() {
   );
 }
 function Shell() {
+  const { data: me } = useData<{ role: string }>("me", 60000);
+  const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
   const { pathname } = useLocation(),
     menu = useUI((s) => s.menu);
@@ -213,29 +218,31 @@ function Shell() {
           <Brand />
         </Link>
         <nav>
-          {links.map(([path, name, Icon], i) => (
-            <div key={path} className={path === "settings" ? "bottom" : ""}>
-              {(path === "discover/manga" ||
-                path === "picks" ||
-                path === "review") && (
-                <small>
-                  {path === "discover/manga"
-                    ? "Discover"
-                    : path === "picks"
-                      ? "Insights"
-                      : "Manage"}
-                </small>
-              )}
-              <NavLink
-                to={"/" + path}
-                title={name}
-                onClick={() => useUI.setState({ menu: false })}
-              >
-                <Icon />
-                <span>{name}</span>
-              </NavLink>
-            </div>
-          ))}
+          {links.map(([path, name, Icon], i) =>
+            path === "admin" && !admin ? null : (
+              <div key={path} className={path === "settings" ? "bottom" : ""}>
+                {(path === "discover/manga" ||
+                  path === "picks" ||
+                  path === "review") && (
+                  <small>
+                    {path === "discover/manga"
+                      ? "Discover"
+                      : path === "picks"
+                        ? "Insights"
+                        : "Manage"}
+                  </small>
+                )}
+                <NavLink
+                  to={"/" + path}
+                  title={name}
+                  onClick={() => useUI.setState({ menu: false })}
+                >
+                  <Icon />
+                  <span>{name}</span>
+                </NavLink>
+              </div>
+            ),
+          )}
         </nav>
       </aside>
       <header>
@@ -305,6 +312,18 @@ function Shell() {
             <Route path="/history" element={<HistoryPage />} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/backup" element={<Backup />} />
+            <Route
+              path="/admin"
+              element={
+                !me ? (
+                  <div className="skeleton" />
+                ) : admin ? (
+                  <Admin />
+                ) : (
+                  <Navigate to="/" replace />
+                )
+              }
+            />
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />

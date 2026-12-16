@@ -118,7 +118,10 @@ public class Discovery {
     Sources sources = batches.get(batch, this::fetch);
     if (sources.names.isEmpty()) batches.invalidate(batch);
     List<Object> args = new ArrayList<>(List.of(account, format));
-    String sql = SELECT + " left join discover_pool p on p.manga=c.id where c.format=? ";
+    String sql =
+        SELECT
+            + " left join discover_pool p on p.manga=c.id where c.format=? and not exists(select 1"
+            + " from discovery_bans ban where ban.manga=c.id) ";
     String fresh = "false";
     if (!sources.ids.isEmpty()) {
       fresh = "c.id in (" + slots(sources.ids.size()) + ")";

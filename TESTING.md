@@ -1,5 +1,19 @@
 # Verification report
 
+## Version 0.6.0
+
+On 16 December 2026 the Vite build, Vitest, HTTP regression, six offline Chromium scenarios and the separate two-account Playwright scenario passed with Java 25 and disposable MySQL 8.4. The latter exercises the reader and administrator views, badges, ban and restore, release ordering and overflow checks from 320 to 1280 CSS pixels. Live catalogue testing was skipped for this change.
+
+Use a separate empty disposable database for each of the following tests. Disable metadata, export its own ADMIN_PASSWORD and run the test only against that instance. The API test requires Python requests. The browser test requires the frontend Playwright installation and Chromium.
+
+```sh
+TEST_DISPOSABLE=yes API_PORT=8080 python3 scripts/check_admin.py
+cd frontend
+TEST_DISPOSABLE=yes TEST_ADMIN=yes TEST_URL=http://127.0.0.1:8088 npx playwright test admin.spec.ts
+```
+
+The API scenario verifies server-side role boundaries, comment controls, badge restrictions, session invalidation, rename and password reset. On a separate database, the concurrent Discover test with four readers plus the administrator passed. Java alone peaked around 286 MiB resident memory with a 164 MiB heap and four database connections. This short local test gives no uptime or hosting cost guarantee. No external deployment was used.
+
 ## Version 0.5.0
 
 On 16 December 2026 the Vite production build, Vitest and six offline Playwright scenarios passed with Java 25 and disposable native MySQL 8.4. The new 360 px test covers deferral, undo, confirmation, switching format, retaining a decimal position and manual release range, linking by catalogue URL, spoiler controls, activity and page width. The HTTP regression includes separate readers, moderation, cross-edition replies and unauthorized edits. A public catalogue response was also parsed through the Java adapter to check string-valued chapter totals.

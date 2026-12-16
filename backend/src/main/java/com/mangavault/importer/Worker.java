@@ -14,11 +14,13 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 class Worker {
   final JdbcTemplate db;
+  final com.mangavault.common.WorkWindow window;
   final TransactionTemplate tx;
   final Library library;
 
   @Scheduled(fixedDelay = 300)
   void tick() {
+    if (window.idle()) return;
     tx.executeWithoutResult(
         status -> {
           var jobs =
@@ -26,6 +28,7 @@ class Worker {
                   "select * from jobs where state in ('running','reversing') order by id limit 1"
                       + " for update skip locked");
           if (jobs.isEmpty()) return;
+          window.active();
           var j = jobs.getFirst();
           long job = (long) j.get("id"), owner = (long) j.get("owner");
           if (j.get("state").equals("reversing")) {

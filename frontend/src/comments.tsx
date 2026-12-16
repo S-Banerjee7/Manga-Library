@@ -1,3 +1,4 @@
+import { Badges } from "./badges";
 import { useState } from "react";
 import { MessageCircle, Reply, Send } from "lucide-react";
 import { type Entry, save, useData, useUI } from "./api";
@@ -11,11 +12,14 @@ type Comment = {
   mine: boolean;
   removed: boolean;
   name: string;
+  author_role: string;
+  badges: string;
   created: string;
   edited?: string;
 };
 type Result = { rows: Comment[]; threads: number; admin: boolean };
 export function Comments({ series, entry }: { series: number; entry?: Entry }) {
+  const muted = !!useData<{ muted: boolean }>("me").data?.muted;
   const [page, go] = useState(0),
     [edit, editing] = useState<Comment>(),
     [reply, replyTo] = useState<Comment>(),
@@ -47,6 +51,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
           <>
             <div className="row wrap">
               <strong>{c.name}</strong>
+              <Badges role={c.author_role} badges={c.badges} />
               <small>
                 {stamp}
                 {c.edited && " · Edited"}
@@ -61,7 +66,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
               <p>{c.body}</p>
             )}
             <div className="row wrap">
-              {!c.parent && (
+              {!muted && !c.parent && (
                 <button
                   onClick={() => {
                     editing(undefined);
@@ -74,7 +79,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
                   Reply
                 </button>
               )}
-              {!!c.mine && (
+              {!muted && !!c.mine && (
                 <button
                   onClick={() => {
                     replyTo(undefined);
@@ -127,59 +132,63 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
           ? "This thread uses your saved title and format. Linking a catalogue edition opens its separate discussion."
           : "Each edition has a separate thread."}
       </small>
-      <form
-        className="stack small"
-        onSubmit={async (ev) => {
-          ev.preventDefault();
-          if (!body.trim()) return;
-          if (
-            await save(
-              path + (edit ? "/" + edit.id : "") + "?" + query,
-              { body, spoiler, parent: reply?.id },
-              edit ? "PUT" : "POST",
-              edit ? "Comment updated" : "Posted",
-            )
-          ) {
-            if (!edit && !reply) go(0);
-            clear();
-          }
-        }}
-      >
-        {(reply || edit) && (
-          <div className="row between">
-            <strong>
-              {reply ? "Reply to " + reply.name : "Editing comment"}
-            </strong>
-            <button type="button" onClick={clear}>
-              Cancel
-            </button>
+      {muted ? (
+        <p>Commenting has been paused by an admin.</p>
+      ) : (
+        <form
+          className="stack small"
+          onSubmit={async (ev) => {
+            ev.preventDefault();
+            if (!body.trim()) return;
+            if (
+              await save(
+                path + (edit ? "/" + edit.id : "") + "?" + query,
+                { body, spoiler, parent: reply?.id },
+                edit ? "PUT" : "POST",
+                edit ? "Comment updated" : "Posted",
+              )
+            ) {
+              if (!edit && !reply) go(0);
+              clear();
+            }
+          }}
+        >
+          {(reply || edit) && (
+            <div className="row between">
+              <strong>
+                {reply ? "Reply to " + reply.name : "Editing comment"}
+              </strong>
+              <button type="button" onClick={clear}>
+                Cancel
+              </button>
+            </div>
+          )}
+          <textarea
+            aria-label="Comment"
+            id="commentBody"
+            maxLength={2000}
+            value={body}
+            onChange={(ev) => write(ev.target.value)}
+            rows={3}
+            placeholder="Share a thought about this title…"
+            required
+          />
+          <div className="row between wrap">
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={spoiler}
+                onChange={(e) => hide(e.target.checked)}
+              />
+              Spoiler
+            </label>
+            <Button disabled={busy || !body.trim()}>
+              <Send size={15} />
+              {edit ? "Save comment" : reply ? "Post reply" : "Post comment"}
+            </Button>
           </div>
-        )}
-        <textarea
-          aria-label="Comment"
-          id="commentBody"
-          maxLength={2000}
-          value={body}
-          onChange={(ev) => write(ev.target.value)}
-          rows={3}
-          placeholder="Share a thought about this title…"
-          required
-        />
-        <div className="row between wrap">
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={spoiler}
-              onChange={(e) => hide(e.target.checked)}
-            />
-            Spoiler
-          </label>
-          <Button disabled={busy || !body.trim()}>
-            <Send size={15} />
-            {edit ? "Save comment" : reply ? "Post reply" : "Post comment"}
-          </Button>
-        </div>
-      </form>
+        </form>
+      )}
       {isError ? (
         <p>Could not load comments. Try refreshing.</p>
       ) : !data ? (

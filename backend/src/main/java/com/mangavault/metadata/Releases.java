@@ -17,21 +17,74 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class Releases {
   final JdbcTemplate db;
+  final com.mangavault.common.WorkWindow window;
   final ReleaseClient client;
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
+  // The numeric base and the lettered part sort separately. Preserve source spelling.
+  static final java.util.regex.Pattern PART =
+      java.util.regex.Pattern.compile(
+          "(?i)^([0-9]{1,18}(?:\\.[0-9]{1,12})?)([a-z]?)(?:\\s*[-–—]\\s*(?:([0-9]{1,18}(?:\\.[0-9]{1,12})?)([a-z]?)|([a-z])))?$");
+
+  record Position(BigDecimal base, String part, String display) implements Comparable<Position> {
+    @Override
+    public int compareTo(Position other) {
+      int delta = base.compareTo(other.base);
+      return delta != 0 ? delta : part.compareToIgnoreCase(other.part);
+    }
+  }
+
+  static Position position(String label) {
+    var m = PART.matcher(Objects.toString(label, "").strip());
+    if (!m.matches()) return new Position(BigDecimal.valueOf(-1), "", null);
+    String base = m.group(3) != null ? m.group(3) : m.group(1);
+    String part = m.group(5) != null ? m.group(5) : m.group(4) != null ? m.group(4) : m.group(2);
+    return new Position(new BigDecimal(base), part, base + part);
+  }
+
   public static BigDecimal order(String s) {
-    String[] pieces = s.split("\\s*[-–]\\s*");
-    var value = Parser.number(pieces.length == 2 ? pieces[1] : s);
-    return value == null ? BigDecimal.valueOf(-1) : value;
+    return position(s).base;
+  }
+
+  public static int compare(String a, String b) {
+    return position(a).compareTo(position(b));
+  }
+
+  public static boolean ahead(String a, String b) {
+    return b != null && order(b).signum() >= 0 && compare(a, b) > 0;
+  }
+
+  @org.springframework.context.event.EventListener(
+      org.springframework.boot.context.event.ApplicationReadyEvent.class)
+  public void reorderExisting() {
+    for (String key :
+        db.queryForList(
+            "select feed_key from release_feeds where ordered_parts=false and releases is not null",
+            String.class)) {
+      var rows = sorted(read(key));
+      String latest = highest(rows);
+      db.update(
+          "update release_feeds set latest=?,listed_label=?,releases=?,ordered_parts=true where"
+              + " feed_key=? and ordered_parts=false",
+          latest,
+          position(latest).display,
+          mapper.writeValueAsString(rows),
+          key);
+    }
+  }
+
+  static String highest(List<Release> rows) {
+    return rows.isEmpty() || order(rows.getFirst().label()).signum() < 0
+        ? null
+        : rows.getFirst().label();
   }
 
   static List<Release> sorted(Collection<Release> rows) {
     Map<String, Release> unique = new LinkedHashMap<>();
     for (var r : rows) unique.putIfAbsent(r.label(), r);
     return unique.values().stream()
-        .sorted(Comparator.comparing((Release r) -> order(r.label())).reversed())
+        .sorted(Comparator.comparing((Release r) -> position(r.label())).reversed())
         .toList();
   }
 
@@ -72,20 +125,16 @@ public class Releases {
   }
 
   void store(String key, List<Release> items, Integer next) {
-    String latest =
-        items.stream()
-            .filter(r -> order(r.label()).signum() >= 0)
-            .map(Release::label)
-            .findFirst()
-            .orElse(null);
+    String latest = highest(items);
     db.update(
         """
-        insert into release_feeds(feed_key,latest,releases,checked,due,next_page)
-        values(?,?,?,now(),timestampadd(hour,8,now()),?) as n
-        on duplicate key update latest=n.latest,releases=n.releases,checked=n.checked,due=n.due,next_page=n.next_page,problem=null,priority_at=null
+        insert into release_feeds(feed_key,latest,listed_label,ordered_parts,releases,checked,due,next_page)
+        values(?,?,?,true,?,now(),timestampadd(hour,8,now()),?) as n
+        on duplicate key update latest=n.latest,listed_label=n.listed_label,ordered_parts=true,releases=n.releases,checked=n.checked,due=n.due,next_page=n.next_page,problem=null,priority_at=null
         """,
         key,
         latest,
+        position(latest).display,
         mapper.writeValueAsString(items),
         next);
   }
@@ -103,6 +152,7 @@ public class Releases {
 
   @Scheduled(initialDelay = 6000, fixedDelay = 4000)
   void sync() {
+    if (window.idle()) return;
     if (!provider.enabled()) return;
     var keys =
         db.queryForList(
@@ -150,11 +200,18 @@ public class Releases {
     }
   }
 
-  Map<String, Object> info(String key) {
+  Map<String, Object> info(String key, String chapter) {
     Map<String, Object> res = new HashMap<>();
     res.put("enabled", provider.enabled());
     res.put("url", ReleaseClient.link(key));
-    res.put("items", read(key));
+    var rows = read(key);
+    res.put("items", rows);
+    res.put(
+        "readLabels",
+        rows.stream()
+            .map(Release::label)
+            .filter(s -> s.equals(chapter) || order(s).signum() >= 0 && compare(chapter, s) >= 0)
+            .toList());
     res.put(
         "more",
         key != null
@@ -184,7 +241,8 @@ class ReleaseApi {
 
   @GetMapping("/api/library/{id}/releases")
   Object list(@PathVariable long id) {
-    return releases.info(key(id));
+    var entry = library.one(owner.id(), id);
+    return releases.info((String) entry.get("feed"), (String) entry.get("chapter"));
   }
 
   @PostMapping("/api/library/{id}/releases")
@@ -195,7 +253,7 @@ class ReleaseApi {
       releases.queue(k);
       releases.load(k, false);
     }
-    return releases.info(k);
+    return releases.info(k, (String) library.one(owner.id(), id).get("chapter"));
   }
 
   @PostMapping("/api/sources/lookup")

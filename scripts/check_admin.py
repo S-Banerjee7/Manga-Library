@@ -1,0 +1,97 @@
+"""Against a disposable local instance with metadata disabled. Requires requests."""
+import os,time,uuid,requests
+if os.getenv("TEST_DISPOSABLE")!="yes":
+    raise SystemExit("Requires a disposable server. See TESTING.md")
+url="http://127.0.0.1:"+str(int(os.getenv("API_PORT","8080")))+"/api/"
+s=requests.Session()
+def api(path,data=None,method=None,status=200):
+    r=s.request(method or ("POST" if data is not None else "GET"),url+path,json=data,timeout=30)
+    assert r.status_code==status,(path,r.status_code,r.text[:140])
+    return r.json() if r.content and r.ok else None
+assert s.get(url+"library").status_code==401
+assert s.post(url+"login").status_code==403
+s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
+assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_PASSWORD"])).status_code==204
+s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
+# Requires an empty disposable database with metadata disabled.
+assert api("library")["total"]==0 and len(api("admin/readers"))==1
+admin=s
+series=918001
+mark=dict(manga=series,source_title="Lily Field",source_format="manhwa",source_genres="Adventure",source_tags="Magic",source_summary="Journey",bookmark=True,favorite=False)
+api("restore",dict(version=4,entries=[],history=[],chapters=[],marks=[mark]))
+uid=api("library",dict(title="Lily Field",chapter="40.1",manga=series))
+root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
+assert api(f"comments/{series}")["rows"][0]["author_role"]=="ADMIN"
+pwd=uuid.uuid4().hex
+api("admin/readers",dict(username="testreader",password=pwd))
+reader=next(r for r in api("admin/readers") if r["role"]=="READER")
+base="admin/readers/"+str(reader["id"])
+def sign(name,password,expected=204):
+    global s
+    s=requests.Session()
+    s.headers["X-CSRF-TOKEN"]=api("session")["csrf"]
+    assert s.post(url+"login",data=dict(username=name,password=password)).status_code==expected
+    if expected==204:s.headers["X-CSRF-TOKEN"]=api("session")["csrf"]
+def act(action,**props):
+    return api(base,dict(action=action,**props),"PUT")
+sign("testreader",pwd)
+readerSession=s
+for path in ["admin/bans","admin/log","admin/readers",base]:
+    api(path,status=403)
+banpath=f"admin/bans/{series}"
+api(banpath,{},"PUT",403)
+api(banpath,method="DELETE",status=403)
+api(base,dict(action="unban"),"PUT",403)
+api("me",dict(displayName="Explorer",badges=["Staff"],role="ADMIN"),"PUT")
+assert api("me")["role"]=="READER" and not api("me")["badges"]
+entry=api("library",dict(title="Lily field",manga=series,chapter="3"))
+revision=api("library/"+str(entry))["revision"]
+api("progress",[dict(id=entry,revision=revision,action="add",amount=1)])
+reply=api(f"comments/{series}",dict(body="Thanks",spoiler=False,parent=root))
+feed="discover/feed?format=manhwa&q=Lily"
+assert len(api(feed)["cards"])==1
+s=admin
+assert api(base)["progress"][0]["chapter"]=="4"
+api("admin/readers/1",dict(action="ban"),"PUT",404)
+api(base,dict(action="profile",username="testreader",badges=["Admin"]),"PUT",400)
+act("profile",username="testreader",displayName="Rose",badges=["Early reader","Archivist"])
+post=api(f"comments/{series}")["rows"][1]
+assert "Archivist" in post["badges"] and post["author_role"]=="READER" and post["name"]=="Rose"
+act("mute")
+api(banpath,{},"PUT")
+assert api("admin/bans")[0]["id"]==series
+s=readerSession
+assert not api(feed)["cards"] and api("library")["total"]==1
+api(f"comments/{series}",dict(body="Test",spoiler=False),status=403)
+api(f"comments/{series}/{reply}",dict(body="Test",spoiler=False),"PUT",403)
+s=admin
+act("unmute")
+api(banpath,method="DELETE")
+api(base+"/comments/"+str(reply),method="DELETE")
+s=readerSession
+assert api(feed)["cards"][0]["entry"]["chapter"]=="4"
+s=admin
+act("ban")
+s=readerSession
+api("library",status=401)
+sign("testreader",pwd,401)
+s=admin
+act("unban")
+sign("testreader",pwd)
+readerSession=s
+s=admin
+act("profile",username="newreader",displayName="Rose",badges=["Collector"])
+s=readerSession
+api("library",status=401)
+sign("newreader",pwd)
+assert api("library")["total"]==1
+readerSession=s
+s=admin
+newpwd=uuid.uuid4().hex
+act("reset password",password=newpwd)
+assert newpwd not in str(api("admin/log"))
+s=readerSession
+api("library",status=401)
+sign("newreader",newpwd)
+assert api("me")["badges"]=="Collector"
+print("Admin isolation, progress, badges, mute, removal, title bans, session expiry, rename and reset passed")

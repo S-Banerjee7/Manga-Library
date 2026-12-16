@@ -18,6 +18,7 @@ class Frontend {
     "/bookmarks",
     "/picks",
     "/analytics",
+    "/admin",
     "/review",
     "/history",
     "/backup",

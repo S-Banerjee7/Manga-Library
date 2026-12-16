@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class Catalogue {
   final JdbcTemplate db;
+  final com.mangavault.common.WorkWindow window;
   final MetadataProvider provider;
   final ReleaseClient releases;
 
@@ -67,6 +68,12 @@ public class Catalogue {
             + " where manga=?",
         c.id(),
         old);
+    db.update(
+        "insert ignore into discovery_bans(manga,created) select ?,created from discovery_bans"
+            + " where manga=?",
+        c.id(),
+        old);
+    db.update("delete from discovery_bans where manga=?", old);
     db.update("update comments set topic=? where topic=?", "series:" + c.id(), "series:" + old);
     db.update("update prior_matches set manga=? where manga=?", c.id(), old);
     db.update("delete from feedback where manga=?", old);
@@ -208,6 +215,7 @@ public class Catalogue {
 
   @Scheduled(fixedDelayString = "${vault.interval}")
   void sync() {
+    if (window.idle()) return;
     if (!provider.enabled()) return;
     var rows =
         db.queryForList(

@@ -42,13 +42,20 @@ class Security {
           accounts
               .findByUsername(name)
               .orElseThrow(() -> new UsernameNotFoundException("Invalid login"));
-      return User.withUsername(a.username).password(a.passwordHash).roles(a.role).build();
+      return new ReaderIdentity(a);
     };
   }
 
   @Bean
-  SecurityFilterChain chain(HttpSecurity http) throws Exception {
-    return http.authorizeHttpRequests(
+  SecurityFilterChain chain(
+      HttpSecurity http,
+      org.springframework.jdbc.core.JdbcTemplate db,
+      com.mangavault.common.WorkWindow window)
+      throws Exception {
+    return http.addFilterBefore(
+            ReaderIdentity.verify(db, window),
+            org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+        .authorizeHttpRequests(
             a ->
                 a.requestMatchers(
                         "/",
@@ -68,6 +75,7 @@ class Security {
                         "/bookmarks",
                         "/picks",
                         "/analytics",
+                        "/admin",
                         "/review",
                         "/history",
                         "/backup",
@@ -90,7 +98,12 @@ class Security {
         .formLogin(
             f ->
                 f.loginProcessingUrl("/api/login")
-                    .successHandler((q, r, a) -> r.setStatus(204))
+                    .successHandler(
+                        (q, r, a) -> {
+                          if (a.getPrincipal() instanceof ReaderIdentity who)
+                            db.update("update accounts set last_login=now() where id=?", who.id);
+                          r.setStatus(204);
+                        })
                     .failureHandler((q, r, e) -> r.setStatus(401)))
         .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
         .exceptionHandling(e -> e.authenticationEntryPoint((q, r, x) -> r.setStatus(401)))

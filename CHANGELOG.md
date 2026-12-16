@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.6.0 · 16 December 2026
+
+- Added an admin panel, recent reader activity, session revocation, account controls, comment badges and moderation history.
+- Added reversible catalogue bans across Discover and improved small-screen controls.
+- Fixed ordering of lettered chapter parts and ranges. Flyway V8 adds moderation records and marks cached release lists for reindexing.
+- Added optional idle pauses for metered hosting.
+
 ## 0.5.0 · 16 December 2026
 
 - Added a searchable match queue, Later, manual format selection, direct MangaBaka URLs, unlink and revision-checked undo.

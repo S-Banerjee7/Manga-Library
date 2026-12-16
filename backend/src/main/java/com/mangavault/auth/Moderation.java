@@ -1,0 +1,170 @@
+package com.mangavault.auth;
+
+import com.mangavault.metadata.Catalogue;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/admin")
+@Transactional
+class Moderation {
+  final JdbcTemplate db;
+  final Owner owner;
+  final BCryptPasswordEncoder encoder;
+  final Catalogue catalogue;
+
+  record Edit(
+      String action, String username, String displayName, String password, List<String> badges) {}
+
+  String reader(long id) {
+    return db.queryForObject(
+        "select username from accounts where role='READER' and id=? for update", String.class, id);
+  }
+
+  void log(Long id, String action, String subject) {
+    db.update(
+        "insert into moderation_log(actor,reader,action,subject) values(?,?,?,?)",
+        owner.id(),
+        id,
+        action,
+        subject);
+  }
+
+  @GetMapping("/log")
+  Object log() {
+    return db.queryForList(
+        "select m.id,m.action,m.subject,m.created,a.username actor from moderation_log m join"
+            + " accounts a on a.id=m.actor order by m.id desc limit 80");
+  }
+
+  @GetMapping("/readers/{id}")
+  Object activity(@PathVariable long id) {
+    db.queryForObject("select id from accounts where id=? and role='READER'", Long.class, id);
+    return Map.of(
+        "progress",
+            db.queryForList(
+                """
+                select h.id,e.title,h.previous,h.current_label chapter,h.happened,h.undone from history h
+                join entries e on h.entry_id=e.id where e.owner=? order by h.id desc limit 30
+                """,
+                id),
+        "library",
+            db.queryForList(
+                "select id,title,chapter,status,modified from entries where owner=? order by"
+                    + " modified desc limit 30",
+                id),
+        "comments",
+            db.queryForList(
+                """
+                select p.id,p.body,p.created,p.spoiler,c.title from comments p
+                left join catalogue c on p.topic=concat('series:',c.id)
+                where p.author=? and p.removed=false order by p.id desc limit 30
+                """,
+                id));
+  }
+
+  static String validatedBadges(List<String> badges) {
+    if (badges == null || badges.size() > 3)
+      throw new IllegalArgumentException("Choose up to three badges.");
+    var accepted = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
+    for (String raw : badges) {
+      String label = Objects.toString(raw, "").strip();
+      String normalized =
+          java.text.Normalizer.normalize(label, java.text.Normalizer.Form.NFKC)
+              .toLowerCase(Locale.ROOT)
+              .replaceAll("[^a-z]", "");
+      if (!label.matches("[\\p{L}\\p{N}][\\p{L}\\p{M}\\p{N} _-]{0,23}")
+          || normalized.matches(".*(admin|moderator|staff|owner|official).*")
+          || !accepted.add(label))
+        throw new IllegalArgumentException(
+            "Use unique badges of 1–24 letters or numbers. Staff labels are reserved.");
+    }
+    return String.join(",", accepted);
+  }
+
+  @PutMapping("/readers/{id}")
+  void update(@PathVariable long id, @RequestBody Edit edit) {
+    String old = reader(id);
+    String action = Objects.toString(edit.action, "");
+    switch (action) {
+      case "profile" -> {
+        String name = Objects.toString(edit.username, "").strip().toLowerCase(Locale.ROOT);
+        String display = Objects.toString(edit.displayName, "").strip();
+        if (!name.matches("[a-z0-9][a-z0-9._-]{2,39}") || display.length() > 70)
+          throw new IllegalArgumentException("Check the username and display name.");
+        db.update(
+            "update accounts set"
+                + " username=?,display_name=?,badges=?,session_version=session_version+? where"
+                + " id=?",
+            name,
+            display,
+            validatedBadges(edit.badges),
+            old.equals(name) ? 0 : 1,
+            id);
+      }
+      case "reset password" -> {
+        Profiles.check(edit.password);
+        db.update(
+            "update accounts set password_hash=?,session_version=session_version+1 where id=?",
+            encoder.encode(edit.password),
+            id);
+      }
+      case "ban", "unban" ->
+          db.update(
+              "update accounts set banned=?,session_version=session_version+1 where id=?",
+              action.equals("ban"),
+              id);
+      case "mute", "unmute" ->
+          db.update("update accounts set muted=? where id=?", action.equals("mute"), id);
+      case "sign out" ->
+          db.update("update accounts set session_version=session_version+1 where id=?", id);
+      case "remove photo" -> db.update("update accounts set avatar=null where id=?", id);
+      default -> throw new IllegalArgumentException("Unknown account action.");
+    }
+    log(id, action, old);
+  }
+
+  @DeleteMapping("/readers/{id}/comments/{comment}")
+  void moderate(@PathVariable long id, @PathVariable long comment) {
+    String name = reader(id);
+    if (db.update(
+            "update comments set body='',removed=true,spoiler=false where author=? and id=? and"
+                + " removed=false",
+            id,
+            comment)
+        != 1) throw new NoSuchElementException();
+    log(id, "remove comment", name);
+  }
+
+  @GetMapping("/bans")
+  Object bans() {
+    return db.queryForList(
+        "select c.id,c.title,c.format,c.cover,b.created from discovery_bans b join catalogue c on"
+            + " b.manga=c.id order by b.created desc,c.title");
+  }
+
+  @PutMapping("/bans/{id}")
+  void ban(@PathVariable long id) {
+    long key = catalogue.canonical(id);
+    String title =
+        db.queryForObject("select title from catalogue where id=? for update", String.class, key);
+    db.update(
+        "insert into discovery_bans(manga) values(?) on duplicate key update manga=manga", key);
+    log(null, "hide from Discover", title);
+  }
+
+  @DeleteMapping("/bans/{id}")
+  void restore(@PathVariable long id) {
+    long key = catalogue.canonical(id);
+    String title =
+        db.queryForObject("select title from catalogue where id=? for update", String.class, key);
+    if (db.update("delete from discovery_bans where manga=?", key) != 1)
+      throw new NoSuchElementException();
+    log(null, "restore to Discover", title);
+  }
+}

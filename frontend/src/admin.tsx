@@ -1,0 +1,496 @@
+import { useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import {
+  Activity,
+  Ban,
+  ChevronRight,
+  ShieldCheck,
+  UsersRound,
+  Undo2,
+  UserPlus,
+  BookOpen,
+  MessagesSquare,
+  Search,
+  LogOut,
+  VolumeX,
+  Volume2,
+} from "lucide-react";
+import { useData, save, useUI } from "./api";
+import { Button } from "./components/ui/button";
+import { Readers } from "./controls";
+import { Badges } from "./badges";
+
+type Reader = {
+  id: number;
+  username: string;
+  role: string;
+  display_name?: string;
+  badges: string;
+  banned: boolean;
+  muted: boolean;
+  titles: number;
+  posts: number;
+  last_login?: string;
+  last_read?: string;
+};
+type BanItem = { id: number; title: string; format: string; created: string };
+type Event = {
+  id: number;
+  subject: string;
+  actor: string;
+  action: string;
+  created: string;
+};
+type Row = {
+  id: number;
+  title: string;
+  chapter: string;
+  status: string;
+  previous: string;
+  undone: boolean;
+  happened: string;
+  modified: string;
+  body: string;
+  created: string;
+  spoiler: boolean;
+};
+type ActivityData = { library: Row[]; progress: Row[]; comments: Row[] };
+function stamp(s?: string) {
+  return s
+    ? new Date(s).toLocaleString(undefined, {
+        dateStyle: "medium",
+        timeStyle: "short",
+      })
+    : "Never";
+}
+function ReaderActivity({ id }: { id: number }) {
+  const [view, set] = useState<keyof ActivityData>("progress");
+  const { data, isError, refetch } = useData<ActivityData>(
+    "admin/readers/" + id,
+    30000,
+  );
+  return (
+    <section className="stack panel">
+      <div className="row between wrap">
+        <h2 className="row">
+          <Activity /> Recent activity
+        </h2>
+        <button onClick={() => refetch()}>Refresh</button>
+      </div>
+      <select
+        aria-label="Activity type"
+        value={view}
+        onChange={(e) => set(e.target.value as keyof ActivityData)}
+      >
+        <option value="progress">Chapter changes</option>
+        <option value="library">Recently updated titles</option>
+        <option value="comments">Comments & replies</option>
+      </select>
+      {!data ? (
+        isError ? (
+          <p>Unable to load activity.</p>
+        ) : (
+          <div className="skeleton" />
+        )
+      ) : data[view].length === 0 ? (
+        <p>No activity in this section.</p>
+      ) : (
+        <div className="activityList">
+          {data[view].map((x) => (
+            <div key={x.id} className="auditRow">
+              <strong>{x.title || "Unlinked discussion"}</strong>
+              {view === "comments" ? (
+                <>
+                  {x.spoiler ? (
+                    <details>
+                      <summary>Show spoiler</summary>
+                      <p>{x.body}</p>
+                    </details>
+                  ) : (
+                    <p>{x.body}</p>
+                  )}
+                  <button
+                    className="danger"
+                    onClick={() =>
+                      confirm("Remove this post for everyone?") &&
+                      save(
+                        "admin/readers/" + id + "/comments/" + x.id,
+                        undefined,
+                        "DELETE",
+                        "Comment removed",
+                      )
+                    }
+                  >
+                    Remove post
+                  </button>
+                </>
+              ) : (
+                <p>
+                  {view === "progress"
+                    ? (x.previous || "Start") +
+                      " → " +
+                      (x.chapter || "Reset") +
+                      (x.undone ? " · Undone" : "")
+                    : x.status + " · Ch. " + (x.chapter || "—")}
+                </p>
+              )}
+              <small>{stamp(x.happened || x.modified || x.created)}</small>
+            </div>
+          ))}
+        </div>
+      )}
+      <small>Latest 30 records in each section</small>
+    </section>
+  );
+}
+function Manage({ r }: { r: Reader }) {
+  const [badges, setBadges] = useState(r.badges.split(",").join(", "));
+  const tokens = badges
+    .split(",")
+    .map((x) => x.trim())
+    .filter(Boolean);
+  const busy = useUI((s) => s.saving);
+  const change = (action: string, extra: Record<string, unknown> = {}) =>
+    save(
+      "admin/readers/" + r.id,
+      { action, ...extra },
+      "PUT",
+      "Reader updated",
+    );
+  const confirmAction = (action: string) => {
+    if (
+      confirm(
+        action[0].toUpperCase() +
+          action.substring(1) +
+          " @" +
+          r.username +
+          "?" +
+          (action === "ban"
+            ? " This ends access and keeps their library."
+            : ""),
+      )
+    )
+      void change(action);
+  };
+  return (
+    <div className="stack">
+      <Link to="/admin">← All readers</Link>
+      <div className="adminGrid">
+        <div className="stack">
+          <section className="stack panel">
+            <div className="row wrap between">
+              <h2>@{r.username}</h2>
+              <small className={r.banned ? "danger" : ""}>
+                {r.banned ? "Banned" : r.muted ? "Muted" : "Active"}
+              </small>
+            </div>
+            <small>Last sign-in · {stamp(r.last_login)}</small>
+            <form
+              className="stack"
+              onSubmit={async (ev) => {
+                ev.preventDefault();
+                const fields = Object.fromEntries(
+                  new FormData(ev.currentTarget),
+                );
+                if (
+                  fields.username !== r.username &&
+                  !confirm(
+                    "Changing this username will sign the reader out. Continue?",
+                  )
+                )
+                  return;
+                await change("profile", { ...fields, badges: tokens });
+              }}
+            >
+              <label>
+                Username
+                <input
+                  name="username"
+                  required
+                  autoComplete="off"
+                  minLength={3}
+                  maxLength={40}
+                  defaultValue={r.username}
+                />
+              </label>
+              <label>
+                Display name
+                <input
+                  name="displayName"
+                  maxLength={70}
+                  defaultValue={r.display_name || ""}
+                />
+              </label>
+              <label>
+                Custom badges
+                <input
+                  value={badges}
+                  onChange={(e) => setBadges(e.target.value)}
+                  placeholder="Early reader, Collector"
+                />
+              </label>
+              <small>
+                Separate up to three badges with commas. Each can have 24
+                characters. Badges are decorative.
+              </small>
+              {tokens.length > 0 && (
+                <div className="row wrap">
+                  <Badges badges={tokens.slice(0, 3).join(",")} />
+                </div>
+              )}
+              <Button disabled={busy}>Save reader</Button>
+            </form>
+          </section>
+          <section className="panel stack">
+            <h2>Access & moderation</h2>
+            <div className="adminActions">
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => confirmAction(r.muted ? "unmute" : "mute")}
+              >
+                {r.muted ? <Volume2 /> : <VolumeX />}
+                {r.muted ? "Unmute" : "Mute"} comments
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => confirmAction("sign out")}
+              >
+                <LogOut />
+                Sign out reader
+              </Button>
+              <Button
+                variant="outline"
+                disabled={busy}
+                onClick={() => confirmAction("remove photo")}
+              >
+                Remove photo
+              </Button>
+              <Button
+                variant="outline"
+                className={r.banned ? "" : "danger"}
+                disabled={busy}
+                onClick={() => confirmAction(r.banned ? "unban" : "ban")}
+              >
+                {r.banned ? <Undo2 /> : <Ban />}
+                {r.banned ? "Unban" : "Ban"} reader
+              </Button>
+            </div>
+            <details>
+              <summary>Reset password</summary>
+              <form
+                className="stack"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  const form = e.currentTarget;
+                  if (
+                    confirm("Replace the password and sign this reader out?") &&
+                    (await change("reset password", {
+                      password: new FormData(form).get("password"),
+                    }))
+                  )
+                    form.reset();
+                }}
+              >
+                <label>
+                  New reader password
+                  <input
+                    type="password"
+                    name="password"
+                    autoComplete="new-password"
+                    required
+                    minLength={14}
+                  />
+                </label>
+                <Button disabled={busy}>Reset and sign out</Button>
+              </form>
+            </details>
+          </section>
+        </div>
+        <ReaderActivity id={r.id} />
+      </div>
+    </div>
+  );
+}
+export default function Admin() {
+  const [params] = useSearchParams(),
+    tab = params.get("tab") || "readers",
+    user = params.get("reader");
+  const [query, set] = useState("");
+  const {
+    data: people,
+    isError,
+    refetch,
+  } = useData<Reader[]>("admin/readers", 30000);
+  const bans = useData<BanItem[]>("admin/bans", undefined, tab === "bans");
+  const log = useData<Event[]>("admin/log", undefined, tab === "log");
+  if (!people)
+    return isError ? (
+      <button onClick={() => refetch()}>Retry reader list</button>
+    ) : (
+      <div className="skeleton" />
+    );
+  const readers = people.filter((r) => r.role === "READER");
+  const selected = readers.find((r) => String(r.id) === user);
+  const matches = (s: string) =>
+    s.toLowerCase().includes(query.trim().toLowerCase());
+  const rows = readers.filter((r) =>
+    matches(r.username + " " + (r.display_name || "")),
+  );
+  const hidden = bans.data?.filter((b) => matches(b.title));
+  return (
+    <div className="stack adminPage">
+      <div className="row between wrap">
+        <h1 className="row">
+          <ShieldCheck /> Admin
+        </h1>
+        <small>
+          {readers.length} standard · {readers.filter((r) => r.banned).length}{" "}
+          banned
+        </small>
+      </div>
+      <nav className="adminTabs">
+        {(
+          [
+            ["readers", "Readers", UsersRound],
+            ["bans", "Banned titles", Ban],
+            ["log", "Activity log", Activity],
+          ] as const
+        ).map(([key, name, Icon]) => (
+          <Link
+            key={key}
+            aria-current={tab === key ? "page" : undefined}
+            to={"/admin?tab=" + key}
+            onClick={() => set("")}
+          >
+            <Icon />
+            {name}
+          </Link>
+        ))}
+      </nav>
+      {selected ? (
+        <Manage key={selected.id} r={selected} />
+      ) : tab === "log" ? (
+        <section className="panel stack">
+          <h2>Recent admin actions</h2>
+          {log.isError ? (
+            <button onClick={() => log.refetch()}>Retry</button>
+          ) : !log.data ? (
+            <div className="skeleton" />
+          ) : !log.data.length ? (
+            <p>No moderation actions yet.</p>
+          ) : (
+            log.data.map((x) => (
+              <div className="auditRow" key={x.id}>
+                <strong>{x.subject}</strong>
+                <p>
+                  {x.action} · @{x.actor}
+                </p>
+                <small>{stamp(x.created)}</small>
+              </div>
+            ))
+          )}
+        </section>
+      ) : (
+        <>
+          <div className="adminSearch">
+            <Search />
+            <input
+              type="search"
+              placeholder={
+                tab === "bans" ? "Find a hidden title…" : "Find a reader…"
+              }
+              value={query}
+              onChange={(e) => set(e.target.value)}
+            />
+          </div>
+          {tab === "bans" ? (
+            <section className="panel stack">
+              <h2>Banned titles</h2>
+              <p>
+                Hidden from Discover for everyone. Existing library entries and
+                bookmarks stay available.
+              </p>
+              {bans.isError ? (
+                <button onClick={() => bans.refetch()}>Retry</button>
+              ) : !hidden ? (
+                <div className="skeleton" />
+              ) : !hidden.length ? (
+                <p>No banned titles found.</p>
+              ) : (
+                hidden.map((x) => (
+                  <div key={x.id} className="auditRow row between wrap">
+                    <div>
+                      <strong>{x.title}</strong>
+                      <p>
+                        {x.format} · {stamp(x.created)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="outline"
+                      onClick={() =>
+                        save(
+                          "admin/bans/" + x.id,
+                          undefined,
+                          "DELETE",
+                          "Restored to Discover",
+                        )
+                      }
+                    >
+                      <Undo2 />
+                      Unban
+                    </Button>
+                  </div>
+                ))
+              )}
+            </section>
+          ) : (
+            <>
+              <div className="readerList">
+                {rows.map((r) => (
+                  <Link
+                    key={r.id}
+                    className="panel readerCard"
+                    to={"/admin?reader=" + r.id}
+                  >
+                    <div className="row between">
+                      <strong>{r.display_name || r.username}</strong>
+                      <ChevronRight />
+                    </div>
+                    <div className="row wrap">
+                      <small>@{r.username}</small>
+                      <span className={r.banned ? "danger" : ""}>
+                        {r.banned ? "Banned" : r.muted ? "Muted" : "Active"}
+                      </span>
+                      <Badges badges={r.badges} />
+                    </div>
+                    <div className="row wrap">
+                      <BookOpen />
+                      {r.titles} titles <MessagesSquare />
+                      {r.posts} posts
+                    </div>
+                    <small>Last sign-in · {stamp(r.last_login)}</small>
+                  </Link>
+                ))}
+              </div>
+              {!rows.length && (
+                <p>
+                  {query
+                    ? "No matching readers."
+                    : "Create a reader to get started."}
+                </p>
+              )}
+              <details className="panel">
+                <summary>
+                  <UserPlus /> Add reader
+                </summary>
+                <Readers />
+              </details>
+            </>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

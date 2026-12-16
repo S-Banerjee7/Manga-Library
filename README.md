@@ -2,6 +2,14 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Manage readers and Discover
+
+Open **Admin** from the account menu or navigation. In **Readers**, choose a standard account to edit its username, display name or decorative badges, remove a photo, reset a password, sign out sessions, mute comments or ban access. A username change, password reset or ban signs the reader out on their next API request. Unbanning requires a fresh login.
+
+Tell readers that administrators can see recent title updates, chapter activity, comments and the last sign-in. This view omits private notes and credentials. The **Admin** label on comments comes from the account role. Custom badges grant no permissions. **Activity log** records moderation actions.
+
+In Discover, select the ban icon on a cover to hide that catalogue entry for everyone. Library entries, bookmarks and reading progress stay intact. Choose **Admin → Banned titles** to restore it. For a full backup including accounts, comments and moderation data, keep a private MySQL backup alongside personal exports.
+
 ## Correct a title or edition
 
 Open the title and choose **Review match**. Select a format, search by name or paste the full HTTPS MangaBaka series URL, check the cover and format, and choose **Use match**. **Unlink match** drops an incorrect catalogue association. **Save format only** is available for unlinked titles. Give adaptations distinct personal names. A catalogue edition can only be linked once per reader. Your progress, history, notes and personal labels stay with your own entry. Recheck any manual chapter feed after a change. Use **Undo match change** before making another edit to that entry.
