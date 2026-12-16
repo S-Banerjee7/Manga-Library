@@ -19,6 +19,7 @@ public class Releases {
   final JdbcTemplate db;
   final com.mangavault.common.WorkWindow window;
   final ReleaseClient client;
+  final SeriesPages pages;
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
@@ -82,7 +83,8 @@ public class Releases {
 
   static List<Release> sorted(Collection<Release> rows) {
     Map<String, Release> unique = new LinkedHashMap<>();
-    for (var r : rows) unique.putIfAbsent(r.label(), r);
+    for (var r : rows) unique.merge(r.label(), r,
+        (first, other) -> first.readerUrl()==null && other.readerUrl()!=null ? other : first);
     return unique.values().stream()
         .sorted(Comparator.comparing((Release r) -> position(r.label())).reversed())
         .toList();
@@ -94,6 +96,8 @@ public class Releases {
       key = "off";
       site = null;
     } else if (key != null && key.startsWith("mb:")) key = null;
+    // Preserve manual lists from older backups where these hosts were bookmarks.
+    if (SeriesPages.supports(key) && manual != null && !manual.isBlank()) key = "custom";
     if (manual != null && !manual.isBlank() && key != null && !"custom".equals(key) && !disabled)
       throw new IllegalArgumentException("Clear manual chapters or remove the automatic URL.");
     boolean local = "custom".equals(key) || (key == null && manual != null && !manual.isBlank());
@@ -140,7 +144,7 @@ public class Releases {
   }
 
   public void queue(String key) {
-    if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:")) || !provider.enabled())
+    if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)) || !provider.enabled())
       return;
     db.update(
         """
@@ -158,14 +162,14 @@ public class Releases {
         db.queryForList(
             """
              select distinct s.feed, f.priority_at,f.due from reading_sources s left join release_feeds f on s.feed=f.feed_key
-             where (s.feed like 'mu:%' or s.feed like 'dex:%') and (f.due is null or f.due<=now())
+             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'mad:%' or s.feed like 'nu:%' or s.feed like 'wt:%') and (f.due is null or f.due<=now())
              order by f.priority_at desc, f.due, s.feed limit 1
             """);
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);
   }
 
   synchronized void load(String key, boolean more) {
-    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:")))
+    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)))
       return;
     var state =
         db.queryForList(
@@ -178,15 +182,22 @@ public class Releases {
             : Integer.valueOf(1);
     if (page == null) return;
     try {
-      var batch = client.page(key, page);
+      ReleaseClient.Page batch;
+      if (SeriesPages.supports(key)) {
+        String url = db.queryForObject("select source_url from entries where feed_override=? limit 1",
+            String.class, key);
+        if (!key.equals(ReleaseClient.identify(url))) return;
+        batch = new ReleaseClient.Page(pages.read(url).releases(), false);
+      } else batch = client.page(key, page);
       var rows = new ArrayList<>(batch.items());
       var old = read(key);
       if (!more && rows.isEmpty() && !old.isEmpty()) throw new IllegalStateException();
-      if (more || batch.more()) rows.addAll(old);
+      if (more || batch.more() || SeriesPages.supports(key)) rows.addAll(old);
       Integer next = batch.more() ? Integer.valueOf(page + 1) : null;
       if (!more
           && batch.more()
           && !old.isEmpty()
+          && !(key.startsWith("dex:") && old.stream().anyMatch(r -> r.readerUrl()==null))
           && batch.items().stream().anyMatch(i -> i.label().equals(old.getFirst().label())))
         next = (Integer) state.getFirst().get("next_page");
       store(key, sorted(rows), next);
@@ -232,6 +243,7 @@ class ReleaseApi {
   final Library library;
   final Releases releases;
   final ReleaseClient client;
+  final SeriesPages pages;
   final Catalogue catalogue;
   final MetadataProvider provider;
 
@@ -256,13 +268,46 @@ class ReleaseApi {
     return releases.info(k, (String) library.one(owner.id(), id).get("chapter"));
   }
 
+  @PostMapping("/api/sources/listing")
+  Map<String,String> listing(@RequestBody Map<String,String> req) {
+    String raw = Objects.toString(req.get("text"),"").strip();
+    if (raw.isBlank() || raw.length()>80000) throw new IllegalArgumentException("Paste a short series listing.");
+    String[] parts = raw.split("(?i)latest releases?\\b",2);
+    var labels = new LinkedHashSet<String>();
+    var match = java.util.regex.Pattern.compile(
+        "(?i)(?:^|\\s|\\|)(v[0-9]+\\s*)?(?:chapter|ch\\.?|c)\\s*([0-9]+(?:\\.[0-9]+)?[a-z]?(?:[-–][0-9]+)?)(?=\\b|$)")
+        .matcher(parts[parts.length-1]);
+    while (match.find() && labels.size()<1000) {
+      String label = match.group(1)==null ? match.group(2) : match.group().strip().replace("|","").strip();
+      if (label.length()<=100) labels.add(label);
+    }
+    if (labels.isEmpty()) throw new IllegalArgumentException("No chapter labels found. Include release rows like c42 or Chapter 42.");
+    var result = new HashMap<String,String>();
+    result.put("manual", String.join(", ",labels));
+    result.put("title","");
+    if (parts.length==2) {
+      String title = parts[0].lines().findFirst().orElse("").strip();
+      if (title.length()<=500) result.put("title",title);
+      var desc = java.util.regex.Pattern.compile("(?ism)^description\\s*$(.*?)(?:^associated names|^related series|\\z)").matcher(parts[0]);
+      if (desc.find() && desc.group(1).length()<=14000) result.put("summary",desc.group(1).strip());
+      var genre = java.util.regex.Pattern.compile("(?im)^genre[s]?\\s*\\R([^\\r\\n]+)").matcher(parts[0]);
+      if (genre.find()) {
+        var taxonomy = Taxonomy.from(genre.group(1).replaceAll("\\s{2,}|\\t",", "),"");
+        result.put("genre",taxonomy.genre());
+        result.put("tags",taxonomy.tags());
+      }
+    }
+    return result;
+  }
+
   @PostMapping("/api/sources/lookup")
   Object lookup(@RequestBody Map<String, String> req) {
     String k = ReleaseClient.identify(req.get("url"));
     if (k == null || k.equals("custom"))
       throw new IllegalArgumentException(
-          "This site can be saved as a reading link. Use a MangaBaka, MangaUpdates or MangaDex link"
+          "This site can be saved as a reading link. Use a NovelUpdates, MADNovels, WEBTOON, MangaBaka, MangaUpdates or MangaDex link"
               + " for automatic details.");
+    if (SeriesPages.supports(k)) return pages.read(req.get("url")).details();
     if (!k.startsWith("mb:")) return client.metadata(k);
     try {
       var comic = provider.get(Long.parseLong(k.substring(3)));

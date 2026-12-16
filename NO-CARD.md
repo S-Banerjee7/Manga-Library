@@ -2,6 +2,8 @@
 
 Checked 16 December 2026. Free plans change. Check the plan screen before creating resources. Stop if signup requests payment details. No external host is required for a private Codespaces preview. Save a private JSON export before trying any host. Use disposable data until you have tested restart, restore and access controls.
 
+For a single web service with an existing external MySQL database, see [Render and Enzonic](RENDER.md).
+
 ## For five occasional readers without an academic email
 
 Start with the [Railway test below](#for-a-short-railway-test) and its included `*.up.railway.app` address. No academic account is required. Keep MySQL private. Check both services' usage and confirm how your volume will be retained after the trial before storing real data. A short local five-account test peaked around 286 MiB for Java alone, so a 256 MiB container is a poor fit. Limiting accounts alone cannot ensure free hosting.
@@ -40,4 +42,4 @@ METADATA_ENABLED=false
 4. Deploy. Set the health check to `/actuator/health`. Under Networking generate an HTTPS domain on port 8080 for the web service only. Sign in as `admin` and add a synthetic title. Restart the service and verify persistence.
 5. If the account permits outbound access, change `METADATA_ENABLED` to `true` and redeploy to test Discover, covers and release refresh. The compact Dockerfile pauses background polling after 120 seconds of inactivity and lets idle database connections close. Authenticated requests resume work. Active imports keep running. Compose defaults to continuous polling. Set VAULT_IDLE_SECONDS=0 to disable the pause. Open tabs, health checks and database traffic may still prevent sleep. Check the usage projection before importing a large list.
 
-The compact image omits the Compose Nginx login throttle. Use it for temporary evaluation with test data. Prefer the full HTTPS stack for a group. Continuous free service is not guaranteed even for five readers. Personal JSON exports omit accounts, moderation data, shared comments and match undo snapshots. Keep an encrypted full MySQL backup outside the server for those.
+The compact image omits Nginx. Set VAULT_LOGIN_LIMIT=15 for an application-wide login budget per minute. Use it for temporary evaluation with test data. Prefer the full HTTPS stack for a group. Continuous free service is not guaranteed even for five readers. Personal JSON exports omit accounts, moderation data, shared comments and match undo snapshots. Keep an encrypted full MySQL backup outside the server for those.

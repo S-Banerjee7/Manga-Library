@@ -1,3 +1,4 @@
+import { Published, publishedOrder } from "./Published";
 import { TitleBookmark } from "./feeds";
 import { Releases, status, publications } from "./releases";
 import { SlidersHorizontal, Table2 } from "lucide-react";
@@ -22,7 +23,6 @@ import {
   RefreshCw,
   LayoutGrid,
   List,
-  Folder,
 } from "lucide-react";
 
 import {
@@ -136,7 +136,7 @@ function Favorite({ e }: { e: Entry }) {
     </button>
   );
 }
-function Card({ e }: { e: Entry }) {
+export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
   return (
     <article className="book">
       <Link className="coverLink" to={"/title/" + e.id}>
@@ -171,7 +171,11 @@ function Card({ e }: { e: Entry }) {
           </>
         )}
       </small>
-      <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
+      {track ? <div className="row between shelfStep">
+        <small>{e.status}</small>
+        <button aria-label={"Read one more chapter of "+e.title}
+          onClick={()=>save("progress",[step(e,"add",1)],"POST","Progress updated")}>+1</button>
+      </div> : <Stars value={e.rating} rate={(rating) => update(e, { rating })} />}
     </article>
   );
 }
@@ -420,6 +424,7 @@ function Records({ e }: { e: Entry }) {
   );
 }
 const libraryKeys = [
+  "minPublished", "maxPublished", "sort",
   "genres",
   "tags",
   "shelves",
@@ -432,22 +437,23 @@ function libraryFilters(params: URLSearchParams): Record<string, string> {
   const filters = Object.fromEntries(
     libraryKeys.map((key) => [key, params.get(key) ?? ""]),
   );
+  if (!filters.sort && localStorage.vaultSort !== "Newest") filters.sort = localStorage.vaultSort || "";
   filters.rating = filters.rating.replace(/\.0$/, "");
   return filters;
 }
 
 export function Library({ mode }: { mode: string }) {
-  const [table, showTable] = useState(false),
+  const [table, showTable] = useState(localStorage.vaultView === "table"),
     [expanded, toggle] = useState(false);
   const [params] = useSearchParams(),
     [q, setQ] = useState(params.get("name") || params.get("q") || ""),
     [filters, set] = useState<Record<string, string>>(libraryFilters(params)),
     [page, num] = useState(0),
-    [list, view] = useState(false),
+    [list, view] = useState(localStorage.vaultView === "list"),
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
-    toggle(libraryKeys.some((key) => params.has(key)));
+    toggle(libraryKeys.some((key) => !["minPublished","maxPublished","sort"].includes(key) && params.has(key)));
     set(libraryFilters(params));
     num(0);
   }, [params]);
@@ -460,7 +466,7 @@ export function Library({ mode }: { mode: string }) {
   }, [q, params]);
   const [bulkRating, chooseRating] = useState("4.5");
   const chapters = mode === "chapters",
-    size = chapters ? 12 : 24;
+    size = chapters ? 12 : (Number(localStorage.vaultSize) || 24);
   const url =
     "library?" +
     new URLSearchParams({
@@ -470,7 +476,7 @@ export function Library({ mode }: { mode: string }) {
       favorite: String(mode === "favorites"),
       sync_state: mode === "review" ? "review" : "",
     });
-  const { data, isError } = useData<Page>(url, 12000);
+  const { data, isError, error } = useData<Page>(url, 12000);
   useEffect(() => select([]), [url]);
   const filter = (key: string, label: string, values: string[]) => (
     <select
@@ -502,7 +508,7 @@ export function Library({ mode }: { mode: string }) {
           "Title",
           "Rating",
           "Chapter",
-          "Latest release",
+          publishedOrder,
           "Last read",
           "Modified",
           "Oldest",
@@ -516,6 +522,7 @@ export function Library({ mode }: { mode: string }) {
           >
             <SlidersHorizontal />
             {[
+              "minPublished", "maxPublished",
               "genres",
               "tags",
               "format",
@@ -557,8 +564,17 @@ export function Library({ mode }: { mode: string }) {
           )}
         </div>
       </div>
-      {expanded && (
+      {(expanded || filters.sort === publishedOrder || filters.minPublished || filters.maxPublished) && (
         <div className="row wrap filters extra">
+          <Published values={filters} change={(key, value) => {
+            set({ ...filters, [key]: value, sort: filters.sort || publishedOrder });
+            num(0);
+          }} />
+          {!expanded && (filters.minPublished || filters.maxPublished) &&
+            <button onClick={() => {set({...filters, minPublished:"", maxPublished:""}); num(0);}}>
+              Clear range
+            </button>}
+          {expanded && <>
           {filter(
             "genres",
             "All genres",
@@ -614,6 +630,7 @@ export function Library({ mode }: { mode: string }) {
           >
             Clear filters
           </button>
+          </>}
         </div>
       )}
       <div className="row between wrap">
@@ -692,7 +709,7 @@ export function Library({ mode }: { mode: string }) {
         )}
       </div>
       {isError ? (
-        <p>Could not load your library.</p>
+        <p role="alert">{error?.message || "Could not load your library."}</p>
       ) : !data ? (
         <div className="skeleton" />
       ) : !data.total ? (
@@ -1056,27 +1073,7 @@ export function HistoryPage({ id }: { id?: number }) {
     </div>
   );
 }
-export function Collections() {
-  const { data } = useData<Stats>("analytics");
-  return (
-    <div className="stack">
-      <p>
-        Add a title to multiple collections by entering comma-separated names in
-        its personal details.
-      </p>
-      {data?.collections.map((c) => (
-        <Link
-          className="panel"
-          key={c}
-          to={"/library?shelves=" + encodeURIComponent(c)}
-        >
-          <Folder />
-          {c}
-        </Link>
-      ))}
-    </div>
-  );
-}
+export { Collections } from "./Shelves";
 
 export function Updates() {
   const { data } = useData<

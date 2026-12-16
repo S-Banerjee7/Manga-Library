@@ -1,0 +1,51 @@
+name: packaged application
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/host.yml'
+      - 'Dockerfile'
+      - '.dockerignore'
+permissions:
+  contents: read
+jobs:
+  single-service:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the root Dockerfile with embedded React
+        run: docker build -t vault-test .
+      - name: Verify the standalone image with a disposable MySQL 8.4 database
+        run: |
+          set -eu
+          python3 scripts/init.py
+          docker compose up -d --wait mysql
+          set -a
+          . ./.env
+          set +a
+          export DB_URL='jdbc:mysql://mysql:3306/mangavault?allowPublicKeyRetrieval=true'
+          docker run -d --name packaged --network mangavault_default --memory=512m \
+            -p 127.0.0.1:10000:10000 -e SERVER_PORT=10000 -e DB_URL -e DB_PASSWORD \
+            -e ADMIN_PASSWORD -e COOKIE_SECURE=false -e VAULT_MAX_ACCOUNTS=5 \
+            -e VAULT_LOGIN_LIMIT=15 -e METADATA_ENABLED=false vault-test
+          base=http://127.0.0.1:10000
+          for i in {1..90}; do
+            if curl -fs "$base/actuator/health" | grep -q UP; then break; fi
+            sleep 2
+          done
+          curl -fsS "$base/actuator/health" | grep -q UP
+          curl -fsS "$base/" > /tmp/index.html
+          curl -fsS "$base/library" | cmp - /tmp/index.html
+          asset=$(grep -oE '/assets/[^"]+\.js' /tmp/index.html | head -1)
+          test -n "$asset"
+          curl -fsS "$base$asset" -o /dev/null
+          curl -fsS "$base/api/session" | python3 -c 'import json,sys; assert json.load(sys.stdin)["authenticated"] is False'
+          test "$(curl -s -o /dev/null -w '%{http_code}' "$base/api/library")" = 401
+          python3 -m pip install --quiet requests
+          TEST_DISPOSABLE=yes API_PORT=10000 python3 scripts/check_admin.py
+          docker stats packaged --no-stream --format '{{.MemUsage}}'
+      - if: always() && hashFiles('.env') != ''
+        run: |
+          docker rm -f packaged || true
+          docker compose down

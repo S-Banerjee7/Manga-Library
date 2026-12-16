@@ -10,6 +10,8 @@ test("correct an edition on mobile, undo, discuss and inspect activity", async (
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await page.goto("/backup");
+  await expect(page.getByLabel("Username")).toHaveValue("");
+  await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await button("Sign in").click();
   const record = {

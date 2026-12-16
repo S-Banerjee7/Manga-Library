@@ -112,4 +112,25 @@ class DatabaseTest {
     }
     fail("Timed out waiting for " + state);
   }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void publishedRangeIgnoresReadingProgress() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'", Long.class);
+    for (String label : List.of("20", "45a", "48-50", "51", "unknown")) {
+      long id = library.add(owner, new Library.Add("RangeCase " + label, "99", null));
+      jdbc.update("update entries set feed_override=? where id=?", "local:" + id, id);
+      if (!label.equals("unknown"))
+        jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values(?,?,?,true)",
+            "local:" + id, label, label.equals("48-50") ? "50" : label);
+    }
+    assertEquals(1, library.list(owner, Map.of("name","RangeCase","maxPublished","20")).total());
+    assertEquals(2, library.list(owner, Map.of("name","RangeCase","minPublished","50")).total());
+    var range = library.list(owner, Map.of("name","RangeCase","minPublished","45",
+        "maxPublished","50","sort","Published chapters","size","1"));
+    assertEquals(2, range.total());
+    assertEquals("50", range.rows().getFirst().get("latest"));
+    assertThrows(IllegalArgumentException.class, () ->
+        library.list(owner, Map.of("minPublished","50","maxPublished","45")));
+  }
 }

@@ -21,6 +21,8 @@ public interface MetadataProvider {
       Integer total,
       String muId) {}
 
+  record BrowsePage(List<Comic> items, boolean more) {}
+
   List<Comic> search(String q);
 
   Comic get(long id);

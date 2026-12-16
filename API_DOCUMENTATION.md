@@ -5,7 +5,7 @@ See [the generated OpenAPI snapshot](docs/openapi.json). Native development expo
 ## Session sequence
 
 1. GET /api/session. Keep the session cookie and the returned csrf string.
-2. POST /api/login with form fields username and password and the X-CSRF-TOKEN header. Success returns 204. Invalid credentials return 401.
+2. POST /api/login with form fields username and password and the X-CSRF-TOKEN header. Success returns 204 and supersedes the previous login on that account. A configured login limit returns 429 when exhausted. Invalid credentials return 401.
 3. Fetch /api/session again to get the new token. Include it in X-CSRF-TOKEN for all subsequent writes. Use the same site and session cookie.
 4. POST /api/logout with the token. Refresh session state before the next login.
 
@@ -14,7 +14,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | Path | Method | Data |
 | --- | --- | --- |
 | /profile | GET | Username and role |
-| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, recent, page and size. Page starts at zero and size is capped at 100. Returns rows and total. |
+| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by latest numeric release or reported total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
 | /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
@@ -30,7 +30,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /imports/{id} | GET | Personal job log and originals |
 | /imports/{id}/{action} | POST | pause, resume, cancel, retry or rollback |
 | /catalogue/dump | GET, POST | Local file availability and progress, or start a scan |
-| /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q and shuffle. Returns cards and responding provider names. |
+| /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q, shuffle, page (starts at 1) and cached (boolean). Returns cards, sources and more. Online pages combine the two provider pages. A full provider page suggests there may be more results. Cached browsing uses 24 cards with one lookahead row. |
 | /discover/cards | GET | Comma-separated ids, up to 100. Each card includes a public comic, the current reader’s linked entry if available, bookmark and favorite state. |
 | /discover/saved | GET | kind=bookmark or favorite. Library favorites are returned by the library filter. |
 | /discover/{id}/mark | PUT | kind, boolean value and current entry revision for a linked favorite. |
@@ -45,7 +45,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
-| /restore | POST | Administrator only. Personal JSON v1–4 into an empty library. |
+| /restore | POST | Legacy synchronous restore for administrators. Personal JSON v1–4 into an empty library. |
+| /admin/restoration | POST | Start a personal JSON job with mode=restore, merge or replace. Replacement requires confirm=REPLACE. One running job per server. |
+| /admin/restoration | GET | Current administrator’s last job on this process. Returns id, stage, percent, added and message. |
+| /admin/readers/{id} | DELETE | Administrator only. Supply the exact username in a JSON username field. Only standard reader accounts can be removed. |
+| /collections | GET, POST | Read personal collection counts. Write action, name and next for rename or ids for add/remove. Actions include create, rename, add, remove and delete. |
+| /sources/listing | POST | Parse copied public chapter rows from the text field. Returns manual labels and available details. |
 | /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers/{id} | GET | Admin only. Up to 30 recent updates, chapter changes and visible comments per category. |
@@ -54,12 +59,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /admin/bans | GET | Admin only. List hidden catalogue titles. |
 | /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
 | /admin/log | GET | Admin only. Latest 80 moderation actions. |
-| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. |
+| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS includes administrators when configured above zero. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover and art. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |
 | /library/{id}/confirm | POST | Accept a suggested catalogue match with revision. |
-| /library/{id}/releases | GET, POST | Return the current feed or queue a check. POST with more=true to fetch another page. |
+| /library/{id}/releases | GET, POST | Return the current feed or queue a check. Each item can include readerUrl for the exact chapter. Missing or null means no direct link. Opening a link does not write progress. POST with more=true to fetch another page. |
 | /library/{id}/art | GET | Uploaded cover for an owned title. |
 | /library/{id}/source-cover | GET | Proxy an approved provider cover for an owned title. |
 

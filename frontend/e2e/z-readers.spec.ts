@@ -1,0 +1,174 @@
+import { test, expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
+
+test("reader validation, duplicate errors and last sign-in wins", async ({page, browser}) => {
+  test.skip(process.env.TEST_DISPOSABLE !== "yes", "Disposable installation only");
+  const user = "reader_" + Date.now(), password = randomUUID();
+  await page.goto("/admin");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByRole("button", {name:"Sign in"}).click();
+  await page.getByText("Add reader", {exact:true}).click();
+  const form = page.locator(".readerCreate");
+  const submit = form.getByRole("button", {name:"Create reader"});
+  await form.getByLabel("Username").fill("Reader K");
+  await form.getByLabel("Initial password").fill("short");
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("username");
+  await form.getByText("Use reader_k").click();
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("9 more");
+  await form.getByLabel("Username").fill(user);
+  await form.getByLabel("Initial password").fill(password);
+  await submit.click();
+  await expect(form).toContainText("@" + user + " created");
+  await form.getByLabel("Username").fill(user);
+  await form.getByLabel("Initial password").fill(password);
+  await submit.click();
+  await expect(form.getByRole("alert")).toContainText("already taken");
+  const first = await browser.newContext({baseURL:process.env.TEST_URL});
+  const last = await browser.newContext({baseURL:process.env.TEST_URL});
+  try {
+    for (const ctx of [first, last]) {
+      const {csrf} = await (await ctx.request.get("/api/session")).json();
+      expect((await ctx.request.post("/api/login", {
+        form: {username:user, password}, headers:{"X-CSRF-TOKEN":csrf}
+      })).status()).toBe(204);
+      expect((await ctx.request.get("/api/me")).status()).toBe(200);
+    }
+    expect((await first.request.get("/api/me")).status()).toBe(401);
+    expect((await last.request.get("/api/me")).status()).toBe(200);
+    expect((await page.request.get("/api/admin/readers")).status()).toBe(200);
+    const {csrf} = await (await page.request.get("/api/session")).json();
+    for (const manual of ["20", "45a", "48-50", "51"]) {
+      const res = await page.request.post("/api/titles", {
+        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3"}
+      });
+      expect(res.ok()).toBeTruthy();
+    }
+    await page.setViewportSize({width:360,height:760});
+    await page.getByLabel("Search library").fill(user);
+    await page.getByRole("button",{name:"Search filters"}).click();
+    await page.getByLabel("Minimum published chapters").fill("45");
+    await page.getByLabel("Maximum published chapters").fill("50");
+    await page.getByRole("button",{name:"Search",exact:true}).click();
+    await expect(page.locator(".book")).toHaveCount(2);
+    await expect(page.getByLabel("Newest")).toHaveValue("Published chapters");
+    await page.getByLabel("Minimum published chapters").fill("");
+    await page.getByLabel("Maximum published chapters").fill("20");
+    await expect(page.locator(".book")).toHaveCount(1);
+    await expect(page.locator(".book").first()).toContainText(user + " 20");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.setViewportSize({width:1200,height:820});
+    const headers = {"X-CSRF-TOKEN":csrf};
+    const listing = await page.request.post("/api/sources/listing", {headers,
+      data:{text:"Sample novel\nDescription\nA story.\nAssociated Names\nLatest Release\nc42.5\nc42.5\nChapter 41"}});
+    expect(await listing.json()).toMatchObject({title:"Sample novel", summary:"A story.", manual:"42.5, 41"});
+
+    await page.goto("/collections");
+    await page.getByLabel("Collection name").fill(user);
+    await page.getByRole("button",{name:"Create collection"}).click();
+    await page.getByRole("button",{name:"Add titles",exact:true}).click();
+    await page.getByLabel("Find collection titles").fill(user+" 20");
+    await page.getByRole("checkbox",{name:user+" 20"}).check();
+    await page.getByRole("button",{name:/Add selected/}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 1");
+    await page.getByLabel("Collection name").fill(user+" renamed");
+    await page.getByRole("button",{name:"Rename",exact:true}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed · 1");
+    await page.goto("/collections");
+    await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
+    await expect(page.locator(".shelfReading .book")).toHaveCount(1);
+    await expect(page.locator(".shelfReading .book")).toContainText(user+" 20");
+    await expect(page.locator(".shelfPicker")).toHaveCount(0);
+    await page.locator(".shelfReading .coverLink").click();
+    await expect(page.getByLabel(/Current chapter for/)).toHaveValue("3");
+    await page.goBack();
+    await expect(page.locator(".shelfReading .book")).toHaveCount(1);
+    await page.getByRole("button",{name:"Manage collection",exact:true}).click();
+    await page.getByLabel("Show titles").selectOption("members");
+    await expect(page.locator(".shelfPicker input")).toHaveCount(1);
+    await page.locator(".shelfPicker input").check();
+    await page.getByRole("button",{name:"Remove selected"}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 0");
+    page.on("dialog", d => d.accept());
+    await page.getByRole("button",{name:"Delete collection"}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toHaveCount(0);
+
+    const getBackup = async () => (await page.request.get("/api/export/json")).json();
+    const original = await getBackup();
+    const entry = original.entries.find((e:any)=>e.title===user+" 20");
+    const data = {version:4, entries:[{...entry, chapter:"99"},
+      {...entry, id:999999, title:user+" New"}], history:[], chapters:[], marks:[]};
+    await page.goto("/backup");
+    await page.getByLabel("Backup file").setInputFiles({name:"library.json",
+      mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
+    await page.getByLabel("Restore mode").selectOption("replace");
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    await expect(page.getByLabel("Restore mode")).toHaveCount(0);
+    await expect(page.getByLabel("Backup file")).toHaveValue("");
+    await page.getByLabel("Backup file").setInputFiles({name:"library.json",
+      mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
+    await expect(page.getByLabel("Restore mode")).toHaveValue("restore");
+    await page.getByLabel("Restore mode").selectOption("merge");
+    await page.getByRole("button",{name:"Merge library"}).click();
+    await expect(page.getByText("1 title restored · 1 duplicate skipped")).toBeVisible();
+    await expect(page.getByLabel("Restore completion")).toHaveAttribute("value","100");
+    const merged = await getBackup();
+    expect(merged.entries).toHaveLength(original.entries.length+1);
+    expect(merged.entries.find((e:any)=>e.title===entry.title).chapter).toBe("3");
+    const jobs = "/api/admin/restoration";
+    const replace = jobs+"?mode=replace";
+    expect((await page.request.post(replace,{headers,data})).ok()).toBe(false);
+    const state = async () => (await (await page.request.get(jobs)).json()).stage;
+    const confirmed = replace+"&confirm=REPLACE";
+    expect((await page.request.post(confirmed,{headers,data:{...data,chapters:[{entry_id:-1}]}})).ok()).toBe(true);
+    await expect.poll(state).toBe("failed");
+    expect((await getBackup()).entries).toHaveLength(merged.entries.length);
+    const formats = ["manga","manhwa","manhua","novel"];
+    const marks = formats.flatMap((format,index)=>Array.from({length:25},(_,i)=>({
+      manga:9901010000 + index*100+i, source_title:"Paging "+format+" "+String(i).padStart(2,"0"),
+      source_format:format, bookmark:true, favorite:false
+    })));
+    expect((await page.request.post(confirmed,{headers,data:{...data,marks}})).ok()).toBe(true);
+    await expect.poll(state).toBe("done");
+    expect((await getBackup()).entries).toHaveLength(2);
+    for(const format of formats) {
+      const url="/api/discover/feed?format="+format+"&q=Paging";
+      const firstPage = await (await page.request.get(url)).json();
+      const secondPage = await (await page.request.get(url+"&page=2")).json();
+      expect(firstPage.more).toBe(true);
+      expect(secondPage.more).toBe(false);
+      expect(firstPage.cards).toHaveLength(24);
+      expect(secondPage.cards).toHaveLength(1);
+      expect(new Set([...firstPage.cards,...secondPage.cards].map(c=>c.comic.id)).size).toBe(25);
+    }
+    await page.goto("/discover/novel?q=Paging");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    await expect(page.locator(".discoveryTile")).toHaveCount(1);
+    await expect(page.locator(".discoveryTile")).toContainText("Paging novel 24");
+    await expect(page.getByRole("button",{name:"Next",exact:true})).toBeDisabled();
+    await page.getByRole("button",{name:"Previous",exact:true}).click();
+    await expect(page.locator(".discoveryTile")).toHaveCount(24);
+    const readers = await (await page.request.get("/api/admin/readers")).json();
+    const id = readers.find((r:any)=>r.username===user).id;
+    const target = "/api/admin/readers/"+id;
+    const readerToken = (await (await last.request.get("/api/session")).json()).csrf;
+    expect((await last.request.delete(target,{headers:{"X-CSRF-TOKEN":readerToken},data:{username:user}})).status()).toBe(403);
+    expect((await page.request.delete(target,{headers,data:{username:"wrong"}})).ok()).toBe(false);
+    await page.goto("/admin?reader="+id);
+    await page.getByText("Delete reader",{exact:true}).click();
+    const remove = page.getByRole("button",{name:"Permanently delete reader"});
+    await expect(remove).toBeDisabled();
+    await page.getByLabel("Type "+user+" to confirm").fill(user);
+    await remove.click();
+    await expect(page.getByRole("status")).toHaveText("Reader deleted");
+    expect((await last.request.get("/api/me")).status()).toBe(401);
+    await page.getByLabel("Account menu").click();
+    await page.locator(".account").getByRole("button",{name:"Log out"}).click();
+    await expect(page.getByLabel("Username")).toHaveValue("");
+  } finally {
+    await first.close();
+    await last.close();
+  }
+});

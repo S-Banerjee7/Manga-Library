@@ -1,6 +1,18 @@
-# Development status · 0.6.0
+# Development status · Current release
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
+
+## Reading and discovery
+
+Opening a collection shows its members, progress and quick updates. Management is separate. Discover supports provider and cached pages for each format, including searches. Backup preview can be cancelled before submission. The sign-in form requests empty credentials. Browser extensions may override this preference.
+
+MangaDex English chapters, English WEBTOON episode links and MADNovels chapter pages use provider-specific destinations. Existing cached feeds acquire links on refresh. Chapter availability varies. The direct link and progress controls are independent.
+
+## Reader and hosting improvements
+
+The [single-service image](RENDER.md) was verified with disposable MySQL under a 512 MiB container limit. Actual Render, Enzonic and external source availability depend on the deployment. The application supports optional account and sign-in limits, latest-login session replacement, field-specific reader feedback and published chapter ranges in search and library filters. NovelUpdates and WEBTOON use recent public listings for submitted links. Existing manual lists remain available. See [verification](TESTING.md).
+
+[Recovery and reader testing](TESTING.md) covers transactional restore modes, collection management, confirmed reader deletion and the blank login form. Settings are local to each browser. Novel listings support an alternate MADNovels source and pasted release rows. Keep manual lists when provider access is unreliable.
 
 ## Implemented
 
@@ -18,13 +30,13 @@ Updated 16 December 2026. This is a working release for private local use. See P
 - A single-JAR Linux option with embedded Vite assets. Genres & Tags supports title-level and library-wide edits, source reset, counts, combined filters and recommendation signals.
 - Library grid, compact and table views, status, favorite, rating and format filters, notes, personal titles, collections, half-stars, sorting, dashboard, streaks, period trends, coverage and breakdowns.
 - Chapter Manager with direct labels, increments, reset, undo, progress history, independent chapter records, read state and bulk +1 and ratings. File-based bulk changes use the import workflow.
-- Four rotating Discover feeds with library progress, per-reader bookmarks, shared favorite state, provider identity reconciliation, mobile tabs and optional HTTPS proxy configuration.
+- Four paginated Discover feeds with library progress, per-reader bookmarks, shared favorite state, provider identity reconciliation, mobile tabs and optional HTTPS proxy configuration.
 - Local content recommendations and feedback. Java interfaces reserve local model integration points. No model is required.
 - TXT, CSV and JSON downloads, personal JSON restore, SQL backup and fresh-schema restore scripts. Local Git history, Nginx, Compose, CI configuration, user documentation and authenticated OpenAPI.
 
 ## Verification
 
-The synchronized Discover test verified separate marks and progress for 15 concurrent readers on one series. The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. For the prior release GitHub Actions verified the Docker builds, MySQL Testcontainers tests, Compose health checks and offline browser workflows. The packaged Linux application also passed the live provider test. No live service was deployed.
+The synchronized Discover test verified separate marks and progress for 15 concurrent readers on one series. The [test report](TESTING.md) records native backend, MySQL, Chromium, local Nginx, live provider, benchmark and restore results. For the prior release GitHub Actions verified the Docker builds, MySQL Testcontainers tests, Compose health checks and offline browser workflows. The packaged Linux application also passed the live provider test. See RENDER.md for the single-service deployment.
 
 ## Known limits and remaining work
 
@@ -34,5 +46,5 @@ The synchronized Discover test verified separate marks and progress for 15 concu
 - The update feed tracks increases in reported totals. Additional release sources, guaranteed coverage, unread counts, per-source notifications and detailed chapter record edit history remain pending. Undo applies to personal progress, not record deletion. Position and chapter records are intentionally independent.
 - Collections currently use comma-separated labels. More advanced sorting, density, saved filters, fuzzy library search, collection ordering, extensive metadata overrides, multi-provider configuration and customizable dashboard sections remain open.
 - Recommendations use fixed weights and a bounded pool. Personalization depends on available metadata and ratings. Advanced diversity, editable preference weights, feedback reversal, quality evaluation and semantic ranking remain open.
-- Portable JSON recovery requires an empty library. It excludes account credentials, recommendation feedback, job logs and full provider snapshots. Use full SQL dumps for complete server recovery. Scheduled retention, encryption automation, restore comparison and very large JSON streaming remain open.
+- Portable JSON recovery supports Restore, Merge and confirmed Replace for the current administrator. Progress is kept in memory on one instance. Large files must fit the Java heap. It excludes account credentials, recommendation feedback, job logs and full provider snapshots. Use full SQL dumps for complete server recovery. Scheduled retention, encryption automation, restore comparison and very large JSON streaming remain open.
 - No Ollama, local language model, vector store or assistant is active. The next tasks are a Docker volume recovery drill, additional catalogue checks and expanded regression coverage. See ROADMAP.md.

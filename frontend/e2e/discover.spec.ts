@@ -12,6 +12,8 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   const title = "Orchid Test";
   const card = page.locator(".discoveryTile").filter({ hasText: title });
   await page.goto("/backup");
+  await expect(page.getByLabel("Username")).toHaveValue("");
+  await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await button("Sign in").click();
   page.on("dialog", (d) => d.accept());

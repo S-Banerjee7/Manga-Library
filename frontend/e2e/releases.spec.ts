@@ -9,6 +9,8 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   const click = (name: string) =>
     page.getByRole("button", { name, exact: true }).click();
   await page.goto("/");
+  await expect(page.getByLabel("Username")).toHaveValue("");
+  await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await click("Sign in");
   await click("Add title");
@@ -41,6 +43,21 @@ test("manual feed, progress, source change, profile and multi-field search", asy
     .toBeGreaterThan(0);
   await page.locator(".releaseRow").first().getByRole("button").click();
   await expect(page.locator(".releaseRow.current")).toContainText("Ch. 4");
+  await expect(page.locator(".releaseRow a")).toHaveCount(0);
+  const url = "https://mangadex.org/chapter/abc01234-1234-1234-1234-123456789abc";
+  const feed = "**/api/library/*/releases";
+  await page.route(feed, route => route.fulfill({json:{
+    enabled:false, items:[{label:"50",title:"Test release",date:"",readerUrl:url}],
+    readLabels:[],more:false
+  }}));
+  await page.reload();
+  const direct = page.locator(".releaseRow a");
+  await expect(direct).toHaveAttribute("href",url);
+  await expect(direct).toHaveAttribute("target","_blank");
+  await expect(page.getByLabel(/Current chapter for/)).toHaveValue("4");
+  await page.unroute(feed);
+  await page.reload();
+  await expect(page.locator(".releaseRow")).toHaveCount(4);
   await click("Edit source & details");
   await click("Remove source");
   await click("Save source & details");

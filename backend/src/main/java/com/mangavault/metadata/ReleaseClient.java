@@ -52,6 +52,8 @@ public class ReleaseClient {
     if (url(input) == null) return null;
     URI uri = URI.create(input.strip());
     var host = uri.getHost().toLowerCase(Locale.ROOT).replaceFirst("^www\\.", "");
+    var target = SeriesPages.target(uri);
+    if (target != null) return target.key();
     String[] p = uri.getPath().split("/");
     if (p.length >= 3) {
       if (host.equals("mangaupdates.com")
@@ -143,7 +145,7 @@ public class ReleaseClient {
         mu);
   }
 
-  List<MetadataProvider.Comic> browse(String format, int page, String query) {
+  MetadataProvider.BrowsePage browse(String format, int page, String query) {
     String type = Character.toUpperCase(format.charAt(0)) + format.substring(1);
     var args = new HashMap<String, Object>();
     args.put("type", List.of(type));
@@ -158,7 +160,7 @@ public class ReleaseClient {
       var c = comic(row.path("record"));
       if (c != null && format.equals(c.format())) out.add(c);
     }
-    return List.copyOf(out);
+    return new MetadataProvider.BrowsePage(List.copyOf(out), results.size() >= 25);
   }
 
   MetadataProvider.Comic refresh(long id) {
@@ -220,7 +222,15 @@ public class ReleaseClient {
         });
   }
 
-  record Release(String label, String date, String title) {}
+  record Release(String label, String date, String title, String readerUrl) {
+    Release(String label, String date, String title) { this(label, date, title, null); }
+  }
+
+  static String dexReader(String id, String language) {
+    if (!"en".equals(language) || !id.matches("(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))
+      return null;
+    return "https://mangadex.org/chapter/" + id;
+  }
 
   record Page(List<Release> items, boolean more) {}
 
@@ -258,7 +268,8 @@ public class ReleaseClient {
             new Release(
                 label,
                 date.substring(0, Math.min(10, date.length())),
-                mu ? "" : r.path("title").asString("")));
+                mu ? "" : r.path("title").asString(""),
+                mu ? null : dexReader(node.path("id").asString(""), r.path("translatedLanguage").asString(""))));
     }
     return new Page(
         list, nodes.size() > 0 && page * size < data.path(mu ? "total_hits" : "total").asInt(0));

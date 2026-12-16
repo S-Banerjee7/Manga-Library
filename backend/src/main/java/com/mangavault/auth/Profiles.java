@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 class Profiles {
+  @org.springframework.beans.factory.annotation.Value("${VAULT_MAX_ACCOUNTS:0}")
+  int maxAccounts;
+
   final Owner owner;
   final JdbcTemplate db;
   final BCryptPasswordEncoder encoder;
@@ -25,9 +28,9 @@ class Profiles {
 
   static void check(String password) {
     if (password == null
-        || password.strip().length() < 14
+        || password.strip().codePoints().count() < 14
         || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-      throw new IllegalArgumentException("Use at least 14 characters and at most 72 bytes.");
+      throw new IllegalArgumentException("Password needs 14 or more characters excluding outer spaces, up to 72 UTF-8 bytes.");
   }
 
   @PutMapping("/api/me")
@@ -56,15 +59,21 @@ class Profiles {
   record Create(String username, String password) {}
 
   @PostMapping("/api/admin/readers")
+  @org.springframework.transaction.annotation.Transactional
   void create(@RequestBody Create req) {
     String name = Objects.toString(req.username, "").strip().toLowerCase(Locale.ROOT);
     if (!name.matches("[a-z0-9][a-z0-9._-]{2,39}"))
-      throw new IllegalArgumentException("Use 3–40 letters, numbers, dots, dashes or underscores.");
+      throw new IllegalArgumentException("Username must start with a letter or number. Use 3–40 English letters, numbers, dots, dashes or underscores. No spaces.");
     check(req.password);
-    db.update(
-        "insert into accounts(username,password_hash,role) values(?,?,'READER')",
-        name,
-        encoder.encode(req.password));
+    String hash = encoder.encode(req.password);
+    // Serialize account creation across admins, including concurrent submissions at the cap.
+    db.queryForObject("select id from accounts where role='ADMIN' order by id limit 1 for update",
+        Long.class);
+    if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
+      throw new IllegalArgumentException("Username already taken. Choose another username.");
+    if (maxAccounts > 0 && db.queryForObject("select count(*) from accounts", Long.class) >= maxAccounts)
+      throw new IllegalArgumentException("Account limit reached (" + maxAccounts + " including admins).");
+    db.update("insert into accounts(username,password_hash,role) values(?,?,'READER')", name, hash);
   }
 
   @GetMapping("/api/admin/readers")

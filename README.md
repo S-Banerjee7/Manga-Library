@@ -2,6 +2,34 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Move your Codespaces library
+
+Download JSON from **Backup & Restore** in Codespaces. Open the hosted app, sign in as the administrator and use **Backup & Restore** to select the file. Review the counts and choose a mode. **Cancel** clears the selected file and confirmation before submission. Once a restore starts, let the transaction finish.
+
+| Mode | What happens to your current library |
+| --- | --- |
+| Restore | Requires zero titles. Imports the backup into that account. |
+| Merge | Adds missing titles. An existing normalized title or linked catalogue ID wins. Progress, notes and history for skipped duplicates stay as they were. |
+| Replace | Rebuilds your titles, collections, chapter records, history and bookmarks from the file. Download the current library, verify the file, type REPLACE and confirm before continuing. |
+
+Wait for 100% and check a few titles and chapter labels. The counter uses processed records and reaches 100% after the database commits. You can return to the page while the server is running. A restart clears the status. Check the actual library before retrying. Keep the original export until you have verified the result. Personal exports exclude accounts, passwords, comments, job logs and recommendation feedback. Use private SQL backups for complete server recovery.
+
+## Collections and preferences
+
+In **Collections**, click a name to browse its covers, search, sort, see progress and mark one more chapter read with **+1**. Open the cover for full details. Choose **Manage collection** or **Add titles** for an empty collection. Search the library, check titles and choose **Add selected**. **View collection** returns to the reading view. Switch to **In this collection** to remove titles. Rename or delete the collection without deleting titles. Titles may belong to several collections.
+
+**Settings** saves theme, default view, order, page size, text size, motion and refresh preferences in this browser. **Log out** is below Settings in the avatar menu and sidebar. Sign-in starts empty unless your browser fills saved credentials. To remove a reader, open **Admin → Readers**, select their account, open **Delete reader**, type the exact username and confirm. This permanently removes their private library and comment text. Replies by others are preserved.
+
+## Reader sign-in and chapter filters
+
+Under **Admin → Readers**, enter a username such as `reader_k`. Use 3–40 English letters, digits, dots, dashes or underscores and start with a letter or digit. Use **Display name** for spaces. The password needs at least 14 characters excluding outer spaces and at most 72 UTF-8 bytes. A later login ends the previous browser session on its next API request. Tabs in one browser can share a session.
+
+In **My Library**, select **Published chapters** in the existing sort menu. The same range appears under **Filters** and in the top search filters. For up to 20, leave Min empty and enter 20 in Max. For 45–50, fill both. For at least 50, enter 50 in Min only. Bounds are inclusive. The highest known release takes precedence, then a reported catalogue total if available and tracking is on. Unknown counts are excluded from ranges. **Chapter** sorts personal progress.
+
+For **NovelUpdates**, paste an HTTPS series URL. If the site is unavailable, choose **Try MADNovels feed** and check the translated title before saving. The alternate uses a matching URL slug and can include premium releases. Or open **Import copied novel listing**, paste the visible title through the release rows and choose **Read listing**. Check the manual labels before saving. For **WEBTOON**, paste the series list URL with its title number. Choose **Load details**, review and save. These sources supply recent listings only. Availability depends on the source. Novel volume labels remain intact and are not converted to global numbers. Manual chapters take priority for these links. Clear them to use automatic checks. Re-save older bookmarks to enable the new integrations.
+
+See [Render with Enzonic MySQL](RENDER.md) for single-service hosting and verification.
+
 ## Manage readers and Discover
 
 Open **Admin** from the account menu or navigation. In **Readers**, choose a standard account to edit its username, display name or decorative badges, remove a photo, reset a password, sign out sessions, mute comments or ban access. A username change, password reset or ban signs the reader out on their next API request. Unbanning requires a fresh login.
@@ -20,9 +48,17 @@ In **Match Review**, search the queue, confirm suggestions in place or set them 
 
 See [hosting without a payment card](NO-CARD.md) for trial limits and setup.
 
+## Open a chapter
+
+In **Released chapters**, click an underlined chapter to open the source reader in a new tab. Choose **Set progress** separately when you finish. The link uses the actual chapter ID or supplied reader URL. The displayed label can differ from the episode number in the URL.
+
+For direct links, use **Edit source & details** to save the correct MangaDex series (English feed), English WEBTOON series list or MADNovels series. Clear any manual list only if you want to switch to automatic tracking. Choose **Check releases** after saving. Recent checks can be cached for five minutes. **Load more chapters** retrieves older pages when the provider supports them.
+
+Unlinked labels remain usable for progress. Catalogue totals, manual entries, MangaUpdates and NovelUpdates listings alone do not identify a verified reader page. Availability, sign-in, payment and region rules depend on the source. No chapter content is stored by MangaVault.
+
 ## Discover
 
-Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. The selection rotates every 30 minutes. Use **Shuffle** to change it immediately or search inside a format.
+Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. Use **Previous** and **Next** after the last row, including in a search. The address retains the format, search and page. Shuffle reorders the page. **Browse cached titles** includes saved or linked series and previously discovered records. Results depend on source availability, and rankings can overlap between providers.
 
 - Bookmark a title for later or tap its heart to favorite it. Both are personal. Only **Add** puts a discovery into **My Library**.
 - An existing match shows your last read chapter and the latest known release when available. The cover opens your original library record. Check **Match Review** if an imported name or translation has not been linked correctly.
@@ -39,14 +75,14 @@ git pull --ff-only origin main
 bash scripts/preview.sh
 ```
 
-Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Use **Restore library** only for an empty library. Keep backups and reading lists outside Git.
+Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Choose **Merge** to add missing titles or **Replace** to rebuild the personal library. Keep backups and reading lists outside Git.
 
 ## Readers and release tracking
 
 - Open the account menu → **Profile** to change your photo, display name or password. The administrator can create readers with separate credentials. Readers can export their own data. The administrator imports full backups into their own library and manages the shared public catalogue. Open registration is disabled.
 - Use **Add title** with just a name or paste a series URL and choose **Load details**. MangaBaka provides catalogue metadata and a MangaUpdates link when available. MangaUpdates and MangaDex series links also support direct lookups. Select a publication status or leave the catalogue default.
 - **Released chapters** separates reading progress, highest listed numeric chapter and reported total. Select **Set progress** on any row. Load more pages for older releases. A list can be incomplete, contain ranges or lag an official release. Chapter content stays on the source site.
-- **Edit source & details** lets you change the URL, turn tracking off, upload artwork, or paste chapter numbers separated by commas or newlines. Other HTTPS sites are saved as bookmarks for manual lists. The server only calls configured provider APIs. Remote cover availability varies.
+- **Edit source & details** lets you change the URL, turn tracking off, upload artwork, or paste chapter numbers separated by commas or newlines. Other HTTPS sites are saved as bookmarks for manual lists. The server contacts only configured providers, including the NovelUpdates series page and WEBTOON RSS feed for supported links. Remote cover availability varies.
 - A single genre describes each classified title. Additional provider genres become tags. To review a suggested edition, open **Match Review** and confirm it or search for a different one.
 - Automatic feeds share a cache across readers. The scheduler checks a feed approximately every eight hours while the server runs. A manual request prioritizes a check with a five-minute cooldown. The initial queue takes time for large libraries. MangaDex uses English releases. MangaUpdates uses its series release index. No missing chapter numbers are generated.
 
@@ -111,7 +147,7 @@ The server binds to loopback. To turn off all external metadata requests before 
 6. **Discover** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
 7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.
 
-For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use **Restore library** on an empty library for a full personal export.
+For CSV, use title and chapter as the first two columns. A header beginning with title is optional. JSON accepts an array such as `[{"title":"86","chapter":"120.10"}]`. Quote numeric labels to preserve trailing zeros. Ordinary import takes titles and progress only. Use the recovery modes above for a full personal export.
 
 ## Project guide
 

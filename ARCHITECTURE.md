@@ -1,5 +1,11 @@
 # Architecture
 
+## Single-service hosting
+
+[Render deployment](RENDER.md) uses the root Dockerfile. GitHub is the build source. Render terminates HTTPS and forwards the web UI, client routes and same-origin API to one Spring process. Only Spring opens the TLS database connection to Enzonic MySQL. The embedded client has no database configuration. The account version advances on successful login. An earlier session is rejected at its next API check. No Telegram or local model service runs in the web container.
+
+For user-supplied NovelUpdates series links and WEBTOON list links, Spring constructs a fixed public endpoint. A bounded five-minute cache shares recent results. Only labels actually present in a listing are added. Manual lists remain local. Numeric published filters run in the library query before pagination and never infer chapters from personal progress.
+
 ## One deployable backend
 
 With the desktop Maven profile Spring serves the packaged React files and forwards client routes to the index page. In Compose the browser loads the Vite build from Nginx and uses relative /api paths. Nginx forwards requests to Spring MVC. Only the web port is published on loopback. MySQL 8.4 uses InnoDB, utf8mb4 and a named volume. The test and development paths can also run all three processes natively.

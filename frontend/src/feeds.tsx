@@ -26,7 +26,7 @@ export type CardData = {
   bookmark: boolean;
   favorite: boolean;
 };
-type Response = { cards: CardData[]; sources: string[] };
+type Response = { cards: CardData[]; sources: string[]; more:boolean };
 const display = (card: CardData) =>
   card.entry?.canonical || card.entry?.title || card.comic.title;
 const split = (text?: string) =>
@@ -318,11 +318,20 @@ export function Feed({ format }: { format: string }) {
   const [params, change] = useSearchParams();
   const term = params.get("q") || "";
   const round = Number(params.get("mix")) || 0;
+  const page = Math.max(1, Math.min(2147483647, Math.floor(Number(params.get("page")) || 1)));
+  const cached = params.get("cached")==="true";
+  useEffect(()=>{window.scrollTo(0,0);},[page,term,round,cached]);
+  function go(next:number) {
+    const url = new URLSearchParams(params);
+    url.set("page", String(next));
+    if (!data?.sources.length && data) url.set("cached","true");
+    change(url);
+  }
   const path =
     "discover/feed?" +
     new URLSearchParams({
       format,
-      q: term,
+      q: term, page:String(page), cached:String(cached),
       shuffle: String(Math.min(1000000, Math.max(0, Math.floor(round)))),
     });
   const { data, isError, isFetching, refetch } = useData<Response>(
@@ -364,7 +373,7 @@ export function Feed({ format }: { format: string }) {
         </form>
         <Button
           onClick={() =>
-            change({ mix: String((round + 1) % 999999) }, { replace: true })
+            change({ mix: String((round + 1) % 999999), ...(term ? {} : {page:String(page)}) })
           }
           disabled={isFetching}
         >
@@ -384,10 +393,13 @@ export function Feed({ format }: { format: string }) {
           {term
             ? "Results for “" + term + "”"
             : data?.sources.length
-              ? "Rotates every 30 minutes"
+              ? "Browse series"
               : "Discover"}
           {data && " · " + (data.sources.join(" + ") || "Cached titles")}
         </small>
+        {data && <button className="switchSource" onClick={()=>change({
+          ...(term?{q:term}:{}),cached:String(!cached)
+        })}>{cached?"Try online catalogue":"Browse cached titles"}</button>}
         <Link to="/bookmarks">
           <Bookmark />
           Bookmarks
@@ -413,13 +425,20 @@ export function Feed({ format }: { format: string }) {
       ) : (
         <Empty>
           <p>
-            {term
+            {data.more ? "No visible matches on this page. Try the next page."
+             : page>1 ? "End of available results."
+             : term
               ? "No matching series. Try another title."
               : "No titles available for this format yet. Check online metadata settings or try again."}
           </p>
           <button onClick={() => refetch()}>Retry</button>
         </Empty>
       )}
+      {(page>1 || data) && <nav className="pageBar" aria-label="Discover pages">
+        <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
+        <span aria-live="polite">Page {page}</span>
+        <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>
+      </nav>}
     </div>
   );
 }

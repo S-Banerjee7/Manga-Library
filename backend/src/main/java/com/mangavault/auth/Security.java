@@ -50,8 +50,12 @@ class Security {
   SecurityFilterChain chain(
       HttpSecurity http,
       org.springframework.jdbc.core.JdbcTemplate db,
+      @Value("${VAULT_LOGIN_LIMIT:0}") int limit,
       com.mangavault.common.WorkWindow window)
       throws Exception {
+    if (limit > 0)
+      http.addFilterBefore(new LoginBudget(limit),
+          org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
     return http.addFilterBefore(
             ReaderIdentity.verify(db, window),
             org.springframework.security.web.access.intercept.AuthorizationFilter.class)
@@ -100,8 +104,17 @@ class Security {
                 f.loginProcessingUrl("/api/login")
                     .successHandler(
                         (q, r, a) -> {
-                          if (a.getPrincipal() instanceof ReaderIdentity who)
-                            db.update("update accounts set last_login=now() where id=?", who.id);
+                          // Do not revive a login if another login or moderation won the race.
+                          if (!(a.getPrincipal() instanceof ReaderIdentity who)
+                              || db.update("update accounts set last_login=now(), session_version=session_version+1 "
+                                      + "where id=? and session_version=? and banned=false",
+                                  who.id, who.version) != 1) {
+                            q.getSession().invalidate();
+                            org.springframework.security.core.context.SecurityContextHolder.clearContext();
+                            r.setStatus(401);
+                            return;
+                          }
+                          who.version++;
                           r.setStatus(204);
                         })
                     .failureHandler((q, r, e) -> r.setStatus(401)))

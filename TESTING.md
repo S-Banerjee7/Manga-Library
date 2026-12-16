@@ -1,5 +1,23 @@
 # Verification report
 
+## Collection reading and Discover pagination
+
+[Verification on disposable MySQL](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49824470395) passed 30 Java tests, the production web build, Vitest, seven offline Chromium scenarios and the production dependency audit. Two opt-in scenarios were skipped. The Java test runner logged a shutdown timeout after completion. The expanded scenarios check opening a collection, navigating back from a title, clearing and reselecting a backup, the empty sign-in username, and two non-overlapping cached pages for all four formats. Live provider availability and browser extensions are outside those tests.
+
+For chapter links, run ReleaseTest and the disposable releases browser scenario. The parser fixtures cover a WEBTOON episode whose URL number differs from its display label, the MADNovels feed, MangaDex English IDs and legacy releases without links. The browser scenario uses a simulated feed to verify a new-tab link and separate progress controls.
+
+## Recovery and profile changes · 16 December 2026
+
+[GitHub verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49792732221) passed 29 Java tests, Vitest, the production frontend build, Docker Compose, seven offline browser scenarios and the production dependency audit. Tests start with an empty username and explicitly enter the administrator username. Source parsers use offline fixtures. Live access from Render depends on each provider.
+
+[Extended workflow run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49793173817) passed on disposable data. The final Playwright scenario also tests copied chapter rows, collection creation, membership, rename and deletion, merge keeping personal progress, the 100% indicator, refusal of unconfirmed replacement, rollback on an invalid chapter reference, successful replacement, denial of reader-initiated deletion, typed confirmation, deleted account sign-out and quick logout.
+
+## Reader, release-source and hosting checks · 16 December 2026
+
+[Verification run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49777414682) passed 28 Java tests, one Vitest test, the TypeScript and Vite build, Docker Compose startup, seven Playwright scenarios and the production dependency audit. Two opt-in browser scenarios were skipped. The new reader test uses separate contexts, checks invalid and duplicate submissions, and verifies only the newest sign-in survives. Database tests exercise inclusive bounds, unknowns, suffixes, ranges and pagination. Provider parsing uses offline HTML and RSS fixtures. No live coverage guarantee is implied.
+
+[Standalone image check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49778055348) built the root Dockerfile and ran it on port 10000 with a disposable MySQL 8.4 container, a five-account configuration and a 512 MiB web container limit. Health, the SPA fallback, JavaScript, session state, anonymous rejection and the admin HTTP regression passed. The end-of-run memory sample was 238 MiB. This is not a peak measurement. Local HTTP used a disposable password and disabled secure cookies. Production needs separate HTTPS, TLS and live provider checks. The check runs on Dockerfile or workflow changes and can also be started manually.
+
 ## Version 0.6.0
 
 On 16 December 2026 the Vite build, Vitest, HTTP regression, six offline Chromium scenarios and the separate two-account Playwright scenario passed with Java 25 and disposable MySQL 8.4. The latter exercises the reader and administrator views, badges, ban and restore, release ordering and overflow checks from 320 to 1280 CSS pixels. Live catalogue testing was skipped for this change.

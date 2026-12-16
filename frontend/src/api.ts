@@ -112,10 +112,16 @@ export async function request<T>(
   });
   if (!res.ok) {
     if (res.status === 401 && url !== "login") {
+      notify("Session ended. You may have signed in elsewhere. Sign in again.");
       useUI.setState({ logged: false });
       client.clear();
       void session();
+      throw Error("Session ended. You may have signed in elsewhere. Sign in again.");
     }
+    if (res.status === 429 && url === "login")
+      throw Error("Too many sign-in attempts. Wait a minute and try again.");
+    if (res.status >= 502 && res.status <= 504)
+      throw Error("Server unavailable (" + res.status + "). Wait for startup, then refresh and check before retrying.");
     const error = await res.json().catch(() => ({}));
     throw Error(
       error.message ||
@@ -144,7 +150,7 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
     enabled,
     queryKey: [url],
     queryFn: () => request<T>(url),
-    refetchInterval: poll || false,
+    refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });
 }
 export async function save(
