@@ -59,6 +59,8 @@ import { Feed, Saved, formats } from "./feeds";
 import { Discover, Backup } from "./discover";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./polish.css";
+import Review from "./review";
 const links = [
   ["", "Dashboard", LayoutDashboard],
   ["library", "My Library", LibraryBig],
@@ -270,7 +272,7 @@ function Shell() {
         <Suspense fallback={<div className="skeleton" />}>
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            {["library", "favorites", "chapters", "review"].map((p) => (
+            {["library", "favorites", "chapters"].map((p) => (
               <Route
                 key={p}
                 path={"/" + p}
@@ -282,6 +284,7 @@ function Shell() {
                 }
               />
             ))}
+            <Route path="/review" element={<Review />} />
             <Route path="/imports" element={<ImportCenter />} />
             <Route path="/title/:id" element={<Details />} />
             <Route

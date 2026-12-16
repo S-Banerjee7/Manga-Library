@@ -20,6 +20,10 @@ export type Comic = {
 };
 export type Entry = Comic & {
   chapter: string;
+  edition?: string;
+  can_undo_match?: boolean;
+  source_label?: string;
+  source_behind?: boolean;
   feed?: string;
   checked?: string;
   problem?: string;

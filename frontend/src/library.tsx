@@ -37,7 +37,9 @@ import {
   date,
 } from "./api";
 import { Button } from "./components/ui/button";
-import { Discover } from "./discover";
+import { MatchEditor, UndoMatch, decide } from "./review";
+import { Comments } from "./comments";
+import { Latest } from "./releases";
 export function Empty({ children }: { children: ReactNode }) {
   return (
     <div className="empty">
@@ -152,12 +154,12 @@ function Card({ e }: { e: Entry }) {
       </Link>
       <div className="row between">
         <p className="chapterMini">
-          Ch. {e.chapter || "—"}{" "}
-          <span title="Latest listed">/ {e.latest || "—"}</span>
+          Ch. {e.chapter || "—"} <Latest e={e} compact />
         </p>
         <Favorite e={e} />
       </div>
       <small className="pub">
+        {e.format && <span className="editionBadge">{e.format}</span>}
         {status(e)}{" "}
         {e.genres && (
           <>
@@ -718,7 +720,9 @@ export function Library({ mode }: { mode: string }) {
                     <Link to={"/title/" + e.id}>{e.title}</Link>
                   </td>
                   <td>{e.chapter || "—"}</td>
-                  <td>{e.latest || "—"}</td>
+                  <td>
+                    <Latest e={e} />
+                  </td>
                   <td>{status(e)}</td>
                   <td>{e.total ?? "—"}</td>
                   <td>{e.status}</td>
@@ -754,7 +758,8 @@ export function Library({ mode }: { mode: string }) {
                 <h3>{e.canonical || e.title}</h3>
               </Link>
               <p>
-                {e.status} · Ch. {e.chapter || "—"} / {e.latest || "—"} ·{" "}
+                {e.format && e.format + " · "}
+                {e.status} · Ch. {e.chapter || "—"} <Latest e={e} compact /> ·{" "}
                 {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
@@ -820,13 +825,37 @@ export function Details() {
     );
   return (
     <div className="stack">
-      <Link to="/library">← My Library</Link>
+      <div className="row wrap between detailBar">
+        <Link to="/library">← My Library</Link>
+        <div className="row wrap">
+          <button
+            onClick={() =>
+              document
+                .getElementById("personal")
+                ?.scrollIntoView({ behavior: "smooth" })
+            }
+          >
+            Edit title
+          </button>
+          <Button variant="outline" onClick={() => set(!match)}>
+            {match ? "Close matches" : "Review match"}
+          </Button>
+        </div>
+      </div>
+      <UndoMatch e={e} done={() => set(false)} />
+      {match && (
+        <MatchEditor
+          key={"match:" + e.id + ":" + e.revision}
+          e={e}
+          done={() => set(false)}
+        />
+      )}
       <div className="detail">
         <div>
           <Cover item={e} />
         </div>
         <div className="stack">
-          <div className="row between">
+          <div className="row between detailName">
             <h1>{e.canonical || e.title}</h1>
             <div className="row">
               <TitleBookmark entry={e} />
@@ -839,7 +868,6 @@ export function Details() {
               status(e),
               e.authors,
               e.community ? "Community " + e.community + "/100" : "",
-              e.total ? e.total + " total chapters" : "",
             ]
               .filter(Boolean)
               .join(" · ") || "Metadata " + e.sync_state}
@@ -850,25 +878,23 @@ export function Details() {
           {e.manga && e.sync_state === "review" && (
             <div className="row wrap sourceBox">
               <p>Check this suggested match</p>
-              <button
-                onClick={() =>
-                  save(
-                    "library/" + e.id + "/confirm",
-                    { revision: e.revision },
-                    "POST",
-                    "Match confirmed",
-                  )
-                }
-              >
+              <button onClick={() => decide(e, "confirm")}>
                 Confirm match
               </button>
-              <button onClick={() => set(true)}>Find another</button>
+              <button
+                onClick={() => {
+                  set(true);
+                  window.scrollTo(0, 0);
+                }}
+              >
+                Find another
+              </button>
             </div>
           )}
           <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
           <div className="row wrap">
             <strong>Current chapter · {e.chapter || "—"}</strong>
-            <span className="chip">Latest · {e.latest || "—"}</span>
+            <Latest e={e} />
           </div>
           {e.summary && (
             <details className="plot">
@@ -881,9 +907,13 @@ export function Details() {
           <Progress e={e} />
           <Records e={e} />
           <div className="row wrap">
-            <Button variant="outline" onClick={() => set(!match)}>
-              {match ? "Close matches" : "Review match"}
-            </Button>
+            <button
+              onClick={() =>
+                document.getElementById("discussion")?.scrollIntoView()
+              }
+            >
+              Comments ↓
+            </button>
             <button
               onClick={() =>
                 save("library/" + id + "/sync", {}, "POST", "Refresh queued")
@@ -899,8 +929,15 @@ export function Details() {
           </div>
         </div>
       </div>
-      {match && <Discover target={e} done={() => set(false)} />}
-      <Releases key={e.id} e={e} />
+
+      <Releases key={"feed:" + e.id} e={e} />
+      <Comments
+        key={
+          "comments:" + e.id + ":" + e.manga + ":" + e.edition + ":" + e.title
+        }
+        series={e.manga ?? 0}
+        entry={e}
+      />
       <div id="labels">
         <LabelEditor e={e} key={e.id} />
       </div>
@@ -913,6 +950,8 @@ export function Details() {
         </section>
       )}
       <form
+        id="personal"
+        key={e.id}
         className="panel stack"
         onSubmit={(ev) => {
           ev.preventDefault();

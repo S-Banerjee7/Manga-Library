@@ -1,5 +1,11 @@
 # Verification report
 
+## Version 0.5.0
+
+On 16 December 2026 the Vite production build, Vitest and six offline Playwright scenarios passed with Java 25 and disposable native MySQL 8.4. The new 360 px test covers deferral, undo, confirmation, switching format, retaining a decimal position and manual release range, linking by catalogue URL, spoiler controls, activity and page width. The HTTP regression includes separate readers, moderation, cross-edition replies and unauthorized edits. A public catalogue response was also parsed through the Java adapter to check string-valued chapter totals.
+
+The optional single-service cloud Dockerfile and external hosting accounts have not been deployed. The standard Compose workflow is verified separately by GitHub Actions.
+
 ## Version 0.4.0
 
 Verified 16 December 2026 on Java 25, native MySQL 8.4 and Chromium with disposable schemas. The native suite passed 21 Java tests with Docker-only cases skipped. The Vite production build, Vitest and HTTP regression passed. Five offline Playwright scenarios passed, including backup restore, keeping saved titles out of the library, explicit add, fractional progress, favorite synchronization and bookmark removal. The live match, image, recommendation and add scenario passed separately.

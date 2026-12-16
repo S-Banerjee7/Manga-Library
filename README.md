@@ -2,6 +2,16 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Correct a title or edition
+
+Open the title and choose **Review match**. Select a format, search by name or paste the full HTTPS MangaBaka series URL, check the cover and format, and choose **Use match**. **Unlink match** drops an incorrect catalogue association. **Save format only** is available for unlinked titles. Give adaptations distinct personal names. A catalogue edition can only be linked once per reader. Your progress, history, notes and personal labels stay with your own entry. Recheck any manual chapter feed after a change. Use **Undo match change** before making another edit to that entry.
+
+In **Match Review**, search the queue, confirm suggestions in place or set them aside with **Later**. Find linked titles again under **Confirmed**. **Latest** shows the highest loaded release number. Ranges keep the original label in the chapter list. **Reported total** comes from the catalogue and may include extras. If the source falls behind, the saved position stays unchanged.
+
+**Analytics** separates library totals from dated manual activity. **Comments** are shared with signed-in readers. Only post information you want them to see. An unlinked discussion uses the same normalized personal title and format. Linking a different edition opens a different discussion. Personal JSON exports exclude discussions and undo records. Use full MySQL backups for a group.
+
+See [hosting without a payment card](NO-CARD.md) for trial limits and setup.
+
 ## Discover
 
 Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. The selection rotates every 30 minutes. Use **Shuffle** to change it immediately or search inside a format.

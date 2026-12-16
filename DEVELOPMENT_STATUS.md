@@ -1,15 +1,19 @@
-# Development status · 0.4.0
+# Development status · 0.5.0
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
 ## Implemented
 
+- Edition-aware match correction, one-step undo, queue filters and inline review actions.
+- Shared edition discussions with replies, spoiler toggles, editing, deletion and moderation. Separate catalogue totals and numbered releases with source warnings.
+- Optional root Dockerfile for running the packaged web service against external MySQL. See [hosting without a card](NO-CARD.md) for limits.
+
 - Reader profiles and passwords, admin-created accounts, cover uploads, label-aware search, manual chapter lists, paginated provider feeds, source switching, publication overrides, responsive detail and library views, portable v4 backups and non-destructive metadata merge.
-- Spring Boot 4.0.10 with Java 25, MySQL 8.4, six Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
+- Spring Boot 4.0.10 with Java 25, MySQL 8.4, seven Flyway migrations, BCrypt administrator login, cookie sessions, CSRF, role checks, owner-scoped REST access and health endpoint.
 - UTF-8 pasted and uploaded TXT, CSV and JSON lists. Preview, manual fixes, raw labels, decimal positions, flagged review, duplicate policies, persistent worker, progress, pause, resume, cancellation, conflict logs and revision-guarded rollback.
 - MangaBaka catalogue search, post-import enrichment, manual correction, optional Spring Batch JSONL scan, scheduled refresh, remote JPEG display and source links. Cached personal data stays available during outages.
 - A single-JAR Linux option with embedded Vite assets. Genres & Tags supports title-level and library-wide edits, source reset, counts, combined filters and recommendation signals.
-- Library grid, compact and table views, status, favorite, rating and format filters, notes, personal titles, collections, half-stars, sorting, dashboard and basic analytics.
+- Library grid, compact and table views, status, favorite, rating and format filters, notes, personal titles, collections, half-stars, sorting, dashboard, streaks, period trends, coverage and breakdowns.
 - Chapter Manager with direct labels, increments, reset, undo, progress history, independent chapter records, read state and bulk +1 and ratings. File-based bulk changes use the import workflow.
 - Four rotating Discover feeds with library progress, per-reader bookmarks, shared favorite state, provider identity reconciliation, mobile tabs and optional HTTPS proxy configuration.
 - Local content recommendations and feedback. Java interfaces reserve local model integration points. No model is required.

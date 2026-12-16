@@ -2,6 +2,8 @@
 
 This guide is for a small, invite-only group. Your laptop only needs a browser and SSH. Docker, Spring Boot, React, MySQL and the HTTPS proxy run on one server. No Telegram bot or paid API is needed.
 
+For options that start without payment information, see [student hosting and a browser-only trial](NO-CARD.md).
+
 ## 1. Protect the current library
 
 In the running Codespace, open **Backup & Restore** and download a JSON export to your computer. Keep it private. Update the existing Codespace to the new version as described in the [README](README.md) and export again if you have saved bookmarks. Keep the old instance until you have verified the new one. Stop it between checks to save compute time.

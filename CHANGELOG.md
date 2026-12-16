@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.0 · 16 December 2026
+
+- Added a searchable match queue, Later, manual format selection, direct MangaBaka URLs, unlink and revision-checked undo.
+- Fixed parsing of numeric text totals and repeated release lists. Kept original ranges, marked stale sources and separated reported counts from releases.
+- Added reading trends, activity and catalogue breakdowns, signed-in discussions, replies, spoilers and mobile control improvements.
+- Added Flyway V7 and a compact web image option for testing with separate MySQL.
+
 ## 0.4.0 · 16 December 2026
 
 - Added four rotating format feeds, search, shuffle, previews, bookmark and favorite controls, mobile tabs and reduced-motion support.

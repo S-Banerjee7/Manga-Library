@@ -23,6 +23,7 @@ import type { Index } from "./genres";
 
 export const publications: Record<string, string> = {
   releasing: "Ongoing",
+  ongoing: "Ongoing",
   completed: "Finished",
   hiatus: "Hiatus",
   cancelled: "Cancelled",
@@ -286,6 +287,54 @@ export function TitleDialog({
   );
 }
 
+function missing(e: Entry) {
+  return e.feed === "off"
+    ? "Off"
+    : !e.feed
+      ? "No source"
+      : e.problem
+        ? "Check failed"
+        : !e.checked
+          ? "Checking…"
+          : "Unlisted";
+}
+export function Latest({
+  e,
+  compact = false,
+}: {
+  e: Entry;
+  compact?: boolean;
+}) {
+  if (!e.latest && e.total && e.feed !== "off")
+    return (
+      <span
+        className={compact ? "miniLatest" : "latestBadge"}
+        title="Catalogue total only. No verified release number."
+      >
+        {compact ? " · " : ""}Reported total · {e.total}
+      </span>
+    );
+  const behind = e.source_behind;
+  return (
+    <span
+      className={
+        (compact ? "miniLatest" : "latestBadge") + (behind ? " behind" : "")
+      }
+      title={
+        behind
+          ? "Your saved chapter is ahead of this source"
+          : e.source_label
+            ? "Highest listed · " + e.source_label
+            : "Latest release"
+      }
+    >
+      {compact ? (e.latest ? " / " : " · ") : "Latest · "}
+      {e.latest || missing(e)}
+      {behind ? " ↓" : ""}
+      {e.latest && e.problem ? " · cached" : ""}
+    </span>
+  );
+}
 export function Releases({ e }: { e: Entry }) {
   const path = "library/" + e.id + "/releases",
     auto = !!e.feed && /^(mu|dex):/.test(e.feed);
@@ -297,9 +346,12 @@ export function Releases({ e }: { e: Entry }) {
   const enabled = data?.enabled;
   useEffect(() => {
     if (enabled && auto && !e.checked && !e.problem)
-      request(path, "POST", {}).catch(() =>
-        notify("Could not queue release check."),
-      );
+      request<Feed>(path, "POST", {})
+        .then((feed) => {
+          client.setQueryData([path], feed);
+          void client.invalidateQueries({ queryKey: ["library/" + e.id] });
+        })
+        .catch(() => notify("Could not queue release check."));
   }, [enabled, auto, e.checked, e.problem, path, e.feed]);
   useEffect(() => {
     void client.invalidateQueries({ queryKey: [path] });
@@ -366,12 +418,28 @@ export function Releases({ e }: { e: Entry }) {
           Last read<strong>{e.chapter || "—"}</strong>
         </div>
         <div>
-          Latest listed<strong>{e.latest || "—"}</strong>
+          Latest listed<strong>{e.latest || missing(e)}</strong>
         </div>
         <div>
           Reported total<strong>{e.total ?? "—"}</strong>
         </div>
       </div>
+      {e.source_label && e.source_label !== e.latest && (
+        <small>Highest chapter in the listed range {e.source_label}</small>
+      )}
+      {e.source_behind ? (
+        <p className="sourceWarning">
+          Your progress is ahead of this source. It may use different numbering
+          or be missing releases. Check the edition or change the source. Your
+          progress is unchanged.
+        </p>
+      ) : null}
+      {e.feed && e.feed !== "off" && (
+        <small>
+          Latest is the highest chapter in the loaded releases. The catalogue
+          total can include extras or a different edition.
+        </small>
+      )}
       {e.problem && <p>{e.problem}</p>}
       {isError ? (
         <p>Could not load the list. Try again.</p>

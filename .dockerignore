@@ -8,3 +8,7 @@
 !frontend/index.html
 !nginx/
 !nginx/default.conf
+!backend/
+!backend/pom.xml
+!backend/build-settings.xml
+!backend/src/**

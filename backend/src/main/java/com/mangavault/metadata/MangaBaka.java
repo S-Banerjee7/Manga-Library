@@ -35,7 +35,7 @@ class MangaBaka implements MetadataProvider {
     rest =
         RestClient.builder()
             .baseUrl("https://api.mangabaka.org/v1/series")
-            .defaultHeader("User-Agent", "MangaVault/0.4 personal tracker")
+            .defaultHeader("User-Agent", "MangaVault/0.5 personal tracker")
             .requestFactory(f)
             .build();
   }
@@ -102,6 +102,12 @@ class MangaBaka implements MetadataProvider {
         .collect(Collectors.joining(", "));
   }
 
+  static Integer chapters(JsonNode n) {
+    String value = n.path("total_chapters").asString("").strip();
+    if (!value.matches("[1-9][0-9]{0,8}")) return null;
+    return Integer.valueOf(value);
+  }
+
   static Comic comic(JsonNode n) {
     if (!valid(n)) throw new IllegalArgumentException("Not an active comic");
     String cover =
@@ -142,7 +148,7 @@ class MangaBaka implements MetadataProvider {
         n.path("year").isNumber() ? n.path("year").asInt() : null,
         n.path("status").asString(""),
         n.path("rating").isNumber() ? n.path("rating").asDouble() : null,
-        n.path("total_chapters").isIntegralNumber() ? n.path("total_chapters").asInt() : null,
+        chapters(n),
         mu.matches("[a-z0-9]{1,12}") ? mu : null);
   }
 }

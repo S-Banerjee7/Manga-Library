@@ -1,3 +1,5 @@
+import { Comments } from "./comments";
+import { Latest } from "./releases";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useSearchParams, useNavigate } from "react-router-dom";
 import {
@@ -148,7 +150,9 @@ function Preview({ card, close }: { card: CardData; close: () => void }) {
             <p>
               {[
                 publications[meta.publication || ""] || meta.publication,
-                meta.total ? meta.total + " chapters" : "",
+                !card.entry && meta.total
+                  ? "Reported total · " + meta.total
+                  : "",
                 meta.community ? meta.community + "/100" : "",
               ]
                 .filter(Boolean)
@@ -156,8 +160,8 @@ function Preview({ card, close }: { card: CardData; close: () => void }) {
             </p>
             {card.entry && (
               <p>
-                Last read {card.entry.chapter || "—"} · Latest{" "}
-                {card.entry.latest || "—"}
+                Last read {card.entry.chapter || "—"} ·{" "}
+                <Latest e={card.entry} />
               </p>
             )}
             {meta.genres && (
@@ -194,6 +198,7 @@ function Preview({ card, close }: { card: CardData; close: () => void }) {
           ))}
           {!meta.tags && <p>No tags listed.</p>}
         </div>
+        <Comments series={c.id} />
       </section>
     </dialog>
   );
@@ -230,7 +235,7 @@ export function DiscoveryTile({
           <span className="readingPill">
             <BookOpen />
             Ch. {e.chapter || "—"}
-            {e.latest && " / " + e.latest}
+            <Latest e={e} compact />
           </span>
         )}
         <div className="peek" aria-hidden="true">

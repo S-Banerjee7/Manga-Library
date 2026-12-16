@@ -1,3 +1,4 @@
+import { decide } from "./review";
 import { DiscoveryTile, type CardData } from "./feeds";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -9,14 +10,22 @@ type Search = { online: boolean; hits: { comic: Comic; confidence: number }[] };
 export function Discover({
   picks = false,
   target,
+  edition,
   done,
 }: {
   picks?: boolean;
   target?: Entry;
+  edition?: string;
   done?: () => void;
 }) {
-  const [q, set] = useState(target?.title || ""),
-    [format, filter] = useState("");
+  const [q, set] = useState(
+      (target?.canonical || target?.title || "").replace(
+        /\s+(novel|webtoon|manhwa|manhua|manga)$/i,
+        "",
+      ),
+    ),
+    [preferred, filter] = useState("");
+  const format = edition ?? preferred;
   const { data, isError } = useData<Search | Comic[]>(
     picks ? "recommendations" : "explore?q=" + encodeURIComponent(q),
   );
@@ -46,23 +55,25 @@ export function Discover({
             <input
               name="q"
               defaultValue={q}
-              placeholder="Find a series on MangaBaka"
+              placeholder="Title or MangaBaka link"
               aria-label="Catalogue query"
             />
             <Button>Search</Button>
           </form>
         )}
-        <select
-          aria-label="Filter format"
-          value={format}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="">All formats</option>
-          <option>manga</option>
-          <option>manhwa</option>
-          <option>manhua</option>
-          <option>novel</option>
-        </select>
+        {!target && (
+          <select
+            aria-label="Filter format"
+            value={format}
+            onChange={(e) => filter(e.target.value)}
+          >
+            <option value="">All formats</option>
+            <option>manga</option>
+            <option>manhwa</option>
+            <option>manhua</option>
+            <option>novel</option>
+          </select>
+        )}
       </div>
       <p>
         {picks
@@ -78,9 +89,11 @@ export function Discover({
       ) : !data ? (
         <div className="skeleton" />
       ) : !hits.length ? (
-        <Empty>No candidates found.</Empty>
+        <Empty>
+          No candidates found. Try another name or select All formats.
+        </Empty>
       ) : (
-        <div className="gridbooks">
+        <div className={target ? "matchResults" : "gridbooks"}>
           {hits.map(({ comic: c, confidence }) => {
             const card = cards?.find((x) => x.comic.id === c.id);
             return (
@@ -106,7 +119,7 @@ export function Discover({
                     </details>
                     <Button
                       onClick={async () => {
-                        if (await update(target, { manga: c.id })) done?.();
+                        if (await decide(target, "link", c.id)) done?.();
                       }}
                     >
                       Use match

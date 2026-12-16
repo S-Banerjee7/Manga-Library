@@ -67,6 +67,8 @@ public class Catalogue {
             + " where manga=?",
         c.id(),
         old);
+    db.update("update comments set topic=? where topic=?", "series:" + c.id(), "series:" + old);
+    db.update("update prior_matches set manga=? where manga=?", c.id(), old);
     db.update("delete from feedback where manga=?", old);
     db.update("update updates_feed set manga=? where manga=?", c.id(), old);
     db.update(
@@ -114,7 +116,7 @@ public class Catalogue {
         insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id)
         values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
         genres=n.genres,tags=n.tags,authors=n.authors,artists=n.artists,summary=n.summary,cover=n.cover,url=n.url,published=n.published,
-        publication=n.publication,community=n.community,total=n.total,mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
+        publication=n.publication,community=n.community,total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
         """,
         c.id(),
         c.title(),
@@ -149,6 +151,27 @@ public class Catalogue {
 
   public Map<String, Object> search(String q) {
     if (q.length() > 500) throw new IllegalArgumentException("Query too long");
+    if (q.startsWith("https://")) {
+      String key = ReleaseClient.identify(q);
+      if (key == null || !key.startsWith("mb:"))
+        throw new IllegalArgumentException("Use a MangaBaka series link or a title.");
+      long id = Long.parseLong(key.substring(3));
+      if (provider.enabled())
+        try {
+          Comic item = provider.get(id);
+          save(item);
+          return Map.of("online", true, "hits", List.of(Map.of("comic", item, "confidence", 100)));
+        } catch (RuntimeException unavailable) {
+          // A saved edition can still be chosen when the provider is offline.
+        }
+      return Map.of(
+          "online",
+          false,
+          "hits",
+          db.queryForList("select * from catalogue where id=?", id).stream()
+              .map(c -> Map.of("comic", c, "confidence", 100))
+              .toList());
+    }
     if (provider.enabled())
       try {
         var hits = provider.search(q);
@@ -188,8 +211,8 @@ public class Catalogue {
     if (!provider.enabled()) return;
     var rows =
         db.queryForList(
-            "select id,title,manga,attempts from entries where sync_state in ('queued','retry') and"
-                + " next_check<=now() order by next_check limit 1");
+            "select id,title,manga,attempts,edition from entries where sync_state in"
+                + " ('queued','retry') and next_check<=now() order by next_check limit 1");
     if (rows.isEmpty()) {
       var stale =
           db.queryForList(
@@ -220,7 +243,11 @@ public class Catalogue {
       hits.forEach(this::save);
       var exact =
           hits.stream()
-              .filter(c -> novel == "novel".equals(c.format()))
+              .filter(
+                  c ->
+                      row.get("edition") != null
+                          ? row.get("edition").equals(c.format())
+                          : novel == "novel".equals(c.format()))
               .filter(c -> confidence(searchTitle, c) >= 96)
               .toList();
       if (exact.size() == 1

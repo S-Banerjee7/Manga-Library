@@ -17,6 +17,10 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, recent, page and size. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
 | /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
+| /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
+| /comments/{series} | GET, POST | GET uses page from zero, with 20 roots plus replies. POST body, spoiler boolean and optional parent thread ID. Use series 0 with entry query parameter for an owned unlinked title. |
+| /comments/{series}/{id} | PUT, DELETE | Author can edit body and spoiler flag or remove text. Admin may remove other posts. Replies remain. |
+| /insights | GET | Reader-specific metrics, days of 7, 30, 90 or 365 and optional IANA zone. Manual activity excludes undone events and imports. |
 | /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
 | /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
 | /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |

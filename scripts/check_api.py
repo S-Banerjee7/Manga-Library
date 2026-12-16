@@ -27,6 +27,32 @@ def record(n):
 def remove(n):
     row = record(n)
     api(f"library/{row['id']}?revision={row['revision']}", method="DELETE")
+# Readers share a discussion per catalogue edition, never a reading position.
+admin=s
+comment=api("comments/11",dict(body="First post",spoiler=True))
+api("comments/11",dict(spoiler=False,body=" "),status=400)
+password=uuid.uuid4().hex
+api("admin/readers",dict(username="discussion-reader",password=password))
+s=requests.Session()
+s.headers["X-CSRF-TOKEN"]=api("session")["csrf"]
+assert s.post(url+"login",data=dict(username="discussion-reader",password=password)).status_code==204
+s.headers["X-CSRF-TOKEN"]=api("session")["csrf"]
+assert not api("library")["total"] and not api("insights")["updates"]
+post=api("comments/11")["rows"][0]
+assert post["spoiler"] and not post["mine"] and "username" not in post and "chapter" not in post
+api(f"comments/11/{comment}",dict(spoiler=False,body="Not allowed"),"PUT",404)
+api(f"comments/11/{comment}",method="DELETE",status=404)
+api("comments/12",dict(spoiler=False,body="Cross edition",parent=comment),status=404)
+reply=api("comments/11",dict(spoiler=False,body="Reply",parent=comment))
+api(f"comments/11/{reply}",dict(spoiler=False,body="Edited"),"PUT")
+assert not api("comments/12")["threads"]
+s=admin
+api(f"comments/11/{comment}",method="DELETE")
+thread=api("comments/11")["rows"]
+assert thread[0]["removed"] and not thread[0]["body"] and thread[1]["body"]=="Edited"
+api(f"comments/11/{reply}",method="DELETE")
+assert api("comments/11")["rows"][1]["removed"]
+print("Reader discussion, edition separation, permissions and moderation passed")
 remove(12)
 def change(kind, values, reset=False):
     row = record(11)

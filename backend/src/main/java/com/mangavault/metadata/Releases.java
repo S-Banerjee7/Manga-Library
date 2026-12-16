@@ -131,6 +131,7 @@ public class Releases {
       var batch = client.page(key, page);
       var rows = new ArrayList<>(batch.items());
       var old = read(key);
+      if (!more && rows.isEmpty() && !old.isEmpty()) throw new IllegalStateException();
       if (more || batch.more()) rows.addAll(old);
       Integer next = batch.more() ? Integer.valueOf(page + 1) : null;
       if (!more
@@ -190,7 +191,10 @@ class ReleaseApi {
   Object refresh(@PathVariable long id, @RequestParam(defaultValue = "false") boolean more) {
     String k = key(id);
     if (more) releases.load(k, true);
-    else releases.queue(k);
+    else {
+      releases.queue(k);
+      releases.load(k, false);
+    }
     return releases.info(k);
   }
 

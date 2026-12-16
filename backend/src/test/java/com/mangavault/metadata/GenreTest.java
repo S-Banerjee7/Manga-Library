@@ -7,6 +7,15 @@ import tools.jackson.databind.ObjectMapper;
 
 class GenreTest {
   @Test
+  void reportedTotalsAcceptNumbersAndNumericStringsOnly() {
+    var mapper = new ObjectMapper();
+    assertEquals(115, MangaBaka.chapters(mapper.readTree("{\"total_chapters\":\"115\"}")));
+    assertEquals(115, MangaBaka.chapters(mapper.readTree("{\"total_chapters\":115}")));
+    assertNull(MangaBaka.chapters(mapper.readTree("{\"total_chapters\":\"1-15\"}")));
+    assertNull(MangaBaka.chapters(mapper.readTree("{}")));
+  }
+
+  @Test
   void genericLabelsKeepUnderscoresWhileProviderGenresMatchTheDump() throws Exception {
     var mapper = new ObjectMapper();
     var live =

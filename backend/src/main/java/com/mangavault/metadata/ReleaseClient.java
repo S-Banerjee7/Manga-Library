@@ -28,7 +28,7 @@ public class ReleaseClient {
     client =
         RestClient.builder()
             .requestFactory(f)
-            .defaultHeader("User-Agent", "MangaVault/0.4 (personal chapter tracker)")
+            .defaultHeader("User-Agent", "MangaVault/0.5 (personal chapter tracker)")
             .build();
   }
 

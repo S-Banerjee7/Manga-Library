@@ -38,11 +38,16 @@ public class Library {
           + " a.entry_id=e.id ";
   static final String COLUMNS =
       "select e.*, c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
-          + " has_art,coalesce(e.summary_override,c.summary)"
-          + " summary,rf.latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
+          + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
+          + " source_label,coalesce(e.position_num>cast(trim(substring_index(replace(rf.latest,'–','-'),'-',-1))"
+          + " as decimal(30,12)),false)"
+          + " source_behind,trim(substring_index(replace(rf.latest,'–','-'),'-',-1))"
+          + " latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
           + " feed,coalesce(e.genre_override,c.genres,'') genres,coalesce(e.tag_override,c.tags,'')"
-          + " tags,c.genres source_genres,c.tags"
-          + " source_tags,c.format,c.authors,c.artists,c.community,c.total,c.url,coalesce(e.publication_override,c.publication)"
+          + " tags,c.genres source_genres,c.tags source_tags,coalesce(c.format,e.edition)"
+          + " format,exists(select 1 from prior_matches pm where pm.entry_id=e.id and"
+          + " pm.after_revision=e.revision)"
+          + " can_undo_match,c.authors,c.artists,c.community,c.total,c.url,coalesce(e.publication_override,c.publication)"
           + " publication,c.published,c.refreshed ";
   public static final List<String> STATUSES =
       List.of(
@@ -71,6 +76,22 @@ public class Library {
         List.of("status", "format", "sync_state", "rating", "shelves", "genres", "tags")) {
       String val = f.getOrDefault(key, "");
       if (val.isBlank()) continue;
+      if (key.equals("format")) {
+        sql += " and coalesce(c.format,e.edition)=?";
+        args.add(val);
+        continue;
+      }
+      if (key.equals("sync_state")
+          && Set.of("pending", "missing", "suggested", "waiting").contains(val)) {
+        sql +=
+            switch (val) {
+              case "pending" -> " and e.sync_state in ('review','retry','queued')";
+              case "missing" -> " and e.manga is null and e.sync_state<>'deferred'";
+              case "waiting" -> " and e.sync_state in ('queued','retry')";
+              default -> " and e.sync_state='review' and e.manga is not null";
+            };
+        continue;
+      }
       if (key.equals("rating") && val.equals("none")) {
         sql += " and rating is null";
         continue;
@@ -98,7 +119,9 @@ public class Library {
     String sort =
         switch (f.getOrDefault("sort", "")) {
           case "Title" -> "e.title";
-          case "Latest release" -> "cast(rf.latest as decimal(30,12)) desc";
+          case "Latest release" ->
+              "cast(trim(substring_index(replace(rf.latest,'–','-'),'-',-1)) as decimal(30,12))"
+                  + " desc";
           case "Oldest" -> "e.added";
           case "Rating" -> "rating desc";
           case "Chapter" -> "position_num desc";
@@ -152,7 +175,10 @@ public class Library {
         if (e.get("manga") == null) {
           var source = e.get("feed_override");
           same = c.get("mu_id") != null && ("mu:" + c.get("mu_id")).equals(source);
-          if (source == null)
+          if (source == null
+              && (e.get("edition") == null || e.get("edition").equals(c.get("format")))
+              && !"review".equals(e.get("sync_state"))
+              && !"deferred".equals(e.get("sync_state")))
             same =
                 e.get("title_key")
                     .equals(
