@@ -39,7 +39,7 @@ import {
 } from "lucide-react";
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
-import { Account, Profile, Finder } from "./controls";
+import { Account, Profile, Finder, signOut } from "./controls";
 import { TitleDialog } from "./releases";
 import { client, session, useUI, request, notify, useData } from "./api";
 import { Button } from "./components/ui/button";
@@ -118,7 +118,6 @@ function Login() {
           <input
             required
             autoComplete="username"
-            defaultValue="admin"
             {...register("username")}
           />
         </label>
@@ -156,21 +155,48 @@ function Preferences() {
           <option value="light">Light</option>
         </select>
       </label>
+      <p>These preferences apply to this browser. Library defaults apply when you reopen My Library.</p>
+      <div className="prefGrid">
+        {[
+          ["vaultView","Default library view",["grid","list","table"]],
+          ["vaultSort","Default order",["Newest","Title","Rating","Chapter","Published chapters","Last read","Modified","Oldest"]],
+          ["vaultSize","Titles per page",["24","12","48","72"]],
+          ["vaultText","Text size",["Standard","Large","Extra large"]],
+          ["vaultMotion","Animations",["System","Reduced"]],
+          ["vaultRefresh","Automatic refresh",["Normal","Data saver","Manual"]],
+        ].map(([key,label,options])=>(
+          <label key={String(key)}>{label}
+            <select defaultValue={localStorage[String(key)] || options[0]}
+              onChange={e=>{
+                localStorage[String(key)]=e.target.value;
+                applyPreferences();
+                if (key==="vaultRefresh") window.location.reload();
+              }}>
+              {Array.from(options as string[]).map(o=><option key={o} value={o}>{o[0].toUpperCase()+o.slice(1)}</option>)}
+            </select>
+          </label>
+        ))}
+      </div>
+      <p>Data saver checks for changes at most once a minute. Manual pauses periodic screen refreshes. Restore progress and server jobs continue.</p>
+      <div className="row wrap">
+        <Link to="/profile">Profile & password →</Link>
+        <Link to="/collections">Manage collections →</Link>
+        <button onClick={()=>{
+          for(const key of ["theme","vaultSize","vaultView","vaultSort","vaultMotion","vaultText","vaultRefresh"]) localStorage.removeItem(key);
+          window.location.reload();
+        }}>Reset browser preferences</button>
+      </div>
       <h2>Data & privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
-        server. Series IDs go to MangaUpdates or MangaDex for chapter updates.
+        server. Series IDs go to MangaUpdates or MangaDex for chapter updates. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.
         Set METADATA_ENABLED=false on the server for offline tracking.
         Recommendations run locally in Java.
       </p>
       <Link to="/backup">Backup & restore →</Link>
       <Button
         variant="outline"
-        onClick={async () => {
-          await request("logout", "POST");
-          client.clear();
-          await session();
-        }}
+        onClick={signOut}
       >
         <LogOut /> Sign out
       </Button>
@@ -240,6 +266,7 @@ function Shell() {
                   <Icon />
                   <span>{name}</span>
                 </NavLink>
+                {path==="settings" && <button title="Log out" aria-label="Log out" className="quickExit" onClick={signOut}><LogOut/><span>Log out</span></button>}
               </div>
             ),
           )}
@@ -388,6 +415,12 @@ function App() {
     </>
   );
 }
+function applyPreferences() {
+  const root = document.documentElement;
+  root.dataset.motion = localStorage.vaultMotion || "System";
+  root.style.fontSize = localStorage.vaultText === "Large" ? "110%" : localStorage.vaultText === "Extra large" ? "120%" : "";
+}
+applyPreferences();
 document.documentElement.dataset.theme = localStorage.theme || "dark";
 void session();
 createRoot(document.getElementById("root")!).render(

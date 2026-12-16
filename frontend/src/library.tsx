@@ -23,7 +23,6 @@ import {
   RefreshCw,
   LayoutGrid,
   List,
-  Folder,
 } from "lucide-react";
 
 import {
@@ -434,18 +433,19 @@ function libraryFilters(params: URLSearchParams): Record<string, string> {
   const filters = Object.fromEntries(
     libraryKeys.map((key) => [key, params.get(key) ?? ""]),
   );
+  if (!filters.sort) filters.sort = localStorage.vaultSort || "";
   filters.rating = filters.rating.replace(/\.0$/, "");
   return filters;
 }
 
 export function Library({ mode }: { mode: string }) {
-  const [table, showTable] = useState(false),
+  const [table, showTable] = useState(localStorage.vaultView === "table"),
     [expanded, toggle] = useState(false);
   const [params] = useSearchParams(),
     [q, setQ] = useState(params.get("name") || params.get("q") || ""),
     [filters, set] = useState<Record<string, string>>(libraryFilters(params)),
     [page, num] = useState(0),
-    [list, view] = useState(false),
+    [list, view] = useState(localStorage.vaultView === "list"),
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
@@ -462,7 +462,7 @@ export function Library({ mode }: { mode: string }) {
   }, [q, params]);
   const [bulkRating, chooseRating] = useState("4.5");
   const chapters = mode === "chapters",
-    size = chapters ? 12 : 24;
+    size = chapters ? 12 : (Number(localStorage.vaultSize) || 24);
   const url =
     "library?" +
     new URLSearchParams({
@@ -1069,27 +1069,7 @@ export function HistoryPage({ id }: { id?: number }) {
     </div>
   );
 }
-export function Collections() {
-  const { data } = useData<Stats>("analytics");
-  return (
-    <div className="stack">
-      <p>
-        Add a title to multiple collections by entering comma-separated names in
-        its personal details.
-      </p>
-      {data?.collections.map((c) => (
-        <Link
-          className="panel"
-          key={c}
-          to={"/library?shelves=" + encodeURIComponent(c)}
-        >
-          <Folder />
-          {c}
-        </Link>
-      ))}
-    </div>
-  );
-}
+export { Collections } from "./Shelves";
 
 export function Updates() {
   const { data } = useData<

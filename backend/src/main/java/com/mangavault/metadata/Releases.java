@@ -266,6 +266,38 @@ class ReleaseApi {
     return releases.info(k, (String) library.one(owner.id(), id).get("chapter"));
   }
 
+  @PostMapping("/api/sources/listing")
+  Map<String,String> listing(@RequestBody Map<String,String> req) {
+    String raw = Objects.toString(req.get("text"),"").strip();
+    if (raw.isBlank() || raw.length()>80000) throw new IllegalArgumentException("Paste a short series listing.");
+    String[] parts = raw.split("(?i)latest releases?\\b",2);
+    var labels = new LinkedHashSet<String>();
+    var match = java.util.regex.Pattern.compile(
+        "(?i)(?:^|\\s|\\|)(v[0-9]+\\s*)?(?:chapter|ch\\.?|c)\\s*([0-9]+(?:\\.[0-9]+)?[a-z]?(?:[-–][0-9]+)?)(?=\\b|$)")
+        .matcher(parts[parts.length-1]);
+    while (match.find() && labels.size()<1000) {
+      String label = match.group(1)==null ? match.group(2) : match.group().strip().replace("|","").strip();
+      if (label.length()<=100) labels.add(label);
+    }
+    if (labels.isEmpty()) throw new IllegalArgumentException("No chapter labels found. Include release rows like c42 or Chapter 42.");
+    var result = new HashMap<String,String>();
+    result.put("manual", String.join(", ",labels));
+    result.put("title","");
+    if (parts.length==2) {
+      String title = parts[0].lines().findFirst().orElse("").strip();
+      if (title.length()<=500) result.put("title",title);
+      var desc = java.util.regex.Pattern.compile("(?ism)^description\\s*$(.*?)(?:^associated names|^related series|\\z)").matcher(parts[0]);
+      if (desc.find() && desc.group(1).length()<=14000) result.put("summary",desc.group(1).strip());
+      var genre = java.util.regex.Pattern.compile("(?im)^genre[s]?\\s*\\R([^\\r\\n]+)").matcher(parts[0]);
+      if (genre.find()) {
+        var taxonomy = Taxonomy.from(genre.group(1).replaceAll("\\s{2,}|\\t",", "),"");
+        result.put("genre",taxonomy.genre());
+        result.put("tags",taxonomy.tags());
+      }
+    }
+    return result;
+  }
+
   @PostMapping("/api/sources/lookup")
   Object lookup(@RequestBody Map<String, String> req) {
     String k = ReleaseClient.identify(req.get("url"));

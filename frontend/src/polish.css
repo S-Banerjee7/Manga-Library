@@ -692,3 +692,35 @@
 }
 @keyframes vault-pop { 50% { scale: 1.14; rotate: -6deg; } }
 @keyframes vault-in { from { opacity: 0; translate: 0 6px; } }
+
+.quickExit { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; color:var(--fg); }
+aside .quickExit { padding:0 14px; min-height:42px; border:0; background:none; font-weight:480; }
+.quickExit:hover { color:var(--accent); background:var(--card); }
+.account .quickExit { padding:12px 0 0; border:0; border-top:1px solid var(--border); border-radius:0; background:none; }
+.account .popover { transform-origin:top right; }
+@media (prefers-reduced-motion:no-preference) {
+  .account[open] .popover { animation:menuIn .22s cubic-bezier(.2,.85,.3,1.15); }
+  .account[open] .popover > * { animation:vault-in .25s ease-out both; }
+  .account[open] .popover > :nth-last-child(2) { animation-delay:45ms; }
+  .account[open] .quickExit { animation-delay:70ms; }
+}
+@keyframes menuIn { from { opacity:0; transform:translateY(-7px) scale(.93); } }
+html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-motion="Reduced"] *::after {
+  animation-duration:.001ms!important; animation-delay:0s!important; transition-duration:.001ms!important;
+  scroll-behavior:auto!important;
+}
+.prefGrid,.shelfPicker { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,255px),1fr)); gap:14px; }
+.prefGrid select,.recovery select,.recovery progress { width:100%; }
+.recovery progress { accent-color:var(--accent); height:13px; margin:9px 0; }
+.shelfActions input { flex:1 1 190px; min-width:0; }
+.shelfPicker label,.shelfChip { display:flex; flex-direction:row; align-items:center; gap:10px; padding:10px 13px;
+  border:1px solid var(--border); border-radius:12px; cursor:pointer; overflow-wrap:anywhere; text-align:left; }
+.shelfPicker label { min-height:54px; margin:0; }
+.shelfPicker input[type=checkbox] { width:18px; height:18px; flex:none; accent-color:var(--accent); }
+.shelfPicker small { margin-left:auto; color:var(--accent); }
+.shelfPicker label:has(:checked),.shelfChip[aria-pressed=true] { border-color:var(--accent); background:var(--active); }
+.shelfManage h2,.shelfChip { overflow-wrap:anywhere; max-width:100%; }
+.dangerZone { color:#dc525e; border:1px solid #db526355; border-radius:10px; padding:12px; }
+.dangerZone summary { cursor:pointer; }
+.dangerZone[open] summary { margin-bottom:14px; }
+.dangerZone button { background:#b52a3f; color:white; }

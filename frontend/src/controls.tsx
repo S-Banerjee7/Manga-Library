@@ -2,8 +2,8 @@ import { Published, publishedOrder } from "./Published";
 import { Badges } from "./badges";
 import { useState, useEffect, useRef, type RefObject } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
-import { UserRound, Search, SlidersHorizontal } from "lucide-react";
-import { useData, save, notify, client, request } from "./api";
+import { LogOut, UserRound, Search, SlidersHorizontal } from "lucide-react";
+import { useData, save, notify, client, request, session } from "./api";
 import { Button } from "./components/ui/button";
 import type { Index } from "./genres";
 type Me = {
@@ -58,6 +58,14 @@ export function Photo({
   );
 }
 
+export async function signOut() {
+  try {
+    await request("logout", "POST");
+    client.clear();
+    await session();
+  } catch (e) {notify((e as Error).message);}
+}
+
 export function Account() {
   const { data: me } = useData<Me>("me");
   const ref = useRef<HTMLDetailsElement>(null);
@@ -85,6 +93,7 @@ export function Account() {
         <Link to="/profile">Profile</Link>
         {me?.role === "ADMIN" && <Link to="/admin">Admin panel</Link>}
         <Link to="/settings">Settings</Link>
+        <button className="quickExit" onClick={signOut}><LogOut size={16}/> Log out</button>
       </div>
     </details>
   );

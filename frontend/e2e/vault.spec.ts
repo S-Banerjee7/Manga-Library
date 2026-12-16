@@ -5,6 +5,8 @@ test.beforeEach(async ({ page }) => {
     "Requires an isolated test installation",
   );
   await page.goto("/");
+  await expect(page.getByLabel("Username")).toHaveValue("");
+  await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();

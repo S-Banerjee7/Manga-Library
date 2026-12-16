@@ -1,3 +1,4 @@
+import { Recovery } from "./Recovery";
 import { decide } from "./review";
 import { DiscoveryTile, type CardData } from "./feeds";
 import { useState } from "react";
@@ -195,7 +196,7 @@ export function Backup() {
         <section className="panel stack">
           <h2>Restore or apply metadata</h2>
           <p>
-            Use a trusted MangaVault export. Restore requires an empty library.
+            Use a trusted MangaVault export. Choose Restore, Merge or Replace after selecting a file.
             Apply metadata fills matching titles from a v3 or newer file and
             keeps your reading progress, ratings and custom edits.
           </p>
@@ -239,20 +240,9 @@ export function Backup() {
                   Apply metadata
                 </Button>
               )}
-              <Button
-                variant="outline"
-                onClick={async () => {
-                  if (
-                    confirm("Restore this backup?") &&
-                    (await save("restore", backup, "POST", "Library restored"))
-                  )
-                    set(null);
-                }}
-              >
-                Restore library
-              </Button>
             </>
           )}
+          <Recovery backup={backup} clear={()=>set(null)} />
         </section>
       )}
       <Link to="/imports">Import Center →</Link>

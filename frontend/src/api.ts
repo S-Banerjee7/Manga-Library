@@ -150,7 +150,7 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
     enabled,
     queryKey: [url],
     queryFn: () => request<T>(url),
-    refetchInterval: poll || false,
+    refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });
 }
 export async function save(

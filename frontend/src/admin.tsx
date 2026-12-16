@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Activity,
   Ban,
@@ -144,6 +144,8 @@ function ReaderActivity({ id }: { id: number }) {
   );
 }
 function Manage({ r }: { r: Reader }) {
+  const navigate = useNavigate();
+  const [confirmation, typeName] = useState("");
   const [badges, setBadges] = useState(r.badges.split(",").join(", "));
   const tokens = badges
     .split(",")
@@ -306,6 +308,21 @@ function Manage({ r }: { r: Reader }) {
                 <small>{passwordHint}</small>
                 <Button disabled={busy}>Reset and sign out</Button>
               </form>
+            </details>
+            <details className="dangerZone">
+              <summary>Delete reader</summary>
+              <div className="stack">
+                <p>Deletes this account, its library, import logs and comments. Other readers’ replies stay in place. This cannot be undone.</p>
+                <label>Type {r.username} to confirm
+                  <input autoComplete="off" value={confirmation} onChange={e=>typeName(e.target.value)} />
+                </label>
+                <Button disabled={busy || confirmation !== r.username}
+                  onClick={async()=>{
+                    if (confirm("Permanently delete @" + r.username + " and their library?") &&
+                      await save("admin/readers/"+r.id, {username:confirmation}, "DELETE", "Reader deleted"))
+                      navigate("/admin", {replace:true});
+                  }}>Permanently delete reader</Button>
+              </div>
             </details>
           </section>
         </div>

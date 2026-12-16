@@ -81,11 +81,24 @@ export function TitleDialog({
   useEffect(() => {
     ref.current?.showModal();
   }, []);
-  async function lookup() {
+  const [pasted, paste] = useState("");
+  const slug = url.match(/^https:\/\/(?:www\.)?novelupdates\.com\/series\/([a-z0-9_-]+)/i)?.[1];
+  async function importListing() {
+    try {
+      const hit = await request<Lookup & {manual:string}>("sources/listing","POST",{text:pasted});
+      labels(hit.manual);
+      set(old=>({...old, title:old.title || hit.title, summary:hit.summary || old.summary,
+        genre:hit.genre || old.genre, tags:hit.tags || old.tags}));
+      loaded(true);
+      notify("Review the imported details and manual chapters before saving.");
+    } catch (error) {notify((error as Error).message);}
+  }
+  async function lookup(alternative?:string) {
     busy(true);
     try {
-      const hit = await request<Lookup>("sources/lookup", "POST", { url });
+      const hit = await request<Lookup>("sources/lookup", "POST", { url:alternative || url });
       if (!hit.title) throw Error("No matching series found.");
+      if (alternative) source(alternative);
       set((old) => ({
         ...old,
         ...hit,
@@ -174,7 +187,7 @@ export function TitleDialog({
               type="button"
               variant="outline"
               disabled={!url || loading || disabled}
-              onClick={lookup}
+              onClick={()=>lookup()}
             >
               {loading ? "Looking up…" : "Load details"}
             </Button>
@@ -192,10 +205,24 @@ export function TitleDialog({
           <p>
             {disabled
               ? "Release tracking is off."
-              : "Paste a NovelUpdates series, WEBTOON series list, MangaUpdates, MangaDex (English) or MangaBaka link. Other sites support manual lists."}
+              : "Paste a NovelUpdates or MADNovels series, WEBTOON series list, MangaUpdates, MangaDex (English) or MangaBaka link. Other sites support manual lists."}
           </p>
+          {!disabled && slug && <>
+            <Button type="button" variant="outline" disabled={loading}
+              onClick={()=>lookup("https://madnovels.com/novel/"+slug)}>Try MADNovels feed</Button>
+            <small>Checks the same slug for a translated edition. Confirm the title before saving. Listings may include premium chapters.</small>
+          </>}
+          {!disabled && (slug || url.includes("madnovels.com/novel/")) &&
+            <details>
+              <summary>Import copied novel listing</summary>
+              <div className="stack">
+                <p>Copy visible text from the NovelUpdates title through Latest Release, or just the release table. This replaces the manual list with chapter labels found in the text.</p>
+                <textarea aria-label="Copied novel listing" value={pasted} maxLength={80000} onChange={ev=>paste(ev.target.value)} />
+                <Button type="button" disabled={!pasted.trim()} onClick={importListing}>Read listing</Button>
+              </div>
+            </details>}
           {!disabled && (
-            <details open={!!initial}>
+            <details open={!!initial || !!manual && !!pasted}>
               <summary>Manual chapter list</summary>
               <label>
                 Released chapters
@@ -206,7 +233,7 @@ export function TitleDialog({
                 />
               </label>
               <p>
-                Use commas or new lines. For NovelUpdates and WEBTOON, a manual
+                Use commas or new lines. For NovelUpdates, MADNovels and WEBTOON, a manual
                 list takes priority. Clear this list to resume automatic checks.
               </p>
             </details>
@@ -343,7 +370,7 @@ export function Latest({
 }
 export function Releases({ e }: { e: Entry }) {
   const path = "library/" + e.id + "/releases",
-    auto = !!e.feed && /^(mu|dex|nu|wt):/.test(e.feed);
+    auto = !!e.feed && /^(mu|dex|nu|wt|mad):/.test(e.feed);
   const [edit, show] = useState(false),
     [q, filter] = useState(""),
     [reverse, flip] = useState(false),
@@ -369,7 +396,7 @@ export function Releases({ e }: { e: Entry }) {
   if (reverse) matches.reverse();
   const readLabels = new Set(data?.readLabels);
   const link = data?.url || e.source_url;
-  const provider = e.feed?.startsWith("nu:") ? "NovelUpdates"
+  const provider = e.feed?.startsWith("mad:") ? "MADNovels" : e.feed?.startsWith("nu:") ? "NovelUpdates"
     : e.feed?.startsWith("wt:") ? "WEBTOON"
     : e.feed?.startsWith("mu:")
     ? "MangaUpdates"
@@ -385,7 +412,7 @@ export function Releases({ e }: { e: Entry }) {
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
-          {e.feed && /^(nu|wt):/.test(e.feed) &&
+          {e.feed && /^(nu|wt|mad):/.test(e.feed) &&
             <small>Recent listings only. Older chapters may be missing.</small>}
           <p>
             {link ? (
