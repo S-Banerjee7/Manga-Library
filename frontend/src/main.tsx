@@ -170,7 +170,7 @@ function Preferences() {
               onChange={e=>{
                 localStorage[String(key)]=e.target.value;
                 applyPreferences();
-                if (key==="vaultRefresh") window.location.reload();
+                if (key==="vaultRefresh" || key==="vaultMotion") window.location.reload();
               }}>
               {Array.from(options as string[]).map(o=><option key={o} value={o}>{o[0].toUpperCase()+o.slice(1)}</option>)}
             </select>
@@ -425,7 +425,7 @@ document.documentElement.dataset.theme = localStorage.theme || "dark";
 void session();
 createRoot(document.getElementById("root")!).render(
   <QueryClientProvider client={client}>
-    <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion={localStorage.vaultMotion === "Reduced" ? "always" : "user"}>
       <BrowserRouter>
         <App />
       </BrowserRouter>

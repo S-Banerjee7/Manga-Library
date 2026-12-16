@@ -17,6 +17,7 @@ export function Recovery({backup, clear}: {backup:unknown; clear:()=>void}) {
   const [error, fail] = useState("");
   const [word, type] = useState("");
   const [saved, acknowledge] = useState(false);
+  useEffect(() => { type(""); acknowledge(false); }, [backup]);
   const running = job?.stage === "running";
   const locked = busy || running;
   useEffect(() => {

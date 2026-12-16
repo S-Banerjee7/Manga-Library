@@ -39,7 +39,7 @@ class RestoreJobs {
         });
         int skipped = backup.entries().size() - count;
         states.put(account, new State(id, "done", 100, count,
-            count + " titles restored · " + skipped + " duplicates skipped"));
+            count + (count == 1 ? " title restored · " : " titles restored · ") + skipped + (skipped == 1 ? " duplicate skipped" : " duplicates skipped")));
       } catch (RuntimeException ex) {
         String reason = ex instanceof IllegalArgumentException ? ex.getMessage() :
             "Check the backup format and database connection.";

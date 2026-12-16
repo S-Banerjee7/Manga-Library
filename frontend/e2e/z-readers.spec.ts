@@ -59,6 +59,74 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.locator(".book")).toHaveCount(1);
     await expect(page.locator(".book").first()).toContainText(user + " 20");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+    await page.setViewportSize({width:1200,height:820});
+    const headers = {"X-CSRF-TOKEN":csrf};
+    const listing = await page.request.post("/api/sources/listing", {headers,
+      data:{text:"Sample novel\nDescription\nA story.\nAssociated Names\nLatest Release\nc42.5\nc42.5\nChapter 41"}});
+    expect(await listing.json()).toMatchObject({title:"Sample novel", summary:"A story.", manual:"42.5, 41"});
+
+    await page.goto("/collections");
+    await page.getByLabel("Collection name").fill(user);
+    await page.getByRole("button",{name:"Create collection"}).click();
+    await page.getByLabel("Find collection titles").fill(user+" 20");
+    await page.getByRole("checkbox",{name:user+" 20"}).check();
+    await page.getByRole("button",{name:/Add selected/}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 1");
+    await page.getByLabel("Collection name").fill(user+" renamed");
+    await page.getByRole("button",{name:"Rename",exact:true}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed · 1");
+    await page.getByLabel("Show titles").selectOption("members");
+    await expect(page.locator(".shelfPicker input")).toHaveCount(1);
+    await page.locator(".shelfPicker input").check();
+    await page.getByRole("button",{name:"Remove selected"}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 0");
+    page.on("dialog", d => d.accept());
+    await page.getByRole("button",{name:"Delete collection"}).click();
+    await expect(page.locator(".shelfChip",{hasText:user})).toHaveCount(0);
+
+    const getBackup = async () => (await page.request.get("/api/export/json")).json();
+    const original = await getBackup();
+    const entry = original.entries.find((e:any)=>e.title===user+" 20");
+    const data = {version:4, entries:[{...entry, chapter:"99"},
+      {...entry, id:999999, title:user+" New"}], history:[], chapters:[], marks:[]};
+    await page.goto("/backup");
+    await page.getByLabel("Backup file").setInputFiles({name:"library.json",
+      mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
+    await page.getByLabel("Restore mode").selectOption("merge");
+    await page.getByRole("button",{name:"Merge library"}).click();
+    await expect(page.getByText("1 title restored · 1 duplicate skipped")).toBeVisible();
+    await expect(page.getByLabel("Restore completion")).toHaveAttribute("value","100");
+    const merged = await getBackup();
+    expect(merged.entries).toHaveLength(original.entries.length+1);
+    expect(merged.entries.find((e:any)=>e.title===entry.title).chapter).toBe("3");
+    const jobs = "/api/admin/restoration";
+    const replace = jobs+"?mode=replace";
+    expect((await page.request.post(replace,{headers,data})).ok()).toBe(false);
+    const state = async () => (await (await page.request.get(jobs)).json()).stage;
+    const confirmed = replace+"&confirm=REPLACE";
+    expect((await page.request.post(confirmed,{headers,data:{...data,chapters:[{entry_id:-1}]}})).ok()).toBe(true);
+    await expect.poll(state).toBe("failed");
+    expect((await getBackup()).entries).toHaveLength(merged.entries.length);
+    expect((await page.request.post(confirmed,{headers,data})).ok()).toBe(true);
+    await expect.poll(state).toBe("done");
+    expect((await getBackup()).entries).toHaveLength(2);
+    const readers = await (await page.request.get("/api/admin/readers")).json();
+    const id = readers.find((r:any)=>r.username===user).id;
+    const target = "/api/admin/readers/"+id;
+    const readerToken = (await (await last.request.get("/api/session")).json()).csrf;
+    expect((await last.request.delete(target,{headers:{"X-CSRF-TOKEN":readerToken},data:{username:user}})).status()).toBe(403);
+    expect((await page.request.delete(target,{headers,data:{username:"wrong"}})).ok()).toBe(false);
+    await page.goto("/admin?reader="+id);
+    await page.getByText("Delete reader",{exact:true}).click();
+    const remove = page.getByRole("button",{name:"Permanently delete reader"});
+    await expect(remove).toBeDisabled();
+    await page.getByLabel("Type "+user+" to confirm").fill(user);
+    await remove.click();
+    await expect(page.getByRole("status")).toHaveText("Reader deleted");
+    expect((await last.request.get("/api/me")).status()).toBe(401);
+    await page.getByLabel("Account menu").click();
+    await page.locator(".account").getByRole("button",{name:"Log out"}).click();
+    await expect(page.getByLabel("Username")).toHaveValue("");
   } finally {
     await first.close();
     await last.close();

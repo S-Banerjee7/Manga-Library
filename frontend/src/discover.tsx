@@ -1,7 +1,7 @@
 import { Recovery } from "./Recovery";
 import { decide } from "./review";
 import { DiscoveryTile, type CardData } from "./feeds";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Plus, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
 import { type Entry, type Comic, useData, save, update, notify } from "./api";
@@ -165,6 +165,7 @@ export function Discover({
   );
 }
 export function Backup() {
+  const file = useRef<HTMLInputElement>(null);
   const admin = useData<{ role: string }>("me").data?.role === "ADMIN";
   const [backup, set] = useState<{
     version: number;
@@ -201,6 +202,7 @@ export function Backup() {
             keeps your reading progress, ratings and custom edits.
           </p>
           <input
+            ref={file}
             aria-label="Backup file"
             type="file"
             accept=".json"
@@ -242,7 +244,7 @@ export function Backup() {
               )}
             </>
           )}
-          <Recovery backup={backup} clear={()=>set(null)} />
+          <Recovery backup={backup} clear={()=>{set(null); if (file.current) file.current.value="";}} />
         </section>
       )}
       <Link to="/imports">Import Center →</Link>

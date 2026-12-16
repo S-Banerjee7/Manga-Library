@@ -433,7 +433,7 @@ function libraryFilters(params: URLSearchParams): Record<string, string> {
   const filters = Object.fromEntries(
     libraryKeys.map((key) => [key, params.get(key) ?? ""]),
   );
-  if (!filters.sort) filters.sort = localStorage.vaultSort || "";
+  if (!filters.sort && localStorage.vaultSort !== "Newest") filters.sort = localStorage.vaultSort || "";
   filters.rating = filters.rating.replace(/\.0$/, "");
   return filters;
 }
