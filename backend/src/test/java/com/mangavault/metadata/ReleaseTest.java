@@ -7,6 +7,23 @@ import org.junit.jupiter.api.Test;
 
 class ReleaseTest {
   @Test
+  void webtoonArchiveRespectsSeriesAndRealViewerIds() {
+    var page = SeriesPages.listing(org.jsoup.Jsoup.parse("""
+        <ul><li><a href="/en/fantasy/test/episode/viewer?episode_no=51&amp;title_no=123">
+        <span class="subj">Ep. 50</span></a></li>
+        <li><a href="/en/fantasy/test/season/viewer?episode_no=56&amp;title_no=123">
+        <span class="subj">[Season 2] Ep. 1</span><span class="tx">#55</span></a></li>
+        <li><a href="/en/fantasy/other/episode/viewer?episode_no=50&amp;title_no=999">Ep. 49</a></li></ul>
+        <a href="?title_no=123&amp;page=2">2</a>
+        ""","https://www.webtoons.com"),"123",1);
+    assertTrue(page.more());
+    assertEquals(2,page.items().size());
+    assertEquals("55",page.items().getFirst().label());
+    assertEquals("50",page.items().getLast().label());
+    assertTrue(page.items().getLast().readerUrl().contains("episode_no=51"));
+  }
+
+  @Test
   void englishReaderRequiresOneMatchingEdition() {
     String id = "f02a1192-5569-4567-8901-000000000009";
     var mapper = new tools.jackson.databind.ObjectMapper();

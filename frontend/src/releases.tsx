@@ -464,7 +464,7 @@ export function Releases({ e }: { e: Entry }) {
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
-          {e.feed && /^(nu|wt|mad):/.test(e.feed) &&
+          {e.feed && /^(nu|mad):/.test(e.feed) &&
             <small>Recent listings only. Older chapters may be missing.</small>}
           <p>
             {link ? (

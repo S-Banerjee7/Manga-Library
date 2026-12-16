@@ -66,6 +66,27 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await expect(direct).toHaveAttribute("target","_blank");
   await expect(page.getByLabel(/Current chapter for/)).toHaveValue("4");
   await page.unroute(feed);
+  const entry = /\/api\/library\/\d+$/;
+  const readers = "**/api/library/*/readers?*";
+  await page.route(entry,async route=>{
+    const response = await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),feed:"mu:abc",format:"manhwa",
+      checked:"2026-01-01",reader_pattern:null}});
+  });
+  await page.route(feed,route=>route.fulfill({json:{enabled:true,readLabels:[],more:false,
+    items:["51","50","5"].map(label=>({label,title:"",date:""}))}}));
+  await page.route(readers,route=>route.fulfill({json:{
+    series:"https://mangadex.org/title/abc01234-1234-1234-1234-123456789aaa",
+    items:[{label:"50",readerUrl:url}],more:false
+  }}));
+  await page.reload();
+  await expect(direct).toHaveCount(1);
+  await expect(direct).toHaveText("Ch. 50");
+  await expect(direct).toHaveAttribute("href",url);
+  await expect(page.locator(".releaseRow")).toHaveCount(3);
+  await page.unroute(entry);
+  await page.unroute(readers);
+  await page.unroute(feed);
   await page.reload();
   await expect(page.locator(".releaseRow")).toHaveCount(30);
   await click("Edit source & details");

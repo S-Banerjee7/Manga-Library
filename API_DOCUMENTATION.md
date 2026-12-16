@@ -32,7 +32,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /catalogue/dump | GET, POST | Local file availability and progress, or start a scan |
 | /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q, shuffle, page (starts at 1) and cached (boolean). Returns cards, sources and more. Online pages combine the two provider pages. A full provider page suggests there may be more results. Cached browsing uses 24 cards with one lookahead row. |
 | /discover/cards | GET | Comma-separated ids, up to 100. Each card includes a public comic, the current reader’s linked entry if available, bookmark and favorite state. |
-| /discover/saved | GET | kind=bookmark or favorite. Library favorites are returned by the library filter. |
+| /discover/saved | GET | kind=bookmark or favorite. Use kind=favorite&includeLibrary=true for one shelf including library hearts. A manual favorite has a private entry and a null comic. Without includeLibrary, the original Discover-only query remains available. |
 | /discover/{id}/mark | PUT | kind, boolean value and current entry revision for a linked favorite. |
 | /discover/{id}/add | POST | Add explicitly or return an existing entry ID. Negative catalogue keys represent MangaUpdates records pending reconciliation. |
 | /explore | GET | Optional q. Returns online flag and hits with title match hints. |
@@ -60,10 +60,11 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
 | /admin/log | GET | Admin only. Latest 80 moderation actions. |
 | /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS includes administrators when configured above zero. |
-| /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover and art. |
+| /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover, art and readerPattern. This optional HTTPS pattern has exactly one {chapter} in its path or query. The details endpoint accepts the same field. Send an empty string to clear it. Entry and JSON exports use reader_pattern. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |
 | /library/{id}/confirm | POST | Accept a suggested catalogue match with revision. |
+| /library/{id}/readers | POST | Optional page starting at 1. Returns series, items and more for supplemental English MangaDex links. Requires an eligible comic and enabled metadata. No selection returns an empty list. The client joins exact labels and leaves progress unchanged. |
 | /library/{id}/releases | GET, POST | Return the current feed or queue a check. Each item can include readerUrl for the exact chapter. Missing or null means no direct link. Opening a link does not write progress. POST with more=true to fetch another page. |
 | /library/{id}/art | GET | Uploaded cover for an owned title. |
 | /library/{id}/source-cover | GET | Proxy an approved provider cover for an owned title. |

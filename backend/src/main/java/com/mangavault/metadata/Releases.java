@@ -187,7 +187,7 @@ public class Releases {
         String url = db.queryForObject("select source_url from entries where feed_override=? limit 1",
             String.class, key);
         if (!key.equals(ReleaseClient.identify(url))) return;
-        batch = new ReleaseClient.Page(pages.read(url).releases(), false);
+        batch = pages.page(url,page);
       } else batch = client.page(key, page);
       var rows = new ArrayList<>(batch.items());
       var old = read(key);
@@ -197,6 +197,7 @@ public class Releases {
       if (!more
           && batch.more()
           && !old.isEmpty()
+          && !(key.startsWith("wt:") && state.getFirst().get("next_page")==null)
           && !(key.startsWith("dex:") && old.stream().anyMatch(r -> r.readerUrl()==null))
           && batch.items().stream().anyMatch(i -> i.label().equals(old.getFirst().label())))
         next = (Integer) state.getFirst().get("next_page");

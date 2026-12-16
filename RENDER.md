@@ -23,6 +23,10 @@ Use a private, invitation-only library. The root Dockerfile builds the Vite clie
 4. Start from an empty database for a new installation. Flyway applies schema migrations at startup. The administrator is created only once, with username `admin`. Afterward change the password under Profile. Updating the environment alone does not reset an existing account.
 5. Verify the HTTPS root, direct navigation to `/library`, and `/actuator/health` returning UP. Confirm sign-in and the reader list. Check a small example and a restart before transferring any private history. Review external catalogue availability separately. A healthy homepage alone does not prove MySQL or catalogue access.
 
+## Upgrading saved titles and chapter links
+
+Flyway V10 adds one nullable text column for private reader patterns. Keep an independent database backup and deploy the tested commit with the existing database settings. No reset, new service or additional credentials are required. Check startup, the health response, Favorites and a known public series. If outbound metadata requests are disabled, manual lists and private patterns still work. Verify that the service branch contains the release before deploying. New installations can use main after the release has merged.
+
 ## Operational limits
 
 The Docker image pauses polling after two idle minutes and uses at most four database connections. Free compute can sleep. Automatic updates are best effort and resume on activity. Closing the browser reduces polling. The account limit prevents further creation and never removes existing accounts. A banned account still counts. Five accounts do not guarantee free operation.
