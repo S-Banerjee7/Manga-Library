@@ -12,11 +12,11 @@ Phases 1 through 8 have runnable code. The acceptance path spans login, personal
 4. Extend the MangaUpdates and MangaDex feeds with additional verified providers. Expand collection management, activity analytics, saved searches, bulk chapter record operations and dashboard customization.
 5. Add encrypted scheduled backups with retention controls and granular restore previews. Benchmark on the target host.
 
-## Future deployment and Telegram
+## Deployment and Telegram
 
 Measure memory, latency, MySQL storage and scheduled refresh behavior on the intended host with realistic libraries. Require HTTPS and reliable storage before inviting readers. A sleeping host suspends scheduled checks.
 
-For future bot support, link a Telegram identity to a reader with a short-lived, single-use code created inside a signed-in session. Use a separate Spring adapter to call the same owner-scoped library and progress services. Support unlinking, deduplicate bot updates and keep bot credentials outside Git. No bot is active in this release.
+Telegram now supports account linking, library commands and on-demand release checks. Future work includes opt-in release notifications and authorized offline downloads.
 
 ## Optional phases 9 and 10
 

@@ -40,6 +40,7 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Account, Profile, Finder, signOut } from "./controls";
+import { Telegram } from "./Telegram";
 import { TitleDialog } from "./releases";
 import { client, session, useUI, request, notify, useData } from "./api";
 import { Button } from "./components/ui/button";
@@ -197,6 +198,7 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
+      <Telegram />
       <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your

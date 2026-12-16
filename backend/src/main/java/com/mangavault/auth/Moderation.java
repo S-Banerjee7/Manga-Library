@@ -126,6 +126,8 @@ class Moderation {
       case "remove photo" -> db.update("update accounts set avatar=null where id=?", id);
       default -> throw new IllegalArgumentException("Unknown account action.");
     }
+    if (Set.of("reset password", "ban", "sign out").contains(action))
+      db.update("delete from telegram_links where owner=?", id);
     log(id, action, old);
   }
 

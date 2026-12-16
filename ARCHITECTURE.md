@@ -2,7 +2,13 @@
 
 ## Single-service hosting
 
-[Render deployment](RENDER.md) uses the root Dockerfile. GitHub is the build source. Render terminates HTTPS and forwards the web UI, client routes and same-origin API to one Spring process. Only Spring opens the TLS database connection to Enzonic MySQL. The embedded client has no database configuration. The account version advances on successful login. An earlier session is rejected at its next API check. No Telegram or local model service runs in the web container.
+[Render deployment](RENDER.md) uses the root Dockerfile. GitHub is the build source. Render terminates HTTPS and forwards the web UI, client routes and same-origin API to one Spring process. Only Spring opens the TLS database connection to Enzonic MySQL. The embedded client has no database configuration. The account version advances on successful login. An earlier session is rejected at its next API check. The optional Telegram adapter shares the Spring process. Local inference is a future extension.
+
+## Telegram account links
+
+Spring registers a webhook when configured. The webhook checks a token-derived secret and accepts private messages and button presses from the chat owner. Browser pairing and disconnect use normal session and CSRF checks. The database stores a digest of a five-minute single-use pairing code. Each reader can connect one private chat. Account deletion, a ban, an administrator sign-out or password change revokes the link.
+
+The bot uses owner-scoped library queries and progress transactions. Update receipts commit with changes to prevent duplicate delivery from applying an action twice. Receipts contain bot and update IDs with timestamps and are pruned after three days on incoming traffic. Progress buttons carry the entry revision. Removal requires a short-lived confirmation bound to the reader, title and revision. The webhook returns a Telegram sendMessage response. A lost reply can be checked with /progress. Personal JSON exports exclude Telegram links and receipts.
 
 For user-supplied NovelUpdates series links and WEBTOON list links, Spring constructs a fixed public endpoint. A bounded five-minute cache shares recent results. Only labels actually present in a listing are added. Manual lists remain local. Numeric published filters run in the library query before pagination and never infer chapters from personal progress.
 

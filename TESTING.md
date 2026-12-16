@@ -1,5 +1,11 @@
 # Verification report
 
+## Telegram · 17 December 2026
+
+[Verification on disposable MySQL](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49844052747) passed 35 Java tests, one frontend unit test, the production build, Compose startup, seven browser scenarios and the production dependency audit. Two opt-in scenarios were skipped. A scheduled task logged a database disconnect during test teardown.
+
+DatabaseTest covers link consumption, an unrelated chat, existing library progress, decimal labels, undo, duplicate delivery, stale buttons, confirmed deletion, add, search and unlink. MockMvc checks the disabled webhook and protected pairing routes. These tests use synthetic updates without a Telegram token. For a live smoke test use a dedicated bot and test reader, pair in Settings, add a disposable title, compare /progress with the web page, set a decimal chapter, undo and disconnect.
+
 ## Saved editions and per-chapter links
 
 [Disposable verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49834762444) passed 33 Java tests, one frontend unit test, the production build, Compose startup, seven offline Playwright scenarios and the production dependency audit. Two opt-in scenarios were skipped. The test database logged a transaction error at teardown after the assertions. The saved shelf test checks a favorite before and after adding it to the library, a single grid and format filtering. The release scenario checks 30 distinct destinations after saving and reloading a private URL pattern. Parser fixtures cover matching, conflicting identifiers, ambiguous English titles, decimals, ranges and source precedence.

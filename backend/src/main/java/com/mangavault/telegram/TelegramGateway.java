@@ -1,0 +1,98 @@
+package com.mangavault.telegram;
+
+import java.net.URI;
+import java.net.http.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.time.Duration;
+import java.util.*;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+@Component
+class TelegramGateway {
+  private final ObjectMapper mapper;
+  private final String token;
+  private final String secret;
+  private final HttpClient http;
+  final String site;
+  final long botId;
+  volatile String username;
+  volatile String state;
+
+  TelegramGateway(ObjectMapper mapper,
+      @Value("${TELEGRAM_BOT_TOKEN:}") String raw,
+      @Value("${TELEGRAM_PUBLIC_URL:${RENDER_EXTERNAL_URL:}}") String origin) {
+    this.mapper = mapper;
+    token = raw.strip();
+    site = origin.strip().replaceFirst("/+$", "");
+    secret = digest("MangaVault Telegram webhook v1\n" + token);
+    boolean valid = token.matches("[0-9]{1,17}:[A-Za-z0-9_-]{20,}");
+    botId = valid ? Long.parseLong(token.split(":")[0]) : 0;
+    state = token.isEmpty() ? "disabled" : !valid ? "invalid_token"
+        : !site.matches("https://[a-zA-Z0-9.-]+") ? "invalid_url" : "connecting";
+    http = state.equals("connecting") ? HttpClient.newBuilder()
+        .connectTimeout(Duration.ofSeconds(4)).build() : null;
+  }
+
+  static String digest(String text) {
+    try {
+      return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+          .digest(text.getBytes(StandardCharsets.UTF_8)));
+    } catch (java.security.NoSuchAlgorithmException ex) {
+      throw new IllegalStateException(ex);
+    }
+  }
+
+  boolean accepts(String header) {
+    return http != null && header != null && MessageDigest.isEqual(
+        secret.getBytes(StandardCharsets.UTF_8), header.getBytes(StandardCharsets.UTF_8));
+  }
+
+  @Scheduled(initialDelay = 2000, fixedDelay = 120000)
+  void register() {
+    if (http == null || username != null) return;
+    try {
+      String name = call("getMe", Map.of()).path("username").asString("");
+      if (!name.matches("[a-zA-Z0-9_]+")) throw new IllegalStateException();
+      call("setWebhook", Map.of("url", site + "/api/telegram/webhook",
+          "secret_token", secret, "max_connections", 1,
+          "allowed_updates", List.of("message", "callback_query")));
+      username = name;
+      state = "ready";
+    } catch (RuntimeException ex) {
+      // Provider exceptions can include the request URL and bot token.
+      state = "retrying";
+    }
+  }
+
+  void acknowledge(String callback) {
+    if (callback.isEmpty()) return;
+    try {
+      call("answerCallbackQuery", Map.of("callback_query_id",callback));
+    } catch (RuntimeException ignored) {
+      // The command has committed. Return its reply even if the tap has expired.
+    }
+  }
+
+  private JsonNode call(String method, Object body) {
+    var req = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/"+method))
+        .timeout(Duration.ofSeconds(6)).header("Content-Type","application/json")
+        .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
+    try {
+      var response = http.send(req, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode()!=200) throw new IllegalStateException();
+      var json = mapper.readTree(response.body());
+      if (!json.path("ok").asBoolean(false)) throw new IllegalStateException();
+      return json.path("result");
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException();
+    } catch (java.io.IOException ex) {
+      throw new IllegalStateException();
+    }
+  }
+}

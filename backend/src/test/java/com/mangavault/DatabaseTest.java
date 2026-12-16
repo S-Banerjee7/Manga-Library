@@ -31,6 +31,48 @@ class DatabaseTest {
   }
 
   @Autowired MockMvc mvc;
+  @Autowired com.mangavault.telegram.TelegramBot telegram;
+
+  @Test
+  void telegramProgressAndLinkLifecycle() throws Exception {
+    mvc.perform(post("/api/telegram/webhook").contentType("application/json").content("{}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(get("/api/telegram")).andExpect(status().isUnauthorized());
+    mvc.perform(post("/api/telegram/link")).andExpect(status().isForbidden());
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    String code = telegram.issue(owner);
+    try {
+      assertTrue(telegram.handle(1,1,123,"/start "+code).get("text").toString().contains("connected"));
+      assertFalse(telegram.handle(1,2,456,"/start "+code).get("text").toString().contains("connected"));
+      long id = library.add(owner,new Library.Add("Test Garden","41",null));
+      String ref = "#"+id;
+      assertTrue(telegram.handle(1,3,123,"/progress Test Garden").toString().contains("Read 41"));
+      assertFalse(telegram.handle(1,4,456,"/progress "+ref).toString().contains("Read 41"));
+      telegram.handle(1,5,123,"/read Test Garden 45.10");
+      assertEquals("45.10",library.one(owner,id).get("chapter"));
+      telegram.handle(1,6,123,"/undo "+ref);
+      var row = library.one(owner,id);
+      assertEquals("41",row.get("chapter"));
+      String plus = "/plus "+id+" "+row.get("revision");
+      telegram.handle(1,7,123,plus);
+      assertTrue(telegram.handle(1,7,123,plus).isEmpty());
+      assertThrows(IllegalStateException.class,()->telegram.handle(1,8,123,plus));
+      assertEquals("42",library.one(owner,id).get("chapter"));
+      telegram.handle(1,9,123,"/remove "+ref);
+      String nonce = jdbc.queryForObject("select remove_nonce from telegram_links where owner=?",String.class,owner);
+      assertEquals("42",library.one(owner,id).get("chapter"));
+      telegram.handle(1,10,123,"/confirm "+nonce);
+      assertEquals(0,jdbc.queryForObject("select count(*) from entries where id=?",Integer.class,id));
+      telegram.handle(1,11,123,"/add Test Garden");
+      assertTrue(telegram.handle(1,12,123,"/search Garden").toString().contains("Test Garden"));
+      telegram.handle(1,13,123,"/unlink");
+      assertFalse(telegram.handle(1,14,123,"/search Garden").toString().contains("Test Garden"));
+    } finally {
+      jdbc.update("delete from telegram_links where owner=?",owner);
+      jdbc.update("delete from entries where owner=? and title='Test Garden'",owner);
+    }
+  }
+
   @Autowired Library library;
   @Autowired Imports imports;
   @Autowired JdbcTemplate jdbc;
