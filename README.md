@@ -2,6 +2,25 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Telegram
+
+An administrator can [enable the optional bot on Render](RENDER.md#telegram-setup). Each reader opens **Settings → Telegram → Connect Telegram**, then **Open Telegram → Start** in the bot's private chat. The link works once within five minutes. On another device, use the private command under **Link on another device**. Keep the pairing link and code private. Telegram receives the commands, replies and links you use.
+
+| Send in a private chat | Result |
+| --- | --- |
+| `/recent` | Pick a recently read title |
+| `/search Garden` | Find up to eight library entries by title or alias. Refine the search for more |
+| `/progress Garden` | See your saved chapter and the latest listed release or reported total |
+| `/read #42 50.5` | Set the position of entry 42 to chapter 50.5. Substitute your own entry number |
+| `/undo #42` | Undo the last eligible progress change |
+| `/latest #42` | Show cached numbers and request a refresh for supported feeds |
+| `/chapter #42 50` | Get a saved chapter link and a separate **Mark as read** button if available |
+| `/add Garden` | Add a title for the normal matching process |
+| `/remove #42` | Confirm deletion of this title and its history within two minutes, or cancel |
+| `/unlink` | Disconnect this chat. You can also disconnect from Settings |
+
+Use the entry number shown by the bot or the exact title for edits. For example, `/read Test Garden 45a` preserves the letter suffix. **+1 chapter** advances numeric progress. **Refresh** reads the latest saved position. Use a fresh message after editing the same title on the website. Telegram reads and writes the same library and history as the website. Its chapter button uses stored release links and reader patterns. Supplemental English searches are available on the title page.
+
 ## Move your Codespaces library
 
 Download JSON from **Backup & Restore** in Codespaces. Open the hosted app, sign in as the administrator and use **Backup & Restore** to select the file. Review the counts and choose a mode. **Cancel** clears the selected file and confirmation before submission. Once a restore starts, let the transaction finish.

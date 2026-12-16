@@ -1,6 +1,6 @@
 # REST API
 
-See [the generated OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
+See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
 
 ## Session sequence
 
@@ -13,6 +13,10 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 
 | Path | Method | Data |
 | --- | --- | --- |
+| /telegram | GET | Registration state, bot username and linked flag for this reader |
+| /telegram/link | POST | Issue a private five-minute pairing URL and code, replacing any unclaimed code |
+| /telegram/link | DELETE | Revoke a pairing code or disconnect the reader’s chat |
+| /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns a sendMessage response or an empty acknowledgement |
 | /profile | GET | Username and role |
 | /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by latest numeric release or reported total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |

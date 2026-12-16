@@ -27,8 +27,17 @@ Use a private, invitation-only library. The root Dockerfile builds the Vite clie
 
 Flyway V10 adds one nullable text column for private reader patterns. Keep an independent database backup and deploy the tested commit with the existing database settings. No reset, new service or additional credentials are required. Check startup, the health response, Favorites and a known public series. If outbound metadata requests are disabled, manual lists and private patterns still work. Verify that the service branch contains the release before deploying. New installations can use main after the release has merged.
 
+## Telegram setup
+
+1. In Telegram, send `/newbot` to [BotFather](https://t.me/BotFather). Choose a name and a unique username ending in `bot`. Use a dedicated bot since registration replaces its webhook.
+2. In the Render service, open **Environment**. Add `TELEGRAM_BOT_TOKEN` with the private token as its value. Use **Save and deploy** with an image containing the Telegram integration. If upgrading an older image, deploy the latest tested commit. Keep tokens out of source control, screenshots, issue reports and chats.
+3. Spring reads Render's `RENDER_EXTERNAL_URL` and registers the HTTPS webhook on startup. For another public HTTPS deployment, supply `TELEGRAM_PUBLIC_URL` as the public origin. An unset token disables the bot. Registration retries every two minutes while the service runs. Use only one deployment per bot token.
+4. Open **Settings → Telegram** and follow [the pairing guide](README.md#telegram). Try `/recent` or `/search` with a known title. Compare the saved chapter with the website. Free hosting can delay the first reply after an idle period.
+
+Flyway V11 adds account links and update receipts. Back up MySQL privately before upgrades. Removing the token from the environment and redeploying disables processing. Revoke a compromised token in BotFather. Readers can disconnect in Settings at any time.
+
 ## Operational limits
 
 The Docker image pauses polling after two idle minutes and uses at most four database connections. Free compute can sleep. Automatic updates are best effort and resume on activity. Closing the browser reduces polling. The account limit prevents further creation and never removes existing accounts. A banned account still counts. Five accounts do not guarantee free operation.
 
-Prefer a fresh personal JSON export before switching from Codespaces. Choose Merge if the destination already contains titles. See the [recovery guide](README.md#move-your-codespaces-library). Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Keep Telegram and local inference separate from this small container. Future clients should use authenticated Spring services with account-scoped access.
+Prefer a fresh personal JSON export before switching from Codespaces. Choose Merge if the destination already contains titles. See the [recovery guide](README.md#move-your-codespaces-library). Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Telegram runs in Spring via webhooks. Plan to host any future local inference separately.

@@ -2,6 +2,10 @@
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
+## Telegram · 17 December 2026
+
+A webhook in the existing Spring service supports private chat linking, progress lookup and edits, undo, recent titles, release checks, linked chapters and confirmed removal. Each installation needs a dedicated token. See [setup](RENDER.md#telegram-setup), [commands](README.md#telegram) and [verification](TESTING.md). Live delivery requires a configured bot.
+
 ## Saved titles and chapter links
 
 Favorites combines Discover and library entries. Both saved pages expose format and alias filters. English lookup can supplement MangaUpdates listings. Older WEBTOON pages can supply direct episode links. Private chapter URL patterns are optional and included in JSON recovery. [Verification](TESTING.md) distinguishes offline tests from live provider coverage.
