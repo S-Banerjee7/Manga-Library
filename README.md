@@ -2,6 +2,16 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Reader sign-in and chapter filters
+
+Under **Admin → Readers**, enter a username such as `reader_k`. Use 3–40 English letters, digits, dots, dashes or underscores and start with a letter or digit. Use **Display name** for spaces. The password needs at least 14 characters excluding outer spaces and at most 72 UTF-8 bytes. A later login ends the previous browser session on its next API request. Tabs in one browser can share a session.
+
+In **My Library**, select **Published chapters** in the existing sort menu. The same range appears under **Filters** and in the top search filters. For up to 20, leave Min empty and enter 20 in Max. For 45–50, fill both. For at least 50, enter 50 in Min only. Bounds are inclusive. The highest known release takes precedence, then a reported catalogue total if available and tracking is on. Unknown counts are excluded from ranges. **Chapter** sorts personal progress.
+
+For **NovelUpdates**, paste an HTTPS series URL. For **WEBTOON**, paste the series list URL with its title number. Choose **Load details**, review and save. These sources supply recent listings only. Availability depends on the source. Novel volume labels remain intact and are not converted to global numbers. Manual chapters take priority for these links. Clear them to use automatic checks. Re-save older bookmarks to enable the new integrations.
+
+See [Render with Enzonic MySQL](RENDER.md) for single-service hosting and verification.
+
 ## Manage readers and Discover
 
 Open **Admin** from the account menu or navigation. In **Readers**, choose a standard account to edit its username, display name or decorative badges, remove a photo, reset a password, sign out sessions, mute comments or ban access. A username change, password reset or ban signs the reader out on their next API request. Unbanning requires a fresh login.
@@ -46,7 +56,7 @@ Flyway migrates the current schema. On port 8088, sign in again. **Backup & Rest
 - Open the account menu → **Profile** to change your photo, display name or password. The administrator can create readers with separate credentials. Readers can export their own data. The administrator imports full backups into their own library and manages the shared public catalogue. Open registration is disabled.
 - Use **Add title** with just a name or paste a series URL and choose **Load details**. MangaBaka provides catalogue metadata and a MangaUpdates link when available. MangaUpdates and MangaDex series links also support direct lookups. Select a publication status or leave the catalogue default.
 - **Released chapters** separates reading progress, highest listed numeric chapter and reported total. Select **Set progress** on any row. Load more pages for older releases. A list can be incomplete, contain ranges or lag an official release. Chapter content stays on the source site.
-- **Edit source & details** lets you change the URL, turn tracking off, upload artwork, or paste chapter numbers separated by commas or newlines. Other HTTPS sites are saved as bookmarks for manual lists. The server only calls configured provider APIs. Remote cover availability varies.
+- **Edit source & details** lets you change the URL, turn tracking off, upload artwork, or paste chapter numbers separated by commas or newlines. Other HTTPS sites are saved as bookmarks for manual lists. The server contacts only configured providers, including the NovelUpdates series page and WEBTOON RSS feed for supported links. Remote cover availability varies.
 - A single genre describes each classified title. Additional provider genres become tags. To review a suggested edition, open **Match Review** and confirm it or search for a different one.
 - Automatic feeds share a cache across readers. The scheduler checks a feed approximately every eight hours while the server runs. A manual request prioritizes a check with a five-minute cooldown. The initial queue takes time for large libraries. MangaDex uses English releases. MangaUpdates uses its series release index. No missing chapter numbers are generated.
 

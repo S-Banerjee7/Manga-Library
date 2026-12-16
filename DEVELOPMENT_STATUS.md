@@ -2,6 +2,10 @@
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
+## Reader and hosting improvements
+
+The [single-service image](RENDER.md) was verified with disposable MySQL under a 512 MiB container limit. Actual Render, Enzonic and external source availability depend on the deployment. The application supports optional account and sign-in limits, latest-login session replacement, field-specific reader feedback and published chapter ranges in search and library filters. NovelUpdates and WEBTOON use recent public listings for submitted links. Existing manual lists remain available. See [verification](TESTING.md).
+
 ## Implemented
 
 - Administrator-only account and activity controls, role-based comment labels, custom reader badges, mute and ban actions, session revocation and moderation history.

@@ -1,5 +1,11 @@
 # Verification report
 
+## Reader, release-source and hosting checks · 16 December 2026
+
+[Verification run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49777414682) passed 28 Java tests, one Vitest test, the TypeScript and Vite build, Docker Compose startup, seven Playwright scenarios and the production dependency audit. Two opt-in browser scenarios were skipped. The new reader test uses separate contexts, checks invalid and duplicate submissions, and verifies only the newest sign-in survives. Database tests exercise inclusive bounds, unknowns, suffixes, ranges and pagination. Provider parsing uses offline HTML and RSS fixtures. No live coverage guarantee is implied.
+
+[Standalone image check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49778055348) built the root Dockerfile and ran it on port 10000 with a disposable MySQL 8.4 container, a five-account configuration and a 512 MiB web container limit. Health, the SPA fallback, JavaScript, session state, anonymous rejection and the admin HTTP regression passed. The end-of-run memory sample was 238 MiB. This is not a peak measurement. Local HTTP used a disposable password and disabled secure cookies. Production needs separate HTTPS, TLS and live provider checks. The check runs on Dockerfile or workflow changes and can also be started manually.
+
 ## Version 0.6.0
 
 On 16 December 2026 the Vite build, Vitest, HTTP regression, six offline Chromium scenarios and the separate two-account Playwright scenario passed with Java 25 and disposable MySQL 8.4. The latter exercises the reader and administrator views, badges, ban and restore, release ordering and overflow checks from 320 to 1280 CSS pixels. Live catalogue testing was skipped for this change.
