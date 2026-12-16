@@ -7,6 +7,19 @@ import org.junit.jupiter.api.Test;
 
 class ReleaseTest {
   @Test
+  void exactReadersOnly() {
+    String id = "a02a1192-5569-4567-8901-000000000009";
+    assertEquals("https://mangadex.org/chapter/"+id, ReleaseClient.dexReader(id,"en"));
+    assertNull(ReleaseClient.dexReader(id,"fr"));
+    assertNull(ReleaseClient.dexReader("50","en"));
+    assertNull(SeriesPages.reader("https://other.example/novel/sample/chapter/1",false));
+    assertNull(SeriesPages.reader("https://www.webtoons.com/en/fantasy/story/list?title_no=123",true));
+    var old = new ReleaseClient.Release("50","","");
+    var fresh = new ReleaseClient.Release("50","","",ReleaseClient.dexReader(id,"en"));
+    assertEquals(List.of(fresh),Releases.sorted(List.of(old,fresh)));
+  }
+
+  @Test
   void partsAndRanges() {
     var labels = List.of("2", "42b-c", "41c", "25", "42e", "42a", "42d", "41d", "40.1", "Extra");
     var result =
@@ -66,12 +79,14 @@ class ReleaseTest {
     assertEquals("v2c4", n.releases().getLast().label());
     var w = SeriesPages.webtoon(org.jsoup.Jsoup.parse("""
         <rss><channel><title>Spring</title><description>Test</description>
-        <item><title>Ep. 50 - Sunset</title><link>https://www.webtoons.com/?episode_no=51</link></item>
+        <item><title>Ep. 50 - Sunset</title><link>https://www.webtoons.com/en/fantasy/spring/episode-50/viewer?title_no=123&amp;episode_no=51</link></item>
         <item><title>Forest</title><link>https://www.webtoons.com/?episode_no=49</link></item>
         </channel></rss>
         """, "", org.jsoup.parser.Parser.xmlParser()));
     assertEquals("Spring", w.details().get("title"));
     assertEquals("50", w.releases().getFirst().label());
+    assertTrue(w.releases().getFirst().readerUrl().endsWith("episode_no=51"));
+    assertNull(w.releases().getLast().readerUrl());
     assertEquals("49", w.releases().getLast().label());
   }
   @Test
@@ -81,12 +96,13 @@ class ReleaseTest {
         SeriesPages.target(java.net.URI.create(link)).endpoint());
     var feed = SeriesPages.mad(org.jsoup.Jsoup.parse("""
       <rss><channel><title>Spring - MADNovels</title><description>Description</description>
-      <item><title>Chapter 35.10: Summer</title></item>
+      <item><title>Chapter 35.10: Summer</title><link>https://madnovels.com/novel/spring/chapter/35.10</link></item>
       <item><title>Announcement</title></item></channel></rss>
       """, "", org.jsoup.parser.Parser.xmlParser()));
     assertEquals("Spring",feed.details().get("title"));
     assertEquals(1,feed.releases().size());
     assertEquals("35.10",feed.releases().getFirst().label());
+    assertEquals("https://madnovels.com/novel/spring/chapter/35.10",feed.releases().getFirst().readerUrl());
   }
   @Test
   void publicNovelPageIncludesLatestOutsideFirstPage() {

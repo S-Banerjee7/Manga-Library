@@ -48,6 +48,14 @@ In **Match Review**, search the queue, confirm suggestions in place or set them 
 
 See [hosting without a payment card](NO-CARD.md) for trial limits and setup.
 
+## Open a chapter
+
+In **Released chapters**, click an underlined chapter to open the source reader in a new tab. Choose **Set progress** separately when you finish. The link uses the actual chapter ID or supplied reader URL. The displayed label can differ from the episode number in the URL.
+
+For direct links, use **Edit source & details** to save the correct MangaDex series (English feed), English WEBTOON series list or MADNovels series. Clear any manual list only if you want to switch to automatic tracking. Choose **Check releases** after saving. Recent checks can be cached for five minutes. **Load more chapters** retrieves older pages when the provider supports them.
+
+Unlinked labels remain usable for progress. Catalogue totals, manual entries, MangaUpdates and NovelUpdates listings alone do not identify a verified reader page. Availability, sign-in, payment and region rules depend on the source. No chapter content is stored by MangaVault.
+
 ## Discover
 
 Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. Use **Previous** and **Next** after the last row, including in a search. The address retains the format, search and page. Shuffle reorders the page. **Browse cached titles** includes saved or linked series and previously discovered records. Results depend on source availability, and rankings can overlap between providers.

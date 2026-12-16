@@ -32,7 +32,7 @@ export const publications: Record<string, string> = {
 };
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
-type Chapter = { label: string; title: string; date: string };
+type Chapter = { readerUrl?: string | null; label: string; title: string; date: string };
 type Feed = {
   enabled: boolean;
   url?: string;
@@ -501,19 +501,27 @@ export function Releases({ e }: { e: Entry }) {
               {reverse ? "Ascending" : "Descending"}
             </button>
           </div>
+          <small>
+            {rows.some(r=>r.readerUrl)
+              ? "Linked chapters open the reader in a new tab. Set progress separately when you finish."
+              : "No chapter links in this list. For direct links, choose a MangaDex title, English WEBTOON list or MADNovels series in Edit source & details."}
+          </small>
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
               const current = e.chapter === r.label;
               const read = current || readLabels.has(r.label);
+              const caption = <>{read && <Check size={14} />} Ch. {r.label}{r.title && " · " + r.title}</>;
               return (
                 <div
                   key={r.label}
                   className={"releaseRow " + (current ? "current" : "")}
                 >
                   <span>
-                    {read && <Check size={14} />} Ch. {r.label}
-                    {r.title && " · " + r.title}
+                    {r.readerUrl ? <a href={r.readerUrl} className="readChapter" target="_blank"
+                      rel="noopener noreferrer" title={"Open chapter "+r.label+" on "+provider+" in a new tab"}>
+                      {caption} <ExternalLink size={14}/>
+                    </a> : caption}
                   </span>
                   <small>{r.date}</small>
                   <button

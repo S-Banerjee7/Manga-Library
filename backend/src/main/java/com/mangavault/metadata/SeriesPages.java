@@ -101,6 +101,25 @@ class SeriesPages {
         .ignoreContentType(true).parser(html ? Parser.htmlParser() : Parser.xmlParser()).get();
   }
 
+  // Keep only public reader links from the selected provider, never a guessed chapter number.
+  static String reader(String value, boolean webtoon) {
+    try {
+      URI u = URI.create(value.strip());
+      if (!"https".equals(u.getScheme()) || u.getHost()==null || u.getPort()!=-1 ||
+          u.getUserInfo()!=null || value.length()>1800) return null;
+      if (webtoon) {
+        if (!Set.of("webtoons.com","www.webtoons.com","m.webtoons.com","us.webtoons.com").contains(u.getHost())
+            || !u.getRawPath().matches("/en/[A-Za-z0-9_/-]+/viewer/?")
+            || !TITLE.matcher(Objects.toString(u.getRawQuery(),"")).find()
+            || !NUMBER.matcher(u.toString()).find()) return null;
+      } else if (!Set.of("madnovels.com","www.madnovels.com").contains(u.getHost())
+          || !u.getRawPath().matches("/novel/[a-zA-Z0-9_-]+/chapter/[a-zA-Z0-9_.-]+/?")) return null;
+      return u.toASCIIString();
+    } catch (IllegalArgumentException ex) {
+      return null;
+    }
+  }
+
   static Series madPage(Document doc) {
     String title = doc.select("h1").stream().map(Element::text).filter(t -> !t.isBlank())
         .findFirst().orElse("");
@@ -110,7 +129,7 @@ class SeriesPages {
     for (var link : doc.select("a[href]")) {
       String raw = link.text();
       var chapter = EPISODE.matcher(raw);
-      if (chapter.lookingAt()) chapters.add(new Release(chapter.group(1), "", raw));
+      if (chapter.lookingAt()) chapters.add(new Release(chapter.group(1), "", raw, reader(link.absUrl("href"), false)));
     }
     if (chapters.isEmpty()) throw new IllegalArgumentException("No visible releases.");
     return new Series(data, Releases.sorted(chapters));
@@ -154,7 +173,7 @@ class SeriesPages {
     for (Element item : channel.select("item")) {
       String raw = item.select("title").text();
       var chapter = EPISODE.matcher(raw);
-      if (chapter.find()) chapters.add(new Release(chapter.group(1), "", raw));
+      if (chapter.find()) chapters.add(new Release(chapter.group(1), "", raw, reader(item.select("link").text(), false)));
     }
     if (chapters.isEmpty()) throw new IllegalArgumentException("Missing chapter labels.");
     return new Series(data, chapters);
@@ -177,7 +196,7 @@ class SeriesPages {
             .toLocalDate().toString();
       } catch (DateTimeException ignored) { }
       if (!label.isEmpty() && label.length() <= 100)
-        releases.add(new Release(label, date, title));
+        releases.add(new Release(label, date, title, reader(item.select("link").text(), true)));
     }
     return new Series(details, releases);
   }

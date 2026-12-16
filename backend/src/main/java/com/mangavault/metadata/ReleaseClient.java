@@ -222,7 +222,15 @@ public class ReleaseClient {
         });
   }
 
-  record Release(String label, String date, String title) {}
+  record Release(String label, String date, String title, String readerUrl) {
+    Release(String label, String date, String title) { this(label, date, title, null); }
+  }
+
+  static String dexReader(String id, String language) {
+    if (!"en".equals(language) || !id.matches("(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))
+      return null;
+    return "https://mangadex.org/chapter/" + id;
+  }
 
   record Page(List<Release> items, boolean more) {}
 
@@ -260,7 +268,8 @@ public class ReleaseClient {
             new Release(
                 label,
                 date.substring(0, Math.min(10, date.length())),
-                mu ? "" : r.path("title").asString("")));
+                mu ? "" : r.path("title").asString(""),
+                mu ? null : dexReader(node.path("id").asString(""), r.path("translatedLanguage").asString(""))));
     }
     return new Page(
         list, nodes.size() > 0 && page * size < data.path(mu ? "total_hits" : "total").asInt(0));

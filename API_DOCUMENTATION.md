@@ -64,7 +64,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |
 | /library/{id}/confirm | POST | Accept a suggested catalogue match with revision. |
-| /library/{id}/releases | GET, POST | Return the current feed or queue a check. POST with more=true to fetch another page. |
+| /library/{id}/releases | GET, POST | Return the current feed or queue a check. Each item can include readerUrl for the exact chapter. Missing or null means no direct link. Opening a link does not write progress. POST with more=true to fetch another page. |
 | /library/{id}/art | GET | Uploaded cover for an owned title. |
 | /library/{id}/source-cover | GET | Proxy an approved provider cover for an owned title. |
 

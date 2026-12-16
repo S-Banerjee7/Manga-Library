@@ -1,6 +1,12 @@
-# Development status · 0.6.0
+# Development status · Current release
 
 Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
+
+## Reading and discovery
+
+Opening a collection shows its members, progress and quick updates. Management is separate. Discover supports provider and cached pages for each format, including searches. Backup preview can be cancelled before submission. The sign-in form requests empty credentials. Browser extensions may override this preference.
+
+MangaDex English chapters, English WEBTOON episode links and MADNovels chapter pages use provider-specific destinations. Existing cached feeds acquire links on refresh. Chapter availability varies. The direct link and progress controls are independent.
 
 ## Reader and hosting improvements
 

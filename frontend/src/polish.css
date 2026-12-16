@@ -742,3 +742,6 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   .pageBar button { min-width:0; padding-inline:9px; }
   .shelfActions select { width:100%; }
 }
+.readChapter { color:var(--accent); text-decoration:underline; text-underline-offset:3px;
+  text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent); }
+.readChapter:hover,.readChapter:focus-visible { text-decoration-color:currentColor; }

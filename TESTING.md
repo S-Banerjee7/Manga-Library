@@ -1,5 +1,11 @@
 # Verification report
 
+## Collection reading and Discover pagination
+
+[Verification on disposable MySQL](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49824470395) passed 30 Java tests, the production web build, Vitest, seven offline Chromium scenarios and the production dependency audit. Two opt-in scenarios were skipped. The Java test runner logged a shutdown timeout after completion. The expanded scenarios check opening a collection, navigating back from a title, clearing and reselecting a backup, the empty sign-in username, and two non-overlapping cached pages for all four formats. Live provider availability and browser extensions are outside those tests.
+
+For chapter links, run ReleaseTest and the disposable releases browser scenario. The parser fixtures cover a WEBTOON episode whose URL number differs from its display label, the MADNovels feed, MangaDex English IDs and legacy releases without links. The browser scenario uses a simulated feed to verify a new-tab link and separate progress controls.
+
 ## Recovery and profile changes · 16 December 2026
 
 [GitHub verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49792732221) passed 29 Java tests, Vitest, the production frontend build, Docker Compose, seven offline browser scenarios and the production dependency audit. Tests start with an empty username and explicitly enter the administrator username. Source parsers use offline fixtures. Live access from Render depends on each provider.

@@ -83,7 +83,8 @@ public class Releases {
 
   static List<Release> sorted(Collection<Release> rows) {
     Map<String, Release> unique = new LinkedHashMap<>();
-    for (var r : rows) unique.putIfAbsent(r.label(), r);
+    for (var r : rows) unique.merge(r.label(), r,
+        (first, other) -> first.readerUrl()==null && other.readerUrl()!=null ? other : first);
     return unique.values().stream()
         .sorted(Comparator.comparing((Release r) -> position(r.label())).reversed())
         .toList();
@@ -196,6 +197,7 @@ public class Releases {
       if (!more
           && batch.more()
           && !old.isEmpty()
+          && !(key.startsWith("dex:") && old.stream().anyMatch(r -> r.readerUrl()==null))
           && batch.items().stream().anyMatch(i -> i.label().equals(old.getFirst().label())))
         next = (Integer) state.getFirst().get("next_page");
       store(key, sorted(rows), next);
