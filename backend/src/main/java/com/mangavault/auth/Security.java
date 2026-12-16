@@ -50,8 +50,12 @@ class Security {
   SecurityFilterChain chain(
       HttpSecurity http,
       org.springframework.jdbc.core.JdbcTemplate db,
+      @Value("${VAULT_LOGIN_LIMIT:0}") int limit,
       com.mangavault.common.WorkWindow window)
       throws Exception {
+    if (limit > 0)
+      http.addFilterBefore(new LoginBudget(limit),
+          org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
     return http.addFilterBefore(
             ReaderIdentity.verify(db, window),
             org.springframework.security.web.access.intercept.AuthorizationFilter.class)

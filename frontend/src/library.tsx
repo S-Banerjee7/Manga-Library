@@ -472,7 +472,7 @@ export function Library({ mode }: { mode: string }) {
       favorite: String(mode === "favorites"),
       sync_state: mode === "review" ? "review" : "",
     });
-  const { data, isError } = useData<Page>(url, 12000);
+  const { data, isError, error } = useData<Page>(url, 12000);
   useEffect(() => select([]), [url]);
   const filter = (key: string, label: string, values: string[]) => (
     <select
@@ -705,7 +705,7 @@ export function Library({ mode }: { mode: string }) {
         )}
       </div>
       {isError ? (
-        <p>Could not load your library.</p>
+        <p role="alert">{error?.message || "Could not load your library."}</p>
       ) : !data ? (
         <div className="skeleton" />
       ) : !data.total ? (

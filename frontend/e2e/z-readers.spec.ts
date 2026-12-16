@@ -39,6 +39,26 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await first.request.get("/api/me")).status()).toBe(401);
     expect((await last.request.get("/api/me")).status()).toBe(200);
     expect((await page.request.get("/api/admin/readers")).status()).toBe(200);
+    const {csrf} = await (await page.request.get("/api/session")).json();
+    for (const manual of ["20", "45a", "48-50", "51"]) {
+      const res = await page.request.post("/api/titles", {
+        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3"}
+      });
+      expect(res.ok()).toBeTruthy();
+    }
+    await page.setViewportSize({width:360,height:760});
+    await page.getByLabel("Search library").fill(user);
+    await page.getByRole("button",{name:"Search filters"}).click();
+    await page.getByLabel("Minimum published chapters").fill("45");
+    await page.getByLabel("Maximum published chapters").fill("50");
+    await page.getByRole("button",{name:"Search",exact:true}).click();
+    await expect(page.locator(".book")).toHaveCount(2);
+    await expect(page.getByLabel("Newest")).toHaveValue("Published chapters");
+    await page.getByLabel("Minimum published chapters").fill("");
+    await page.getByLabel("Maximum published chapters").fill("20");
+    await expect(page.locator(".book")).toHaveCount(1);
+    await expect(page.locator(".book").first()).toContainText(user + " 20");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   } finally {
     await first.close();
     await last.close();
