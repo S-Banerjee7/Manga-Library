@@ -4,7 +4,7 @@ import { DiscoveryTile, type CardData } from "./feeds";
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
 import { Plus, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
-import { type Entry, type Comic, useData, save, update, notify } from "./api";
+import { type Entry, type Comic, useData, useUI, save, update, notify } from "./api";
 import { Button } from "./components/ui/button";
 import { Cover, Empty } from "./library";
 type Search = { online: boolean; hits: { comic: Comic; confidence: number }[] };
@@ -166,6 +166,9 @@ export function Discover({
 }
 export function Backup() {
   const file = useRef<HTMLInputElement>(null);
+  const [locked, lock] = useState(false);
+  const saving = useUI(s=>s.saving);
+  const clear = () => {set(null); if(file.current) file.current.value="";};
   const admin = useData<{ role: string }>("me").data?.role === "ADMIN";
   const [backup, set] = useState<{
     version: number;
@@ -202,7 +205,7 @@ export function Backup() {
             keeps your reading progress, ratings and custom edits.
           </p>
           <input
-            ref={file}
+            ref={file} disabled={locked || saving}
             aria-label="Backup file"
             type="file"
             accept=".json"
@@ -211,7 +214,9 @@ export function Backup() {
               const f = e.target.files?.[0];
               if (!f) return;
               try {
-                const b = JSON.parse(await f.text());
+                const raw = await f.text();
+                if (file.current?.files?.[0] !== f) return;
+                const b = JSON.parse(raw);
                 if (
                   ![1, 2, 3, 4].includes(b.version) ||
                   ![b.entries, b.history, b.chapters].every(Array.isArray)
@@ -219,18 +224,23 @@ export function Backup() {
                   throw Error();
                 set(b);
               } catch {
-                notify("Invalid backup file");
+                if (file.current?.files?.[0] !== f) return;
+                clear(); notify("Invalid backup file");
               }
             }}
           />
           {backup && (
             <>
+              <div className="row between wrap">
               <p>
                 {backup.entries.length} titles · {backup.chapters.length}{" "}
                 chapter records · {backup.history.length} changes
               </p>
+              <Button variant="outline" disabled={locked || saving} onClick={clear}>Cancel</Button>
+              </div>
               {backup.version >= 3 && (
                 <Button
+                  disabled={locked || saving}
                   onClick={async () => {
                     const result = await save("enrich", backup, "POST", "");
                     if (typeof result === "number")
@@ -244,7 +254,7 @@ export function Backup() {
               )}
             </>
           )}
-          <Recovery backup={backup} clear={()=>{set(null); if (file.current) file.current.value="";}} />
+          <Recovery backup={backup} clear={clear} lock={lock} saving={saving} />
         </section>
       )}
       <Link to="/imports">Import Center →</Link>

@@ -136,7 +136,7 @@ function Favorite({ e }: { e: Entry }) {
     </button>
   );
 }
-function Card({ e }: { e: Entry }) {
+export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
   return (
     <article className="book">
       <Link className="coverLink" to={"/title/" + e.id}>
@@ -171,7 +171,11 @@ function Card({ e }: { e: Entry }) {
           </>
         )}
       </small>
-      <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
+      {track ? <div className="row between shelfStep">
+        <small>{e.status}</small>
+        <button aria-label={"Read one more chapter of "+e.title}
+          onClick={()=>save("progress",[step(e,"add",1)],"POST","Progress updated")}>+1</button>
+      </div> : <Stars value={e.rating} rate={(rating) => update(e, { rating })} />}
     </article>
   );
 }

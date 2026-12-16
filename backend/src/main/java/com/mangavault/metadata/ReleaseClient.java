@@ -145,7 +145,7 @@ public class ReleaseClient {
         mu);
   }
 
-  List<MetadataProvider.Comic> browse(String format, int page, String query) {
+  MetadataProvider.BrowsePage browse(String format, int page, String query) {
     String type = Character.toUpperCase(format.charAt(0)) + format.substring(1);
     var args = new HashMap<String, Object>();
     args.put("type", List.of(type));
@@ -160,7 +160,7 @@ public class ReleaseClient {
       var c = comic(row.path("record"));
       if (c != null && format.equals(c.format())) out.add(c);
     }
-    return List.copyOf(out);
+    return new MetadataProvider.BrowsePage(List.copyOf(out), results.size() >= 25);
   }
 
   MetadataProvider.Comic refresh(long id) {

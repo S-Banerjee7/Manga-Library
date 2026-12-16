@@ -724,3 +724,21 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .dangerZone summary { cursor:pointer; }
 .dangerZone[open] summary { margin-bottom:14px; }
 .dangerZone button { background:#b52a3f; color:white; }
+
+.pageBar { display:flex; align-items:center; justify-content:center; gap:clamp(8px,3vw,25px);
+  padding:22px 0 6px; border-top:1px solid var(--border); font-variant-numeric:tabular-nums; }
+.pageBar span { color:var(--sub); font-size:.92rem; }
+.pageBar button { min-width:86px; padding-inline:12px; }
+.switchSource { color:var(--accent); font-size:.88rem; }
+.shelfReading h2 { overflow-wrap:anywhere; min-width:0; }
+.shelfReading .book { display:flex; flex-direction:column; }
+.shelfReading .book .pub { margin-bottom:10px; }
+.shelfStep { margin-top:auto; padding-top:8px; border-top:1px solid var(--border); }
+.shelfStep button { padding:5px 14px; color:var(--accent); background:var(--active); border-radius:9px; font-weight:650; }
+.shelfPicker small { flex:none; white-space:nowrap; }
+.shelfActions select { max-width:100%; }
+.feedGrid .tileActions .openEntry { white-space:nowrap; gap:3px; font-size:.86rem; }
+@media (max-width:480px) {
+  .pageBar button { min-width:0; padding-inline:9px; }
+  .shelfActions select { width:100%; }
+}

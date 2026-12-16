@@ -68,6 +68,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.goto("/collections");
     await page.getByLabel("Collection name").fill(user);
     await page.getByRole("button",{name:"Create collection"}).click();
+    await page.getByRole("button",{name:"Add titles",exact:true}).click();
     await page.getByLabel("Find collection titles").fill(user+" 20");
     await page.getByRole("checkbox",{name:user+" 20"}).check();
     await page.getByRole("button",{name:/Add selected/}).click();
@@ -75,6 +76,16 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByLabel("Collection name").fill(user+" renamed");
     await page.getByRole("button",{name:"Rename",exact:true}).click();
     await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed · 1");
+    await page.goto("/collections");
+    await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
+    await expect(page.locator(".shelfReading .book")).toHaveCount(1);
+    await expect(page.locator(".shelfReading .book")).toContainText(user+" 20");
+    await expect(page.locator(".shelfPicker")).toHaveCount(0);
+    await page.locator(".shelfReading .coverLink").click();
+    await expect(page.getByLabel(/Current chapter for/)).toHaveValue("3");
+    await page.goBack();
+    await expect(page.locator(".shelfReading .book")).toHaveCount(1);
+    await page.getByRole("button",{name:"Manage collection",exact:true}).click();
     await page.getByLabel("Show titles").selectOption("members");
     await expect(page.locator(".shelfPicker input")).toHaveCount(1);
     await page.locator(".shelfPicker input").check();
@@ -92,6 +103,13 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.goto("/backup");
     await page.getByLabel("Backup file").setInputFiles({name:"library.json",
       mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
+    await page.getByLabel("Restore mode").selectOption("replace");
+    await page.getByRole("button",{name:"Cancel",exact:true}).click();
+    await expect(page.getByLabel("Restore mode")).toHaveCount(0);
+    await expect(page.getByLabel("Backup file")).toHaveValue("");
+    await page.getByLabel("Backup file").setInputFiles({name:"library.json",
+      mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
+    await expect(page.getByLabel("Restore mode")).toHaveValue("restore");
     await page.getByLabel("Restore mode").selectOption("merge");
     await page.getByRole("button",{name:"Merge library"}).click();
     await expect(page.getByText("1 title restored · 1 duplicate skipped")).toBeVisible();
@@ -107,9 +125,31 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await page.request.post(confirmed,{headers,data:{...data,chapters:[{entry_id:-1}]}})).ok()).toBe(true);
     await expect.poll(state).toBe("failed");
     expect((await getBackup()).entries).toHaveLength(merged.entries.length);
-    expect((await page.request.post(confirmed,{headers,data})).ok()).toBe(true);
+    const formats = ["manga","manhwa","manhua","novel"];
+    const marks = formats.flatMap((format,index)=>Array.from({length:25},(_,i)=>({
+      manga:9901010000 + index*100+i, source_title:"Paging "+format+" "+String(i).padStart(2,"0"),
+      source_format:format, bookmark:true, favorite:false
+    })));
+    expect((await page.request.post(confirmed,{headers,data:{...data,marks}})).ok()).toBe(true);
     await expect.poll(state).toBe("done");
     expect((await getBackup()).entries).toHaveLength(2);
+    for(const format of formats) {
+      const url="/api/discover/feed?format="+format+"&q=Paging";
+      const firstPage = await (await page.request.get(url)).json();
+      const secondPage = await (await page.request.get(url+"&page=2")).json();
+      expect(firstPage.more).toBe(true);
+      expect(secondPage.more).toBe(false);
+      expect(firstPage.cards).toHaveLength(24);
+      expect(secondPage.cards).toHaveLength(1);
+      expect(new Set([...firstPage.cards,...secondPage.cards].map(c=>c.comic.id)).size).toBe(25);
+    }
+    await page.goto("/discover/novel?q=Paging");
+    await page.getByRole("button",{name:"Next",exact:true}).click();
+    await expect(page.locator(".discoveryTile")).toHaveCount(1);
+    await expect(page.locator(".discoveryTile")).toContainText("Paging novel 24");
+    await expect(page.getByRole("button",{name:"Next",exact:true})).toBeDisabled();
+    await page.getByRole("button",{name:"Previous",exact:true}).click();
+    await expect(page.locator(".discoveryTile")).toHaveCount(24);
     const readers = await (await page.request.get("/api/admin/readers")).json();
     const id = readers.find((r:any)=>r.username===user).id;
     const target = "/api/admin/readers/"+id;

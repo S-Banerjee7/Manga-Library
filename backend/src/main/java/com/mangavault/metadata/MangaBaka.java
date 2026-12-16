@@ -70,7 +70,7 @@ class MangaBaka implements MetadataProvider {
         });
   }
 
-  List<Comic> browse(String format, int page, String query) {
+  BrowsePage browse(String format, int page, String query) {
     String path =
         "/search?type="
             + format
@@ -82,7 +82,7 @@ class MangaBaka implements MetadataProvider {
     List<Comic> hits = new ArrayList<>();
     for (var row : rows)
       if (valid(row) && format.equals(row.path("type").asString(""))) hits.add(comic(row));
-    return List.copyOf(hits);
+    return new BrowsePage(List.copyOf(hits), rows.size() >= 24);
   }
 
   static boolean valid(JsonNode n) {

@@ -10,16 +10,17 @@ const choices = {
 };
 type Mode = keyof typeof choices;
 
-export function Recovery({backup, clear}: {backup:unknown; clear:()=>void}) {
+export function Recovery({backup, clear, lock, saving}: {backup:unknown; clear:()=>void; lock:(active:boolean)=>void; saving:boolean}) {
   const [mode, choose] = useState<Mode>("restore");
   const [job, setJob] = useState<Job>();
   const [busy, setBusy] = useState(false);
   const [error, fail] = useState("");
   const [word, type] = useState("");
   const [saved, acknowledge] = useState(false);
-  useEffect(() => { type(""); acknowledge(false); }, [backup]);
+  useEffect(() => { choose("restore"); type(""); acknowledge(false); fail(""); }, [backup]);
   const running = job?.stage === "running";
-  const locked = busy || running;
+  const locked = busy || running || saving;
+  useEffect(()=>lock(locked),[lock,locked]);
   useEffect(() => {
     let active = true;
     let timer = 0;

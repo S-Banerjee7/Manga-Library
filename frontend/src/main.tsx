@@ -93,15 +93,25 @@ function Brand() {
   );
 }
 function Login() {
+  const [active, activate] = useState(false);
   const {
-    register,
+    register, reset,
     handleSubmit,
     formState: { isSubmitting },
-  } = useForm<{ username: string; password: string }>();
+  } = useForm<{ username: string; password: string }>({defaultValues:{username:"",password:""}});
+  useEffect(()=>{
+    function onShow(event: PageTransitionEvent) {
+      if (event.persisted) { reset(); activate(false); }
+    }
+    window.addEventListener("pageshow", onShow);
+    return ()=>window.removeEventListener("pageshow", onShow);
+  },[reset]);
   return (
     <div className="login">
       <form
         className="panel stack"
+        autoComplete="off"
+        onFocus={()=>activate(true)}
         onSubmit={handleSubmit(async (v) => {
           try {
             await request("login", "POST", new URLSearchParams(v));
@@ -117,7 +127,7 @@ function Login() {
           Username
           <input
             required
-            autoComplete="username"
+            autoComplete="off" autoCapitalize="none" spellCheck={false}
             {...register("username")}
           />
         </label>
@@ -125,7 +135,7 @@ function Login() {
           Password
           <input
             type="password"
-            autoComplete="current-password"
+            readOnly={!active} autoComplete="off"
             required
             {...register("password")}
           />

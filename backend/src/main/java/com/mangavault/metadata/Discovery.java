@@ -4,7 +4,7 @@ import com.github.benmanes.caffeine.cache.*;
 import com.mangavault.auth.Owner;
 import com.mangavault.library.Library;
 import com.mangavault.metadata.MetadataProvider.Comic;
-import java.time.*;
+import com.mangavault.metadata.MetadataProvider.BrowsePage;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.function.Supplier;
@@ -31,24 +31,24 @@ public class Discovery {
 
   record Batch(String format, int page, String query) {}
 
-  record Sources(Set<Long> ids, List<String> names) {}
+  record Sources(Set<Long> ids, List<String> names, boolean more) {}
 
-  record Shelf(List<Card> cards, List<String> sources) {}
+  record Shelf(List<Card> cards, List<String> sources, boolean more) {}
 
   // Cache only public identifiers. Each response is joined to the signed-in reader afresh.
   private final Cache<Batch, Sources> batches =
       Caffeine.newBuilder().maximumSize(128).expireAfterWrite(Duration.ofMinutes(45)).build();
 
-  void pull(
-      String name, Supplier<List<Comic>> load, Set<Long> ids, List<String> names, boolean search) {
-    List<Comic> items;
+  boolean pull(
+      String name, Supplier<BrowsePage> load, Set<Long> ids, List<String> names, boolean search) {
+    BrowsePage result;
     try {
-      items = load.get();
+      result = load.get();
     } catch (RuntimeException unavailable) {
-      return;
+      return false;
     }
     names.add(name);
-    for (Comic c : items) {
+    for (Comic c : result.items()) {
       if (!search
           && (c.summary() == null
               || c.summary().isBlank()
@@ -57,25 +57,27 @@ public class Discovery {
               || c.genres().isBlank())) continue;
       ids.add(catalogue.storeForDiscovery(c));
     }
+    return result.more();
   }
 
   Sources fetch(Batch b) {
     var ids = new LinkedHashSet<Long>();
     var names = new ArrayList<String>();
+    boolean more = false;
     if (provider.enabled()) {
       try (var workers = Executors.newVirtualThreadPerTaskExecutor()) {
         var second =
             CompletableFuture.supplyAsync(() -> updates.browse(b.format, b.page, b.query), workers);
-        pull(
+        more |= pull(
             "MangaBaka",
             () -> provider.browse(b.format, b.page, b.query),
             ids,
             names,
             !b.query.isBlank());
-        pull("MangaUpdates", second::join, ids, names, !b.query.isBlank());
+        more |= pull("MangaUpdates", second::join, ids, names, !b.query.isBlank());
       }
     }
-    return new Sources(ids, names);
+    return new Sources(ids, names, more);
   }
 
   static String slots(int n) {
@@ -107,48 +109,54 @@ public class Discovery {
   Shelf feed(
       @RequestParam String format,
       @RequestParam(defaultValue = "") String q,
-      @RequestParam(defaultValue = "0") int shuffle) {
+      @RequestParam(defaultValue = "0") int shuffle,
+      @RequestParam(defaultValue = "1") int page,
+      @RequestParam(defaultValue = "false") boolean cached) {
     long account = owner.id();
     String term = q.strip();
-    if (!FORMATS.contains(format) || term.length() > 250 || shuffle < 0)
-      throw new IllegalArgumentException("Select a format and a shorter query.");
-    long halfHour = Instant.now().getEpochSecond() / 1800;
-    int page = term.isEmpty() ? 1 + Math.floorMod(halfHour / 8 + shuffle / 3, 8) : 1;
+    if (!FORMATS.contains(format) || term.length() > 250 || shuffle < 0 || page < 1)
+      throw new IllegalArgumentException("Select a valid format, page and query.");
     Batch batch = new Batch(format, page, term);
-    Sources sources = batches.get(batch, this::fetch);
-    if (sources.names.isEmpty()) batches.invalidate(batch);
+    Sources sources = cached ? new Sources(Set.of(), List.of(), false) : batches.get(batch, this::fetch);
+    if (!cached && sources.names.isEmpty()) batches.invalidate(batch);
+
+    // A remote page contains the union of both providers. Never truncate it or
+    // fill short pages with previously seen random rows from the local cache.
+    boolean local = sources.names.isEmpty();
+    boolean more = sources.more;
     List<Object> args = new ArrayList<>(List.of(account, format));
-    String sql =
-        SELECT
-            + " left join discover_pool p on p.manga=c.id where c.format=? and not exists(select 1"
-            + " from discovery_bans ban where ban.manga=c.id) ";
-    String fresh = "false";
-    if (!sources.ids.isEmpty()) {
-      fresh = "c.id in (" + slots(sources.ids.size()) + ")";
+    String sql = SELECT + " where c.format=? and not exists(select 1 from discovery_bans ban where ban.manga=c.id)";
+    if (local) {
+      sql += " and (exists(select 1 from discover_pool p where p.manga=c.id) or r.manga is not null"
+          + " or exists(select 1 from entries e where e.owner=? and e.manga=c.id))";
+      args.add(account);
+      if (!term.isEmpty()) {
+        sql += " and locate(?,concat_ws(' ',c.title,c.aliases,c.genres,c.tags))>0";
+        args.add(term);
+      }
+    } else {
+      if (sources.ids.isEmpty()) return new Shelf(List.of(), sources.names, more);
+      sql += " and c.id in (" + slots(sources.ids.size()) + ")";
+      args.addAll(sources.ids);
     }
     if (term.isEmpty()) {
-      sql +=
-          " and p.manga is not null and length(c.cover)>0 and length(c.summary)>0 order by ("
-              + fresh
-              + ") desc,crc32(concat(?,':',c.id)) limit 24";
-      args.addAll(sources.ids);
-      args.add(account + ":" + halfHour + ":" + shuffle);
+      sql += " order by crc32(concat(?,':',c.id)),c.id";
+      args.add(account + ":" + shuffle);
     } else {
-      sql +=
-          " and ("
-              + fresh
-              + " or ((p.manga is not null or r.manga is not null or exists(select 1 from entries"
-              + " where owner=? and manga=c.id)) and locate(?,concat_ws('"
-              + " ',c.title,c.aliases,c.genres,c.tags))>0)) order by c.title=?"
-              + " desc,locate(?,c.title)>0 desc,c.title limit 60";
-      args.addAll(sources.ids);
-      args.add(account);
-      args.add(term);
+      sql += " order by c.title=? desc,locate(?,c.title)>0 desc,c.title,c.id";
       args.add(term);
       args.add(term);
     }
+    if (local) {
+      sql += " limit 25 offset ?";
+      args.add((page - 1L) * 24);
+    }
     var rows = db.queryForList(sql, args.toArray());
-    if (!term.isEmpty()) {
+    if (local) {
+      more = rows.size() > 24;
+      if (more) rows = rows.subList(0,24);
+    }
+    if (!local && !term.isEmpty()) {
       String match = com.mangavault.importer.Parser.fuzzy(term);
       rows.removeIf(
           r ->
@@ -162,7 +170,7 @@ public class Discovery {
                           + r.get("tags"))
                   .contains(match));
     }
-    return new Shelf(project(account, rows), sources.names);
+    return new Shelf(project(account, rows), sources.names, more);
   }
 
   @GetMapping("/cards")
