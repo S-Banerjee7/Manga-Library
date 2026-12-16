@@ -1,5 +1,9 @@
 # Verification report
 
+## Chapter counts and For You · 17 December 2026
+
+The [implementation run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49892437231) passed the Java verification step. DatabaseTest checks a catalogue total of 412 with a 396–397 release range and a saved position of 411, a lower catalogue number, disabled tracking, format filtering and exclusion of previously shown IDs. The browser tests exercise Fill list, 30 distinct chapter URLs, a higher catalogue badge, appending recommendations and starting over. Provider responses for browser fixtures are simulated. See the pull request checks for the final build and browser results.
+
 ## Telegram · 17 December 2026
 
 [Verification on disposable MySQL](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49844052747) passed 35 Java tests, one frontend unit test, the production build, Compose startup, seven browser scenarios and the production dependency audit. Two opt-in scenarios were skipped. A scheduled task logged a database disconnect during test teardown.

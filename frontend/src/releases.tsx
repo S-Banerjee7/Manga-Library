@@ -68,6 +68,7 @@ export function TitleDialog({
   const [url, source] = useState(e?.source_url || ""),
     [disabled, disable] = useState(e?.feed === "off");
   const [readerPattern, pattern] = useState(e?.reader_pattern || "");
+  const [through, setThrough] = useState("");
   const [manual, labels] = useState(initial),
     [loading, busy] = useState(false);
   const [fields, set] = useState<Lookup>({
@@ -215,14 +216,23 @@ export function TitleDialog({
           {!disabled && <details open={!!e?.reader_pattern}>
             <summary>Chapter reader link (optional)</summary>
             <div className="stack">
-              <p>English reader links are checked automatically on supported sources. For a reader with predictable URLs, paste a public chapter link and replace just the chapter number with <code>{"{chapter}"}</code>.</p>
+              <p>Leave this blank for automatic links. Use it to make numbers already in the list clickable when the reader uses the same URL for every chapter except the number.</p>
+              <div className="notice" style={{position:"static",overflowWrap:"anywhere"}}>
+                Compare chapters 1 and 2. If only the number changes, copy a chapter URL and replace the number with <code>{"{chapter}"}</code>.
+                <br />Example chapter 1<br /><code>https://example.org/story/ch-1</code>
+                <br />Pattern to enter for that site<br /><code>{"https://example.org/story/ch-{chapter}"}</code>
+              </div>
               <label>Reader URL pattern
                 <input value={readerPattern} maxLength={1350}
                   placeholder="https://example.org/series/chapter-{chapter}"
                   onChange={ev=>pattern(ev.target.value)}/>
               </label>
-              {readerPattern && <small>Chapter 50 preview · {readerPattern.replace("{chapter}", "50")}</small>}
-              <small>Used for unlinked numbers only. Check the preview. Avoid links containing personal access codes. Clear to remove.</small>
+              {readerPattern && <small style={{overflowWrap:"anywhere"}} role="status">
+                {readerPattern.startsWith("https://") && readerPattern.split("{chapter}").length===2
+                  ? "Chapter 50 preview · "+readerPattern.replace("{chapter}", "50")
+                  : "Use an HTTPS link with exactly one {chapter} placeholder."}
+              </small>}
+              <small>Save, then click a chapter to open it. Existing source links take priority. Random IDs, padded numbers and private access links won’t work here. Clear the pattern and save to remove it.</small>
             </div>
           </details>}
           {!disabled && !!manual.trim() && !!url && (
@@ -247,6 +257,20 @@ export function TitleDialog({
           {!disabled && (
             <details open={!!initial || !!manual && !!pasted}>
               <summary>Manual chapter list</summary>
+              <p>Use this if the site has no chapter feed or the list is incomplete. Enter every chapter you want to see, including extras such as 2.5. This replaces the list and leaves your reading progress alone.</p>
+              <div className="row wrap">
+                <label className="grow">Number chapters from 1 through
+                  <input inputMode="numeric" placeholder="e.g. 30" value={through}
+                    onChange={ev=>setThrough(ev.target.value)} />
+                </label>
+                <Button type="button" variant="outline"
+                  disabled={!/^[1-9][0-9]{0,4}$/.test(through) || Number(through)>10000}
+                  onClick={()=>{
+                    if (manual.trim() && !window.confirm("Replace the current draft list with whole chapter numbers?")) return;
+                    labels(Array.from({length:Number(through)},(_,i)=>i+1).join(", "));
+                  }}>Fill list</Button>
+              </div>
+              <small>Enter 30 and tap Fill list to create 30 rows. Typing 30 alone below creates just one row. Edit the draft before saving.</small>
               <label>
                 Released chapters
                 <textarea
@@ -256,8 +280,7 @@ export function TitleDialog({
                 />
               </label>
               <p>
-                Use commas or new lines. For NovelUpdates, MADNovels and WEBTOON, a manual
-                list takes priority. Clear this list to resume automatic checks.
+                Separate labels with commas or new lines, up to 10,000. Use a blank series link for manual tracking with MangaUpdates or MangaDex. A manual list pauses NovelUpdates, MADNovels or WEBTOON checks. Clear it and save with a supported series link to resume checks.
               </p>
             </details>
           )}
@@ -361,13 +384,13 @@ export function Latest({
   e: Entry;
   compact?: boolean;
 }) {
-  if (!e.latest && e.total && e.feed !== "off")
+  if (e.catalogue_ahead || (!e.latest && e.total && e.feed !== "off"))
     return (
       <span
         className={compact ? "miniLatest" : "latestBadge"}
-        title="Catalogue total only. No verified release number."
+        title={e.latest ? "Catalogue total includes more chapters than the release list ("+e.latest+")." : "Catalogue total only. No verified release number."}
       >
-        {compact ? " · " : ""}Reported total · {e.total}
+        {compact ? " / "+e.total+" total" : "Catalogue total · "+e.total}
       </span>
     );
   const behind = e.source_behind;
@@ -503,12 +526,12 @@ export function Releases({ e }: { e: Entry }) {
           </Button>
         </div>
       </div>
-      <div className="readstats">
+      <div className={"readstats"+(e.catalogue_ahead ? " higherTotal" : "")}>
         <div>
           Last read<strong>{e.chapter || "—"}</strong>
         </div>
         <div>
-          Latest listed<strong>{e.latest || missing(e)}</strong>
+          Release list<strong>{e.latest || missing(e)}</strong>
         </div>
         <div>
           Reported total<strong>{e.total ?? "—"}</strong>
@@ -517,18 +540,20 @@ export function Releases({ e }: { e: Entry }) {
       {e.source_label && e.source_label !== e.latest && (
         <small>Highest chapter in the listed range {e.source_label}</small>
       )}
-      {e.source_behind ? (
+      {e.catalogue_ahead && e.latest ? (
+        <p className="notice">
+          The catalogue reports {e.total} chapters. This list reaches {e.latest} and may omit extras or use different numbering.
+          Only listed chapters have rows. Your reading progress is separate.
+        </p>
+      ) : e.source_behind ? (
         <p className="sourceWarning">
           Your progress is ahead of this source. It may use different numbering
           or be missing releases. Check the edition or change the source. Your
           progress is unchanged.
         </p>
       ) : null}
-      {e.feed && e.feed !== "off" && (
-        <small>
-          Latest is the highest chapter in the loaded releases. The catalogue
-          total can include extras or a different edition.
-        </small>
+      {e.feed && e.feed !== "off" && !e.catalogue_ahead && (
+        <small>The release list shows the highest chapter found at this source. Catalogue totals can include extras.</small>
       )}
       {e.problem && <p>{e.problem}</p>}
       {supplement && <div className="row wrap between englishStatus" aria-live="polite">

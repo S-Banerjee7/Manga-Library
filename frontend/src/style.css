@@ -1274,7 +1274,8 @@ main > .profile {
   font-size: 1.45rem;
   margin-top: 4px;
 }
-.readstats > div:nth-child(2) strong,
+.readstats.higherTotal > div:nth-child(3) strong,
+.readstats:not(.higherTotal) > div:nth-child(2) strong,
 .releaseRow.current span {
   color: var(--accent);
 }

@@ -14,6 +14,7 @@ class DiscoverApi {
   final Owner owner;
   final Catalogue catalogue;
   final RecommendationProvider ranking;
+  final com.mangavault.metadata.Discovery discovery;
   final JdbcTemplate db;
 
   @GetMapping("/explore")
@@ -31,6 +32,22 @@ class DiscoverApi {
     long id = owner.id();
     catalogue.search("");
     return ranking.recommend(id);
+  }
+
+  record Selection(String format, int page, List<Long> seen) {}
+
+  @PostMapping("/recommendations/more")
+  Object more(@RequestBody Selection selection) {
+    long id = owner.id();
+    String format = selection.format();
+    if (format == null || !Set.of("", "manga","manhwa","manhua","novel").contains(format)
+        || selection.page() < 0 || selection.page() > 10000 || selection.seen() == null
+        || selection.seen().size() > 6000 || selection.seen().stream().anyMatch(Objects::isNull))
+      throw new IllegalArgumentException("Choose a format or refresh your picks.");
+    if (selection.page() == 0) catalogue.search("");
+    boolean remote = discovery.expandPicks(format, selection.page());
+    var ranked = ranking.batch(id,format,selection.seen());
+    return Map.of("items",ranked.stream().limit(30).toList(),"more",remote || ranked.size()>30);
   }
 
   @PostMapping("/feedback/{id}")

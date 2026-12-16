@@ -24,6 +24,7 @@ export type Entry = Comic & {
   can_undo_match?: boolean;
   source_label?: string;
   source_behind?: boolean;
+  catalogue_ahead?: boolean;
   feed?: string;
   checked?: string;
   problem?: string;

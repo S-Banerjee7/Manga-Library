@@ -103,3 +103,27 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   await button("Remove").click();
   await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();
 });
+
+test("For You appends distinct batches and refreshes the selection",async({page})=>{
+  test.skip(process.env.TEST_DISPOSABLE !== "yes");
+  const comic=(id:number)=>({id,title:"Garden "+id,format:"novel",genres:"Adventure"});
+  await page.route("**/api/recommendations/more",async route=>{
+    const {page:turn,seen}=route.request().postDataJSON();
+    const id=seen.includes(1) ? 2 : 1;
+    await route.fulfill({json:{items:[comic(id)],more:turn===0}});
+  });
+  await page.route("**/api/discover/cards?*",async route=>{
+    const id=Number(new URL(route.request().url()).searchParams.get("ids"));
+    await route.fulfill({json:[{comic:comic(id),bookmark:false,favorite:false}]});
+  });
+  await page.goto("/picks");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByRole("button",{name:"Sign in"}).click();
+  const headings=page.locator(".discoveryTile h3");
+  await expect(headings).toHaveText(["Garden 1"]);
+  await page.getByRole("button",{name:"Load more picks"}).click();
+  await expect(headings).toHaveText(["Garden 1","Garden 2"]);
+  await page.getByRole("button",{name:"Refresh picks"}).click();
+  await expect(headings).toHaveText(["Garden 1"]);
+});

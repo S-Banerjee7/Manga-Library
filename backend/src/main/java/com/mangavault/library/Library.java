@@ -57,10 +57,12 @@ public class Library {
           "Dropped",
           "Rereading");
 
-  // Match the Latest badge. A known release always takes priority over a catalogue estimate.
+  // Keep the feed label separate. A catalogue total can include extras missing from the index.
+  static final String LISTED =
+      "cast(regexp_substr(rf.listed_label,'^[0-9]+([.][0-9]+)?') as decimal(30,12))";
   static final String PUBLISHED =
-      "coalesce(cast(regexp_substr(rf.listed_label,'^[0-9]+([.][0-9]+)?') as decimal(30,12)),"
-          + "case when coalesce(e.feed_override,'')<>'off' and c.total>0 then c.total end)";
+      "(case when e.feed_override='off' then null when c.total>0 then greatest(c.total,coalesce("
+          + LISTED + ",0)) else " + LISTED + " end)";
 
   static BigDecimal bound(String raw) {
     if (raw == null || raw.isBlank()) return null;
@@ -164,6 +166,11 @@ public class Library {
   }
 
   static Map<String, Object> releaseState(Map<String, Object> e) {
+    var total = (Number) e.get("total");
+    String listed = (String) e.get("latest");
+    boolean higher = !"off".equals(e.get("feed")) && total != null && total.intValue() > 0
+        && com.mangavault.metadata.Releases.order(listed).compareTo(BigDecimal.valueOf(total.longValue())) < 0;
+    e.put("catalogue_ahead", higher);
     e.put(
         "source_behind",
         com.mangavault.metadata.Releases.ahead(
