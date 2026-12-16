@@ -67,6 +67,55 @@ class SeriesPages {
     return cache.get(t.key(), unused -> fetch(t));
   }
 
+  ReleaseClient.Page page(String input, int page) {
+    Target t = target(URI.create(ReleaseClient.url(input)));
+    if (t == null || !provider.enabled()) throw new IllegalArgumentException("Source unavailable.");
+    if (t.kind().equals("wt") && t.endpoint().contains("/en/")) {
+      try {
+        return archive(t, page);
+      } catch (java.io.IOException | RuntimeException unavailable) {
+        if (page>1) throw new IllegalArgumentException("Older episodes unavailable.");
+      }
+    }
+    return new ReleaseClient.Page(read(input).releases(),false);
+  }
+
+  private synchronized ReleaseClient.Page archive(Target t, int page) throws java.io.IOException {
+    String url = t.endpoint().replace("/rss?", "/list?")+"&page="+page;
+    long wait = next - System.currentTimeMillis();
+    try {
+      if (wait>0) Thread.sleep(wait);
+    } catch (InterruptedException ex) {
+      Thread.currentThread().interrupt();
+      throw new IllegalStateException();
+    }
+    next = System.currentTimeMillis()+2500;
+    return listing(download(url,true), t.endpoint().split("title_no=")[1], page);
+  }
+
+  static ReleaseClient.Page listing(Document doc, String series, int page) {
+    var rows = new ArrayList<Release>();
+    for (var a : doc.select("li a[href*='/viewer']")) {
+      String url = reader(a.absUrl("href"),true);
+      if (url == null) continue;
+      var id = TITLE.matcher(URI.create(url).getRawQuery());
+      if (!id.find() || !series.equals(id.group(1))) continue;
+      var title = a.select(".subj, .episode_title").text().strip();
+      if (title.isEmpty()) title = a.text().strip();
+      var number = NUMBER.matcher(url);
+      var ep = EPISODE.matcher(title);
+      var index = a.select(".tx, .episode_no").text().replaceFirst("^#","").strip();
+      // Season-local numbers restart. Prefer the visible series index in that case.
+      String label = ep.find() && !title.toLowerCase(Locale.ROOT).contains("season") ? ep.group(1)
+          : index.matches("[0-9]{1,10}") ? index : number.find() ? number.group(1) : "";
+      if (!label.isEmpty()) rows.add(new Release(label, a.select(".date").text(),title,url));
+    }
+    if (rows.isEmpty()) throw new IllegalArgumentException("No public episode list.");
+    boolean more = page < 1000 && doc.select("a[href*='page=']").stream()
+        .anyMatch(a -> a.attr("href").matches(".*[?&]page="+(page+1)+"(?:&.*)?$"));
+    return new ReleaseClient.Page(Releases.sorted(rows), more);
+  }
+
   private synchronized Series fetch(Target t) {
     try {
       long wait = next - System.currentTimeMillis();

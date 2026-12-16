@@ -35,7 +35,7 @@ class Portability {
         db.queryForList(
             "select c.summary source_summary,c.publication source_publication,c.total"
                 + " source_total,c.mu_id,e.summary_override,e.publication_override,e.source_url"
-                + " reading_url,e.external_cover,e.feed_override,a.image art,rf.releases"
+                + " reading_url,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
                 + " manual_json,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
                 + " source_title,c.genres source_genres,c.tags source_tags,c.format"
                 + " source_format,c.url source_url,c.cover"
@@ -208,6 +208,8 @@ class Portability {
         StringJoiner chapters = new StringJoiner(",");
         if (r.get("manual_json") instanceof String json)
           for (var ch : mapper.readTree(json)) chapters.add(ch.path("label").asString(""));
+        if (r.get("reader_pattern") instanceof String pattern)
+          db.update("update entries set reader_pattern=? where id=?", ChapterReaders.pattern(pattern), id);
         releases.source(
             id,
             (String) r.get("reading_url"),

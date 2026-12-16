@@ -54,6 +54,10 @@ In **Released chapters**, click an underlined chapter to open the source reader 
 
 For direct links, use **Edit source & details** to save the correct MangaDex series (English feed), English WEBTOON series list or MADNovels series. Clear any manual list only if you want to switch to automatic tracking. Choose **Check releases** after saving. Recent checks can be cached for five minutes. **Load more chapters** retrieves older pages when the provider supports them.
 
+When you open a MangaUpdates-backed comic or save a new source, MangaVault checks for a matching English MangaDex edition if online metadata is enabled. It uses the public provider title and format. A unique source ID match takes priority. You can see how many chapters have links. **Find older English links** checks further pages. **Load more chapters** extends the release list itself. English WEBTOON links use the actual episode viewer address, including on supported archive pages.
+
+If a reader uses predictable public URLs, expand **Edit source & details → Chapter reader link (optional)**. Replace just the chapter number in a real English link with `{chapter}`, for example `https://example.org/story/chapter-{chapter}`. Review the preview and save. This supplies links for unlinked single chapter numbers, including decimals and letter suffixes. It works with manually entered chapters too. Never paste login links or access codes. Your pattern is included in your private JSON backup. Clear it to remove it or when switching editions. Pattern links are generated from your input and may lead to unavailable pages.
+
 Unlinked labels remain usable for progress. Catalogue totals, manual entries, MangaUpdates and NovelUpdates listings alone do not identify a verified reader page. Availability, sign-in, payment and region rules depend on the source. No chapter content is stored by MangaVault.
 
 ## Discover
@@ -61,6 +65,7 @@ Unlinked labels remain usable for progress. Catalogue totals, manual entries, Ma
 Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. Use **Previous** and **Next** after the last row, including in a search. The address retains the format, search and page. Shuffle reorders the page. **Browse cached titles** includes saved or linked series and previously discovered records. Results depend on source availability, and rankings can overlap between providers.
 
 - Bookmark a title for later or tap its heart to favorite it. Both are personal. Only **Add** puts a discovery into **My Library**.
+- **Favorites** combines personal library favorites and Discover hearts in one grid. Bookmarks stay independent. Both pages support title or alias search and format filters. A linked edition appears once. Novels and comic adaptations keep separate cards and reading positions. Remove the heart or bookmark from an unwanted edition to hide it on that page without deleting a library title.
 - An existing match shows your last read chapter and the latest known release when available. The cover opens your original library record. Check **Match Review** if an imported name or translation has not been linked correctly.
 - Spring retrieves public metadata from MangaBaka and MangaUpdates. A source may lack tags, artwork or a publication status. Previously fetched discovery results can be browsed during an outage.
 
@@ -126,7 +131,7 @@ docker compose up -d --build --wait
 
 Open [MangaVault](http://127.0.0.1:8088), use **admin** and read **ADMIN_PASSWORD** from the generated **.env** file. Keep it private. Python is optional if you copy **.env.example** to **.env** yourself and fill in three different random secrets of 24–64 ASCII characters. Initial setup creates the account only once. Changing the environment later does not reset a database password or an existing account.
 
-The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Spring also sends public series identifiers to MangaUpdates and MangaDex for enabled feeds. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
+The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Spring may use a public provider title for English reader search. It also sends public series identifiers to MangaUpdates and MangaDex for enabled feeds. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
 
 ## Try a small list first
 

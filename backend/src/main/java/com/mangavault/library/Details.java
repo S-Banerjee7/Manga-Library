@@ -30,6 +30,7 @@ public class Details {
       String url,
       Boolean disabled,
       String manual,
+      String readerPattern,
       String art,
       String externalCover) {}
 
@@ -95,6 +96,9 @@ public class Details {
         publication(f.publication),
         external,
         id);
+    if (f.readerPattern != null || Boolean.TRUE.equals(f.disabled))
+      db.update("update entries set reader_pattern=? where id=?",
+          Boolean.TRUE.equals(f.disabled) ? null : ChapterReaders.pattern(f.readerPattern), id);
     String source = ReleaseClient.identify(f.url);
     if (source != null && (source.startsWith("nu:") || source.startsWith("mad:")) && !Boolean.TRUE.equals(f.disabled))
       db.update("update entries set edition='novel' where id=? and manga is null", id);

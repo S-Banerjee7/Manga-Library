@@ -1,5 +1,11 @@
 # Verification report
 
+## Saved editions and per-chapter links
+
+[Disposable verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49834762444) passed 33 Java tests, one frontend unit test, the production build, Compose startup, seven offline Playwright scenarios and the production dependency audit. Two opt-in scenarios were skipped. The test database logged a transaction error at teardown after the assertions. The saved shelf test checks a favorite before and after adding it to the library, a single grid and format filtering. The release scenario checks 30 distinct destinations after saving and reloading a private URL pattern. Parser fixtures cover matching, conflicting identifiers, ambiguous English titles, decimals, ranges and source precedence.
+
+The follow-up adds an English WEBTOON archive fixture with mismatched episode numbers and an unrelated series, plus a simulated MangaUpdates list with one matching English MangaDex chapter. Run the verification workflow for the corresponding commit. No private accounts or production libraries are required. Offline tests cannot establish provider uptime, regional access or coverage of any individual title.
+
 ## Collection reading and Discover pagination
 
 [Verification on disposable MySQL](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49824470395) passed 30 Java tests, the production web build, Vitest, seven offline Chromium scenarios and the production dependency audit. Two opt-in scenarios were skipped. The Java test runner logged a shutdown timeout after completion. The expanded scenarios check opening a collection, navigating back from a title, clearing and reselecting a backup, the empty sign-in username, and two non-overlapping cached pages for all four formats. Live provider availability and browser extensions are outside those tests.

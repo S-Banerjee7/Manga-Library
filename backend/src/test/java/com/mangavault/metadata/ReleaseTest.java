@@ -7,6 +7,59 @@ import org.junit.jupiter.api.Test;
 
 class ReleaseTest {
   @Test
+  void webtoonArchiveRespectsSeriesAndRealViewerIds() {
+    var page = SeriesPages.listing(org.jsoup.Jsoup.parse("""
+        <ul><li><a href="/en/fantasy/test/episode/viewer?episode_no=51&amp;title_no=123">
+        <span class="subj">Ep. 50</span></a></li>
+        <li><a href="/en/fantasy/test/season/viewer?episode_no=56&amp;title_no=123">
+        <span class="subj">[Season 2] Ep. 1</span><span class="tx">#55</span></a></li>
+        <li><a href="/en/fantasy/other/episode/viewer?episode_no=50&amp;title_no=999">Ep. 49</a></li></ul>
+        <a href="?title_no=123&amp;page=2">2</a>
+        ""","https://www.webtoons.com"),"123",1);
+    assertTrue(page.more());
+    assertEquals(2,page.items().size());
+    assertEquals("55",page.items().getFirst().label());
+    assertEquals("50",page.items().getLast().label());
+    assertTrue(page.items().getLast().readerUrl().contains("episode_no=51"));
+  }
+
+  @Test
+  void englishReaderRequiresOneMatchingEdition() {
+    String id = "f02a1192-5569-4567-8901-000000000009";
+    var mapper = new tools.jackson.databind.ObjectMapper();
+    String row = """
+        {"id":"%s","attributes":{"originalLanguage":"ko","title":{"en":"Test Series"},
+        "links":{"mu":"123abc"}}}
+        """.formatted(id);
+    var one = mapper.readTree("{\"data\":[" + row + "]}");
+    assertEquals(id, ChapterReaders.choose(one,"123abc","Renamed","Manhwa").orElseThrow());
+    assertTrue(ChapterReaders.choose(one,"123abc","Test Series","Novel").isEmpty());
+    assertTrue(ChapterReaders.choose(one,"123abc","Test Series","Manga").isEmpty());
+    assertTrue(ChapterReaders.choose(one,"another","Test Series","Manhwa").isEmpty());
+    var two = mapper.readTree("{\"data\":[" + row + "," + row.replace("f02a","b022") + "]}");
+    assertTrue(ChapterReaders.choose(two,"","Test Series","manhwa").isEmpty());
+    assertEquals(id,ChapterReaders.choose(one,"","Test-Series","manhwa").orElseThrow());
+  }
+
+  @Test
+  void privatePatternsPreserveExactLabelsAndProviderLinks() {
+    var template = ChapterReaders.pattern("https://example.org/book/chapter-{chapter}");
+    var rows = List.of(new ReleaseClient.Release("50","",""),
+        new ReleaseClient.Release("50.10","",""),
+        new ReleaseClient.Release("3-5","",""),
+        new ReleaseClient.Release("7","","","https://example.org/official/7"));
+    var linked = ChapterReaders.apply(rows,template);
+    assertEquals("https://example.org/book/chapter-50",linked.get(0).readerUrl());
+    assertTrue(linked.get(1).readerUrl().endsWith("50.10"));
+    assertNull(linked.get(2).readerUrl());
+    assertEquals(rows.get(3),linked.get(3));
+    assertNull(rows.get(0).readerUrl());
+    assertThrows(IllegalArgumentException.class,()->ChapterReaders.pattern("http://example.org/{chapter}"));
+    assertThrows(IllegalArgumentException.class,()->ChapterReaders.pattern("https://{chapter}.example.org/title"));
+    assertThrows(IllegalArgumentException.class,()->ChapterReaders.pattern("https://example.org/series"));
+  }
+
+  @Test
   void exactReadersOnly() {
     String id = "a02a1192-5569-4567-8901-000000000009";
     assertEquals("https://mangadex.org/chapter/"+id, ReleaseClient.dexReader(id,"en"));

@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { type Comic, type Entry, save, useData, useUI } from "./api";
 import { Button } from "./components/ui/button";
-import { Cover, Empty } from "./library";
+import { Card, Cover, Empty } from "./library";
 import { publications } from "./releases";
 
 export const formats = ["manga", "manhwa", "manhua", "novel"] as const;
@@ -234,6 +234,7 @@ export function DiscoveryTile({
         <Cover
           item={e && !e.manga && !e.has_art && !e.external_cover ? c : meta}
         />
+        {c.format && <span className="savedFormat">{c.format}</span>}
         {e && (
           <span className="readingPill">
             <BookOpen />
@@ -442,31 +443,46 @@ export function Feed({ format }: { format: string }) {
     </div>
   );
 }
+type SavedCard = CardData | { comic: null; entry: Entry };
 export function Saved({ favorites = false }: { favorites?: boolean }) {
-  const { data, isError } = useData<CardData[]>(
-    "discover/saved?kind=" + (favorites ? "favorite" : "bookmark"),
+  const [term, search] = useState("");
+  const [format, choose] = useState("");
+  const { data, isError } = useData<SavedCard[]>(
+    "discover/saved?kind=" + (favorites ? "favorite&includeLibrary=true" : "bookmark"),
   );
   if (isError) return <p>Could not load saved titles.</p>;
   if (!data) return <div className="skeleton" />;
-  if (!data.length)
-    return favorites ? null : (
-      <Empty>
-        <p>Bookmark titles in Discover to come back to them.</p>
-        <Link to="/discover/manga">Discover manga →</Link>
-      </Empty>
-    );
+  if (!data.length) return (
+    <Empty>
+      <p>{favorites ? "Tap a heart in your library or Discover to save a favorite."
+        : "Bookmark titles in Discover to come back to them."}</p>
+      <Link to="/discover/manga">Discover manga →</Link>
+    </Empty>
+  );
+  const visible = data.filter(({comic, entry}) =>
+    (!format || (comic?.format || entry?.format) === format) &&
+    [comic?.title, entry?.title, entry?.canonical, comic?.aliases, entry?.aliases]
+      .some(name => name?.toLowerCase().includes(term.trim().toLowerCase())));
   return (
     <section className="stack savedTitles">
-      {favorites ? (
-        <h2>Favorites from Discover</h2>
-      ) : (
-        <p>
-          {data.length} saved ·{" "}
-          <Link to="/discover/manga">Browse Discover →</Link>
-        </p>
-      )}
-      <Cards cards={data} />
-      {favorites && <h2>Library favorites</h2>}
+      <div className="row between wrap">
+        <p aria-live="polite">{visible.length === data.length ? data.length : visible.length+" of "+data.length}
+          {" saved · "}<Link to="/discover/manga">Browse Discover →</Link></p>
+        <div className="row wrap savedFilters">
+          <input type="search" value={term} onChange={ev=>search(ev.target.value)}
+            aria-label="Search saved titles" placeholder="Title or alias…" />
+          <select value={format} aria-label="Saved format" onChange={ev=>choose(ev.target.value)}>
+            <option value="">All formats</option>
+            {formats.map(f=><option key={f} value={f}>{f[0].toUpperCase()+f.slice(1)}</option>)}
+          </select>
+        </div>
+      </div>
+      {!visible.length && <button onClick={()=>{search(""); choose("");}}>No matches · Clear filters</button>}
+      <div className="gridbooks feedGrid">
+        {visible.map(card => card.comic
+          ? <DiscoveryTile key={"c"+card.comic.id} card={card} />
+          : <Card key={"e"+card.entry.id} e={card.entry} />)}
+      </div>
     </section>
   );
 }

@@ -175,6 +175,12 @@ public class Library {
     return releaseState(db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id));
   }
 
+  public List<Map<String, Object>> favorites(long owner) {
+    return db.queryForList(COLUMNS + FROM
+        + "where e.owner=? and e.favorite=true order by e.modified desc,e.id desc", owner)
+        .stream().map(Library::releaseState).toList();
+  }
+
   // Resolve public cards to exactly the same projection as the title page.
   public Map<Long, Map<String, Object>> linked(long owner, List<Map<String, Object>> comics) {
     Map<Long, Map<String, Object>> result = new HashMap<>();

@@ -170,6 +170,10 @@ public class ReleaseClient {
     return result;
   }
 
+  JsonNode searchDex(String encoded) {
+    return fetch("https://api.mangadex.org/manga?limit=20&title="+encoded,null);
+  }
+
   public Map<String, Object> metadata(String key) {
     return titles.get(
         key,
@@ -178,6 +182,7 @@ public class ReleaseClient {
           List<String> genres = new ArrayList<>(), tags = new ArrayList<>();
           if (k.startsWith("mu:")) {
             var n = fetch(MU + "series/" + Long.parseLong(k.substring(3), 36), null);
+            m.put("format", n.path("type").asString(""));
             m.put("title", n.path("title").asString(""));
             m.put("summary", n.path("description").asString(""));
             m.put("externalCover", n.path("image").path("url").path("original").asString(""));
@@ -263,7 +268,7 @@ public class ReleaseClient {
       var r = node.path(mu ? "record" : "attributes");
       String label = r.path("chapter").asString("").strip();
       String date = r.path(mu ? "release_date" : "publishAt").asString("");
-      if (!label.isEmpty() && label.length() <= 100)
+      if (!label.isEmpty() && label.length() <= 100 && (mu || "en".equals(r.path("translatedLanguage").asString(""))))
         list.add(
             new Release(
                 label,

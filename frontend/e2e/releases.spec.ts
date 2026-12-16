@@ -44,6 +44,16 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await page.locator(".releaseRow").first().getByRole("button").click();
   await expect(page.locator(".releaseRow.current")).toContainText("Ch. 4");
   await expect(page.locator(".releaseRow a")).toHaveCount(0);
+  await click("Edit source & details");
+  await dialog.getByText("Chapter reader link (optional)").click();
+  await dialog.getByLabel("Reader URL pattern").fill("https://example.org/forest/chapter-{chapter}");
+  await dialog.getByLabel("Released chapters").fill(Array.from({length:30},(_,i)=>i+1).join(", "));
+  await click("Save source & details");
+  await expect(page.locator(".releaseRow a")).toHaveCount(30);
+  await page.reload();
+  await expect.poll(()=>page.locator(".releaseRow a").evaluateAll(links=>links.map(a=>a.getAttribute("href"))))
+    .toEqual(Array.from({length:30},(_,i)=>"https://example.org/forest/chapter-"+(30-i)));
+  await expect(page.getByLabel(/Current chapter for/)).toHaveValue("4");
   const url = "https://mangadex.org/chapter/abc01234-1234-1234-1234-123456789abc";
   const feed = "**/api/library/*/releases";
   await page.route(feed, route => route.fulfill({json:{
@@ -56,8 +66,29 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await expect(direct).toHaveAttribute("target","_blank");
   await expect(page.getByLabel(/Current chapter for/)).toHaveValue("4");
   await page.unroute(feed);
+  const entry = /\/api\/library\/\d+$/;
+  const readers = "**/api/library/*/readers?*";
+  await page.route(entry,async route=>{
+    const response = await route.fetch();
+    await route.fulfill({response,json:{...await response.json(),feed:"mu:abc",format:"manhwa",
+      checked:"2026-01-01",reader_pattern:null}});
+  });
+  await page.route(feed,route=>route.fulfill({json:{enabled:true,readLabels:[],more:false,
+    items:["51","50","5"].map(label=>({label,title:"",date:""}))}}));
+  await page.route(readers,route=>route.fulfill({json:{
+    series:"https://mangadex.org/title/abc01234-1234-1234-1234-123456789aaa",
+    items:[{label:"50",readerUrl:url}],more:false
+  }}));
   await page.reload();
-  await expect(page.locator(".releaseRow")).toHaveCount(4);
+  await expect(direct).toHaveCount(1);
+  await expect(direct).toHaveText("Ch. 50");
+  await expect(direct).toHaveAttribute("href",url);
+  await expect(page.locator(".releaseRow")).toHaveCount(3);
+  await page.unroute(entry);
+  await page.unroute(readers);
+  await page.unroute(feed);
+  await page.reload();
+  await expect(page.locator(".releaseRow")).toHaveCount(30);
   await click("Edit source & details");
   await click("Remove source");
   await click("Save source & details");

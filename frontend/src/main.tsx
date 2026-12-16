@@ -200,7 +200,7 @@ function Preferences() {
       <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
-        server. Series IDs go to MangaUpdates or MangaDex for chapter updates. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.
+        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.
         Set METADATA_ENABLED=false on the server for offline tracking.
         Recommendations run locally in Java.
       </p>
@@ -322,10 +322,7 @@ function Shell() {
                 key={p}
                 path={"/" + p}
                 element={
-                  <>
-                    {p === "favorites" && <Saved favorites />}
-                    <Library mode={p} />
-                  </>
+                  p === "favorites" ? <Saved favorites /> : <Library mode={p} />
                 }
               />
             ))}

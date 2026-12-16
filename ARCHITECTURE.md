@@ -6,6 +6,12 @@
 
 For user-supplied NovelUpdates series links and WEBTOON list links, Spring constructs a fixed public endpoint. A bounded five-minute cache shares recent results. Only labels actually present in a listing are added. Manual lists remain local. Numeric published filters run in the library query before pagination and never infer chapters from personal progress.
 
+## Saved editions and chapter destinations
+
+The saved shelf joins marks and favorite entries for the current owner. A linked catalogue ID represents one edition. Manual entries can appear without a catalogue record. Formats remain independent even when their translated names coincide.
+
+An open title can request a supplemental MangaDex page. Spring uses public catalogue details, checks language and edition identity, and caches public matches for four hours and English pages for 30 minutes. The client joins the exact raw label to preserve decimal and suffix distinctions. An ambiguous result leaves the index available. English WEBTOON archive pages use the published viewer href and matching series number with RSS fallback on the first page. Only the private response expands a reader pattern. Neither shared feeds nor outbound requests to arbitrary reader domains receive this setting. Following a link opens a new tab without writing progress.
+
 ## One deployable backend
 
 With the desktop Maven profile Spring serves the packaged React files and forwards client routes to the index page. In Compose the browser loads the Vite build from Nginx and uses relative /api paths. Nginx forwards requests to Spring MVC. Only the web port is published on loopback. MySQL 8.4 uses InnoDB, utf8mb4 and a named volume. The test and development paths can also run all three processes natively.
