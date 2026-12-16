@@ -143,15 +143,27 @@ public class Releases {
         next);
   }
 
-  public void queue(String key) {
+  public String reader(Map<String,Object> entry, String label) {
+    var rows = ChapterReaders.apply(read((String)entry.get("feed")), (String)entry.get("reader_pattern"));
+    for (var row : rows)
+      if (label.equals(row.label())) return row.readerUrl();
+    return null;
+  }
+
+  public boolean requestCheck(String key) {
     if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)) || !provider.enabled())
-      return;
+      return false;
     db.update(
         """
          insert into release_feeds(feed_key,priority_at) values(?,now()) on duplicate key update
          priority_at=now(),due=if(checked is null or checked<timestampadd(minute,-5,now()),now(),due)
         """,
         key);
+    return true;
+  }
+
+  public void queue(String key) {
+    requestCheck(key);
   }
 
   @Scheduled(initialDelay = 6000, fixedDelay = 4000)

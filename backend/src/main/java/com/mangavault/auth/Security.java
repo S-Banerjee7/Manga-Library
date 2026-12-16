@@ -59,6 +59,7 @@ class Security {
     return http.addFilterBefore(
             ReaderIdentity.verify(db, window),
             org.springframework.security.web.access.intercept.AuthorizationFilter.class)
+        .csrf(csrf -> csrf.ignoringRequestMatchers("/api/telegram/webhook"))
         .authorizeHttpRequests(
             a ->
                 a.requestMatchers(
@@ -87,7 +88,7 @@ class Security {
                         "/profile",
                         "/settings")
                     .permitAll()
-                    .requestMatchers("/api/session", "/api/login", "/actuator/health", "/error")
+                    .requestMatchers("/api/telegram/webhook", "/api/session", "/api/login", "/actuator/health", "/error")
                     .permitAll()
                     .requestMatchers(
                         "/api/admin/**",

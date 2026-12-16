@@ -34,6 +34,7 @@ class Profiles {
   }
 
   @PutMapping("/api/me")
+  @org.springframework.transaction.annotation.Transactional
   void update(@RequestBody Change c) {
     long id = owner.id();
     String name = Objects.toString(c.displayName, "").strip();
@@ -54,6 +55,7 @@ class Profiles {
         Pictures.clean(c.avatar),
         hash,
         id);
+    if (hash != null) db.update("delete from telegram_links where owner=?",id);
   }
 
   record Create(String username, String password) {}
