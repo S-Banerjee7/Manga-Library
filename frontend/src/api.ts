@@ -30,6 +30,7 @@ export type Entry = Comic & {
   latest?: string;
   has_art?: boolean;
   external_cover?: string;
+  reader_pattern?: string;
   source_url?: string;
   publication_override?: string;
   summary_override?: string;

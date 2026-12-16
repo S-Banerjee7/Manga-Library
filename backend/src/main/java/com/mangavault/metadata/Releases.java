@@ -211,12 +211,13 @@ public class Releases {
     }
   }
 
-  Map<String, Object> info(String key, String chapter) {
+  Map<String, Object> info(Map<String,Object> entry) {
+    String key = (String)entry.get("feed"), chapter = (String)entry.get("chapter");
     Map<String, Object> res = new HashMap<>();
     res.put("enabled", provider.enabled());
     res.put("url", ReleaseClient.link(key));
     var rows = read(key);
-    res.put("items", rows);
+    res.put("items", ChapterReaders.apply(rows, (String)entry.get("reader_pattern")));
     res.put(
         "readLabels",
         rows.stream()
@@ -240,6 +241,7 @@ public class Releases {
 @RequiredArgsConstructor
 class ReleaseApi {
   final Owner owner;
+  final ChapterReaders readers;
   final Library library;
   final Releases releases;
   final ReleaseClient client;
@@ -254,7 +256,12 @@ class ReleaseApi {
   @GetMapping("/api/library/{id}/releases")
   Object list(@PathVariable long id) {
     var entry = library.one(owner.id(), id);
-    return releases.info((String) entry.get("feed"), (String) entry.get("chapter"));
+    return releases.info(entry);
+  }
+
+  @PostMapping("/api/library/{id}/readers")
+  Object readers(@PathVariable long id, @RequestParam(defaultValue="1") int page) {
+    return readers.links(library.one(owner.id(),id),page);
   }
 
   @PostMapping("/api/library/{id}/releases")
@@ -265,7 +272,7 @@ class ReleaseApi {
       releases.queue(k);
       releases.load(k, false);
     }
-    return releases.info(k, (String) library.one(owner.id(), id).get("chapter"));
+    return releases.info(library.one(owner.id(),id));
   }
 
   @PostMapping("/api/sources/listing")

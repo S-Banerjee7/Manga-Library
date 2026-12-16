@@ -58,6 +58,15 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   await page.goto("/favorites");
   await card.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Added to library");
+  await page.reload();
+  await expect(page.locator(".savedTitles .gridbooks")).toHaveCount(1);
+  await expect(card).toHaveCount(1);
+  await expect(card.locator(".savedFormat")).toHaveText("manhwa");
+  await expect(card.getByText("In library")).toBeVisible();
+  await page.getByLabel("Saved format").selectOption("novel");
+  await expect(card).toHaveCount(0);
+  await page.getByLabel("Saved format").selectOption("manhwa");
+  await expect(card).toHaveCount(1);
   await page.goto("/bookmarks");
   await expect(card.locator(".mark.favorite")).toHaveAttribute(
     "aria-pressed",

@@ -745,3 +745,17 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .readChapter { color:var(--accent); text-decoration:underline; text-underline-offset:3px;
   text-decoration-color:color-mix(in srgb,var(--accent) 45%,transparent); }
 .readChapter:hover,.readChapter:focus-visible { text-decoration-color:currentColor; }
+
+.savedFormat { display: none; }
+.savedTitles .savedFormat {
+  display: block; position: absolute; inset: .5rem auto auto .5rem;
+  padding: .18rem .5rem; border: 1px solid #ffffff42; border-radius: .45rem;
+  background: #100d20e6; color: white; font-size: .75rem; font-weight: 600;
+  text-transform: capitalize; pointer-events: none;
+}
+.savedFilters { max-width: 100%; }
+.savedFilters input { width: min(18rem, 100%); }
+.savedFilters select { width: auto; }
+.englishStatus { background: var(--active); padding: .75rem 1rem; border-radius: .75rem; }
+.englishStatus button { font-weight: 600; }
+.sourceBox small { overflow-wrap: anywhere; }

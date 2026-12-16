@@ -188,8 +188,29 @@ public class Discovery {
   }
 
   @GetMapping("/saved")
-  List<Card> saved(@RequestParam(defaultValue = "bookmark") String kind) {
+  List<Card> saved(@RequestParam(defaultValue = "bookmark") String kind,
+      @RequestParam(defaultValue = "false") boolean includeLibrary) {
     long account = owner.id();
+    if (includeLibrary && "favorite".equals(kind)) {
+      // A private entry can exist without a public catalogue record.
+      var entries = library.favorites(account);
+      var comics = db.queryForList(SELECT + """
+          where exists (select 1 from entries e where e.owner=? and e.favorite=true and e.manga=c.id)
+          or r.favorite=true order by r.changed desc,c.id
+          """, account, account);
+      Map<Long,Card> byComic = new LinkedHashMap<>();
+      for (var card : project(account, comics))
+        byComic.put(((Number)card.comic().get("id")).longValue(), card);
+      List<Card> shelf = new ArrayList<>();
+      for (var entry : entries) {
+        var card = entry.get("manga") instanceof Number n ? byComic.remove(n.longValue()) : null;
+        if (card != null) shelf.add(new Card(card.comic(),entry,card.bookmark(),true));
+        else if (entry.get("manga")==null) shelf.add(new Card(null,entry,false,true));
+      }
+      for (var card : byComic.values())
+        if (card.entry()==null && card.favorite()) shelf.add(card);
+      return shelf;
+    }
     String where =
         switch (kind) {
           case "bookmark" -> "r.bookmark=true";
@@ -198,8 +219,10 @@ public class Discovery {
                   + " manga=c.id)";
           default -> throw new IllegalArgumentException("Choose bookmarks or favorites.");
         };
-    return project(
-        account, db.queryForList(SELECT + " where " + where + " order by r.changed desc", account));
+    var cards = project(account,
+        db.queryForList(SELECT + " where " + where + " order by r.changed desc", account));
+    Set<Object> seen = new HashSet<>();
+    return cards.stream().filter(c -> c.entry()==null || seen.add(c.entry().get("id"))).toList();
   }
 
   public record Mark(String kind, boolean value, Long revision) {}

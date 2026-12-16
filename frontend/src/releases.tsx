@@ -1,3 +1,4 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import {
@@ -40,6 +41,7 @@ type Feed = {
   readLabels: string[];
   more: boolean;
 };
+type EnglishPage = { series?: string; items: Chapter[]; more: boolean };
 type Lookup = {
   title: string;
   genre?: string;
@@ -65,6 +67,7 @@ export function TitleDialog({
     [externalCover, cover] = useState(e?.external_cover || "");
   const [url, source] = useState(e?.source_url || ""),
     [disabled, disable] = useState(e?.feed === "off");
+  const [readerPattern, pattern] = useState(e?.reader_pattern || "");
   const [manual, labels] = useState(initial),
     [loading, busy] = useState(false);
   const [fields, set] = useState<Lookup>({
@@ -133,6 +136,7 @@ export function TitleDialog({
               art,
               externalCover,
               url,
+              readerPattern,
               disabled,
               manual,
             },
@@ -196,6 +200,7 @@ export function TitleDialog({
               onClick={() => {
                 source("");
                 labels("");
+                pattern("");
                 disable(!disabled);
               }}
             >
@@ -207,6 +212,24 @@ export function TitleDialog({
               ? "Release tracking is off."
               : "Paste a NovelUpdates or MADNovels series, WEBTOON series list, MangaUpdates, MangaDex (English) or MangaBaka link. Other sites support manual lists."}
           </p>
+          {!disabled && <details open={!!e?.reader_pattern}>
+            <summary>Chapter reader link (optional)</summary>
+            <div className="stack">
+              <p>English reader links are checked automatically on supported sources. For a reader with predictable URLs, paste a public chapter link and replace just the chapter number with <code>{"{chapter}"}</code>.</p>
+              <label>Reader URL pattern
+                <input value={readerPattern} maxLength={1350}
+                  placeholder="https://example.org/series/chapter-{chapter}"
+                  onChange={ev=>pattern(ev.target.value)}/>
+              </label>
+              {readerPattern && <small>Chapter 50 preview · {readerPattern.replace("{chapter}", "50")}</small>}
+              <small>Used for unlinked numbers only. Check the preview. Avoid links containing personal access codes. Clear to remove.</small>
+            </div>
+          </details>}
+          {!disabled && !!manual.trim() && !!url && (
+            <div className="notice">Manual chapters are active.{" "}
+              <button type="button" onClick={()=>labels("")}>Clear list to use automatic releases</button>
+            </div>
+          )}
           {!disabled && slug && <>
             <Button type="button" variant="outline" disabled={loading}
               onClick={()=>lookup("https://madnovels.com/novel/"+slug)}>Try MADNovels feed</Button>
@@ -389,8 +412,37 @@ export function Releases({ e }: { e: Entry }) {
   useEffect(() => {
     void client.invalidateQueries({ queryKey: [path] });
   }, [e.checked, e.feed, path]);
-  const rows = data?.items || [],
-    matches = rows.filter((r) =>
+  const supplement = !!enabled && e.format !== "novel" &&
+    (!!e.feed?.startsWith("mu:") || (!e.feed && (e.manga || 0)>0)) &&
+    (!data?.items.length || data.items.some(row=>!row.readerUrl));
+  const readers = useInfiniteQuery({
+    queryKey: ["english", e.id, e.feed, e.manga, e.format],
+    enabled: supplement,
+    initialPageParam: 1,
+    retry: false,
+    staleTime: 30 * 60 * 1000,
+    queryFn: ({pageParam})=>request<EnglishPage>("library/"+e.id+"/readers?page="+pageParam,"POST",{}),
+    getNextPageParam: (last, pages)=>last.more ? pages.length+1 : undefined,
+  });
+  const pages = supplement ? readers.data?.pages : undefined;
+  const readerSeries = pages?.[0]?.series;
+  const direct = new Map<string,Chapter>();
+  for (const page of pages || []) {
+    if (page.series !== readerSeries) continue;
+    for (const r of page.items) if (r.readerUrl && !direct.has(r.label)) direct.set(r.label,r);
+  }
+  const primary = data?.items || [];
+  const rows = primary.length ? primary.map(r=>r.readerUrl ? r : {...r, readerUrl:direct.get(r.label)?.readerUrl})
+    : Array.from(direct.values());
+  const linked = rows.filter(r=>r.readerUrl).length;
+  useEffect(()=>{
+    // For a typical series, cover older chapters without fetching the whole archive.
+    if (supplement && readers.hasNextPage && !readers.isFetching && !readers.isError &&
+        (pages?.length || 0)<3 && (!primary.length || linked<primary.length))
+      void readers.fetchNextPage();
+  }, [supplement, readers.hasNextPage, readers.isFetching, readers.isError, pages?.length,
+      primary.length, linked, readers.fetchNextPage]);
+  const matches = rows.filter((r) =>
       (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
     );
   if (reverse) matches.reverse();
@@ -479,6 +531,21 @@ export function Releases({ e }: { e: Entry }) {
         </small>
       )}
       {e.problem && <p>{e.problem}</p>}
+      {supplement && <div className="row wrap between englishStatus" aria-live="polite">
+        <small>
+          {readerSeries && <a href={readerSeries} target="_blank" rel="noreferrer">MangaDex · EN ↗</a>}
+          {readerSeries && " · "}
+          {readers.isFetching ? "Looking for English chapters…" :
+            readers.isError ? "English reader lookup failed. Your release list is still available." :
+            !readerSeries ? "No clear English reader match. Add a MangaDex series or a reader URL pattern in Edit source & details." :
+            !primary.length ? "Showing the English feed while the release index is empty." :
+            "Only matching chapter labels get links."}
+        </small>
+        {!readers.isFetching && readers.hasNextPage &&
+          <button onClick={()=>void readers.fetchNextPage()}>Find older English links</button>}
+        {readers.isError && !readers.hasNextPage &&
+          <button onClick={()=>void readers.refetch()}>Retry reader lookup</button>}
+      </div>}
       {isError ? (
         <p>Could not load the list. Try again.</p>
       ) : !data ? (
@@ -502,9 +569,9 @@ export function Releases({ e }: { e: Entry }) {
             </button>
           </div>
           <small>
-            {rows.some(r=>r.readerUrl)
-              ? "Linked chapters open the reader in a new tab. Set progress separately when you finish."
-              : "No chapter links in this list. For direct links, choose a MangaDex title, English WEBTOON list or MADNovels series in Edit source & details."}
+            {linked ? linked+" of "+rows.length+" linked · Open a chapter in a new tab. Set progress separately when you finish."
+              : !supplement && "No direct links yet. Add a supported series or a reader URL pattern in Edit source & details."}
+            {e.reader_pattern && " Custom reader pattern active. Check the destination before opening."}
           </small>
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
@@ -519,7 +586,7 @@ export function Releases({ e }: { e: Entry }) {
                 >
                   <span>
                     {r.readerUrl ? <a href={r.readerUrl} className="readChapter" target="_blank"
-                      rel="noopener noreferrer" title={"Open chapter "+r.label+" on "+provider+" in a new tab"}>
+                      rel="noopener noreferrer" title={"Open chapter "+r.label+" on "+new URL(r.readerUrl).hostname+" in a new tab"}>
                       {caption} <ExternalLink size={14}/>
                     </a> : caption}
                   </span>
