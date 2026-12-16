@@ -30,7 +30,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /imports/{id} | GET | Personal job log and originals |
 | /imports/{id}/{action} | POST | pause, resume, cancel, retry or rollback |
 | /catalogue/dump | GET, POST | Local file availability and progress, or start a scan |
-| /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q and shuffle. Returns cards and responding provider names. |
+| /discover/feed | GET | Required format (manga, manhwa, manhua, novel), optional q, shuffle, page (starts at 1) and cached (boolean). Returns cards, sources and more. Online pages combine the two provider pages. A full provider page suggests there may be more results. Cached browsing uses 24 cards with one lookahead row. |
 | /discover/cards | GET | Comma-separated ids, up to 100. Each card includes a public comic, the current reader’s linked entry if available, bookmark and favorite state. |
 | /discover/saved | GET | kind=bookmark or favorite. Library favorites are returned by the library filter. |
 | /discover/{id}/mark | PUT | kind, boolean value and current entry revision for a linked favorite. |

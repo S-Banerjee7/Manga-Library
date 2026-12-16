@@ -4,7 +4,7 @@ A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault 
 
 ## Move your Codespaces library
 
-Download JSON from **Backup & Restore** in Codespaces. Open the hosted app, sign in as the administrator and use **Backup & Restore** to select the file. Choose a mode after reviewing the counts.
+Download JSON from **Backup & Restore** in Codespaces. Open the hosted app, sign in as the administrator and use **Backup & Restore** to select the file. Review the counts and choose a mode. **Cancel** clears the selected file and confirmation before submission. Once a restore starts, let the transaction finish.
 
 | Mode | What happens to your current library |
 | --- | --- |
@@ -16,7 +16,7 @@ Wait for 100% and check a few titles and chapter labels. The counter uses proces
 
 ## Collections and preferences
 
-In **Collections**, create a named collection, search your library, check titles and choose **Add selected**. Switch to **In this collection** to remove titles. Rename or delete the collection without deleting titles. Titles may belong to several collections.
+In **Collections**, click a name to browse its covers, search, sort, see progress and mark one more chapter read with **+1**. Open the cover for full details. Choose **Manage collection** or **Add titles** for an empty collection. Search the library, check titles and choose **Add selected**. **View collection** returns to the reading view. Switch to **In this collection** to remove titles. Rename or delete the collection without deleting titles. Titles may belong to several collections.
 
 **Settings** saves theme, default view, order, page size, text size, motion and refresh preferences in this browser. **Log out** is below Settings in the avatar menu and sidebar. Sign-in starts empty unless your browser fills saved credentials. To remove a reader, open **Admin → Readers**, select their account, open **Delete reader**, type the exact username and confirm. This permanently removes their private library and comment text. Replies by others are preserved.
 
@@ -50,7 +50,7 @@ See [hosting without a payment card](NO-CARD.md) for trial limits and setup.
 
 ## Discover
 
-Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. The selection rotates every 30 minutes. Use **Shuffle** to change it immediately or search inside a format.
+Choose **Manga**, **Manhwa**, **Manhua** or **Novel** in the sidebar or on the phone tabs. Open a cover for details. Use **Previous** and **Next** after the last row, including in a search. The address retains the format, search and page. Shuffle reorders the page. **Browse cached titles** includes saved or linked series and previously discovered records. Results depend on source availability, and rankings can overlap between providers.
 
 - Bookmark a title for later or tap its heart to favorite it. Both are personal. Only **Add** puts a discovery into **My Library**.
 - An existing match shows your last read chapter and the latest known release when available. The cover opens your original library record. Check **Match Review** if an imported name or translation has not been linked correctly.

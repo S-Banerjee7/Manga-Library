@@ -24,7 +24,7 @@ The [single-service image](RENDER.md) was verified with disposable MySQL under a
 - A single-JAR Linux option with embedded Vite assets. Genres & Tags supports title-level and library-wide edits, source reset, counts, combined filters and recommendation signals.
 - Library grid, compact and table views, status, favorite, rating and format filters, notes, personal titles, collections, half-stars, sorting, dashboard, streaks, period trends, coverage and breakdowns.
 - Chapter Manager with direct labels, increments, reset, undo, progress history, independent chapter records, read state and bulk +1 and ratings. File-based bulk changes use the import workflow.
-- Four rotating Discover feeds with library progress, per-reader bookmarks, shared favorite state, provider identity reconciliation, mobile tabs and optional HTTPS proxy configuration.
+- Four paginated Discover feeds with library progress, per-reader bookmarks, shared favorite state, provider identity reconciliation, mobile tabs and optional HTTPS proxy configuration.
 - Local content recommendations and feedback. Java interfaces reserve local model integration points. No model is required.
 - TXT, CSV and JSON downloads, personal JSON restore, SQL backup and fresh-schema restore scripts. Local Git history, Nginx, Compose, CI configuration, user documentation and authenticated OpenAPI.
 
