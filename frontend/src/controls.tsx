@@ -2,7 +2,7 @@ import { Badges } from "./badges";
 import { useState, useEffect, useRef, type RefObject } from "react";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { UserRound, Search, SlidersHorizontal } from "lucide-react";
-import { useData, save, notify } from "./api";
+import { useData, save, notify, client, request } from "./api";
 import { Button } from "./components/ui/button";
 import type { Index } from "./genres";
 type Me = {
@@ -89,51 +89,68 @@ export function Account() {
   );
 }
 
+export const passwordHint = "At least 14 characters, up to 72 UTF-8 bytes. Outer spaces don’t count toward 14.";
+
 export function Readers() {
+  const [user, setUser] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [created, setCreated] = useState("");
+  const name = user.trim().toLowerCase();
+  const valid = /^[a-z0-9][a-z0-9._-]{2,39}$/.test(name);
+  const suggestion = name.replace(/ +/g, "_");
+  const length = Array.from(password.trim()).length;
+  const bytes = new TextEncoder().encode(password).length;
+  const issue = !valid ? "Enter a valid username without spaces."
+    : bytes > 72 ? "Password is too long. Use at most 72 UTF-8 bytes."
+    : length < 14 ? "Password needs " + (14 - length) + " more characters." : "";
   return (
     <section className="stack">
-      <p>
-        Readers have separate libraries and sign-ins. Administrators can review
-        activity.
-      </p>
-      <form
-        className="stack"
+      <p>Readers have separate libraries and sign-ins. Administrators can review activity.</p>
+      <form className="stack readerCreate" noValidate
+        onChange={() => { setError(""); setCreated(""); }}
         onSubmit={async (ev) => {
           ev.preventDefault();
-          const form = ev.currentTarget;
-          if (
-            await save(
-              "admin/readers",
-              Object.fromEntries(new FormData(form)),
-              "POST",
-              "Account created",
-            )
-          )
-            form.reset();
-        }}
-      >
-        <label>
-          Username
-          <input
-            name="username"
-            required
-            minLength={3}
-            maxLength={40}
-            autoComplete="off"
-          />
+          if (busy) return;
+          if (issue) { setError(issue); return; }
+          setBusy(true);
+          setError("");
+          try {
+            await request("admin/readers", "POST", {username: name, password});
+            setCreated("Reader @" + name + " created.");
+            setUser("");
+            setPassword("");
+            notify("Account created");
+            await client.invalidateQueries({queryKey: ["admin/readers"]});
+          } catch (e) {
+            setError(e instanceof TypeError
+              ? "Connection interrupted. Refresh the reader list before trying again."
+              : (e as Error).message);
+          } finally { setBusy(false); }
+        }}>
+        <label>Username
+          <input name="username" value={user} required disabled={busy}
+            aria-invalid={!!user && !valid} aria-describedby="reader-name-help"
+            onChange={e => setUser(e.target.value)} autoCapitalize="none" autoComplete="off" />
         </label>
-        <label>
-          Initial password
-          <input
-            name="password"
-            required
-            minLength={14}
-            type="password"
-            placeholder="At least 14 characters"
-            autoComplete="new-password"
-          />
+        <small id="reader-name-help">
+          Start with a letter or number. Use 3–40 English letters, numbers, dots, dashes or underscores. No spaces.
+          {name.includes(" ") && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(suggestion) &&
+            <button type="button" disabled={busy} onClick={() => {setUser(suggestion); setError("");}}>Use {suggestion}</button>}
+        </small>
+        <label>Initial password
+          <input name="password" value={password} required disabled={busy}
+            type="password" autoComplete="new-password" aria-describedby="reader-pw-help"
+            onChange={e => setPassword(e.target.value)} />
         </label>
-        <Button>Create reader</Button>
+        <small id="reader-pw-help" aria-live="polite">
+          {passwordHint} {password && (bytes > 72 ? "Too long" : length < 14 ?
+            (14 - length) + " more needed" : "✓ Length OK")} {password && " · " + bytes + "/72 bytes"}
+        </small>
+        {error && <p role="alert" className="notice">{error}</p>}
+        {created && <p className="notice">{created}</p>}
+        <Button disabled={busy}>{busy ? "Creating…" : "Create reader"}</Button>
       </form>
     </section>
   );
@@ -208,6 +225,7 @@ export function Profile() {
                 autoComplete="new-password"
               />
             </label>
+            <small>{passwordHint}</small>
           </div>
         </details>
         <Button>Save profile</Button>

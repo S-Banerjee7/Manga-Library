@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 import { useData, save, useUI } from "./api";
 import { Button } from "./components/ui/button";
-import { Readers } from "./controls";
+import { Readers, passwordHint } from "./controls";
 import { Badges } from "./badges";
 
 type Reader = {
@@ -303,6 +303,7 @@ function Manage({ r }: { r: Reader }) {
                     minLength={14}
                   />
                 </label>
+                <small>{passwordHint}</small>
                 <Button disabled={busy}>Reset and sign out</Button>
               </form>
             </details>

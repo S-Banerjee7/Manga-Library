@@ -12,7 +12,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 
 // Bind sessions to immutable account IDs even when an old username is reused.
 final class ReaderIdentity extends User {
-  final long id, version;
+  final long id;
+  volatile long version;
 
   ReaderIdentity(Account a) {
     super(

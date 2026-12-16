@@ -112,10 +112,15 @@ export async function request<T>(
   });
   if (!res.ok) {
     if (res.status === 401 && url !== "login") {
+      notify("Session ended. You may have signed in elsewhere. Sign in again.");
       useUI.setState({ logged: false });
       client.clear();
       void session();
     }
+    if (res.status === 401 && url !== "login")
+      throw Error("Session ended. You may have signed in elsewhere. Sign in again.");
+    if (res.status >= 502 && res.status <= 504)
+      throw Error("Server unavailable (" + res.status + "). Wait for startup, then refresh and check before retrying.");
     const error = await res.json().catch(() => ({}));
     throw Error(
       error.message ||
