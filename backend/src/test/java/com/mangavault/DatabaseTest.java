@@ -175,4 +175,41 @@ class DatabaseTest {
     assertThrows(IllegalArgumentException.class, () ->
         library.list(owner, Map.of("minPublished","50","maxPublished","45")));
   }
+
+  @Autowired com.mangavault.recommendation.RecommendationProvider ranking;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void picksExcludeSeenTitlesBeforeRankingAndRespectFormat() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'", Long.class);
+    for (long id=7200;id<7235;id++)
+      jdbc.update("insert into catalogue(id,title,format) values(?,?,'novel')",id,"Garden Story "+id);
+    var first = ranking.batch(owner,"novel",List.of());
+    assertEquals(31,first.size());
+    var seen = first.stream().limit(30).map(row->((Number)row.get("id")).longValue()).toList();
+    var next = ranking.batch(owner,"novel",seen);
+    assertTrue(next.size()>=5);
+    for (var row : next) {
+      assertEquals("novel",row.get("format"));
+      assertFalse(seen.contains(((Number)row.get("id")).longValue()));
+    }
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void catalogueCanExceedFeedWithoutInventingReleasesOrChangingProgress() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    jdbc.update("insert into catalogue(id,title,format,total,mu_id) values(7100,'Spring Seas','manhwa',412,'springseas')");
+    long id = library.add(owner,new Library.Add("Spring Seas","411",7100L));
+    jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values('mu:springseas','396-397','397',true)");
+    var entry = library.list(owner,Map.of("name","Spring Seas","minPublished","412","maxPublished","412")).rows().getFirst();
+    assertEquals(true,entry.get("catalogue_ahead"));
+    assertEquals("397",entry.get("latest"));
+    assertEquals("411",entry.get("chapter"));
+    jdbc.update("update catalogue set total=395 where id=7100");
+    assertEquals(false,library.one(owner,id).get("catalogue_ahead"));
+    assertEquals(1,library.list(owner,Map.of("name","Spring Seas","minPublished","397")).total());
+    jdbc.update("update entries set feed_override='off' where id=?",id);
+    assertEquals(0,library.list(owner,Map.of("name","Spring Seas","minPublished","1")).total());
+  }
 }

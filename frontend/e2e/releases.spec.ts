@@ -47,7 +47,11 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await click("Edit source & details");
   await dialog.getByText("Chapter reader link (optional)").click();
   await dialog.getByLabel("Reader URL pattern").fill("https://example.org/forest/chapter-{chapter}");
-  await dialog.getByLabel("Released chapters").fill(Array.from({length:30},(_,i)=>i+1).join(", "));
+  await expect(dialog.getByText(/Chapter 50 preview/)).toContainText("forest/chapter-50");
+  await dialog.getByLabel("Released chapters").fill("");
+  await dialog.getByLabel("Number chapters from 1 through").fill("30");
+  await click("Fill list");
+  await expect(dialog.getByLabel("Released chapters")).toHaveValue(Array.from({length:30},(_,i)=>i+1).join(", "));
   await click("Save source & details");
   await expect(page.locator(".releaseRow a")).toHaveCount(30);
   await page.reload();
@@ -71,7 +75,7 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await page.route(entry,async route=>{
     const response = await route.fetch();
     await route.fulfill({response,json:{...await response.json(),feed:"mu:abc",format:"manhwa",
-      checked:"2026-01-01",reader_pattern:null}});
+      total:60,latest:"51",catalogue_ahead:true,checked:"2026-01-01",reader_pattern:null}});
   });
   await page.route(feed,route=>route.fulfill({json:{enabled:true,readLabels:[],more:false,
     items:["51","50","5"].map(label=>({label,title:"",date:""}))}}));
@@ -80,6 +84,7 @@ test("manual feed, progress, source change, profile and multi-field search", asy
     items:[{label:"50",readerUrl:url}],more:false
   }}));
   await page.reload();
+  await expect(page.locator(".latestBadge")).toContainText("Catalogue total · 60");
   await expect(direct).toHaveCount(1);
   await expect(direct).toHaveText("Ch. 50");
   await expect(direct).toHaveAttribute("href",url);

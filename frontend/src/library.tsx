@@ -728,7 +728,7 @@ export function Library({ mode }: { mode: string }) {
                 {[
                   "Title",
                   "Chapter",
-                  "Latest listed",
+                  "Published",
                   "Publication",
                   "Reported total",
                   "Status",

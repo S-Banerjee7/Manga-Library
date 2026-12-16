@@ -1,10 +1,11 @@
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { Recovery } from "./Recovery";
 import { decide } from "./review";
 import { DiscoveryTile, type CardData } from "./feeds";
 import { useState, useRef } from "react";
 import { Link } from "react-router-dom";
-import { Plus, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
-import { type Entry, type Comic, useData, useUI, save, update, notify } from "./api";
+import { Plus, RefreshCw, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-react";
+import { type Entry, type Comic, request, useData, useUI, save, update, notify } from "./api";
 import { Button } from "./components/ui/button";
 import { Cover, Empty } from "./library";
 type Search = { online: boolean; hits: { comic: Comic; confidence: number }[] };
@@ -27,14 +28,10 @@ export function Discover({
     ),
     [preferred, filter] = useState("");
   const format = edition ?? preferred;
-  const { data, isError } = useData<Search | Comic[]>(
-    picks ? "recommendations" : "explore?q=" + encodeURIComponent(q),
+  const { data, isError } = useData<Search>(
+    "explore?q=" + encodeURIComponent(q), undefined, !picks,
   );
-  const hits = (
-    Array.isArray(data)
-      ? data.map((comic) => ({ comic, confidence: 0 }))
-      : data?.hits || []
-  ).filter((x) => !format || x.comic.format === format);
+  const hits = (data?.hits || []).filter((x) => !format || x.comic.format === format);
   const ids = hits.map((x) => x.comic.id).join(",");
   const { data: cards } = useData<CardData[]>(
     "discover/cards?ids=" + ids,
@@ -79,13 +76,13 @@ export function Discover({
       <p>
         {picks
           ? "Local similarity scores use your ratings, favorites, genres, tags, authors and format. They are not probabilities."
-          : data && !Array.isArray(data) && !data.online
+          : data && !data.online
             ? "Offline · Showing cached titles."
             : q
               ? "MangaBaka · Title similarity is a guide. Check the format and authors."
               : "Popular on MangaBaka"}
       </p>
-      {isError ? (
+      {picks ? <Picks key={format} format={format} /> : isError ? (
         <Empty>Could not load the catalogue.</Empty>
       ) : !data ? (
         <div className="skeleton" />
@@ -111,7 +108,6 @@ export function Discover({
                     </a>
                     <p>
                       {c.format} {confidence ? " · " + confidence + "/100" : ""}
-                      {picks ? " · " + c.score + "/100" : ""}
                     </p>
                     <p>{c.reason || c.authors || c.genres}</p>
                     <details>
@@ -129,31 +125,9 @@ export function Discover({
                 ) : card ? (
                   <DiscoveryTile
                     card={card}
-                    reason={picks ? c.reason : undefined}
                   />
                 ) : (
                   <div className="skeleton" />
-                )}
-                {picks && (
-                  <div className="row between">
-                    {(
-                      [
-                        ["like", ThumbsUp],
-                        ["dislike", ThumbsDown],
-                        ["hide", EyeOff],
-                      ] as const
-                    ).map(([name, Icon]) => (
-                      <button
-                        key={name}
-                        title={name}
-                        onClick={() =>
-                          save("feedback/" + c.id + "?reaction=" + name, {})
-                        }
-                      >
-                        <Icon />
-                      </button>
-                    ))}
-                  </div>
                 )}
               </div>
             );
@@ -164,6 +138,69 @@ export function Discover({
     </div>
   );
 }
+type Batch = { items: Comic[]; more: boolean };
+function Picks({format}: {format:string}) {
+  const [round, restart] = useState(0);
+  const picks = useInfiniteQuery({
+    // Keep the order stable on bookmark/feedback writes. Cards refresh independently.
+    queryKey: ["explore/picks",format,round],
+    initialPageParam: {page:0, seen:[] as number[]},
+    queryFn: ({pageParam}) => request<Batch>("recommendations/more","POST",{format,...pageParam}),
+    getNextPageParam: (last,pages) => {
+      const seen = pages.flatMap(batch=>batch.items.map(item=>item.id));
+      return last.more && seen.length<=6000 && pages.length<=10000
+        ? {page:pages.length,seen} : undefined;
+    },
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+  const batches = picks.data?.pages || [];
+  return <>
+    {picks.isPending && <div className="skeleton" />}
+    {batches.length>0 && <div className="gridbooks">
+      {batches.map((batch,index)=><PickCards key={round+"-"+index} items={batch.items}/>)}
+    </div>}
+    <div className="stack small">
+      <small role="status">
+        {picks.isError ? "Could not load recommendations. Please retry."
+          : picks.isFetching ? "Finding recommendations…"
+          : !picks.hasNextPage ? "No more matches right now. Refresh later or try another format."
+          : !batches.at(-1)?.items.length ? "No new matches in this batch. Try the next one." : ""}
+      </small>
+      <div className="row wrap">
+        {picks.hasNextPage && <Button disabled={picks.isFetching} onClick={()=>void picks.fetchNextPage()}>
+          <Plus /> {picks.isFetchNextPageError ? "Retry more picks" : "Load more picks"}
+        </Button>}
+        <Button disabled={picks.isFetching} variant="outline" onClick={()=>{
+          restart(n=>n+1);
+          window.scrollTo(0,0);
+        }}><RefreshCw /> Refresh picks</Button>
+      </div>
+    </div>
+  </>;
+}
+
+function PickCards({items}: {items:Comic[]}) {
+  const ids = items.map(c=>c.id).join(",");
+  const cards = useData<CardData[]>("discover/cards?ids="+ids,undefined,!!ids);
+  const [acted, setActed] = useState<number[]>([]);
+  if (cards.isError) return <button onClick={()=>void cards.refetch()}>Retry loading cards</button>;
+  return <>{items.map(c=>{
+    if (acted.includes(c.id)) return null;
+    const card = cards.data?.find(x=>x.comic.id===c.id);
+    if (!card) return cards.isPending ? <div key={c.id} className="skeleton"/> : null;
+    return <div className="stack small" key={c.id}>
+      <DiscoveryTile card={card} reason={c.reason}/>
+      <div className="row between">
+        {([["like",ThumbsUp],["dislike",ThumbsDown],["hide",EyeOff]] as const).map(([name,Icon])=>
+          <button key={name} title={name} aria-label={name+" "+c.title} onClick={async()=>{
+            if (await save("feedback/"+c.id+"?reaction="+name,{})) setActed(list=>[...list,c.id]);
+          }}><Icon /></button>)}
+      </div>
+    </div>;
+  })}</>;
+}
+
 export function Backup() {
   const file = useRef<HTMLInputElement>(null);
   const [locked, lock] = useState(false);

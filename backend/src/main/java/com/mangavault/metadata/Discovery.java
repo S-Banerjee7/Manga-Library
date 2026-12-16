@@ -81,6 +81,20 @@ public class Discovery {
     return new Sources(ids, names, more);
   }
 
+  // Reuse Discover's public, bounded cache. No personal preferences go to either provider.
+  public boolean expandPicks(String format, int page) {
+    if (!provider.enabled()) return false;
+    if (page == 0) return true;
+    var formats = List.of("manhwa", "manga", "novel", "manhua");
+    int index = page - 1;
+    Batch key = format.isEmpty()
+        ? new Batch(formats.get(index % formats.size()), 1 + index / formats.size(), "")
+        : new Batch(format, page, "");
+    Sources sources = batches.get(key, this::fetch);
+    if (sources.names.isEmpty()) batches.invalidate(key);
+    return sources.more || (format.isEmpty() && page < formats.size());
+  }
+
   static String slots(int n) {
     return String.join(",", Collections.nCopies(n, "?"));
   }

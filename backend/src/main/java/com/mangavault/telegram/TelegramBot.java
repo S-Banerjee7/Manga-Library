@@ -219,9 +219,11 @@ public class TelegramBot {
 
   static String progress(Map<String,Object> e) {
     String current = Objects.toString(e.get("chapter"),"");
-    return "Read "+(current.isBlank() ? "—" : current)
-        +(e.get("latest")!=null ? " · Latest listed "+e.get("latest")
-          : e.get("total")!=null ? " · Reported total "+e.get("total") : " · Latest unknown");
+    String read = "Read "+(current.isBlank() ? "—" : current);
+    String listed = e.get("latest")==null ? "" : " · Latest listed "+e.get("latest");
+    if (Boolean.TRUE.equals(e.get("catalogue_ahead")))
+      return read+" · Catalogue total "+e.get("total")+listed;
+    return read+(listed.isEmpty() ? " · Latest unknown" : listed);
   }
 
   private Map<String,Object> results(long chat,Library.Page matches) {

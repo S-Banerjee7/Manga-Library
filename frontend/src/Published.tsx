@@ -20,7 +20,7 @@ export function Published({values, change}: {
             onChange={e => change?.(key, e.target.value)} />;
         })}
       </div>
-      <small>{invalid ? "Minimum exceeds maximum." : "Latest release or reported total"}</small>
+      <small>{invalid ? "Minimum exceeds maximum." : "Higher of release number and catalogue total"}</small>
     </fieldset>
   );
 }
