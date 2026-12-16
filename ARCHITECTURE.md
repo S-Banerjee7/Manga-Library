@@ -48,6 +48,8 @@ Migration V3 adds nullable personal lists on entries. A null list inherits Manga
 
 ## Recommendations and eventual AI
 
+Each For You batch excludes previously displayed IDs, reacted titles, linked titles and global bans before ranking up to 1,000 candidates. A format filter narrows the candidate pool. Later batches also request pages from Discover’s shared public cache, rotating formats when no filter is set. The client keeps the previous results until refresh or a format change. The server receives only the current selection and previously displayed IDs. Provider page requests contain no reading history.
+
 RecommendationProvider ranks up to 1,000 cached candidates. Ratings, completion, favorite flags and explicit reactions contribute preference weights. The ranker weighs tags at 40%, genres at 32%, authors at 16% and format at 12%, normalized over available fields. Logarithmic scaling moderates the influence of common labels. Hide, like and dislike remove the reacted title from the current feed. Like and dislike also influence related candidates. Local title keys, aliases and IDs exclude known entries. The score is a ranking aid. Imported chapter counts are never interpreted as reading frequency.
 
 The optional RecommendationReranker and EmbeddingProvider contracts reserve future integration points. A local Spring AI or Ollama adapter should operate on a small verified candidate set, check permissions and validate returned IDs, with Java ranking as fallback. No inference service is installed or invoked.

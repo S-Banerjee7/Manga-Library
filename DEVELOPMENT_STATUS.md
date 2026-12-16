@@ -1,6 +1,10 @@
 # Development status · Current release
 
-Updated 16 December 2026. This is a working release for private local use. See PROJECT_SPEC.md and ROADMAP.md for scope.
+Updated 17 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
+
+## Published counts and recommendations · 17 December 2026
+
+The badge, Telegram progress and published ranges distinguish a higher catalogue total from an incomplete source list. Manual lists include a numbered draft generator, and the optional reader pattern has a worked example and preview. For You supports more batches and a fresh rerank, with public catalogue expansion when enabled. See [test coverage](TESTING.md) for the scope of verification.
 
 ## Telegram · 17 December 2026
 

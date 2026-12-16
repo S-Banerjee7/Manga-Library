@@ -217,7 +217,7 @@ export function TitleDialog({
             <summary>Chapter reader link (optional)</summary>
             <div className="stack">
               <p>Leave this blank for automatic links. Use it to make numbers already in the list clickable when the reader uses the same URL for every chapter except the number.</p>
-              <div className="notice" style={{overflowWrap:"anywhere"}}>
+              <div className="notice" style={{position:"static",overflowWrap:"anywhere"}}>
                 Compare chapters 1 and 2. If only the number changes, copy a chapter URL and replace the number with <code>{"{chapter}"}</code>.
                 <br />Example chapter 1<br /><code>https://example.org/story/ch-1</code>
                 <br />Pattern to enter for that site<br /><code>{"https://example.org/story/ch-{chapter}"}</code>
@@ -526,7 +526,7 @@ export function Releases({ e }: { e: Entry }) {
           </Button>
         </div>
       </div>
-      <div className="readstats">
+      <div className={"readstats"+(e.catalogue_ahead ? " higherTotal" : "")}>
         <div>
           Last read<strong>{e.chapter || "—"}</strong>
         </div>

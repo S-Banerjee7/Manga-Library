@@ -18,7 +18,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /telegram/link | DELETE | Revoke a pairing code or disconnect the reader’s chat |
 | /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns a sendMessage response or an empty acknowledgement |
 | /profile | GET | Username and role |
-| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by latest numeric release or reported total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
+| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
 | /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
@@ -46,6 +46,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /labels | PUT | Rename across the owner’s matching entries. Send kind, from, to and the last observed count. A null to removes the label. |
 | /library/{id}/labels | PUT | Set one list using kind, revision and values. Set reset to true to inherit metadata. |
 | /recommendations | GET | Ranked catalogue candidates with score and reason |
+| /recommendations/more | POST | Send format (empty for all), zero-based page and seen (up to 6,000 displayed catalogue IDs). Returns items (up to 30) and more. The next public page can have zero eligible items. Reset page and seen on refresh or format change. |
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | Download json, csv or txt |
