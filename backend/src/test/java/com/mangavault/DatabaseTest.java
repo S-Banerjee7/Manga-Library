@@ -34,6 +34,36 @@ class DatabaseTest {
   @Autowired com.mangavault.telegram.TelegramBot telegram;
 
   @Test
+  @org.springframework.transaction.annotation.Transactional
+  void forwardedNotesAndSharedAlerts() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('sample-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='sample-reader'",Long.class);
+    telegram.handle(1,550,876,"/start "+telegram.issue(owner));
+    for(String command:List.of("/unlink","/backup","/dbstatus"))
+      assertTrue(telegram.handle(1,551+List.of("/unlink","/backup","/dbstatus").indexOf(command),876,command).toString().contains("administrators"));
+    assertTrue(telegram.handle(1,554,876,"/search").toString().contains("/search Garden"));
+    String raw="Ode of the Sky ❞\n➥ ᴄʜᴀᴘᴛᴇʀ 021 ᴜᴘʟᴏᴀᴅᴇᴅ\n➥ Read here";
+    String prompt=telegram.handle(1,555,876,raw).toString();
+    assertTrue(prompt.contains("Title not found") && prompt.contains("Ode of the Sky") && prompt.contains("Chapter 21"));
+    assertEquals(0,library.list(owner,Map.of()).total());
+    String code=jdbc.queryForObject("select pending_code from telegram_links where chat_id=876",String.class);
+    telegram.handle(1,556,876,"/newtitle "+code);
+    var row=library.list(owner,Map.of("name","Ode of Sky")).rows().getFirst();
+    assertEquals("Ode of the Sky",row.get("title"));
+    assertEquals("21",row.get("chapter"));
+    assertEquals("Telegram",library.history(owner,null).getFirst().get("origin"));
+    assertTrue(telegram.handle(1,557,876,"/alerts").toString().contains("Full library"));
+    telegram.handle(1,558,876,"/track "+row.get("id"));
+    telegram.handle(1,559,876,"/alert 4");
+    assertTrue(telegram.handle(1,560,876,"/latest").toString().contains("Ode of the Sky"));
+    telegram.handle(1,561,876,"/alert 8");
+    assertEquals(8,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,owner));
+    for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
+    assertTrue(telegram.handle(1,562,876,"/library").toString().contains("See more"));
+    assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
+  }
+
+  @Test
   void telegramProgressAndLinkLifecycle() throws Exception {
     mvc.perform(post("/api/telegram/webhook").contentType("application/json").content("{}"))
         .andExpect(status().isForbidden());

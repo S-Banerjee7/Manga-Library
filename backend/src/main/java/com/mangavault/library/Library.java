@@ -100,6 +100,7 @@ public class Library {
       }
       sql+=")";
     }
+    if ("true".equals(f.get("tracked"))) sql+=" and exists(select 1 from lily_tracking lt where lt.entry_id=e.id)";
     if ("true".equals(f.get("unread"))) sql+=" and e.chapter=''";
     if ("true".equals(f.get("started"))) sql+=" and e.chapter<>''";
     for (String key :
@@ -353,7 +354,9 @@ public class Library {
     db.update("delete from entries where id=?", id);
   }
 
-  public void move(long owner, Step s) {
+  public void move(long owner, Step s) { move(owner,s,"Website"); }
+
+  public void move(long owner, Step s,String origin) {
     var e = lock(owner, s.id, s.revision);
     String old = (String) e.get("chapter");
     String label =
@@ -385,7 +388,7 @@ public class Library {
           }
           default -> throw new IllegalArgumentException("Unknown action");
         };
-    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : "manual");
+    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : "manual",origin);
   }
 
   public void bulk(long owner, List<Step> steps) {
@@ -393,12 +396,17 @@ public class Library {
   }
 
   public void change(long id, String old, String label, String source) {
+    change(id,old,label,source,null);
+  }
+
+  private void change(long id, String old, String label, String source,String origin) {
     Parser.validate("entry", label);
     db.update(
-        "insert into history(entry_id,previous,current_label,source,prior_read) select"
-            + " id,chapter,?,?,last_read from entries where id=? and chapter=?",
+        "insert into history(entry_id,previous,current_label,source,origin,prior_read) select"
+            + " id,chapter,?,?,?,last_read from entries where id=? and chapter=?",
         label,
         source,
+        origin,
         id,
         old);
     db.update(

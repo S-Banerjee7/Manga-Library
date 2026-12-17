@@ -84,12 +84,11 @@ class TelegramGateway {
     if(username==null) return false;
     try {
       List<Map<String,String>> commands=new ArrayList<>();
-      for(String line:TelegramBot.HELP.lines().toList()) {
+      for(String line:(TelegramBot.HELP+(admin?TelegramBot.STAFF:"")).lines().toList()) {
         if(!line.startsWith("/") || !line.contains(" — ")) continue;
         String[] halves=line.split(" — ",2);
         commands.add(Map.of("command",halves[0].split(" ")[0].substring(1),"description",halves[1]));
       }
-      if(admin) commands.add(Map.of("command","admin","description","Connection health and activity"));
       call("setMyCommands",Map.of("scope",Map.of("type","chat","chat_id",chat),"commands",commands));
       return true;
     } catch(RuntimeException ignored) { return false; }

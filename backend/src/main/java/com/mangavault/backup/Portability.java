@@ -233,15 +233,16 @@ class Portability {
       if (!seen.contains(h.get("entry_id"))) throw new IllegalArgumentException("Unknown history owner");
       if (!ids.containsKey(h.get("entry_id"))) continue;
       db.update(
-          "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone)"
-              + " values(?,?,?,?,?,?,?)",
+          "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone,origin)"
+              + " values(?,?,?,?,?,?,?,?)",
           ids.get(h.get("entry_id")),
           h.get("previous"),
           h.get("current_label"),
           h.get("source"),
           h.get("happened"),
           h.get("prior_read"),
-          h.get("undone"));
+          h.get("undone"),
+          h.get("origin"));
     }
     if (b.version >= 4 && b.marks != null) {
       if (b.marks.size() > 50000) throw new IllegalArgumentException("Invalid marks");

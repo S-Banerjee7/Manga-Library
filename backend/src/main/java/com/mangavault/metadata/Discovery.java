@@ -135,9 +135,14 @@ public class Discovery {
     Batch batch = new Batch(format, page, term);
     Sources sources = cached ? new Sources(Set.of(), List.of(), false) : batches.get(batch, this::fetch);
     if (!cached && sources.names.isEmpty()) batches.invalidate(batch);
-    if(!cached && page==1 && !term.isBlank() && sources.ids.isEmpty()) {
+    if(!cached && page==1 && !term.isBlank() && (sources.ids.isEmpty() || !TitleSearch.fallback(term).equals(term) && term.matches("(?i).*\\bof\\s+(?!the\\b).*"))) {
       String fallback=TitleSearch.fallback(term);
-      if(!fallback.equals(term)) sources=batches.get(new Batch(format,page,fallback),this::fetch);
+      if(!fallback.equals(term)) {
+        Sources alternate=batches.get(new Batch(format,page,fallback),this::fetch);
+        var combined=new LinkedHashSet<>(sources.ids);
+        combined.addAll(alternate.ids);
+        sources=new Sources(combined,sources.names.isEmpty()?alternate.names:sources.names,sources.more||alternate.more);
+      }
     }
 
     // A remote page contains the union of both providers. Never truncate it or
