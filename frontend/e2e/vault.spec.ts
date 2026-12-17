@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+test.use({ actionTimeout: 15000 });
 test.beforeEach(async ({ page }) => {
   test.skip(
     process.env.TEST_DISPOSABLE !== "yes",
@@ -36,7 +37,12 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   await page
     .getByRole("link", { name: "Chapter Manager", exact: true })
     .click();
+  const filtered = page.waitForResponse(response => {
+    const url=new URL(response.url());
+    return url.pathname==="/api/library" && url.searchParams.get("q")===title && url.searchParams.get("size")==="12";
+  }, {timeout:15000});
   await page.getByLabel("Filter titles").fill(title);
+  expect((await filtered).ok()).toBe(true);
   const item = page.locator("article").filter({ hasText: title });
   await item.getByText("+1", { exact: true }).click();
   await expect(item.getByLabel(/Current chapter/)).toHaveValue("122");
@@ -45,6 +51,7 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   await item.getByText(/Chapter records/).click();
   await item.getByLabel("Chapter label").fill("120.10");
   await item.getByText("Add record").click();
+  await expect(item.getByText("Chapter records (1)")).toBeVisible();
   await item.getByText("Edit", { exact: true }).click();
   await item.getByLabel("Chapter label").fill("Bonus 1");
   await item.getByText("Update record").click();

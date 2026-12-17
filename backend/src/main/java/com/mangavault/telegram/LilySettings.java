@@ -44,7 +44,7 @@ public class LilySettings {
   @GetMapping("/admin/telegram/{id}")
   Map<String,Object> review(@PathVariable long id) { return state(id); }
 
-  record Edit(String action,int slot,String name,int alerts,boolean monthly,long entry) {}
+  record Edit(String action,Integer slot,String name,Integer alerts,Boolean monthly,Long entry) {}
 
   @PostMapping("/telegram/manage")
   @Transactional
@@ -61,7 +61,10 @@ public class LilySettings {
   void change(long id,Edit e,boolean admin) {
     db.queryForObject("select id from accounts where id=? for update",Long.class,id);
     db.update("insert ignore into lily_preferences(owner) values(?)",id);
-    int slot=e.slot();
+    if(e.action()==null) throw new IllegalArgumentException("Choose an action.");
+    int slot=e.slot()==null?0:e.slot();
+    if(slot==0 && Set.of("pause","resume","rename","unlink").contains(e.action()))
+      throw new IllegalArgumentException("Select a chat first.");
     if(slot<0 || slot>2) throw new IllegalArgumentException("Choose a valid connection.");
     switch (e.action()) {
       case "block","allow" -> {
@@ -70,11 +73,12 @@ public class LilySettings {
         if(e.action().equals("block")) db.update("delete from telegram_links where owner=?",id);
       }
       case "preferences" -> {
-        if(e.alerts()<0 || e.alerts()>8) throw new IllegalArgumentException("Choose full library by itself.");
+        if(e.alerts()==null || e.monthly()==null || e.alerts()<0 || e.alerts()>8) throw new IllegalArgumentException("Choose full library by itself.");
         db.update("update lily_preferences set alerts=?,monthly=? where owner=?",e.alerts(),e.monthly(),id);
       }
       case "track","untrack" -> {
-        db.queryForObject("select id from entries where id=? and owner=?",Long.class,e.entry(),id);
+        if(e.entry()==null || db.queryForList("select id from entries where id=? and owner=?",Long.class,e.entry(),id).isEmpty())
+          throw new IllegalArgumentException("Choose a title from this library.");
         if(e.action().equals("track")) db.update("insert ignore into lily_tracking values(?)",e.entry());
         else db.update("delete from lily_tracking where entry_id=?",e.entry());
       }

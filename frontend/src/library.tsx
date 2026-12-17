@@ -34,6 +34,7 @@ import {
   save,
   update,
   useData,
+  useUI,
   date,
 } from "./api";
 import { Button } from "./components/ui/button";
@@ -279,6 +280,7 @@ const step = (e: Entry, action: string, amount?: number, label?: string) => ({
   label,
 });
 function Progress({ e }: { e: Entry }) {
+  const busy=useUI(s=>s.saving);
   const [label, set] = useState(e.chapter);
   useEffect(() => set(e.chapter), [e.chapter]);
   const move = (action: string, amount?: number) =>
@@ -291,9 +293,9 @@ function Progress({ e }: { e: Entry }) {
   return (
     <div className="stack small">
       <div className="row wrap controls">
-        <button disabled={!e.chapter} onClick={() => move("add", -1)}>−1</button>
+        <button disabled={busy || !e.chapter} onClick={() => move("add", -1)}>−1</button>
         <input
-          placeholder="Unread" aria-label={"Current chapter for " + e.title}
+          disabled={busy} placeholder="Unread" aria-label={"Current chapter for " + e.title}
           maxLength={100}
           value={label}
           onChange={(ev) => set(ev.target.value)}
@@ -302,12 +304,12 @@ function Progress({ e }: { e: Entry }) {
           }}
         />
         {[1, 5, 10].map((n) => (
-          <button key={n} onClick={() => move("add", n)}>
+          <button disabled={busy} key={n} onClick={() => move("add", n)}>
             +{n}
           </button>
         ))}
-        <button onClick={() => move("set")}>Set chapter</button>
-        <button onClick={() => move("undo")}>
+        <button disabled={busy} onClick={() => move("set")}>Set chapter</button>
+        <button disabled={busy} onClick={() => move("undo")}>
           <Undo2 /> Undo
         </button>
       </div>
@@ -342,6 +344,7 @@ function Progress({ e }: { e: Entry }) {
 }
 type Chapter = { id: number; label: string; is_read: boolean; sort_no: number };
 function Records({ e }: { e: Entry }) {
+  const busy=useUI(s=>s.saving);
   const path = "library/" + e.id + "/chapters";
   const { data = [] } = useData<Chapter[]>(path);
   const [edit, set] = useState<Chapter | null>(null);
@@ -353,7 +356,7 @@ function Records({ e }: { e: Entry }) {
           <div className="row wrap" key={c.id}>
             <input
               type="checkbox"
-              aria-label={"Read " + c.label}
+              disabled={busy} aria-label={"Read " + c.label}
               checked={!!c.is_read}
               onChange={() =>
                 save(
@@ -364,9 +367,9 @@ function Records({ e }: { e: Entry }) {
               }
             />
             <span>{c.label}</span>
-            <button onClick={() => set(c)}>Edit</button>
+            <button disabled={busy} onClick={() => set(c)}>Edit</button>
             <button
-              title="Remove chapter"
+              disabled={busy} title="Remove chapter"
               onClick={() => {
                 if (confirm("Remove this chapter record?"))
                   save(path + "?key=" + c.id, undefined, "DELETE");
@@ -420,7 +423,7 @@ function Records({ e }: { e: Entry }) {
             />{" "}
             Read
           </label>
-          <button>{edit ? "Update record" : "Add record"}</button>
+          <button disabled={busy}>{edit ? "Update record" : "Add record"}</button>
         </form>
       </div>
     </details>

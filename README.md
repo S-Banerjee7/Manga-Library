@@ -4,22 +4,40 @@ A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault 
 
 ## Telegram
 
-An administrator can [enable the optional bot on Render](RENDER.md#telegram-setup). Each reader opens **Settings → Telegram → Connect Telegram**, then **Open Telegram → Start** in the bot's private chat. The link works once within five minutes. On another device, use the private command under **Link on another device**. Keep the pairing link and code private. Telegram receives the commands, replies and links you use.
+An administrator can [enable the optional bot on Render](RENDER.md#telegram-setup). Open **Settings → Telegram → Connect Telegram**. Choose **Open Telegram** and tap **Start** within five minutes. On another device, copy the private command under **Link on another device**. Anyone with that code can pair a chat before it expires, so keep it private. Select **Check connection** if the screen hasn't refreshed. Repeat with **Connect second account** for a second private chat. Each chat belongs to one reader. Both chats use that reader’s library and notification preferences.
 
-| Send in a private chat | Result |
+### Save a reading update
+
+Send `Garden 10`, forward a post headed **Garden** with **Chapter 10** underneath, or forward a PDF named `[ch010] Garden.pdf`. Lily uses the text, caption or filename. She does not download the file. Check the title and edition, then tap **Save chapter** within five minutes. If your position was 5, the reply shows **5 → 10** and a gain of 5. A new preview replaces the old one. Tap **Cancel** or send `/cancel` to discard it. A conflicting web edit requires a new preview.
+
+| Send in a linked private chat | Result |
 | --- | --- |
-| `/recent` | Pick a recently read title |
-| `/search Garden` | Find up to eight library entries by title or alias. Refine the search for more |
-| `/progress Garden` | See your saved chapter and the latest listed release or reported total |
-| `/read #42 50.5` | Set the position of entry 42 to chapter 50.5. Substitute your own entry number |
-| `/undo #42` | Undo the last eligible progress change |
-| `/latest #42` | Show cached numbers and request a refresh for supported feeds |
-| `/chapter #42 50` | Get a saved chapter link and a separate **Mark as read** button if available |
-| `/add Garden` | Add a title for the normal matching process |
-| `/remove #42` | Confirm deletion of this title and its history within two minutes, or cancel |
-| `/unlink` | Disconnect this chat. You can also disconnect from Settings |
+| `/start` or `/help` | Open the menu. The Telegram command list appears after a background check |
+| `/recent` or `/search Garden` | Find a recent title or search the library. Use the entry number to distinguish editions |
+| `/progress #42` | See your saved chapter and available release numbers |
+| `/read #42 50.5` | Preview a progress change. Lettered chapters such as 45a also work |
+| `/undo #42` | Reverse the latest eligible progress change immediately |
+| `/latest #42` | See saved numbers and request a check for a supported feed |
+| `/chapter #42 50` | Choose an available chapter link or review a progress update |
+| `/catalog Garden` or `/dex Garden` | Search MangaBaka or MangaDex in chat when metadata is enabled |
+| `/find Garden` | Open a search on MangaDex, WEBTOON, NovelUpdates or MangaUpdates |
+| `/add Garden` or `/remove #42` | Add an unread title immediately or confirm removal within two minutes |
+| `/alerts` or `/month` | See alert settings or this month’s reading recap |
+| `/unlink` | Disconnect just this chat |
 
-Use the entry number shown by the bot or the exact title for edits. For example, `/read Test Garden 45a` preserves the letter suffix. **+1 chapter** advances numeric progress. **Refresh** reads the latest saved position. Use a fresh message after editing the same title on the website. Telegram reads and writes the same library and history as the website. Its chapter button uses stored release links and reader patterns. Supplemental English searches are available on the title page.
+Use **Settings → Telegram** to rename, pause, resume or disconnect chats. **Release notifications** start off. Combine **Favorites**, **Bookmarks** and **Custom list**, or choose **Full library** alone. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
+
+The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in India time. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity.
+
+**Admin → Telegram** lets administrators inspect masked connections, activity, alert preferences and tracked titles. They can pause, disconnect, cancel pending links, block access or allow fresh verification. In an admin-linked chat use `/admin` for service statistics and `/admin username` to pause a reader’s chat. A paused chat can be resumed by the reader. Blocking revokes both links. Activity shows action names and times, without chat text or files.
+
+## Reading dashboard
+
+- A blank chapter means **Unread**. Type **0** and save to record a real chapter zero. Use the book icon marked **Unread titles** in My Library or **Unread only** in Chapter Manager.
+- Click a **Release coverage** row in Analytics to open those titles in My Library. Clear the filter chip to return to the whole shelf.
+- Open the inbox icon beside the greeting to switch between **All titles** and **Favorites**. Up to 60 notices appear, favorites first. **Mark as read** clears notification indicators without moving reading progress.
+- Open a title and select **Edit source & details** to switch feeds. The first successful observation sets a baseline. New alerts require a higher listed chapter above the saved position. Source changes start a fresh baseline. Catalogue totals, lagging feeds and manual lists do not generate announcements. Checks resume after the server wakes.
+- Search favors exact title or alias matches. Shorter titles, small spelling variations and edition suffixes can help when an exact match is missing. Remote coverage depends on the provider. Check the edition before changing a match.
 
 ## Move your Codespaces library
 
@@ -134,7 +152,7 @@ Use the [Linux setup guide](START-HERE.md) for a single Spring Boot process serv
 
 MangaBaka supplies initial genres and tags when a title is matched. Open **Genres & Tags** to browse counts, search, filter and edit across your library. Use **Add to title** to assign labels, including to an unmatched entry. Edit the two lists independently on a title page. A saved personal list survives metadata refreshes. **Reset to source** restores provider updates for that list. Removing a label across the library changes all currently affected titles.
 
-**For You** uses your current genres and tags along with ratings, favorites, reading status, authors and format. It looks for the same labels on retrieved candidates. A custom tag can help organize your library immediately. For it to affect a candidate's score, that candidate must have the matching tag. Explore more titles to expand the local candidate pool.
+**For You** uses your current genres and tags along with ratings, favorites, bookmarks, reading status, authors and format. Saved Discover titles contribute interests even before you add them. It looks for the same labels on retrieved candidates. A custom tag can help organize your library immediately. For it to affect a candidate's score, that candidate must have the matching tag. Explore more titles to expand the local candidate pool.
 
 ## Run with Docker Compose
 

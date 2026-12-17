@@ -16,7 +16,7 @@ Phases 1 through 8 have runnable code. The acceptance path spans login, personal
 
 Measure memory, latency, MySQL storage and scheduled refresh behavior on the intended host with realistic libraries. Require HTTPS and reliable storage before inviting readers. A sleeping host suspends scheduled checks.
 
-Telegram now supports account linking, library commands and on-demand release checks. Future work includes opt-in release notifications and authorized offline downloads.
+Telegram supports two linked chats per reader, confirmed progress updates, source searches, release notifications and monthly recaps. Future work includes additional licensed reader integrations and authorized offline downloads.
 
 ## Optional phases 9 and 10
 

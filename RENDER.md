@@ -34,7 +34,7 @@ Flyway V10 adds one nullable text column for private reader patterns. Keep an in
 3. Spring reads Render's `RENDER_EXTERNAL_URL` and registers the HTTPS webhook on startup. For another public HTTPS deployment, supply `TELEGRAM_PUBLIC_URL` as the public origin. An unset token disables the bot. Registration retries every two minutes while the service runs. Use only one deployment per bot token.
 4. Open **Settings → Telegram** and follow [the pairing guide](README.md#telegram). Try `/recent` or `/search` with a known title. Compare the saved chapter with the website. Free hosting can delay the first reply after an idle period.
 
-Flyway V11 adds account links and update receipts. Back up MySQL privately before upgrades. Removing the token from the environment and redeploying disables processing. Revoke a compromised token in BotFather. Readers can disconnect in Settings at any time.
+Flyway V11 adds account links and update receipts. V12 preserves existing pairings in slot one and adds preferences, tracking, the release inbox and activity records. Use the same bot token and service. No separate worker or paid scheduler is needed. After deployment verify that Telegram shows Online in Settings. The webhook retries registration while the service is active. Incoming requests can wake a sleeping service. Release alerts and monthly reports may arrive late. Check the connection status in Settings if delivery fails. Back up MySQL privately before upgrades. Removing the token from the environment and redeploying disables processing. Revoke a compromised token in BotFather. Readers can disconnect in Settings at any time.
 
 ## Operational limits
 

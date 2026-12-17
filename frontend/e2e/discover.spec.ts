@@ -96,7 +96,10 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   await page.goto("/settings");
   const telegram=page.locator(".lily");
   await expect(telegram).toContainText("0 / 2 linked");
+  const preferences = page.waitForResponse(r=>r.url().endsWith("/api/telegram/manage"),{timeout:10000});
   await telegram.getByLabel("Bookmarks",{exact:true}).click();
+  const saved=await preferences;
+  expect(saved.status()).toBe(200);
   await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(2);
   await telegram.getByLabel("Full library").click();
   await expect(telegram.getByLabel("Bookmarks",{exact:true})).not.toBeChecked();
