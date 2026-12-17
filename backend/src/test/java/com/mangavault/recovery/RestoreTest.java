@@ -24,6 +24,8 @@ class RestoreTest {
     var restored=new ByteArrayOutputStream();
     VaultArchive.decode(new ByteArrayInputStream(original),restored,k);
     assertArrayEquals(bytes,restored.toByteArray());
+    byte[] wrong=k.clone();wrong[0]=1;
+    assertThrows(IOException.class,()->VaultArchive.decode(new ByteArrayInputStream(original),OutputStream.nullOutputStream(),wrong));
     for(int length:new int[]{50,original.length-1,original.length-20,original.length+1}){
       assertThrows(IOException.class,()->VaultArchive.decode(new ByteArrayInputStream(Arrays.copyOf(original,length)),OutputStream.nullOutputStream(),k));
     }
@@ -75,6 +77,8 @@ class RestoreTest {
       s.executeUpdate("insert into telegram_links(owner,slot,chat_id) values(444,2,80001)");
       s.executeUpdate("insert into history(entry_id,previous,current_label,source) values(5,'0','21.5','manual')");
       s.executeUpdate("insert into lily_tracking values(5)");
+      s.executeUpdate("insert into artwork(entry_id,image) values(5,'aGk=')");
+      s.executeUpdate("update history set origin='Telegram' where entry_id=5");
       try(var writer=VaultArchive.encode(encrypted,key)){
         MysqlSnapshot.write(c,writer,stage->{
           if(stage.startsWith("Exporting table 1 of "))try(var live=open(source);var q=live.createStatement()){
@@ -88,6 +92,10 @@ class RestoreTest {
     try(var c=open(fresh);var s=c.createStatement()){
       for(String command:sql.toString("UTF-8").replaceAll("(?m)^-- .*","").split(";\\n"))
         if(!command.isBlank())s.execute(command);
+      try(var r=s.executeQuery("select a.password_hash,h.origin,w.image from accounts a join entries e on e.owner=a.id join history h on h.entry_id=e.id join artwork w on w.entry_id=e.id where e.id=5")){
+        assertTrue(r.next());assertEquals("fixture",r.getString(1));assertEquals("Telegram",r.getString(2));
+        assertEquals("aGk=",r.getString(3));
+      }
       try(var view=s.executeQuery("select count(*) from reading_sources")){assertTrue(view.next());}
       try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){
         assertTrue(r.next());assertEquals("星🌟",r.getString(1));assertEquals("21.5",r.getString(2));

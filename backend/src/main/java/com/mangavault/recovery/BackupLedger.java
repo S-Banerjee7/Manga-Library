@@ -19,6 +19,7 @@ final class BackupLedger {
   final RecoveryStore store;
   final List<Point> history=new ArrayList<>();
   private String version;
+  boolean committed;
   BackupLedger(RecoveryStore store,byte[] key)throws Exception {
     this.store=store;this.key=key;
     Path temp=Files.createTempFile("ledger-",".mva");
@@ -51,6 +52,7 @@ final class BackupLedger {
   }
   List<Point> available(){return history.stream().filter(p->p.status.equals("verified")).toList();}
   void publish(Point p,Path file,java.util.function.Consumer<String> stage)throws Exception {
+    committed=false;
     p.size=Files.size(file);p.sha=hash(file);
     stage.accept("Uploading encrypted copy");
     p.rev=store.put(p.filename,file,null);
@@ -59,6 +61,7 @@ final class BackupLedger {
     p.duration=System.currentTimeMillis()-p.created;
     p.status="verified";
     persist();
+    committed=true;
     // Never delete before durable publication. Failure here leaves extra copies.
     try {
       var valid=available();

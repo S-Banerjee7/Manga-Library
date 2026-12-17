@@ -20,6 +20,7 @@ import org.testcontainers.mysql.MySQLContainer;
 @SpringBootTest(properties = {"vault.metadata=false", "vault.password=integration-test-only"})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
+@org.springframework.test.annotation.DirtiesContext
 class DatabaseTest {
   @Container static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
@@ -28,6 +29,13 @@ class DatabaseTest {
     r.add("spring.datasource.url", mysql::getJdbcUrl);
     r.add("spring.datasource.username", mysql::getUsername);
     r.add("spring.datasource.password", mysql::getPassword);
+  }
+
+  // Stop timers before the disposable server is removed, including when another suite follows.
+  @AfterAll
+  static void stopTimers(@Autowired org.springframework.context.ApplicationContext context) {
+    context.getBeansOfType(org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler.class)
+        .values().forEach(org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler::shutdown);
   }
 
   @Autowired MockMvc mvc;

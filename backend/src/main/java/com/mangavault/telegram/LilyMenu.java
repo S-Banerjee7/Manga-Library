@@ -30,7 +30,7 @@ class LilyMenu {
     else if(arg.equals("month"))db.update("update lily_preferences set monthly=not monthly where owner=?",id);
     var row=db.queryForMap("select alerts,monthly+0 reports from lily_preferences where owner=?",id);
     long mask=number(row,"alerts");
-    return buttons(chat,"🔔 "+news.preferences(id)+"\nTap to toggle. Full library replaces the other lists. Both chats share settings.",List.of(
+    return buttons(chat,"🔔 "+news.preferences(id)+"\nTap to toggle. Full library replaces the other lists. Both chats share settings.\nFor one title, try /latest Garden.",List.of(
       List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2")),
       List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"),tap(option(mask==8,"Full library"),"/alert 8")),
       List.of(tap("Edit custom list","/tracking"),tap("Mute releases","/alert off")),

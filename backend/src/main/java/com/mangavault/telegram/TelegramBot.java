@@ -51,6 +51,7 @@ public class TelegramBot {
       /remove title — Review a removal
       /month — Read your monthly recap
       /alerts — Change notifications and custom tracking
+      /tracking — Review your custom list
       /cancel — Cancel pending changes
       /help — Show examples and commands
 

@@ -25,7 +25,10 @@ final class MysqlSnapshot {
             tables.add(rs.getString(1));
           }
         }
-        if(!tables.containsAll(List.of("flyway_schema_history","accounts","entries","telegram_links")))
+        if(!views.contains("reading_sources") || !tables.containsAll(List.of(
+            "flyway_schema_history","accounts","catalogue","entries","history","chapters","jobs","items",
+            "feedback","artwork","release_feeds","discover_pool","reader_marks","discovery_bans","moderation_log",
+            "telegram_links","telegram_updates","lily_preferences","lily_tracking","lily_events","lily_milestones","lily_inbox")))
           throw new SQLException("Incomplete application schema");
         out.write("SET NAMES utf8mb4;\nSET time_zone='+00:00';\nSET sql_mode='NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES';\nSET FOREIGN_KEY_CHECKS=0;\n");
         int i=0;

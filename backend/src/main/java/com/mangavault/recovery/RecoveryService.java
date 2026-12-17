@@ -8,7 +8,6 @@ import java.time.*;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
-import javax.sql.DataSource;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.env.Environment;
 import org.springframework.http.*;
@@ -124,11 +123,15 @@ public class RecoveryService {
     var data=ledger();
     String url=setting("spring.datasource.url");
     String user=setting("BACKUP_DB_USER");
-    String pass=user.isEmpty()?setting("spring.datasource.password"):setting("BACKUP_DB_PASSWORD");
+    String pass=env.getProperty(user.isEmpty()?"spring.datasource.password":"BACKUP_DB_PASSWORD","");
     if(user.isEmpty())user=setting("spring.datasource.username");
     Path temp=Files.createTempFile("recovery-",".mva");
     try {
-      if(!url.matches("jdbc:mysql://[^?]+[?](?:[^&]*&)*sslMode=VERIFY_IDENTITY(?:&.*)?"))
+      stage="Checking database TLS and access";
+      if(!url.startsWith("jdbc:mysql://") || !url.contains("?") ||
+          !Arrays.stream(url.substring(url.indexOf('?')+1).split("&"))
+              .filter(k->k.toLowerCase(Locale.ROOT).startsWith("sslmode=")).toList()
+              .equals(List.of("sslMode=VERIFY_IDENTITY")))
         throw new IOException("Database certificate verification required");
       // An unpooled connection releases the advisory lock even on error or shutdown.
       try(var c=DriverManager.getConnection(url,user,pass);var s=c.createStatement()){
@@ -140,6 +143,14 @@ public class RecoveryService {
         }
         data.history.addFirst(point);
         data.persist();
+        stage="Checking schema visibility";
+        var expected=new TreeSet<>(db.queryForList(
+            "select table_name from information_schema.tables where table_schema=database()",String.class));
+        var visible=new TreeSet<String>();
+        try(var result=s.executeQuery("select table_name from information_schema.tables where table_schema=database()")){
+          while(result.next())visible.add(result.getString(1));
+        }
+        if(!visible.equals(expected))throw new SQLException("The backup account cannot see the application schema");
         stage="Reading snapshot";
         try(var out=new Counter(VaultArchive.encode(Files.newOutputStream(temp),data.key))){
           MysqlSnapshot.write(c,out,label->stage=label);
@@ -148,6 +159,10 @@ public class RecoveryService {
         data.publish(point,temp,label->stage=label);
       }
     } catch(Exception failure){
+      if(point.status.equals("verified") && data.committed) {
+        return "Backup verified · "+point.size+" bytes · "+point.duration+" ms · "+
+            Instant.ofEpochMilli(point.created).atZone(IST)+" · Check the database connection.";
+      }
       point.status="failed";
       point.reason="Stopped during "+stage+". Check MySQL grants, verified TLS, free space, file size and storage permissions.";
       point.duration=System.currentTimeMillis()-point.created;
