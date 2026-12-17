@@ -1,0 +1,63 @@
+package com.mangavault.recovery;
+
+import static org.junit.jupiter.api.Assertions.*;
+import java.io.*;
+import java.sql.*;
+import java.util.*;
+import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
+import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.mysql.MySQLContainer;
+
+@Testcontainers(disabledWithoutDocker = true)
+class RestoreTest {
+  @Container static MySQLContainer source=new MySQLContainer("mysql:8.4");
+  @Container static MySQLContainer fresh=new MySQLContainer("mysql:8.4");
+  static Connection open(MySQLContainer db)throws Exception{
+    return DriverManager.getConnection(db.getJdbcUrl(),db.getUsername(),db.getPassword());
+  }
+  @Test void authenticatedFrames()throws Exception {
+    var bytes=new byte[230000];new Random(42).nextBytes(bytes);
+    var k=new byte[32];var out=new ByteArrayOutputStream();
+    try(var zip=VaultArchive.encode(out,k)){zip.write(bytes);}
+    byte[] original=out.toByteArray();
+    var restored=new ByteArrayOutputStream();
+    VaultArchive.decode(new ByteArrayInputStream(original),restored,k);
+    assertArrayEquals(bytes,restored.toByteArray());
+    for(int length:new int[]{50,original.length-1,original.length-20,original.length+1}){
+      assertThrows(IOException.class,()->VaultArchive.decode(new ByteArrayInputStream(Arrays.copyOf(original,length)),OutputStream.nullOutputStream(),k));
+    }
+    original[100]^=1;
+    assertThrows(IOException.class,()->VaultArchive.decode(new ByteArrayInputStream(original),OutputStream.nullOutputStream(),k));
+  }
+  @Test void restoreIntoDifferentServer()throws Exception {
+    Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).load().migrate();
+    var key=new byte[32];
+    var encrypted=new ByteArrayOutputStream();
+    try(var c=open(source);var s=c.createStatement()){
+      s.executeUpdate("insert into accounts(id,username,password_hash,role) values(444,'sample','fixture','READER')");
+      s.executeUpdate("insert into entries(id,owner,title,title_key,chapter,position_num,favorite) values(5,444,'星🌟','sample','21.5',21.5,1)");
+      s.executeUpdate("insert into telegram_links(owner,slot,chat_id) values(444,2,80001)");
+      s.executeUpdate("insert into history(entry_id,previous,current_label,source) values(5,'0','21.5','manual')");
+      s.executeUpdate("insert into lily_tracking values(5)");
+      try(var writer=VaultArchive.encode(encrypted,key)){
+        MysqlSnapshot.write(c,writer,stage->{
+          if(stage.startsWith("Exporting table 1 of "))try(var live=open(source);var q=live.createStatement()){
+            q.executeUpdate("update entries set chapter='25' where id=5");
+          } catch(Exception e){throw new AssertionError(e);}
+        });
+      }
+    }
+    var sql=new ByteArrayOutputStream();
+    VaultArchive.decode(new ByteArrayInputStream(encrypted.toByteArray()),sql,key);
+    try(var c=open(fresh);var s=c.createStatement()){
+      for(String command:sql.toString("UTF-8").replaceAll("(?m)^-- .*","").split(";\\n"))
+        if(!command.isBlank())s.execute(command);
+      try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){
+        assertTrue(r.next());assertEquals("星🌟",r.getString(1));assertEquals("21.5",r.getString(2));
+        assertTrue(r.getBoolean(3));assertEquals(2,r.getInt(4));
+      }
+    }
+    Flyway.configure().dataSource(fresh.getJdbcUrl(),fresh.getUsername(),fresh.getPassword()).load().validate();
+  }
+}
