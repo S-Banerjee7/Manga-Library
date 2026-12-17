@@ -1,3 +1,4 @@
+import { Telegram } from "./Telegram";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -243,6 +244,7 @@ function Manage({ r }: { r: Reader }) {
               <Button disabled={busy}>Save reader</Button>
             </form>
           </section>
+          <Telegram reader={r.id} name={r.username}/>
           <section className="panel stack">
             <h2>Access & moderation</h2>
             <div className="adminActions">
@@ -373,6 +375,7 @@ export default function Admin() {
           [
             ["readers", "Readers", UsersRound],
             ["bans", "Banned titles", Ban],
+            ["telegram", "Telegram", MessagesSquare],
             ["log", "Activity log", Activity],
           ] as const
         ).map(([key, name, Icon]) => (
@@ -389,6 +392,13 @@ export default function Admin() {
       </nav>
       {selected ? (
         <Manage key={selected.id} r={selected} />
+      ) : tab === "telegram" ? (
+        <div className="stack">
+          <p>Review connected readers, pause a chat or revoke access. Readers must verify new chats themselves.</p>
+          <Link to="/settings">Manage my Telegram connections →</Link>
+          {!readers.length && <p>No standard readers yet.</p>}
+          {readers.map(r=><Telegram key={r.id} reader={r.id} name={r.username}/>)}
+        </div>
       ) : tab === "log" ? (
         <section className="panel stack">
           <h2>Recent admin actions</h2>

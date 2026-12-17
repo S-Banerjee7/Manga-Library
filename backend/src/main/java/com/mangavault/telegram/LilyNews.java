@@ -129,7 +129,7 @@ public class LilyNews {
         "\n\n🌿 Every chapter at your own pace.";
   }
 
-  static long num(Map<String,Object> row,String key) {return ((Number)row.get(key)).longValue();}
+  static long num(Map<String,Object> row,String key) {Object v=row.get(key); return v instanceof Boolean b ? (b?1:0) : ((Number)v).longValue();}
   static boolean eligible(int mask,Map<String,Object> row) {
     if(mask==8) return row.get("entry_id")!=null;
     return (mask&1)!=0 && num(row,"favorite")==1 || (mask&2)!=0 && num(row,"bookmark")==1
@@ -174,6 +174,7 @@ public class LilyNews {
         entry.put("feed",item.get("feed"));
         if(item.get("entry_id")!=null) entry=library.one(id,num(item,"entry_id"));
         var buttons=sources.links(entry,label,false);
+        if(buttons.isEmpty() && item.get("entry_id")!=null) buttons=sources.links(entry,label,true);
         if(item.get("entry_id")!=null) {
           String key="#"+item.get("entry_id");
           buttons.add(List.of(TelegramBot.tap("Choose reader","/chapter "+key+" "+label),
@@ -192,6 +193,7 @@ public class LilyNews {
     if(db.queryForObject("""
         select count(*) from telegram_links l join accounts a on a.id=l.owner
         where l.owner=? and l.chat_id=? and not l.paused and not a.banned
+          and not exists(select 1 from lily_preferences p where p.owner=l.owner and p.blocked)
         """,Integer.class,id,chat)!=1) return false;
     boolean ok=gateway.send(msg);
     db.update("update telegram_links set delivery_error=? where owner=? and chat_id=?",!ok,id,chat);

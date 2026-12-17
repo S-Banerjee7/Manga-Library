@@ -759,3 +759,32 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .englishStatus { background: var(--active); padding: .75rem 1rem; border-radius: .75rem; }
 .englishStatus button { font-weight: 600; }
 .sourceBox small { overflow-wrap: anywhere; }
+
+.dashboard { position:relative }
+.dashboard .hero h2 { padding-right:44px }
+.inboxToggle { position:absolute; top:14px; right:14px; z-index:1; color:#fff; background:#19132fbb; border:1px solid #ffffff38; border-radius:50%; width:42px; height:42px; display:grid; place-items:center }
+.inboxToggle i,.inboxItems i { display:inline-block; width:8px; height:8px; background:#a77bff; border-radius:50%; margin-right:7px }
+.inboxToggle i {position:absolute; top:7px; right:1px; background:#70ecd0; box-shadow:0 0 0 2px #19132f}
+.releaseInbox {width:min(94vw,490px); max-height:88dvh; padding:0; border:1px solid var(--border); border-radius:18px; color:var(--fg); background:var(--card)}
+.releaseInbox section {padding:20px}
+.releaseInbox::backdrop {background:#080511aa; backdrop-filter:blur(5px)}
+.releaseInbox .row,.lily .row {min-width:0}
+.releaseInbox button[aria-pressed=true],.lilyOptions label:has(:checked) {background:var(--active); color:var(--accent)}
+.inboxItems,.lilyLog { max-height:46dvh; overflow:auto; overscroll-behavior:contain }
+.inboxItems a,.lilyLog>div {padding:12px 4px; border-bottom:1px solid var(--border); overflow-wrap:anywhere}
+.inboxItems a { display:grid; gap:5px; color:var(--fg) }
+.inboxItems span,.lily small {color:var(--sub); font-size:.83rem}
+.inboxItems a:hover,.metricCards a:hover {color:var(--accent)}
+.metricCards a {color:inherit}
+.lily { min-width:0; overflow-wrap:anywhere }
+.lily h2,.lily strong {flex-wrap:wrap}
+.lily summary svg {vertical-align:middle; width:17px; margin-right:5px}
+.lily details[open] summary {margin-bottom:14px}
+.lilyChat,.lilyOptions label {border:1px solid var(--border);border-radius:12px;padding:12px;background:var(--bg)}
+.lilyOptions {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(148px,100%),1fr));gap:8px}
+.lilyOptions label {cursor:pointer}
+.lilyLog button {flex-shrink:0}
+@keyframes unfoldInbox {from {opacity:0;transform:translateY(-14px) scale(.96)} to {opacity:1;transform:none}}
+@media (prefers-reduced-motion:no-preference) {
+  :root:not([data-motion="Reduced"]) .releaseInbox[open] {animation:unfoldInbox .25s cubic-bezier(.18,.9,.35,1.15)}
+}

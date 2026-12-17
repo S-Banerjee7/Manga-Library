@@ -50,7 +50,7 @@ public class LilySettings {
   @Transactional
   void manage(@RequestBody Edit edit) { change(owner.id(),edit,false); }
 
-  @PostMapping("/admin/telegram/{id}")
+  @PostMapping("/admin/telegram/{id}/manage")
   @Transactional
   void moderate(@PathVariable long id,@RequestBody Edit edit) {
     if (!"READER".equals(db.queryForObject("select role from accounts where id=?",String.class,id)))

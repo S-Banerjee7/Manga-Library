@@ -39,6 +39,7 @@ import {
 import { Button } from "./components/ui/button";
 import { MatchEditor, UndoMatch, decide } from "./review";
 import { Comments } from "./comments";
+import { ReleaseInbox } from "./Inbox";
 import { Latest } from "./releases";
 export function Empty({ children }: { children: ReactNode }) {
   return (
@@ -211,6 +212,7 @@ export function Dashboard() {
   );
   return (
     <div className="stack dashboard">
+      <ReleaseInbox />
       <section className="hero">
         <h2 style={{overflowWrap:"anywhere"}}>{s?.total ? "Welcome back" : "Build your library"}{me?.username && ", "+me.username}</h2>
         <p>
