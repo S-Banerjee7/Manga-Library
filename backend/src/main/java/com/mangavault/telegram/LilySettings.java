@@ -1,0 +1,94 @@
+package com.mangavault.telegram;
+
+import com.mangavault.auth.Owner;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/api")
+@RequiredArgsConstructor
+public class LilySettings {
+  final JdbcTemplate db;
+  final Owner owner;
+  final TelegramGateway gateway;
+
+  void event(long id,int slot,String action) {
+    db.update("insert into lily_events(owner,slot,action) values(?,?,?)",id,slot,action);
+  }
+
+  Map<String,Object> state(long id) {
+    var prefs=db.queryForMap("""
+        select coalesce(p.alerts,0) alerts,coalesce(p.monthly,1)+0 monthly,coalesce(p.blocked,0)+0 blocked
+        from accounts a left join lily_preferences p on p.owner=a.id where a.id=?
+        """,id);
+    prefs.put("state",gateway.state);
+    prefs.put("bot",Objects.toString(gateway.username,""));
+    var links=db.queryForList("""
+        select slot,nickname,connected,last_used,uses,paused+0 paused,last_report,delivery_error+0 delivery_error,
+        right(cast(chat_id as char),4) ending from telegram_links where owner=? and chat_id is not null order by slot
+        """,id);
+    prefs.put("links",links);
+    prefs.put("linked",!links.isEmpty());
+    prefs.put("tracking",db.queryForList("""
+        select e.id,coalesce(c.title,e.title) title,e.chapter,coalesce(c.format,e.edition) format
+        from lily_tracking t join entries e on e.id=t.entry_id left join catalogue c on c.id=e.manga
+        where e.owner=? order by title
+        """,id));
+    prefs.put("events",db.queryForList("select slot,action,created from lily_events where owner=? order by id desc limit 30",id));
+    return prefs;
+  }
+
+  @GetMapping("/admin/telegram/{id}")
+  Map<String,Object> review(@PathVariable long id) { return state(id); }
+
+  record Edit(String action,int slot,String name,int alerts,boolean monthly,long entry) {}
+
+  @PostMapping("/telegram/manage")
+  @Transactional
+  void manage(@RequestBody Edit edit) { change(owner.id(),edit,false); }
+
+  @PostMapping("/admin/telegram/{id}")
+  @Transactional
+  void moderate(@PathVariable long id,@RequestBody Edit edit) {
+    if (!"READER".equals(db.queryForObject("select role from accounts where id=?",String.class,id)))
+      throw new IllegalArgumentException("Select a reader.");
+    change(id,edit,true);
+  }
+
+  void change(long id,Edit e,boolean admin) {
+    db.queryForObject("select id from accounts where id=? for update",Long.class,id);
+    db.update("insert ignore into lily_preferences(owner) values(?)",id);
+    int slot=e.slot();
+    if(slot<0 || slot>2) throw new IllegalArgumentException("Choose a valid connection.");
+    switch (e.action()) {
+      case "block","allow" -> {
+        if(!admin) throw new IllegalArgumentException("Administrator access required.");
+        db.update("update lily_preferences set blocked=? where owner=?",e.action().equals("block"),id);
+        if(e.action().equals("block")) db.update("delete from telegram_links where owner=?",id);
+      }
+      case "preferences" -> {
+        if(e.alerts()<0 || e.alerts()>8) throw new IllegalArgumentException("Choose full library by itself.");
+        db.update("update lily_preferences set alerts=?,monthly=? where owner=?",e.alerts(),e.monthly(),id);
+      }
+      case "track","untrack" -> {
+        db.queryForObject("select id from entries where id=? and owner=?",Long.class,e.entry(),id);
+        if(e.action().equals("track")) db.update("insert ignore into lily_tracking values(?)",e.entry());
+        else db.update("delete from lily_tracking where entry_id=?",e.entry());
+      }
+      case "pause","resume" -> db.update("update telegram_links set paused=? where owner=? and slot=?",e.action().equals("pause"),id,slot);
+      case "rename" -> {
+        String name=Objects.toString(e.name(),"").strip();
+        if(name.length()>40) throw new IllegalArgumentException("Use up to 40 characters.");
+        db.update("update telegram_links set nickname=? where owner=? and slot=?",name,id,slot);
+      }
+      case "unlink" -> db.update("delete from telegram_links where owner=? and slot=?",id,slot);
+      case "cancel" -> db.update("delete from telegram_links where owner=? and chat_id is null",id);
+      case "revoke" -> db.update("delete from telegram_links where owner=?",id);
+      default -> throw new IllegalArgumentException("Unknown control.");
+    }
+    event(id,slot,(admin?"Admin · ":"Settings · ")+e.action());
+  }
+}

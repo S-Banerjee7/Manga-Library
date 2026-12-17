@@ -1,0 +1,44 @@
+-- Preserve existing pairings in slot 1. A pending code occupies one slot.
+ALTER TABLE telegram_links ADD INDEX link_account(owner);
+ALTER TABLE telegram_links
+  ADD slot TINYINT NOT NULL DEFAULT 1,
+  DROP PRIMARY KEY, ADD PRIMARY KEY(owner,slot),
+  ADD CONSTRAINT two_slots CHECK (slot IN (1,2)),
+  ADD menu_set BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD connected DATETIME DEFAULT CURRENT_TIMESTAMP,
+  ADD last_used DATETIME, ADD uses BIGINT NOT NULL DEFAULT 0,
+  ADD paused BOOLEAN NOT NULL DEFAULT FALSE,
+  ADD nickname VARCHAR(40) NOT NULL DEFAULT '',
+  ADD pending_label VARCHAR(40),
+  ADD pending_id BIGINT, ADD pending_rev BIGINT,
+  ADD pending_code CHAR(32), ADD pending_until DATETIME,
+  ADD last_report CHAR(7), ADD delivered BIGINT NOT NULL DEFAULT 0,
+  ADD delivery_error BOOLEAN NOT NULL DEFAULT FALSE;
+
+CREATE TABLE lily_preferences (
+  owner BIGINT PRIMARY KEY, blocked BOOLEAN NOT NULL DEFAULT FALSE,
+  alerts INT NOT NULL DEFAULT 0, monthly BOOLEAN NOT NULL DEFAULT TRUE,
+  FOREIGN KEY(owner) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE TABLE lily_tracking (
+  entry_id BIGINT PRIMARY KEY,
+  FOREIGN KEY(entry_id) REFERENCES entries(id) ON DELETE CASCADE
+);
+CREATE TABLE lily_events (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT, owner BIGINT NOT NULL, slot TINYINT,
+  action VARCHAR(60) NOT NULL, created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  INDEX(owner,id), FOREIGN KEY(owner) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE TABLE lily_milestones (
+  owner BIGINT NOT NULL, item VARCHAR(30) NOT NULL, feed VARCHAR(65) NOT NULL,
+  label VARCHAR(100) NOT NULL, PRIMARY KEY(owner,item),
+  FOREIGN KEY(owner) REFERENCES accounts(id) ON DELETE CASCADE
+);
+CREATE TABLE lily_inbox (
+  id BIGINT PRIMARY KEY AUTO_INCREMENT, owner BIGINT NOT NULL,
+  entry_id BIGINT, manga BIGINT, feed VARCHAR(65) NOT NULL, label VARCHAR(100) NOT NULL,
+  created DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, opened BOOLEAN NOT NULL DEFAULT FALSE,
+  INDEX(owner,id), FOREIGN KEY(owner) REFERENCES accounts(id) ON DELETE CASCADE,
+  FOREIGN KEY(entry_id) REFERENCES entries(id) ON DELETE CASCADE,
+  FOREIGN KEY(manga) REFERENCES catalogue(id) ON DELETE CASCADE
+);

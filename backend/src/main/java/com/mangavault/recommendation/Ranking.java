@@ -35,14 +35,13 @@ class Ranking implements RecommendationProvider {
             select e.title,c.title canonical,c.aliases,c.format,coalesce(e.tag_override,c.tags) tags,coalesce(e.genre_override,c.genres) genres,c.authors,
              (case when e.rating is null then 1 else (e.rating-2.5)*1.5 end + e.favorite*2 + (e.status='Completed')*0.5) affinity
             from entries e left join catalogue c on c.id=e.manga where e.owner=?
-            union all select c.title,c.title,c.aliases,c.format,c.tags,c.genres,c.authors,
-             if(m.favorite,3,0)+if(m.bookmark,1.5,0) from reader_marks m join catalogue c on c.id=m.manga
-             where m.owner=? and (m.favorite or m.bookmark)
-            union all select c.title,c.title,c.aliases,c.format,c.tags,c.genres,c.authors,
-             if(f.reaction='like',3,-2) from feedback f join catalogue c on c.id=f.manga where owner=? and reaction in ('like','dislike')
+            union all select c.title,c.title,c.aliases,c.format,c.tags,c.genres,c.authors,signals.weight
+            from (
+              select owner,manga,if(favorite,3,0)+if(bookmark,1.5,0) weight from reader_marks where favorite or bookmark
+              union all select owner,manga,if(reaction='like',3,-2) from feedback where reaction in ('like','dislike')
+            ) signals join catalogue c on c.id=signals.manga where signals.owner=?
             """,
-            owner,owner,
-            owner)) {
+            owner,owner)) {
       for (String name : List.of("title", "canonical", "aliases"))
         for (String s : tokens(row, name)) existing.add(fuzzy(s));
       for (String field : WEIGHTS.keySet())
@@ -63,7 +62,7 @@ class Ranking implements RecommendationProvider {
       sql += " and c.id not in ("+String.join(",", Collections.nCopies(seen.size(), "?"))+")";
       args.addAll(seen);
     }
-    var candidates = db.queryForList(sql+" order by c.community desc,c.id limit 1000",args.toArray());
+    var candidates = new ArrayList<>(db.queryForList(sql+" order by c.community desc,c.id limit 1000",args.toArray()));
     candidates.removeIf(
         c ->
             existing.contains(fuzzy((String) c.get("title")))
