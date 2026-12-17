@@ -788,3 +788,71 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 @media (prefers-reduced-motion:no-preference) {
   :root:not([data-motion="Reduced"]) .releaseInbox[open] {animation:unfoldInbox .25s cubic-bezier(.18,.9,.35,1.15)}
 }
+
+/* Keep checkboxes independent of the admin form's full-width text inputs. */
+.lily input[type=checkbox] {
+  width:18px; height:18px; flex:0 0 18px; margin:0; padding:0; accent-color:var(--btn);
+}
+.lily .lilyOptions label,.lily .recapChoice {
+  display:flex; flex-direction:row; gap:10px; align-items:center; min-width:0;
+  overflow-wrap:normal; line-height:1.4; color:var(--fg); cursor:pointer;
+}
+.lily .lilyOptions label:has(:checked) {border-color:var(--accent);color:var(--accent)}
+.lily .recapChoice {min-height:40px}
+.activityList,.shelfGrid,.dbStats {display:grid;min-width:0}
+.activityList {border:1px solid var(--border);border-radius:16px;background:var(--card);overflow:hidden;grid-template-columns:minmax(0,1fr)}
+.activityItem {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(140px,22%) minmax(128px,18%) 115px;
+  align-items:center;gap:12px;padding:18px 20px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;
+}
+.activityItem+.activityItem,.dbTable+.dbTable {border-top:1px solid var(--border)}
+.activityItem:hover {background:color-mix(in srgb,var(--active) 36%,var(--card))}
+.activityItem a {font-weight:600;color:var(--fg)}
+.activityItem a:hover,.activityItem b,.shelfGrid svg,.databasePanel svg {color:var(--accent)}
+.activityItem small,.shelfHome h2 small {
+  justify-self:start;background:var(--active);color:var(--accent);padding:4px 9px;border-radius:8px;font-size:.8rem;
+}
+.activityItem time {text-align:right;color:var(--sub);font-size:.85rem}
+.shelfHome,.topicHead,.databasePanel {background:linear-gradient(108deg,color-mix(in srgb,var(--active) 48%,var(--card)),var(--card) 65%)}
+.shelfGrid {grid-template-columns:repeat(auto-fill,minmax(min(205px,100%),1fr));gap:10px}
+.shelfGrid .shelfChip {background:var(--bg);text-align:left;padding:17px;min-height:66px;border-radius:14px;font-weight:580}
+.shelfGrid .shelfChip[aria-pressed=true] {background:var(--active);border-color:var(--accent)}
+.shelfGrid svg {flex:none}
+.shelfGrid .shelfChip:hover,.topicIndex .term:hover {border-color:var(--accent)}
+.topicIndex .term {overflow:hidden;border-radius:16px;background:linear-gradient(148deg,var(--card) 55%,color-mix(in srgb,var(--active) 55%,var(--card)))}
+.topicIndex .term>a {min-width:0;align-self:stretch;justify-content:space-between;gap:12px}
+.topicIndex .term i {height:5px;min-width:4px}
+.topicIndex .term:nth-child(3n) i {background:linear-gradient(90deg,#20796e,#69cfb4)}
+.topicIndex .term:nth-child(3n+2) i {background:linear-gradient(90deg,#506ee7,#93b2ff)}
+.topicIndex .term>button {flex:none;color:var(--sub)}
+.topicHead p {margin-top:5px}
+.databasePanel,.databasePanel * {min-width:0;overflow-wrap:anywhere}
+.databasePanel>button {width:100%;font-weight:650;text-align:left}
+.databasePanel small,.dbStats dt {color:var(--sub);font-size:.85rem}
+.dbBody {margin-top:20px;border-top:1px solid var(--border);padding-top:18px}
+.dbStats {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
+.dbStats div {border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--bg)}
+.dbStats dd {margin:6px 0 0;font-size:1.12rem;font-weight:630;font-variant-numeric:tabular-nums}
+.dbBody details {border-top:1px solid var(--border);padding:12px 0}
+.dbBody summary {cursor:pointer;color:var(--accent)}
+.dbBody details[open]>summary {margin-bottom:12px}
+.dbBody progress {width:100%;accent-color:var(--btn)}
+.dbTable {display:grid;grid-template-columns:1fr auto auto;gap:14px;padding:9px 0;font-size:.88rem}
+@media(max-width:860px){
+  .activityItem {grid-template-columns:minmax(0,1fr) minmax(85px,36%);gap:10px;padding:15px}
+  .activityItem span {text-align:right}
+  .dbBody button {white-space:normal;height:auto;min-height:44px}
+}
+@media(max-width:500px){
+  .dbStats {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .lily .lilyOptions {grid-template-columns:1fr}
+  .shelfGrid .shelfChip {min-height:50px;padding:12px}
+  .topicIndex .labelsearch {margin:0;width:100%;max-width:none!important}
+}
+@keyframes filterOpen {from{opacity:0;transform:translateY(-7px) scale(.98)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  .search .popover {transform-origin:top center;animation:filterOpen .2s cubic-bezier(.16,.8,.28,1)}
+  .topicIndex .term,.shelfGrid .shelfChip,.lilyOptions label {transition:background-color .2s,border-color .2s,transform .2s}
+  .topicIndex .term:hover,.shelfGrid .shelfChip:hover {transform:translateY(-2px)}
+  .dbBody {animation:vault-in .2s ease-out}
+}

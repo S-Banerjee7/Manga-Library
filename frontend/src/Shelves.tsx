@@ -40,9 +40,9 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
   if (isError) return <p>Could not load collections. Refresh to retry.</p>;
   if (!data) return <div className="skeleton"/>;
   return <div className="stack">
-    <section className="panel stack">
+    <section className="panel stack shelfHome">
       <div className="row wrap between">
-        <h2>Your collections</h2>
+        <h2>Your collections <small>{Object.keys(data).length}</small></h2>
         {name && <button onClick={()=>choose("")}>+ New collection</button>}
       </div>
       {(!name || editing) && <>
@@ -51,10 +51,10 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
           placeholder={name?"New name for "+name:"Weekend reads"} aria-label="Collection name" />
         <Button disabled={!draft.trim() || busy}>{!name && <Plus/>}{name?"Rename":"Create collection"}</Button>
       </form></>}
-      <div className="row wrap">
+      <div className="shelfGrid">
         {Object.entries(data).map(([key,n])=>
           <button key={key} className="shelfChip" aria-pressed={name===key} disabled={busy} onClick={()=>{toggle(false);choose(key);}}>
-            <Folder size={16}/>{key} · {n}
+            <Folder size={21}/><span>{key} · {n}</span>
           </button>)}
       </div>
       {!name && <p>Select a collection to see covers and track chapters. Each title can belong to several collections.</p>}

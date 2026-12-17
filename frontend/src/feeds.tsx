@@ -426,8 +426,7 @@ export function Feed({ format }: { format: string }) {
       ) : (
         <Empty>
           <p>
-            {data.more ? "No visible matches on this page. Try the next page."
-             : page>1 ? "End of available results."
+            {page>1 ? "End of available results."
              : term
               ? "No matching series. Try another title."
               : "No titles available for this format yet. Check online metadata settings or try again."}
@@ -435,7 +434,8 @@ export function Feed({ format }: { format: string }) {
           <button onClick={() => refetch()}>Retry</button>
         </Empty>
       )}
-      {(page>1 || data) && <nav className="pageBar" aria-label="Discover pages">
+      {page > 1 && data?.cards.length === 0 && <button onClick={()=>go(1)}>Back to first page</button>}
+      {!!data?.cards.length && (page>1 || data.more) && <nav className="pageBar" aria-label="Discover pages">
         <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
         <span aria-live="polite">Page {page}</span>
         <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>

@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { DatabasePanel } from "./Database";
 import { Recovery } from "./Recovery";
 import { decide } from "./review";
 import { DiscoveryTile, type CardData } from "./feeds";
@@ -215,6 +216,7 @@ export function Backup() {
   } | null>(null);
   return (
     <div className="stack">
+      {admin && <DatabasePanel />}
       <section className="panel stack">
         <h2>Export your library</h2>
         <p>
