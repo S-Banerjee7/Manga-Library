@@ -12,13 +12,15 @@ final class MysqlSnapshot {
   static void write(Connection c,OutputStream stream, Consumer<String> stage)throws Exception {
     var out=new BufferedWriter(new OutputStreamWriter(stream,UTF_8),65536);
     var tables=new ArrayList<String>();
+    var views=new ArrayList<String>();
     try(var s=c.createStatement()) {
       s.execute("SET SESSION time_zone='+00:00'");
       s.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
       s.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
       try {
-        try(var rs=s.executeQuery("select table_name,engine from information_schema.tables where table_schema=database() order by table_name")){
+        try(var rs=s.executeQuery("select table_name,engine,table_type from information_schema.tables where table_schema=database() order by table_name")){
           while(rs.next()){
+            if("VIEW".equals(rs.getString(3))){views.add(rs.getString(1));continue;}
             if(!"InnoDB".equalsIgnoreCase(rs.getString(2)))throw new SQLException("Unsupported database object");
             tables.add(rs.getString(1));
           }
@@ -67,6 +69,15 @@ final class MysqlSnapshot {
             out.write("-- "+name+" rows "+rows+"\n");
           }
           s.setFetchSize(0);
+        }
+        for(String name:views) {
+          try(var r=s.executeQuery("SHOW CREATE VIEW "+quote(name))){
+            if(!r.next())throw new SQLException("Missing view");
+            String ddl=r.getString(2);
+            int start=ddl.indexOf(" VIEW ");
+            if(start<0)throw new SQLException("Unexpected view definition");
+            out.write("CREATE SQL SECURITY INVOKER"+ddl.substring(start).replace(quote(c.getCatalog())+".","")+";\n");
+          }
         }
         out.write("SET FOREIGN_KEY_CHECKS=1;\n-- MangaVault snapshot complete\n");
         out.flush();

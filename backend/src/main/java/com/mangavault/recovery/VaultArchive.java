@@ -87,8 +87,8 @@ public final class VaultArchive {
         catch(GeneralSecurityException e){throw new IOException("Wrong key or damaged archive",e);}
         pos=0;
         if(n==0){
-          done=true;
           if(in.read()!=-1)throw new IOException("Trailing data");
+          done=true;
           return -1;
         }
       }

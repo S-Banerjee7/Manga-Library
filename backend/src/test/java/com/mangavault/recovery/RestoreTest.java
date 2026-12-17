@@ -30,6 +30,41 @@ class RestoreTest {
     original[100]^=1;
     assertThrows(IOException.class,()->VaultArchive.decode(new ByteArrayInputStream(original),OutputStream.nullOutputStream(),k));
   }
+  @Test void verifyBeforeExpiryAndPreserveHistory()throws Exception {
+    class Storage implements RecoveryStore {
+      Map<String,byte[]> files=new HashMap<>();
+      boolean corrupt;
+      public String get(String name,java.nio.file.Path path)throws Exception{
+        if(!files.containsKey(name))return null;
+        java.nio.file.Files.write(path,corrupt && !name.equals(BackupLedger.FILE)?new byte[5]:files.get(name));
+        return "rev";
+      }
+      public String put(String name,java.nio.file.Path path,String revision)throws Exception{
+        files.put(name,java.nio.file.Files.readAllBytes(path));return "rev";
+      }
+      public void remove(String name,String rev){files.remove(name);}
+    }
+    var store=new Storage();byte[] k=new byte[32];var index=new BackupLedger(store,k);
+    for(int i=0;i<7;i++){
+      var p=new BackupLedger.Point();p.original=2;
+      var temp=java.nio.file.Files.createTempFile("encrypted-test-",".mva");
+      try{
+        try(var out=VaultArchive.encode(java.nio.file.Files.newOutputStream(temp),k)){out.write(new byte[2]);}
+        index.history.addFirst(p);
+        if(i==5){
+          store.corrupt=true;
+          assertThrows(IOException.class,()->index.publish(p,temp,unused->{}));p.status="failed";
+          store.corrupt=false;
+          assertEquals(5,index.available().size());
+          for(var available:index.available())assertTrue(store.files.containsKey(available.filename));
+        }else index.publish(p,temp,unused->{});
+      }finally{java.nio.file.Files.deleteIfExists(temp);}
+    }
+    var saved=new BackupLedger(store,k);
+    assertEquals(7,saved.history.size());assertEquals(5,saved.available().size());
+    assertEquals("expired",saved.history.getLast().status);
+    assertFalse(store.files.containsKey(saved.history.getLast().filename));
+  }
   @Test void restoreIntoDifferentServer()throws Exception {
     Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).load().migrate();
     var key=new byte[32];
@@ -53,6 +88,7 @@ class RestoreTest {
     try(var c=open(fresh);var s=c.createStatement()){
       for(String command:sql.toString("UTF-8").replaceAll("(?m)^-- .*","").split(";\\n"))
         if(!command.isBlank())s.execute(command);
+      try(var view=s.executeQuery("select count(*) from reading_sources")){assertTrue(view.next());}
       try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){
         assertTrue(r.next());assertEquals("星🌟",r.getString(1));assertEquals("21.5",r.getString(2));
         assertTrue(r.getBoolean(3));assertEquals(2,r.getInt(4));
