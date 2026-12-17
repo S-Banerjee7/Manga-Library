@@ -54,7 +54,8 @@ class TelegramApi {
       String file=message.path("document").path("file_name").asString("");
       if(text.isEmpty()) text=caption.isBlank()?file:caption;
       if(!file.isBlank() && LilyNotes.parse(text)==null) text=file;
-      if(message.has("forward_origin") && text.startsWith("/")) text="Forwarded "+text;
+      if((message.has("forward_origin") || !file.isBlank() || !caption.isBlank())
+          && com.mangavault.importer.Parser.clean(text).startsWith("/")) text="/help";
       if(text.isBlank()) text="/help";
     }
     if (number < 0 || chat <= 0 || chat != sender.path("id").asLong(0)

@@ -391,13 +391,17 @@ export default function Admin() {
         ))}
       </nav>
       {selected ? (
+        tab==="telegram" ? <><Link to="/admin?tab=telegram">← All connections</Link>
+          <Telegram key={selected.id} reader={selected.id} name={selected.username}/></> :
         <Manage key={selected.id} r={selected} />
       ) : tab === "telegram" ? (
         <div className="stack">
           <p>Review connected readers, pause a chat or revoke access. Readers must verify new chats themselves.</p>
           <Link to="/settings">Manage my Telegram connections →</Link>
           {!readers.length && <p>No standard readers yet.</p>}
-          {readers.map(r=><Telegram key={r.id} reader={r.id} name={r.username}/>)}
+          <label>Find a reader<input type="search" value={query} onChange={e=>set(e.target.value)} placeholder="Username or display name"/></label>
+          {rows.map(r=><Link className="panel row between" key={r.id} to={"/admin?tab=telegram&reader="+r.id}>
+            @{r.username} <small>Manage Telegram →</small></Link>)}
         </div>
       ) : tab === "log" ? (
         <section className="panel stack">

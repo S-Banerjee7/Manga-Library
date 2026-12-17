@@ -156,8 +156,7 @@ public class LilyNews {
 
   void deliver(Map<String,Object> link) {
     long id=num(link,"owner"),chat=num(link,"chat_id");
-    if(num(link,"ready_menu")==0) {
-      gateway.menu(chat,"ADMIN".equals(link.get("role")));
+    if(num(link,"ready_menu")==0 && gateway.menu(chat,"ADMIN".equals(link.get("role")))) {
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
     }
     YearMonth month=YearMonth.now(ZONE).minusMonths(1);

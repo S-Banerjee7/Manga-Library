@@ -37,6 +37,11 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
+    expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
+    const session = await (await last.request.get("/api/session")).json();
+    expect((await last.request.post("/api/admin/telegram/1/manage", {
+      headers:{"X-CSRF-TOKEN":session.csrf}, data:{action:"cancel"}
+    })).status()).toBe(403);
     expect((await last.request.get("/api/me")).status()).toBe(200);
     expect((await page.request.get("/api/admin/readers")).status()).toBe(200);
     const {csrf} = await (await page.request.get("/api/session")).json();

@@ -80,8 +80,8 @@ class TelegramGateway {
     } catch(RuntimeException ex) { return false; }
   }
 
-  void menu(long chat,boolean admin) {
-    if(username==null) return;
+  boolean menu(long chat,boolean admin) {
+    if(username==null) return false;
     try {
       List<Map<String,String>> commands=new ArrayList<>();
       for(String line:TelegramBot.HELP.lines().toList()) {
@@ -91,7 +91,8 @@ class TelegramGateway {
       }
       if(admin) commands.add(Map.of("command","admin","description","Connection health and activity"));
       call("setMyCommands",Map.of("scope",Map.of("type","chat","chat_id",chat),"commands",commands));
-    } catch(RuntimeException ignored) { }
+      return true;
+    } catch(RuntimeException ignored) { return false; }
   }
 
   void acknowledge(String callback) {

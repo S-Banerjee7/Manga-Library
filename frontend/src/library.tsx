@@ -214,7 +214,7 @@ export function Dashboard() {
     <div className="stack dashboard">
       <ReleaseInbox />
       <section className="hero">
-        <h2 style={{overflowWrap:"anywhere"}}>{s?.total ? "Welcome back" : "Build your library"}{me?.username && ", "+me.username}</h2>
+        <h2 style={{overflowWrap:"anywhere"}}>Welcome back{me?.username && ", "+me.username}</h2>
         <p>
           {s?.total
             ? "Update your chapters or bring more titles into your collection."

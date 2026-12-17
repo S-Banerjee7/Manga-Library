@@ -12,6 +12,38 @@ import org.springframework.stereotype.Service;
 public class LilySources {
   final ChapterReaders readers;
   final Releases releases;
+  final MetadataProvider provider;
+  final ReleaseClient client;
+
+  public Map<String,Object> lookup(long chat,String query,boolean dex) {
+    if(!provider.enabled()) return TelegramBot.message(chat,"Online search is off. Try /search to browse your library.");
+    String term=query.substring(0,Math.min(160,query.length()));
+    var rows=new ArrayList<List<Map<String,String>>>();
+    try {
+      if(dex) {
+        var data=client.searchDex(URLEncoder.encode(term,StandardCharsets.UTF_8)).path("data");
+        for(var item:data) {
+          String id=item.path("id").asString("");
+          if(!id.matches("[a-f0-9-]{36}")) continue;
+          String title=item.path("attributes").path("title").path("en").asString("");
+          if(title.isBlank()) continue;
+          rows.add(List.of(link(title.substring(0,Math.min(55,title.length())),"https://mangadex.org/title/"+id)));
+          if(rows.size()==6) break;
+        }
+      } else {
+        for(var comic:provider.search(term)) {
+          if(comic.url()==null || !comic.url().startsWith("https://mangabaka.org/")) continue;
+          String title=comic.title()+" · "+comic.format();
+          rows.add(List.of(link(title.substring(0,Math.min(60,title.length())),comic.url())));
+          if(rows.size()==6) break;
+        }
+      }
+    } catch(RuntimeException ex) {
+      return TelegramBot.message(chat,"That catalogue is taking a break. Try /find with the title for other sources.");
+    }
+    if(rows.isEmpty()) return TelegramBot.message(chat,"No matches here yet. Try a shorter name or /find with the title.");
+    return TelegramBot.buttons(chat,"🔎 "+(dex?"MangaDex":"MangaBaka")+" · Choose a series to open",rows);
+  }
 
   public Map<String,Object> find(long chat,String query) {
     String q=URLEncoder.encode(query.substring(0,Math.min(180,query.length())),StandardCharsets.UTF_8);
