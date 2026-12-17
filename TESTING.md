@@ -1,5 +1,13 @@
 # Verification report
 
+## Recovery, alerts and responsive controls · 18 December 2026
+
+The [branch integration run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50131775631) passed 44 Java tests, the frontend unit test and production build, eight Chromium scenarios and the production dependency audit. The log also showed scheduled work trying to use a disposable database during teardown. The [follow-up check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50132374058) passed the same suite with no shutdown errors after stopping test timers before database removal. It checks backup account visibility in the service and adds recovery assertions for a wrong key, stored hash, artwork and reading origin. A separate local mock checked the Dropbox authorization helper's offline flow with synthetic values.
+
+RestoreTest uses two separate MySQL 8.4 containers and synthetic rows. A concurrent write checks snapshot consistency. The decoded SQL is imported into the second server, the application view is queried and Flyway validates the restored migrations. A memory-backed fake store exercises rotation and corrupted uploads. DatabaseTest covers forwarded small capitals, consent, origin, role checks, alert selection and pagination. Browser checks cover admin monitoring with storage disabled, role restrictions, empty results, outside clicks and notification layout at 360 and 1280 pixels.
+
+These checks use no live reader accounts, Telegram token or Dropbox secrets. They do not prove a provider's TLS, grants, OAuth setup, remaining quota, message delivery or transfer speed. Follow the [manual recovery drill](BACKUP_AND_RECOVERY.md) on a dedicated test installation.
+
 ## Inbox, search and linked chats · 17 December 2026
 
 The [implementation check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50055908795) passed 40 Java tests, the frontend unit test and the production build. Its browser run caught a Telegram preference that did not persist. The follow-up uses optional request fields for action-specific inputs and checks the write response and saved preferences. A separate intermittent chapter editing timeout prompted explicit waits for search results and save controls. Use the final pull request checks for the complete browser and dependency results.

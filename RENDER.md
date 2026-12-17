@@ -2,9 +2,13 @@
 
 Use a private, invitation-only library. The root Dockerfile builds the Vite client and bundles its assets into the Spring Boot JAR. The browser downloads the React app from Render over HTTPS. Its API calls stay on that same origin. GitHub supplies code at build time only. Spring owns the metadata clients and connects to Enzonic with Connector/J. Codespaces and Compose are separate installations.
 
+## Optional manual recovery
+
+Before upgrading, keep an independent, verified pre-migration export. Flyway V13 adds optional reading origins, pending additions and backup confirmations, and refreshes linked chat menus. No new service or schedule is needed. [Configure the private app folder and offline key](BACKUP_AND_RECOVERY.md) only after approval. A missing backup configuration leaves personal exports available. Test on an isolated database and a separate storage folder first.
+
 ## Configure a free web service
 
-1. Use the repository root, branch `improve/reader-sources` for this release, Docker runtime and `./Dockerfile`. Choose a US region close to the database. Select Free. Use a single instance. Check the current [Render limits](https://render.com/docs/free) and the database dashboard before relying on free usage.
+1. Use the repository root, the reviewed and approved release branch, Docker runtime and `./Dockerfile`. Choose a US region close to the database. Select Free. Use a single instance. Check the current [Render limits](https://render.com/docs/free) and the database dashboard before relying on free usage.
 2. Use the [Render Environment page](https://render.com/docs/configure-environment-variables) for the following settings. Copy the host, database name and username from Enzonic's Connect tab. Replace placeholders in the table. Never commit actual connection settings.
 
 | Variable | Value |

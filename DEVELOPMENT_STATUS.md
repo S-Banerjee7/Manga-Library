@@ -1,6 +1,12 @@
 # Development status · Current release
 
-Updated 17 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
+Updated 18 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
+
+## Manual recovery and Lily · 18 December 2026
+
+Review branch only. [Manual recovery](BACKUP_AND_RECOVERY.md) adds a private, externally stored history, a five-copy retention window, verified downloads and a standalone offline decoder. Both admin entry points use the same service. No production backup, merge, hosting change or automatic schedule is part of testing. Live storage authorization and a private recovery drill are required before relying on the service.
+
+Flyway V13 adds progress origin and expiring confirmations. Lily supports paged library browsing, shared alerts, per-page manual feed checks, and new-title confirmation. Administrator chats alone can unlink by command. History and updates use aligned responsive rows, alerts have compact controls, shelves and labels have refreshed navigation, and title queries tolerate missing articles.
 
 ## Reader tools and private Telegram alerts · 17 December 2026
 

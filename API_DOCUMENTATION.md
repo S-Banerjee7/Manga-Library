@@ -2,6 +2,20 @@
 
 See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
 
+## Administrator disaster recovery
+
+All five endpoints require a current administrator session. Use the session CSRF token for POST. These endpoints operate independently of personal JSON export and restore. There is no database import endpoint. See [recovery instructions](BACKUP_AND_RECOVERY.md).
+
+| Path under /api/admin/database | Verb | Result |
+| --- | --- | --- |
+| /health | GET | Connection and query time, checked timestamp, schema, MySQL and Flyway versions, exact readers and entries, per-table estimated records and bytes, optional quota |
+| /progress | GET | Running flag, stage, configuration presence and retention limit. Poll only during a manual job |
+| /history | GET | Encrypted ledger contents after server-side verification, newest first, or a warning. Missing points means history is unavailable. Times are epoch milliseconds |
+| /backup | POST | Request a manual job without a body. Returns current progress, 409 for process contention or 503 when disabled. Check history for completion |
+| /download/{id} | GET | UUID of a verified archive. Streams an encrypted attachment after validation. Missing points return 404, verification failure returns 502 |
+
+History rows from progress edits can now include origin (Website or Telegram). The source field continues to record manual, import or undo semantics. Legacy records can lack origin.
+
 ## Session sequence
 
 1. GET /api/session. Keep the session cookie and the returned csrf string.
