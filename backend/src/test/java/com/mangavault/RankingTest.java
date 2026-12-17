@@ -19,7 +19,7 @@ class RankingTest {
       candidates.add(
           new HashMap<>(
               Map.of("title", name, "genres", name.equals("Similar") ? "fantasy" : "sport")));
-    when(db.queryForList(contains("select c.* from catalogue"), eq(1L), eq(1L)))
+    when(db.queryForList(contains("from catalogue c left join entries"), eq(1L), eq(1L)))
         .thenReturn(candidates);
     var ranked = new Ranking(db).recommend(1);
     assertEquals(2, ranked.size());

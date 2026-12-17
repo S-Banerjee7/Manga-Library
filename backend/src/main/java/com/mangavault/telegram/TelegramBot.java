@@ -18,33 +18,46 @@ public class TelegramBot {
   final Releases releases;
   final WorkWindow window;
   final TelegramGateway gateway;
+  final LilySettings settings;
+  final LilyNews news;
+  final com.mangavault.metadata.LilySources sources;
 
   static final String HELP = """
-      /search title — find library entries
-      /progress title — your chapter and latest listed
-      /recent — recently read
-      /latest title — check the index and queue a refresh
-      /chapter title 50 — open a linked chapter
-      /read title 50 — save your position
-      /undo title — undo a progress change
-      /add title — add a library entry
-      /remove title — review before deleting
-      /unlink — disconnect Telegram
+      🌿 Hi, I’m Lily! Send me a title and chapter, or forward a reading update. I’ll ask before saving it.
 
-      Use a title or its number, for example /read #42 50.5""";
-  static final String CONNECT = "In MangaVault, open Settings → Telegram → Connect Telegram. "
-      + "Open the private link and tap Start within 5 minutes.";
+      /start — Open your reading menu
+      /search title — Search your library
+      /find title — Choose a search website
+      /catalog title — Search MangaBaka in chat
+      /dex title — Search MangaDex in chat
+      /progress title — Check your place
+      /recent — Pick up where you left off
+      /latest title — Check for new releases
+      /chapter title 50 — Choose a chapter reader
+      /read title 50 — Preview a progress change
+      /undo title — Undo a chapter change
+      /add title — Save an unread title
+      /remove title — Review a removal
+      /month — Read your monthly recap
+      /alerts — See notification settings
+      /cancel — Cancel pending changes
+      /unlink — Disconnect this chat
+      /help — Show examples and commands
+
+      Try “Garden 50” or /read #42 50.5""";
+  static final String CONNECT = "🔐 Please verify your account to continue.";
 
   @Transactional
   public String issue(long account) {
     db.queryForObject("select id from accounts where id=? and banned=false for update",Long.class,account);
-    if (!db.queryForList("select owner from telegram_links where owner=? and chat_id is not null",account).isEmpty())
-      throw new IllegalArgumentException("Disconnect the current chat first.");
-    String code = nonce();
-    db.update("""
-        insert into telegram_links(owner,code_hash,expires) values(?,?,timestampadd(minute,5,now())) as n
-        on duplicate key update code_hash=n.code_hash,expires=n.expires
-        """,account,TelegramGateway.digest(code));
+    if (!db.queryForList("select owner from lily_preferences where owner=? and blocked=true",account).isEmpty())
+      throw new IllegalArgumentException("Linking has been disabled by an administrator.");
+    db.update("delete from telegram_links where owner=? and chat_id is null",account);
+    var slots=db.queryForList("select slot from telegram_links where owner=?",Integer.class,account);
+    if(slots.size()>=2) throw new IllegalArgumentException("Disconnect one of your two chats first.");
+    String code=nonce();
+    db.update("insert into telegram_links(owner,slot,code_hash,expires) values(?,?,?,timestampadd(minute,5,now()))",
+        account,slots.contains(1)?2:1,TelegramGateway.digest(code));
     return code;
   }
 
@@ -52,7 +65,7 @@ public class TelegramBot {
     return UUID.randomUUID().toString().replace("-","");
   }
 
-  static Map<String,Object> message(long chat, String text) {
+  public static Map<String,Object> message(long chat, String text) {
     Map<String,Object> reply = new HashMap<>();
     reply.put("method","sendMessage");
     reply.put("chat_id",chat);
@@ -65,7 +78,7 @@ public class TelegramBot {
     return Map.of("text",label,"callback_data",command);
   }
 
-  static Map<String,Object> buttons(long chat,String text,List<List<Map<String,String>>> rows) {
+  public static Map<String,Object> buttons(long chat,String text,List<List<Map<String,String>>> rows) {
     var reply = message(chat,text);
     if (!rows.isEmpty()) reply.put("reply_markup",Map.of("inline_keyboard",rows));
     return reply;
@@ -82,24 +95,96 @@ public class TelegramBot {
     String arg = parts.length>1 ? parts[1] : "";
     var owners = db.queryForList("""
         select l.owner from telegram_links l join accounts a on a.id=l.owner
-        where l.chat_id=? and a.banned=false for update
+        where l.chat_id=? and a.banned=false and l.paused=false for update
         """,Long.class,chat);
     if (owners.isEmpty()) {
+      if(db.queryForObject("select count(*) from telegram_links where chat_id=?",Integer.class,chat)>0) return message(chat,CONNECT);
       if ((command.equals("/start") || command.equals("/link")) && arg.matches("[0-9a-f]{32}")) {
         int linked = db.update("""
             update telegram_links l join accounts a on a.id=l.owner
-            set l.chat_id=?,l.code_hash=null,l.expires=null
+            set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now(),l.last_report=date_format(date_sub(utc_timestamp(),interval 1 month),'%Y-%m')
             where l.code_hash=? and l.expires>now() and l.chat_id is null and a.banned=false
             """,chat,TelegramGateway.digest(arg));
-        return message(chat,linked==1 ? "MangaVault connected.\n\n"+HELP : "Link expired or already used. "+CONNECT);
+        if(linked==0) return message(chat,CONNECT);
+        long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
+        settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");
+        return welcome(chat,linkedOwner,"✨ You’re connected!\n");
       }
       return message(chat,CONNECT);
     }
     long owner = owners.getFirst();
     window.active();
+    int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
+    db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
+    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog",
+        "/progress","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
+        "/choose","/mark","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
+    settings.event(owner,slot,action);
     switch (command) {
+      case "/start","/help","/menu" -> { return welcome(chat,owner,""); }
+      case "/catalog","/dex" -> {
+        if(arg.isBlank()) return message(chat,"🔎 Try "+command+" followed by a title.");
+        return sources.lookup(chat,arg,command.equals("/dex"));
+      }
+      case "/pausechat" -> {
+        if(!admin(owner) || !arg.matches("[0-9]{1,18} [12] [0-9]{1,18}")) return message(chat,"🔒 Use /admin to check permissions.");
+        String[] fields=arg.split(" ");
+        long reader=Long.parseLong(fields[0]);
+        int channel=Integer.parseInt(fields[1]);
+        int changed=db.update("""
+            update telegram_links l join accounts a on a.id=l.owner set l.paused=true
+            where a.role='READER' and l.owner=? and l.slot=? and unix_timestamp(l.connected)=?
+            and l.chat_id is not null and l.paused=false
+            """,reader,channel,Long.parseLong(fields[2]));
+        if(changed==0) return message(chat,"That connection changed. Check the reader again.");
+        settings.event(reader,channel,"Admin · pause");
+        return message(chat,"⏸ Chat paused. Resume it in Admin → Telegram.");
+      }
+      case "/admin" -> {
+        if(!admin(owner)) return message(chat,"🔒 This option is reserved for the administrator.");
+        if(!arg.isBlank()) {
+          var rows=new ArrayList<List<Map<String,String>>>();
+          for(var link:db.queryForList("""
+              select l.slot,l.owner,unix_timestamp(l.connected) since_at
+              from telegram_links l join accounts a on a.id=l.owner
+              where a.role='READER' and a.username=? and l.chat_id is not null and not l.paused
+              """,arg.replaceFirst("^@",""))) {
+            rows.add(List.of(tap("Pause chat "+link.get("slot"),"/pausechat "+link.get("owner")+" "+link.get("slot")+" "+link.get("since_at"))));
+          }
+          if(rows.isEmpty()) return message(chat,"No active reader chats found for that username.");
+          return buttons(chat,"Pause a connection for "+arg+"? The reader can resume it in Settings. Use the web panel to block access.",rows);
+        }
+        return message(chat,"📊 Library desk\nConnected chats · "+db.queryForObject("select count(*) from telegram_links where chat_id is not null",Integer.class)
+          +"\nPaused · "+db.queryForObject("select count(*) from telegram_links where paused",Integer.class)
+          +"\nActions today · "+db.queryForObject("select count(*) from lily_events where created>=curdate()",Integer.class)
+          +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
+          +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
+      }
+      case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(LilyNews.ZONE)));}
+      case "/alerts" -> {return message(chat,"🔔 "+news.preferences(owner)+"\nChoose your titles in Settings · "+gateway.site+"/settings");}
+      case "/find" -> {
+        if(arg.isBlank()) return message(chat,"🔎 Try /find followed by a title.");
+        return sources.find(chat,arg);
+      }
+      case "/save" -> {
+        var draft=db.queryForMap("""
+          select pending_id,pending_rev,pending_label from telegram_links where chat_id=? and pending_code=?
+          and pending_until>now()
+          """,chat,arg);
+        long id=number(draft,"pending_id");
+        var before=library.one(owner,id);
+        library.move(owner,new Library.Step(id,number(draft,"pending_rev"),"set",(String)draft.get("pending_label"),null));
+        clearNote(chat);
+        var after=library.one(owner,id);
+        return detail(chat,after,change(before,after));
+      }
+      case "/choose" -> {
+        String[] args=arg.split(" ",2);
+        if(args.length!=2) return message(chat,HELP);
+        return titleCommand(owner,chat,"/read","#"+args[0]+" "+args[1]);
+      }
       case "/unlink" -> {
-        db.update("delete from telegram_links where owner=?",owner);
+        db.update("delete from telegram_links where chat_id=?",chat);
         return message(chat,"Disconnected from MangaVault.");
       }
       case "/recent" -> {
@@ -108,15 +193,16 @@ public class TelegramBot {
       case "/confirm" -> {
         var pending = db.queryForMap("""
             select remove_entry,remove_revision from telegram_links
-            where owner=? and remove_nonce=? and remove_until>now()
-            """,owner,arg);
+            where chat_id=? and remove_nonce=? and remove_until>now()
+            """,chat,arg);
         library.remove(owner,number(pending,"remove_entry"),number(pending,"remove_revision"));
-        clearRemoval(owner);
+        clearRemoval(chat);
         return message(chat,"Title removed from your library.");
       }
       case "/cancel" -> {
-        clearRemoval(owner);
-        return message(chat,"Removal cancelled.");
+        clearRemoval(chat);
+        clearNote(chat);
+        return message(chat,"🌿 Cancelled. Your shelf is unchanged.");
       }
       case "/add" -> {
         if (arg.isBlank()) return message(chat,"Use /add followed by a title.");
@@ -130,24 +216,73 @@ public class TelegramBot {
         if (step.length<2 || command.equals("/mark") && step.length!=3) return message(chat,HELP);
         long id = Long.parseLong(step[0]);
         long revision = Long.parseLong(step[1]);
-        var move = command.equals("/plus")
-            ? new Library.Step(id,revision,"add",null,1)
-            : new Library.Step(id,revision,"set",step[2],null);
-        library.move(owner,move);
-        return detail(chat,library.one(owner,id),"Progress saved.\n");
+        var e=library.one(owner,id);
+        if(number(e,"revision")!=revision) throw new IllegalStateException();
+        String value=step.length==3 ? step[2] : "";
+        if(command.equals("/plus")) {
+          String current=(String)e.get("chapter");
+          var position=current.isBlank()?java.math.BigDecimal.ZERO:Parser.number(current);
+          if(position==null) return message(chat,"Use /read to enter your chapter label.");
+          value=position.add(java.math.BigDecimal.ONE).toPlainString();
+        }
+        return preview(chat,e,value);
       }
       case "/progress", "/search", "/read", "/undo", "/chapter", "/latest", "/remove" -> {
         return titleCommand(owner,chat,command,arg);
       }
-      default -> { return message(chat,HELP); }
+      default -> {
+        var note=LilyNotes.parse(raw);
+        if(note==null || raw.startsWith("/")) return message(chat,HELP);
+        return titleCommand(owner,chat,"/read",note.title()+" "+note.label());
+      }
     }
   }
 
-  private void clearRemoval(long owner) {
+  boolean admin(long id) {
+    return "ADMIN".equals(db.queryForObject("select role from accounts where id=?",String.class,id));
+  }
+
+  Map<String,Object> welcome(long chat,long id,String prefix) {
+    boolean privileged=admin(id);
+    return buttons(chat,prefix+HELP+(privileged?"\n/admin — Check service activity":""),
+        List.of(List.of(tap("📚 Continue","/recent"),tap("🔔 Alerts","/alerts")),
+                List.of(tap("📈 This month","/month"),tap("💡 Help","/help"))));
+  }
+
+  void clearNote(long chat) {
+    db.update("update telegram_links set pending_code=null,pending_label=null,pending_id=null,pending_rev=null,pending_until=null where chat_id=?",chat);
+  }
+
+  Map<String,Object> preview(long chat, Map<String,Object> row,String label) {
+    String token=nonce();
+    if(!label.matches("[0-9]{1,18}(?:\\.[0-9]{1,12})?[A-Za-z]?")) return message(chat,"Try a chapter like 50 or 50.5.");
+    clearRemoval(chat);
+    String old=(String)row.get("chapter");
+    if(label.equals(old)) { clearNote(chat); return detail(chat,row,"📖 Already saved!\n"); }
+    db.update("""
+        update telegram_links set pending_code=?,pending_id=?,pending_rev=?,pending_label=?,
+        pending_until=timestampadd(minute,5,now()) where chat_id=?
+        """,token,row.get("id"),row.get("revision"),label,chat);
+    return buttons(chat,"📖 "+name(row)+" (#"+row.get("id")+")\n"+(old.isBlank()?"Unread":old)+" → "+label+
+        "\nSave this change? You have five minutes.",List.of(List.of(tap("✓ Save chapter","/save "+token),tap("Cancel","/cancel"))));
+  }
+
+  static String change(Map<String,Object> before,Map<String,Object> after) {
+    String a=(String)before.get("chapter"), b=(String)after.get("chapter");
+    String summary="✨ Saved! "+(a.isBlank()?"Unread":a)+" → "+b;
+    if(Parser.number(a)!=null && Parser.number(b)!=null) {
+      var diff=Parser.number(b).subtract(Parser.number(a));
+      if(diff.signum()>0) summary+=" · "+diff.stripTrailingZeros().toPlainString()+
+          (diff.compareTo(java.math.BigDecimal.ONE)==0?" chapter":" chapters")+" ahead. Nice work!";
+    }
+    return summary+"\n";
+  }
+
+  private void clearRemoval(long chat) {
     db.update("""
         update telegram_links set remove_entry=null,remove_revision=null,remove_nonce=null,
-        remove_until=null where owner=?
-        """,owner);
+        remove_until=null where chat_id=?
+        """,chat);
   }
 
   private Map<String,Object> titleCommand(long owner,long chat,String command,String arg) {
@@ -168,32 +303,29 @@ public class TelegramBot {
       var found = library.list(owner,Map.of("name",arg,"size","8","sort","Title"));
       boolean write = Set.of("/read","/undo","/remove").contains(command);
       if (command.equals("/search") || found.total()!=1 || write && !exact(found.rows().getFirst(),arg))
-        return results(chat,found);
+        return results(chat,found,command.equals("/read")?label:"");
       entry = found.rows().getFirst();
     }
     long id = number(entry,"id"), revision = number(entry,"revision");
     String feed = (String)entry.get("feed");
     switch (command) {
-      case "/read", "/undo" -> {
-        String action = command.equals("/read") ? "set" : "undo";
-        library.move(owner,new Library.Step(id,revision,action,label,null));
+      case "/read" -> { return preview(chat,entry,label); }
+      case "/undo" -> {
+        library.move(owner,new Library.Step(id,revision,"undo",label,null));
         return detail(chat,library.one(owner,id),"Progress saved.\n");
       }
       case "/remove" -> {
+        clearNote(chat);
         String nonce = nonce();
         db.update("""
             update telegram_links set remove_entry=?,remove_revision=?,remove_nonce=?,
-            remove_until=timestampadd(minute,2,now()) where owner=?
-            """,id,revision,nonce,owner);
+            remove_until=timestampadd(minute,2,now()) where chat_id=?
+            """,id,revision,nonce,chat);
         return buttons(chat,"Permanently remove "+name(entry)+" (#"+id+") and its history? "
             +"Confirm within two minutes.",List.of(List.of(tap("Remove","/confirm "+nonce),tap("Cancel","/cancel"))));
       }
       case "/chapter" -> {
-        String url = releases.reader(entry,label);
-        if (url==null) return detail(chat,entry,"No saved link for chapter "+label+". Check the title page for more sources.\n");
-        return buttons(chat,name(entry)+" · Ch. "+label,List.of(
-            List.of(Map.of("text","Open chapter "+label,"url",url)),
-            List.of(tap("Mark as read","/mark "+id+" "+revision+" "+label))));
+        return sources.chapter(chat,entry,label,gateway.site);
       }
       case "/latest" -> {
         boolean queued = releases.requestCheck(feed);
@@ -219,7 +351,7 @@ public class TelegramBot {
 
   static String progress(Map<String,Object> e) {
     String current = Objects.toString(e.get("chapter"),"");
-    String read = "Read "+(current.isBlank() ? "—" : current);
+    String read = current.isBlank() ? "Unread" : "Read "+current;
     String listed = e.get("latest")==null ? "" : " · Latest listed "+e.get("latest");
     if (Boolean.TRUE.equals(e.get("catalogue_ahead")))
       return read+" · Catalogue total "+e.get("total")+listed;
@@ -227,15 +359,19 @@ public class TelegramBot {
   }
 
   private Map<String,Object> results(long chat,Library.Page matches) {
-    if (matches.total()==0) return message(chat,"No matching library entries.");
+    return results(chat,matches,"");
+  }
+  private Map<String,Object> results(long chat,Library.Page matches,String label) {
+    if (matches.total()==0) return message(chat,"🔎 I couldn’t find that on your shelf. Try a shorter title with /search.");
     var rows = new ArrayList<List<Map<String,String>>>();
     for (var e : matches.rows()) {
       String title = name(e);
       String key = "#"+e.get("id");
       rows.add(List.of(tap(key+" "+(title.length()>34 ? title.substring(0,33)+"…" : title)
-          +" · "+Objects.toString(e.get("chapter"),""),"/progress "+key)));
+          +" · "+Objects.toString(e.get("format"),"")+" · "+(Objects.toString(e.get("chapter"),"").isBlank()?"Unread":e.get("chapter")),label.isBlank()?"/progress "+key:"/choose "+e.get("id")+" "+label)));
     }
     String suffix = matches.total()>rows.size() ? " Refine your search for more matches." : "";
+    if(!label.isBlank()) return buttons(chat,"📚 Which edition did you read? Choose one to review chapter "+label+"."+suffix,rows);
     return buttons(chat,"Choose a title to see progress. Use its number for updates, e.g. /read #42 50."+suffix,rows);
   }
 

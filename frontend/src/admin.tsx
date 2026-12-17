@@ -1,3 +1,4 @@
+import { Telegram } from "./Telegram";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -243,6 +244,7 @@ function Manage({ r }: { r: Reader }) {
               <Button disabled={busy}>Save reader</Button>
             </form>
           </section>
+          <Telegram reader={r.id} name={r.username}/>
           <section className="panel stack">
             <h2>Access & moderation</h2>
             <div className="adminActions">
@@ -373,6 +375,7 @@ export default function Admin() {
           [
             ["readers", "Readers", UsersRound],
             ["bans", "Banned titles", Ban],
+            ["telegram", "Telegram", MessagesSquare],
             ["log", "Activity log", Activity],
           ] as const
         ).map(([key, name, Icon]) => (
@@ -388,7 +391,18 @@ export default function Admin() {
         ))}
       </nav>
       {selected ? (
+        tab==="telegram" ? <><Link to="/admin?tab=telegram">← All connections</Link>
+          <Telegram key={selected.id} reader={selected.id} name={selected.username}/></> :
         <Manage key={selected.id} r={selected} />
+      ) : tab === "telegram" ? (
+        <div className="stack">
+          <p>Review connected readers, pause a chat or revoke access. Readers must verify new chats themselves.</p>
+          <Link to="/settings">Manage my Telegram connections →</Link>
+          {!readers.length && <p>No standard readers yet.</p>}
+          <label>Find a reader<input type="search" value={query} onChange={e=>set(e.target.value)} placeholder="Username or display name"/></label>
+          {rows.map(r=><Link className="panel row between" key={r.id} to={"/admin?tab=telegram&reader="+r.id}>
+            @{r.username} <small>Manage Telegram →</small></Link>)}
+        </div>
       ) : tab === "log" ? (
         <section className="panel stack">
           <h2>Recent admin actions</h2>

@@ -9,16 +9,23 @@ See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/ap
 3. Fetch /api/session again to get the new token. Include it in X-CSRF-TOKEN for all subsequent writes. Use the same site and session cookie.
 4. POST /api/logout with the token. Refresh session state before the next login.
 
+Telegram alert values are 0 for off, 1 for favorites, 2 for bookmarks and 4 for custom tracking. Add selected values to combine them or send 8 alone for the full library. Preferences are shared by both chats. Set monthly separately in the same request.
+
 All paths below use the /api prefix. Send JSON unless a route specifies otherwise. Responses for writes are often empty. The browser refreshes affected queries after saving.
 
 | Path | Method | Data |
 | --- | --- | --- |
-| /telegram | GET | Registration state, bot username and linked flag for this reader |
+| /telegram | GET | Registration state, bot username, linked flag, masked links, alerts, monthly, blocked, tracking and recent action types |
 | /telegram/link | POST | Issue a private five-minute pairing URL and code, replacing any unclaimed code |
-| /telegram/link | DELETE | Revoke a pairing code or disconnect the reader’s chat |
+| /telegram/link | DELETE | Revoke all chats and pairing codes for the current account |
+| /telegram/manage | POST | Send action and applicable fields. Use slot 1 or 2 for rename (with name), pause, resume or unlink. Use cancel for a pending link, revoke for all, track or untrack with entry, or preferences with alerts and monthly |
+| /admin/telegram/{id} | GET | Administrator only. Review a reader’s Telegram settings and activity |
+| /admin/telegram/{id}/manage | POST | Administrator only. Same actions for a reader, plus block (revokes all) and allow |
+| /inbox | GET | Up to 60 library release notices, favorites first |
+| /inbox/read | POST | Query through (inclusive notice ID) and optional favorites boolean to mark notices seen |
 | /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns a sendMessage response or an empty acknowledgement |
 | /profile | GET | Username and role |
-| /library | GET | q, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
+| /library | GET | q, name (titles and aliases only), coverage (exact insights category), unread, started, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
 | /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |

@@ -1,0 +1,201 @@
+package com.mangavault.telegram;
+
+import com.mangavault.auth.Owner;
+import com.mangavault.common.WorkWindow;
+import com.mangavault.library.Library;
+import com.mangavault.metadata.LilySources;
+import com.mangavault.metadata.Releases;
+import java.math.BigDecimal;
+import java.time.*;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequiredArgsConstructor
+public class LilyNews {
+  final Owner owner;
+  final JdbcTemplate db;
+  final WorkWindow window;
+  final Library library;
+  final TelegramGateway gateway;
+  final LilySources sources;
+  final TransactionTemplate tx;
+  static final ZoneId ZONE=ZoneId.of("Asia/Kolkata");
+
+  // Watch listed numeric releases. Totals alone can include extras, so never announce them.
+  static final String WATCH = """
+      select e.owner,concat('e',e.id) item,e.id entry_id,null manga,e.chapter,
+        coalesce(e.feed_override,concat('mu:',c.mu_id)) feed from entries e left join catalogue c on c.id=e.manga
+      union all
+      select r.owner,concat('m',r.manga),null,r.manga,'',concat('mu:',c.mu_id)
+        from reader_marks r join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
+        where ((r.favorite and (p.alerts & 1)>0) or (r.bookmark and (p.alerts & 2)>0))
+        and not exists(select 1 from entries e where e.owner=r.owner and e.manga=r.manga)
+      """;
+  static final String WATCHED=" from ("+WATCH+") w join release_feeds f on f.feed_key=w.feed ";
+  static final String VALID=" f.listed_label is not null and f.problem is null and w.feed not like 'local:%' ";
+
+  public void collect() {
+    tx.executeWithoutResult(status->{
+      db.update("insert ignore into lily_milestones(owner,item,feed,label) select w.owner,w.item,w.feed,f.listed_label"
+          +WATCHED+"where "+VALID);
+      var changes=db.queryForList("select w.*,f.listed_label,b.label prior,b.feed oldfeed"+WATCHED+
+          "join lily_milestones b on b.owner=w.owner and b.item=w.item where "+VALID+
+          "and (b.feed<>w.feed or b.label<>f.listed_label)");
+      for(var row:changes) {
+        String label=(String)row.get("listed_label"),prior=(String)row.get("prior");
+        boolean same=row.get("feed").equals(row.get("oldfeed"));
+        if(same && Releases.compare(label,prior)<=0) continue;
+        int changed=db.update("update lily_milestones set label=?,feed=? where owner=? and item=? and label=? and feed=?",
+            label,row.get("feed"),row.get("owner"),row.get("item"),prior,row.get("oldfeed"));
+        if(changed==0 || !same || Releases.compare(label,(String)row.get("chapter"))<=0) continue;
+        db.update("insert into lily_inbox(owner,entry_id,manga,feed,label) values(?,?,?,?,?)",
+            row.get("owner"),row.get("entry_id"),row.get("manga"),row.get("feed"),label);
+      }
+      db.update("delete b from lily_milestones b left join ("+WATCH+") w on w.owner=b.owner and w.item=b.item where w.item is null");
+      db.update("delete from lily_inbox where created<timestampadd(day,-45,now())");
+      db.update("delete from lily_events where created<timestampadd(day,-30,now())");
+    });
+  }
+
+  static final String ITEMS="""
+      select n.id,n.entry_id,n.feed,n.label,n.created,n.opened+0 opened,coalesce(c.title,e.title) title,
+       coalesce(e.favorite,r.favorite,0)+0 favorite,coalesce(r.bookmark,0)+0 bookmark,
+       (t.entry_id is not null) tracked,e.chapter,c.url
+      from lily_inbox n left join entries e on e.id=n.entry_id and e.owner=n.owner
+      left join catalogue c on c.id=coalesce(e.manga,n.manga)
+      left join reader_marks r on r.owner=n.owner and r.manga=c.id
+      left join lily_tracking t on t.entry_id=n.entry_id
+      where n.owner=? and n.feed=coalesce(e.feed_override,concat('mu:',c.mu_id))
+      """;
+
+  @GetMapping("/api/inbox")
+  List<Map<String,Object>> inbox() {
+    return db.queryForList(ITEMS+" and n.entry_id is not null order by favorite desc,n.id desc limit 60",owner.id());
+  }
+
+  @PostMapping("/api/inbox/read")
+  void read(@RequestParam long through,@RequestParam(defaultValue="false") boolean favorites) {
+    db.update("update lily_inbox n join entries e on e.id=n.entry_id set n.opened=true where n.owner=? and n.id<=?"+
+        (favorites?" and e.favorite=true":""),owner.id(),through);
+  }
+
+  String preferences(long id) {
+    int mask=db.queryForObject("select coalesce(max(alerts),0) from lily_preferences where owner=?",Integer.class,id);
+    if(mask==0) return "Release alerts are off.";
+    if(mask==8) return "Watching your whole library.";
+    List<String> choices=new ArrayList<>();
+    if((mask&1)>0) choices.add("favorites");
+    if((mask&2)>0) choices.add("bookmarks");
+    if((mask&4)>0) choices.add("custom titles");
+    return "Watching "+String.join(", ",choices)+".";
+  }
+
+  record Summary(BigDecimal gain,int edits,List<String> titles,int days) {}
+  Summary stats(long id,YearMonth month) {
+    var rows=db.queryForList("""
+        select h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
+        from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
+        where e.owner=? and h.source='manual' and h.undone=false and h.happened>=from_unixtime(?)
+        and h.happened<from_unixtime(?) order by h.happened
+        """,id,month.atDay(1).atStartOfDay(ZONE).toEpochSecond(),
+        month.plusMonths(1).atDay(1).atStartOfDay(ZONE).toEpochSecond());
+    BigDecimal gain=BigDecimal.ZERO;
+    var titles=new LinkedHashMap<Object,String>();
+    Set<LocalDate> days=new HashSet<>();
+    for(var row:rows) {
+      var before=Releases.order((String)row.get("previous"));
+      var after=Releases.order((String)row.get("current_label"));
+      if(before.signum()>=0 && after.compareTo(before)>0) gain=gain.add(after.subtract(before));
+      String title=(String)row.get("title");
+      titles.put(row.get("id"),title.substring(0,Math.min(title.length(),90))+" · "+row.get("current_label"));
+      days.add(Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(ZONE).toLocalDate());
+    }
+    return new Summary(gain,rows.size(),new ArrayList<>(titles.values()),days.size());
+  }
+
+  String recap(long id,YearMonth month) {
+    var s=stats(id,month);
+    var diff=s.gain.subtract(stats(id,month.minusMonths(1)).gain);
+    return "📚 Your reading month · "+month+"\n"+s.days+" active days · "+s.titles.size()+" titles · "+s.edits+" updates\n"+
+        "Chapter gain · "+s.gain.toPlainString()+" ("+(diff.signum()==0?"same as":diff.abs().toPlainString()+
+        (diff.signum()>0?" more than":" less than"))+" last month)\n"+
+        "Counts forward jumps between known numbers, excluding undone edits.\n\n"+
+        String.join("\n",s.titles.stream().limit(12).toList())+(s.titles.size()>12?"\n… and "+(s.titles.size()-12)+" more":"")+
+        "\n\n🌿 Every chapter at your own pace.";
+  }
+
+  static long num(Map<String,Object> row,String key) {Object v=row.get(key); return v instanceof Boolean b ? (b?1:0) : ((Number)v).longValue();}
+  static boolean eligible(int mask,Map<String,Object> row) {
+    if(mask==8) return row.get("entry_id")!=null;
+    return (mask&1)!=0 && num(row,"favorite")==1 || (mask&2)!=0 && num(row,"bookmark")==1
+        || (mask&4)!=0 && num(row,"tracked")==1;
+  }
+
+  @Scheduled(initialDelay=12000,fixedDelay=60000)
+  public void sweep() {
+    if(window.idle()) return;
+    collect();
+    if(gateway.username==null) return;
+    var links=db.queryForList("""
+        select l.*,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
+        from telegram_links l join accounts a on a.id=l.owner left join lily_preferences p on p.owner=l.owner
+        where l.chat_id is not null and not l.paused and not a.banned and coalesce(p.blocked,0)=0
+        """);
+    for(var link:links) {
+      try { deliver(link); }
+      catch(RuntimeException ex) {
+        db.update("update telegram_links set delivery_error=true where chat_id=?",link.get("chat_id"));
+      }
+    }
+  }
+
+  void deliver(Map<String,Object> link) {
+    long id=num(link,"owner"),chat=num(link,"chat_id");
+    if(num(link,"ready_menu")==0 && gateway.menu(chat,"ADMIN".equals(link.get("role")))) {
+      db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
+    }
+    YearMonth month=YearMonth.now(ZONE).minusMonths(1);
+    if(num(link,"reports")==1 && !month.toString().equals(link.get("last_report"))) {
+      if(link.get("last_report")!=null && !send(id,chat,TelegramBot.message(chat,recap(id,month)))) return;
+      db.update("update telegram_links set last_report=? where owner=? and chat_id=?",month.toString(),id,chat);
+    }
+    int sent=0;
+    for(var item:db.queryForList(ITEMS+" and n.id>? and n.created>=? order by n.id limit 40",
+          id,link.get("delivered"),link.get("connected"))) {
+      String label=(String)item.get("label");
+      if(eligible((int)num(link,"mask"),item) && Releases.compare(label,(String)item.get("chapter"))>0) {
+        Map<String,Object> entry=new HashMap<>();
+        entry.put("feed",item.get("feed"));
+        if(item.get("entry_id")!=null) entry=library.one(id,num(item,"entry_id"));
+        var buttons=sources.links(entry,label,false);
+        if(buttons.isEmpty() && item.get("entry_id")!=null) buttons=sources.links(entry,label,true);
+        if(item.get("entry_id")!=null) {
+          String key="#"+item.get("entry_id");
+          buttons.add(List.of(TelegramBot.tap("Choose reader","/chapter "+key+" "+label),
+              TelegramBot.tap("Check progress","/progress "+key)));
+          buttons.add(List.of(Map.of("text","Title & source settings","url",gateway.site+"/title/"+item.get("entry_id"))));
+        } else if(Objects.toString(item.get("url"),"").startsWith("https://"))
+          buttons.add(List.of(Map.of("text","Series details","url",item.get("url").toString())));
+        if(!send(id,chat,TelegramBot.buttons(chat,"📖 A new chapter is listed!\n"+item.get("title")+" · Ch. "+label,buttons))) return;
+        sent++;
+      }
+      db.update("update telegram_links set delivered=? where owner=? and chat_id=?",item.get("id"),id,chat);
+      if(sent>=3) break;
+    }
+  }
+  boolean send(long id,long chat,Map<String,Object> msg) {
+    if(db.queryForObject("""
+        select count(*) from telegram_links l join accounts a on a.id=l.owner
+        where l.owner=? and l.chat_id=? and not l.paused and not a.banned
+          and not exists(select 1 from lily_preferences p where p.owner=l.owner and p.blocked)
+        """,Integer.class,id,chat)!=1) return false;
+    boolean ok=gateway.send(msg);
+    db.update("update telegram_links set delivery_error=? where owner=? and chat_id=?",!ok,id,chat);
+    return ok;
+  }
+}

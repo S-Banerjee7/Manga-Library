@@ -62,11 +62,37 @@ class TelegramGateway {
           "secret_token", secret, "max_connections", 1,
           "allowed_updates", List.of("message", "callback_query")));
       username = name;
+      org.slf4j.LoggerFactory.getLogger(TelegramGateway.class).info("Telegram webhook registered for @{}",name);
       state = "ready";
     } catch (RuntimeException ex) {
       // Provider exceptions can include the request URL and bot token.
       state = "retrying";
     }
+  }
+
+  boolean send(Map<String,Object> message) {
+    if(username==null) return false;
+    try {
+      var body=new HashMap<>(message);
+      body.remove("method");
+      call("sendMessage",body);
+      return true;
+    } catch(RuntimeException ex) { return false; }
+  }
+
+  boolean menu(long chat,boolean admin) {
+    if(username==null) return false;
+    try {
+      List<Map<String,String>> commands=new ArrayList<>();
+      for(String line:TelegramBot.HELP.lines().toList()) {
+        if(!line.startsWith("/") || !line.contains(" — ")) continue;
+        String[] halves=line.split(" — ",2);
+        commands.add(Map.of("command",halves[0].split(" ")[0].substring(1),"description",halves[1]));
+      }
+      if(admin) commands.add(Map.of("command","admin","description","Connection health and activity"));
+      call("setMyCommands",Map.of("scope",Map.of("type","chat","chat_id",chat),"commands",commands));
+      return true;
+    } catch(RuntimeException ignored) { return false; }
   }
 
   void acknowledge(String callback) {

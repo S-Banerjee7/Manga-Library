@@ -44,7 +44,8 @@ class DiscoverApi {
         || selection.page() < 0 || selection.page() > 10000 || selection.seen() == null
         || selection.seen().size() > 6000 || selection.seen().stream().anyMatch(Objects::isNull))
       throw new IllegalArgumentException("Choose a format or refresh your picks.");
-    if (selection.page() == 0) catalogue.search("");
+    if (selection.page() == 0 && db.queryForObject(
+        "select count(*) from (select id from catalogue limit 60) pool",Integer.class)<60) catalogue.search("");
     boolean remote = discovery.expandPicks(format, selection.page());
     var ranked = ranking.batch(id,format,selection.seen());
     return Map.of("items",ranked.stream().limit(30).toList(),"more",remote || ranked.size()>30);

@@ -34,11 +34,13 @@ import {
   save,
   update,
   useData,
+  useUI,
   date,
 } from "./api";
 import { Button } from "./components/ui/button";
 import { MatchEditor, UndoMatch, decide } from "./review";
 import { Comments } from "./comments";
+import { ReleaseInbox } from "./Inbox";
 import { Latest } from "./releases";
 export function Empty({ children }: { children: ReactNode }) {
   return (
@@ -154,7 +156,7 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
       </Link>
       <div className="row between">
         <p className="chapterMini">
-          Ch. {e.chapter || "—"} <Latest e={e} compact />
+          {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact />
         </p>
         <Favorite e={e} />
       </div>
@@ -202,6 +204,7 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
+  const {data:me}=useData<{username:string}>("me");
   const { data: s } = useData<Stats>("analytics", 8000),
     { data } = useData<Page>("library?size=6", 8000);
   const { data: recent } = useData<Page>(
@@ -210,8 +213,9 @@ export function Dashboard() {
   );
   return (
     <div className="stack dashboard">
+      <ReleaseInbox />
       <section className="hero">
-        <h2>{s?.total ? "Welcome back" : "Build your library"}</h2>
+        <h2 style={{overflowWrap:"anywhere"}}>Welcome back{me?.username && ", "+me.username}</h2>
         <p>
           {s?.total
             ? "Update your chapters or bring more titles into your collection."
@@ -276,6 +280,7 @@ const step = (e: Entry, action: string, amount?: number, label?: string) => ({
   label,
 });
 function Progress({ e }: { e: Entry }) {
+  const busy=useUI(s=>s.saving);
   const [label, set] = useState(e.chapter);
   useEffect(() => set(e.chapter), [e.chapter]);
   const move = (action: string, amount?: number) =>
@@ -288,9 +293,9 @@ function Progress({ e }: { e: Entry }) {
   return (
     <div className="stack small">
       <div className="row wrap controls">
-        <button onClick={() => move("add", -1)}>−1</button>
+        <button disabled={busy || !e.chapter} onClick={() => move("add", -1)}>−1</button>
         <input
-          aria-label={"Current chapter for " + e.title}
+          disabled={busy} placeholder="Unread" aria-label={"Current chapter for " + e.title}
           maxLength={100}
           value={label}
           onChange={(ev) => set(ev.target.value)}
@@ -299,12 +304,12 @@ function Progress({ e }: { e: Entry }) {
           }}
         />
         {[1, 5, 10].map((n) => (
-          <button key={n} onClick={() => move("add", n)}>
+          <button disabled={busy} key={n} onClick={() => move("add", n)}>
             +{n}
           </button>
         ))}
-        <button onClick={() => move("set")}>Set chapter</button>
-        <button onClick={() => move("undo")}>
+        <button disabled={busy} onClick={() => move("set")}>Set chapter</button>
+        <button disabled={busy} onClick={() => move("undo")}>
           <Undo2 /> Undo
         </button>
       </div>
@@ -339,6 +344,7 @@ function Progress({ e }: { e: Entry }) {
 }
 type Chapter = { id: number; label: string; is_read: boolean; sort_no: number };
 function Records({ e }: { e: Entry }) {
+  const busy=useUI(s=>s.saving);
   const path = "library/" + e.id + "/chapters";
   const { data = [] } = useData<Chapter[]>(path);
   const [edit, set] = useState<Chapter | null>(null);
@@ -350,7 +356,7 @@ function Records({ e }: { e: Entry }) {
           <div className="row wrap" key={c.id}>
             <input
               type="checkbox"
-              aria-label={"Read " + c.label}
+              disabled={busy} aria-label={"Read " + c.label}
               checked={!!c.is_read}
               onChange={() =>
                 save(
@@ -361,9 +367,9 @@ function Records({ e }: { e: Entry }) {
               }
             />
             <span>{c.label}</span>
-            <button onClick={() => set(c)}>Edit</button>
+            <button disabled={busy} onClick={() => set(c)}>Edit</button>
             <button
-              title="Remove chapter"
+              disabled={busy} title="Remove chapter"
               onClick={() => {
                 if (confirm("Remove this chapter record?"))
                   save(path + "?key=" + c.id, undefined, "DELETE");
@@ -417,13 +423,14 @@ function Records({ e }: { e: Entry }) {
             />{" "}
             Read
           </label>
-          <button>{edit ? "Update record" : "Add record"}</button>
+          <button disabled={busy}>{edit ? "Update record" : "Add record"}</button>
         </form>
       </div>
     </details>
   );
 }
 const libraryKeys = [
+  "coverage", "started", "unread", "favorite",
   "minPublished", "maxPublished", "sort",
   "genres",
   "tags",
@@ -453,7 +460,7 @@ export function Library({ mode }: { mode: string }) {
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
-    toggle(libraryKeys.some((key) => !["minPublished","maxPublished","sort"].includes(key) && params.has(key)));
+    toggle(libraryKeys.some((key) => !["coverage","started","unread","favorite","minPublished","maxPublished","sort"].includes(key) && params.has(key)));
     set(libraryFilters(params));
     num(0);
   }, [params]);
@@ -473,7 +480,7 @@ export function Library({ mode }: { mode: string }) {
       ...filters,
       page: String(page),
       size: String(size),
-      favorite: String(mode === "favorites"),
+      favorite: mode === "favorites" ? "true" : filters.favorite || "",
       sync_state: mode === "review" ? "review" : "",
     });
   const { data, isError, error } = useData<Page>(url, 12000);
@@ -514,6 +521,10 @@ export function Library({ mode }: { mode: string }) {
           "Oldest",
         ])}
         <div className="row viewbar">
+          {!chapters && mode!=="review" && <button title="Unread titles" aria-label="Unread titles"
+            aria-pressed={filters.unread==="true"} onClick={()=>{set({...filters,unread:filters.unread?"":"true",started:""});num(0);}}>
+            <BookOpen />
+          </button>}
           <button
             title="Filters"
             aria-label="Filters"
@@ -637,9 +648,14 @@ export function Library({ mode }: { mode: string }) {
         <p>
           {data?.total ?? "…"} titles{" "}
           {filters.shelves && " · " + filters.shelves}
+          {["coverage","unread","started","favorite"].map(k=>filters[k] &&
+            <button key={k} className="editionBadge" onClick={()=>{set({...filters,[k]:""});num(0);}}>
+              {k==="coverage"?filters[k]:k==="favorite"?"Favorites":k==="started"?"With progress":"Unread"} ×
+            </button>)}
         </p>
         {chapters && (
           <>
+            <button aria-pressed={filters.unread==="true"} onClick={()=>{set({...filters,unread:filters.unread?"":"true",started:""});num(0);}}>Unread only</button>
             <Link to="/imports">Import updates →</Link>
             {!!chosen.length && (
               <>
@@ -745,7 +761,7 @@ export function Library({ mode }: { mode: string }) {
                   <td>
                     <Link to={"/title/" + e.id}>{e.title}</Link>
                   </td>
-                  <td>{e.chapter || "—"}</td>
+                  <td>{e.chapter || "Unread"}</td>
                   <td>
                     <Latest e={e} />
                   </td>
@@ -785,7 +801,7 @@ export function Library({ mode }: { mode: string }) {
               </Link>
               <p>
                 {e.format && e.format + " · "}
-                {e.status} · Ch. {e.chapter || "—"} <Latest e={e} compact /> ·{" "}
+                {e.status} · {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact /> ·{" "}
                 {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
@@ -919,7 +935,7 @@ export function Details() {
           )}
           <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
           <div className="row wrap">
-            <strong>Current chapter · {e.chapter || "—"}</strong>
+            <strong>Current chapter · {e.chapter || "Unread"}</strong>
             <Latest e={e} />
           </div>
           {e.summary && (

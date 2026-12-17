@@ -49,6 +49,9 @@ class DatabaseTest {
       assertTrue(telegram.handle(1,3,123,"/progress Test Garden").toString().contains("Read 41"));
       assertFalse(telegram.handle(1,4,456,"/progress "+ref).toString().contains("Read 41"));
       telegram.handle(1,5,123,"/read Test Garden 45.10");
+      assertEquals("41",library.one(owner,id).get("chapter"));
+      String draft=jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner);
+      telegram.handle(1,105,123,"/save "+draft);
       assertEquals("45.10",library.one(owner,id).get("chapter"));
       telegram.handle(1,6,123,"/undo "+ref);
       var row = library.one(owner,id);
@@ -56,6 +59,8 @@ class DatabaseTest {
       String plus = "/plus "+id+" "+row.get("revision");
       telegram.handle(1,7,123,plus);
       assertTrue(telegram.handle(1,7,123,plus).isEmpty());
+      String next=jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner);
+      telegram.handle(1,107,123,"/save "+next);
       assertThrows(IllegalStateException.class,()->telegram.handle(1,8,123,plus));
       assertEquals("42",library.one(owner,id).get("chapter"));
       telegram.handle(1,9,123,"/remove "+ref);
@@ -65,7 +70,15 @@ class DatabaseTest {
       assertEquals(0,jdbc.queryForObject("select count(*) from entries where id=?",Integer.class,id));
       telegram.handle(1,11,123,"/add Test Garden");
       assertTrue(telegram.handle(1,12,123,"/search Garden").toString().contains("Test Garden"));
+      String second=telegram.issue(owner);
+      telegram.handle(1,110,456,"/start "+second);
+      assertThrows(IllegalArgumentException.class,()->telegram.issue(owner));
+      assertTrue(telegram.handle(1,111,456,"[ch078] Test Garden.pdf").toString().contains("78"));
+      telegram.handle(1,112,456,"/cancel");
+      assertTrue(telegram.handle(1,113,456,"Test Garden\\n[Chapter 21] Updated".replace("\\n","\n")).toString().contains("21"));
       telegram.handle(1,13,123,"/unlink");
+      assertTrue(telegram.handle(1,114,456,"/search Garden").toString().contains("Test Garden"));
+      assertFalse(telegram.handle(1,115,123,"/start").toString().contains("MangaVault"));
       assertFalse(telegram.handle(1,14,123,"/search Garden").toString().contains("Test Garden"));
     } finally {
       jdbc.update("delete from telegram_links where owner=?",owner);
@@ -211,5 +224,33 @@ class DatabaseTest {
     assertEquals(1,library.list(owner,Map.of("name","Spring Seas","minPublished","397")).total());
     jdbc.update("update entries set feed_override='off' where id=?",id);
     assertEquals(0,library.list(owner,Map.of("name","Spring Seas","minPublished","1")).total());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void unreadIsNotZeroAndSearchPrefersExactTitles() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.add(owner,new Library.Add("Winter Levelling","",null));
+    library.add(owner,new Library.Add("Winter Levelling Again","0",null));
+    assertEquals(1,library.list(owner,Map.of("q","Winter","unread","true")).total());
+    assertEquals(1,library.list(owner,Map.of("q","Winter Levelling")).total());
+    assertEquals(id,((Number)library.list(owner,Map.of("q","Winter Leveling")).rows().getFirst().get("id")).longValue());
+    assertEquals(2,library.list(owner,Map.of("q","Winter","coverage","No listed release")).total());
+  }
+
+  @Autowired com.mangavault.telegram.LilyNews news;
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void inboxIgnoresFirstObservationLagCorrectionsAndRereads() {
+    long user=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.add(user,new Library.Add("Cloud Coast","12",null));
+    jdbc.update("update entries set feed_override='mu:coast' where id=?",id);
+    jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values('mu:coast','9','9',true)");
+    news.collect();
+    for(String label:List.of("11","13","10","13")) {
+      jdbc.update("update release_feeds set listed_label=? where feed_key='mu:coast'",label);
+      news.collect();
+    }
+    assertEquals(List.of("13"),jdbc.queryForList("select label from lily_inbox where entry_id=?",String.class,id));
   }
 }

@@ -73,6 +73,8 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
     "true",
   );
   await card.getByText("In library").click();
+  await expect(page.getByLabel(/Current chapter for/)).toHaveValue("");
+  await expect(page.getByLabel(/Current chapter for/)).toHaveAttribute("placeholder","Unread");
   await page.getByLabel(/Current chapter for/).fill("41.5");
   await button("Set chapter").click();
   await expect(page.getByLabel(/Current chapter for/)).toHaveValue("41.5");
@@ -84,6 +86,26 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
     )
     .toBe("41.5");
   await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await expect(page.locator(".hero h2")).toContainText("Welcome back, admin");
+  await page.getByRole("button",{name:/Release inbox/}).click();
+  const inbox=page.getByRole("dialog",{name:"Release inbox"});
+  await inbox.getByRole("button",{name:"Favorites"}).click();
+  await expect(inbox.getByRole("button",{name:"Favorites"})).toHaveAttribute("aria-pressed","true");
+  await button("Close inbox").click();
+  await page.goto("/settings");
+  const telegram=page.locator(".lily");
+  await expect(telegram).toContainText("0 / 2 linked");
+  const preferences = page.waitForResponse(r=>r.url().endsWith("/api/telegram/manage"),{timeout:10000});
+  await telegram.getByLabel("Bookmarks",{exact:true}).click();
+  const saved=await preferences;
+  expect(saved.status()).toBe(200);
+  await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(2);
+  await telegram.getByLabel("Full library").click();
+  await expect(telegram.getByLabel("Bookmarks",{exact:true})).not.toBeChecked();
+  await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(8);
+  await telegram.getByLabel("Full library").click();
+  await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(0);
   await page.goto("/discover/manhwa?q=Orchid");
   await expect(card.locator(".readingPill")).toContainText("41.5");
   expect(

@@ -1,5 +1,11 @@
 # Verification report
 
+## Inbox, search and linked chats · 17 December 2026
+
+The [implementation check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50055908795) passed 40 Java tests, the frontend unit test and the production build. Its browser run caught a Telegram preference that did not persist. The follow-up uses optional request fields for action-specific inputs and checks the write response and saved preferences. A separate intermittent chapter editing timeout prompted explicit waits for search results and save controls. Use the final pull request checks for the complete browser and dependency results.
+
+The database suite uses disposable MySQL. It distinguishes unread from chapter zero, tests exact and approximate title matches, checks coverage filters and simulates a lagging feed, recovery and repeated numbers. Telegram tests exercise the two-chat limit, unverified access, stale progress, confirmation, undo, unlinking and synthetic captions and PDF filenames. The browser suite checks the greeting, mobile inbox filters, blank progress, notification selection and denial of administrator endpoints to standard readers. Live Telegram delivery, monthly scheduling over a calendar boundary, third-party reader availability and production speed are outside these automated checks.
+
 ## Chapter counts and For You · 17 December 2026
 
 The [implementation run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/49892437231) passed the Java verification step. DatabaseTest checks a catalogue total of 412 with a 396–397 release range and a saved position of 411, a lower catalogue number, disabled tracking, format filtering and exclusion of previously shown IDs. The browser tests exercise Fill list, 30 distinct chapter URLs, a higher catalogue badge, appending recommendations and starting over. Provider responses for browser fixtures are simulated. See the pull request checks for the final build and browser results.

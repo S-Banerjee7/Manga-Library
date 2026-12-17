@@ -2,6 +2,12 @@
 
 Updated 17 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
+## Reader tools and private Telegram alerts · 17 December 2026
+
+Unread filters preserve explicit chapter zero. Analytics release groups link to the matching shelf. The dashboard shows a personal greeting and a compact inbox. Library and discovery searches use title and alias matching, and For You includes saved title signals. Cache reuse reduces repeated requests. First loads still depend on remote availability.
+
+Flyway V12 keeps existing Telegram links and supports two connections per reader. Progress notes from text, captions and filenames need confirmation. Notifications can use favorites, bookmarks, custom titles or the entire library. Monthly activity reports use chapter gains, and administrator tools support connection review and revocation. See [setup](RENDER.md#telegram-setup), [instructions](README.md#telegram) and [verification](TESTING.md).
+
 ## Published counts and recommendations · 17 December 2026
 
 The badge, Telegram progress and published ranges distinguish a higher catalogue total from an incomplete source list. Manual lists include a numbered draft generator, and the optional reader pattern has a worked example and preview. For You supports more batches and a fresh rerank, with public catalogue expansion when enabled. See [test coverage](TESTING.md) for the scope of verification.
@@ -55,7 +61,7 @@ The synchronized Discover test verified separate marks and progress for 15 concu
 - Readers are created by an administrator. A production security review, recovery tools, host benchmarking and operational monitoring remain pending.
 - Preview is in memory and uses server validation. Browser files are limited to 5 MB and 50,000 rows. CSV or JSON rows are reconstructed. Original text input is retained per line. A manual title edit can change the duplicate outcome shown in preview. The worker reevaluates the selected policy on write. Distinct series with identical personal titles need disambiguating text.
 - Online metadata review happens after import. Requests use a bounded result set. Check important matches manually. Provider terms, availability and coverage can change. A full catalogue scan was exercised. Large live sync remains untested. The local scan requires an extracted, trusted file. When remote access is disabled, pending titles may retain a queued label. Uploaded artwork is stored in MySQL. Remote covers require connectivity.
-- The update feed tracks increases in reported totals. Additional release sources, guaranteed coverage, unread counts, per-source notifications and detailed chapter record edit history remain pending. Undo applies to personal progress, not record deletion. Position and chapter records are intentionally independent.
+- The update feed tracks increases in reported totals. Direct reader coverage varies by source. Exact counts of missing chapters and detailed chapter record edit history remain pending. Undo applies to personal progress, not record deletion. Position and chapter records are intentionally independent.
 - Collections currently use comma-separated labels. More advanced sorting, density, saved filters, fuzzy library search, collection ordering, extensive metadata overrides, multi-provider configuration and customizable dashboard sections remain open.
 - Recommendations use fixed weights and a bounded pool. Personalization depends on available metadata and ratings. Advanced diversity, editable preference weights, feedback reversal, quality evaluation and semantic ranking remain open.
 - Portable JSON recovery supports Restore, Merge and confirmed Replace for the current administrator. Progress is kept in memory on one instance. Large files must fit the Java heap. It excludes account credentials, recommendation feedback, job logs and full provider snapshots. Use full SQL dumps for complete server recovery. Scheduled retention, encryption automation, restore comparison and very large JSON streaming remain open.

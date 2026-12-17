@@ -4,6 +4,7 @@ import static com.mangavault.importer.Parser.*;
 import static com.mangavault.metadata.MetadataProvider.Comic;
 
 import java.util.*;
+import com.mangavault.common.TitleSearch;
 import lombok.RequiredArgsConstructor;
 import org.apache.commons.text.similarity.JaroWinklerSimilarity;
 import org.springframework.beans.factory.annotation.Value;
@@ -92,6 +93,15 @@ public class Catalogue {
   int days;
 
   final org.springframework.transaction.support.TransactionTemplate tx;
+
+  // Coalesce repeat writes across neighbouring provider pages on a remote MySQL connection.
+  private final com.github.benmanes.caffeine.cache.Cache<Comic,Long> stored =
+      com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(500)
+          .expireAfterWrite(java.time.Duration.ofMinutes(20)).build();
+  long storePageItem(Comic c) {
+    if(c.id()<0) return storeForDiscovery(c);
+    return stored.get(c,this::storeForDiscovery);
+  }
 
   public synchronized long storeForDiscovery(Comic c) {
     long id = canonical(c.id());
@@ -182,7 +192,14 @@ public class Catalogue {
     if (provider.enabled())
       try {
         var hits = provider.search(q);
-        hits.forEach(this::save);
+        if(!q.isBlank()) {
+          String fallback=TitleSearch.fallback(q);
+          if(hits.isEmpty() && !q.equals(fallback)) hits=provider.search(fallback);
+          var exact=hits.stream().filter(c->TitleSearch.score(q,c.title(),c.aliases())==3).toList();
+          if(!exact.isEmpty()) hits=exact;
+          if(hits.isEmpty()) return cachedSearch(q);
+        }
+        hits.forEach(this::storePageItem);
         var ranked =
             hits.stream()
                 .map(c -> Map.of("comic", c, "confidence", q.isBlank() ? 0 : confidence(q, c)))
@@ -191,18 +208,19 @@ public class Catalogue {
         return Map.of("online", true, "hits", ranked);
       } catch (RuntimeException ignored) {
       }
-    return Map.of(
-        "online",
-        false,
-        "hits",
-        db
-            .queryForList(
-                "select * from catalogue where locate(?,concat_ws('"
-                    + " ',title,aliases,genres,tags,authors))>0 limit 40",
-                q)
-            .stream()
-            .map(c -> Map.of("comic", c, "confidence", 0))
-            .toList());
+    return cachedSearch(q);
+  }
+
+  private Map<String,Object> cachedSearch(String query) {
+    var rows=db.queryForList("select id,title,aliases,genres,tags from catalogue order by refreshed desc limit 3000");
+    if(!query.isBlank()) TitleSearch.narrow(rows,query);
+    var ids=rows.stream().limit(40).map(x->x.get("id")).toList();
+    if(ids.isEmpty()) return Map.of("online",false,"hits",List.of());
+    var matches=db.queryForList("select * from catalogue where id in ("+
+        String.join(",", Collections.nCopies(ids.size(),"?"))+")",ids.toArray());
+    matches.sort(Comparator.comparingInt(row->ids.indexOf(row.get("id"))));
+    return Map.of("online",false,"hits",matches.stream()
+        .map(c -> Map.of("comic", c, "confidence", 0)).toList());
   }
 
   public void queue(long owner, long id) {

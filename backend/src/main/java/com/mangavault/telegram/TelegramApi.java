@@ -20,12 +20,10 @@ class TelegramApi {
 
   @GetMapping
   Map<String,Object> status() {
-    var links = db.queryForList(
-        "select chat_id from telegram_links where owner=? and chat_id is not null",
-        Long.class, owner.id());
-    return Map.of("state", gateway.state, "bot", Objects.toString(gateway.username, ""),
-        "linked", !links.isEmpty());
+    return settings.state(owner.id());
   }
+
+  final LilySettings settings;
 
   @PostMapping("/link")
   Map<String,String> link() {
@@ -51,17 +49,26 @@ class TelegramApi {
     long chat = message.path("chat").path("id").asLong(0);
     long number = update.path("update_id").asLong(-1);
     String text = (tap ? callback.path("data") : message.path("text")).asString("").strip();
+    if (!tap) {
+      String caption=message.path("caption").asString("");
+      String file=message.path("document").path("file_name").asString("");
+      if(text.isEmpty()) text=caption.isBlank()?file:caption;
+      if(!file.isBlank() && LilyNotes.parse(text)==null) text=file;
+      if((message.has("forward_origin") || !file.isBlank() || !caption.isBlank())
+          && com.mangavault.importer.Parser.clean(text).startsWith("/")) text="/help";
+      if(text.isBlank()) text="/help";
+    }
     if (number < 0 || chat <= 0 || chat != sender.path("id").asLong(0)
         || sender.path("is_bot").asBoolean(false)
         || !"private".equals(message.path("chat").path("type").asString(""))
-        || text.isEmpty() || text.length()>600) return ResponseEntity.ok().build();
+        || text.isEmpty() || text.length()>4096) return ResponseEntity.ok().build();
     Map<String,Object> reply;
     try {
       reply = bot.handle(gateway.botId,number,chat,text);
     } catch (EmptyResultDataAccessException | IllegalStateException ex) {
       reply = TelegramBot.message(chat,"That entry changed or is unavailable. Check /progress again.");
     } catch (DuplicateKeyException ex) {
-      reply = TelegramBot.message(chat,"Already linked or saved. Check /search or Settings.");
+      reply = TelegramBot.message(chat,"Please verify your account or check your saved titles.");
     } catch (IllegalArgumentException ex) {
       reply = TelegramBot.message(chat,"Check the title and chapter. Send /help for examples.");
     }

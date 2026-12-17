@@ -1935,6 +1935,38 @@
                     },
                     "linked": {
                       "type": "boolean"
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "tracking": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "alerts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "monthly": {
+                      "type": "integer"
+                    },
+                    "blocked": {
+                      "type": "integer"
                     }
                   }
                 }
@@ -2086,6 +2118,190 @@
             }
           }
         }
+      }
+    },
+    "/api/telegram/manage": {
+      "post": {
+        "tags": [
+          "lily-settings"
+        ],
+        "operationId": "telegramManage",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/telegram/{id}": {
+      "get": {
+        "tags": [
+          "lily-settings"
+        ],
+        "operationId": "telegramReview",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "state": {
+                      "type": "string"
+                    },
+                    "bot": {
+                      "type": "string"
+                    },
+                    "linked": {
+                      "type": "boolean"
+                    },
+                    "links": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "tracking": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "events": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "alerts": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 8
+                    },
+                    "monthly": {
+                      "type": "integer"
+                    },
+                    "blocked": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "path"
+          }
+        ]
+      }
+    },
+    "/api/admin/telegram/{id}/manage": {
+      "post": {
+        "tags": [
+          "lily-settings"
+        ],
+        "operationId": "telegramModerate",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "path"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TelegramEdit"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox": {
+      "get": {
+        "tags": [
+          "lily-news"
+        ],
+        "operationId": "releaseInbox",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/inbox/read": {
+      "post": {
+        "tags": [
+          "lily-news"
+        ],
+        "operationId": "markInboxRead",
+        "responses": {
+          "200": {
+            "description": "OK"
+          }
+        },
+        "parameters": [
+          {
+            "name": "through",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            },
+            "in": "query"
+          },
+          {
+            "name": "favorites",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            },
+            "in": "query"
+          }
+        ]
       }
     }
   },
@@ -2505,6 +2721,53 @@
             "items": {
               "type": "string"
             }
+          }
+        }
+      },
+      "TelegramEdit": {
+        "type": "object",
+        "required": [
+          "action"
+        ],
+        "properties": {
+          "action": {
+            "type": "string",
+            "enum": [
+              "preferences",
+              "track",
+              "untrack",
+              "rename",
+              "pause",
+              "resume",
+              "unlink",
+              "revoke",
+              "cancel",
+              "block",
+              "allow"
+            ],
+            "description": "Only administrators may block or allow an account."
+          },
+          "slot": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 2
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "alerts": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 8,
+            "description": "Combine favorites (1), bookmarks (2) and custom (4), or choose full library (8) alone."
+          },
+          "monthly": {
+            "type": "boolean"
+          },
+          "entry": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       }

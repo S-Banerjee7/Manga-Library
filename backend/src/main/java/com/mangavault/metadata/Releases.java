@@ -173,9 +173,18 @@ public class Releases {
     var keys =
         db.queryForList(
             """
-             select distinct s.feed, f.priority_at,f.due from reading_sources s left join release_feeds f on s.feed=f.feed_key
-             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'mad:%' or s.feed like 'nu:%' or s.feed like 'wt:%') and (f.due is null or f.due<=now())
-             order by f.priority_at desc, f.due, s.feed limit 1
+             select s.feed, max(f.priority_at) priority_at,max(s.fav) fav,min(f.due) due
+             from (
+               select coalesce(e.feed_override,concat('mu:',c.mu_id)) feed,e.favorite fav
+                 from entries e left join catalogue c on c.id=e.manga
+               union all
+               select concat('mu:',c.mu_id),r.favorite from reader_marks r
+                 join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
+                 where (r.favorite and p.alerts & 1) or (r.bookmark and p.alerts & 2)
+             ) s left join release_feeds f on s.feed=f.feed_key
+             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'mad:%' or s.feed like 'nu:%' or s.feed like 'wt:%')
+             and (f.due is null or f.due<=now())
+             group by s.feed order by priority_at desc, fav desc, due, s.feed limit 1
             """);
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);
   }
