@@ -161,7 +161,7 @@ function Preview({ card, close }: { card: CardData; close: () => void }) {
             </p>
             {card.entry && (
               <p>
-                Last read {card.entry.chapter || "—"} ·{" "}
+                {card.entry.chapter ? "Last read "+card.entry.chapter : "Unread"} ·{" "}
                 <Latest e={card.entry} />
               </p>
             )}
@@ -238,7 +238,7 @@ export function DiscoveryTile({
         {e && (
           <span className="readingPill">
             <BookOpen />
-            Ch. {e.chapter || "—"}
+            {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>}
             <Latest e={e} compact />
           </span>
         )}

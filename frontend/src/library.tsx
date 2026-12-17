@@ -154,7 +154,7 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
       </Link>
       <div className="row between">
         <p className="chapterMini">
-          Ch. {e.chapter || "—"} <Latest e={e} compact />
+          {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact />
         </p>
         <Favorite e={e} />
       </div>
@@ -202,6 +202,7 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
+  const {data:me}=useData<{username:string}>("me");
   const { data: s } = useData<Stats>("analytics", 8000),
     { data } = useData<Page>("library?size=6", 8000);
   const { data: recent } = useData<Page>(
@@ -211,7 +212,7 @@ export function Dashboard() {
   return (
     <div className="stack dashboard">
       <section className="hero">
-        <h2>{s?.total ? "Welcome back" : "Build your library"}</h2>
+        <h2 style={{overflowWrap:"anywhere"}}>{s?.total ? "Welcome back" : "Build your library"}{me?.username && ", "+me.username}</h2>
         <p>
           {s?.total
             ? "Update your chapters or bring more titles into your collection."
@@ -288,9 +289,9 @@ function Progress({ e }: { e: Entry }) {
   return (
     <div className="stack small">
       <div className="row wrap controls">
-        <button onClick={() => move("add", -1)}>−1</button>
+        <button disabled={!e.chapter} onClick={() => move("add", -1)}>−1</button>
         <input
-          aria-label={"Current chapter for " + e.title}
+          placeholder="Unread" aria-label={"Current chapter for " + e.title}
           maxLength={100}
           value={label}
           onChange={(ev) => set(ev.target.value)}
@@ -424,6 +425,7 @@ function Records({ e }: { e: Entry }) {
   );
 }
 const libraryKeys = [
+  "coverage", "started", "unread", "favorite",
   "minPublished", "maxPublished", "sort",
   "genres",
   "tags",
@@ -453,7 +455,7 @@ export function Library({ mode }: { mode: string }) {
     [selected, select] = useState<number[]>([]);
   useEffect(() => {
     setQ(params.get("name") || params.get("q") || "");
-    toggle(libraryKeys.some((key) => !["minPublished","maxPublished","sort"].includes(key) && params.has(key)));
+    toggle(libraryKeys.some((key) => !["coverage","started","unread","favorite","minPublished","maxPublished","sort"].includes(key) && params.has(key)));
     set(libraryFilters(params));
     num(0);
   }, [params]);
@@ -473,7 +475,7 @@ export function Library({ mode }: { mode: string }) {
       ...filters,
       page: String(page),
       size: String(size),
-      favorite: String(mode === "favorites"),
+      favorite: mode === "favorites" ? "true" : filters.favorite || "",
       sync_state: mode === "review" ? "review" : "",
     });
   const { data, isError, error } = useData<Page>(url, 12000);
@@ -514,6 +516,10 @@ export function Library({ mode }: { mode: string }) {
           "Oldest",
         ])}
         <div className="row viewbar">
+          {!chapters && mode!=="review" && <button title="Unread titles" aria-label="Unread titles"
+            aria-pressed={filters.unread==="true"} onClick={()=>{set({...filters,unread:filters.unread?"":"true",started:""});num(0);}}>
+            <BookOpen />
+          </button>}
           <button
             title="Filters"
             aria-label="Filters"
@@ -637,9 +643,14 @@ export function Library({ mode }: { mode: string }) {
         <p>
           {data?.total ?? "…"} titles{" "}
           {filters.shelves && " · " + filters.shelves}
+          {["coverage","unread","started","favorite"].map(k=>filters[k] &&
+            <button key={k} className="editionBadge" onClick={()=>{set({...filters,[k]:""});num(0);}}>
+              {k==="coverage"?filters[k]:k==="favorite"?"Favorites":k==="started"?"With progress":"Unread"} ×
+            </button>)}
         </p>
         {chapters && (
           <>
+            <button aria-pressed={filters.unread==="true"} onClick={()=>{set({...filters,unread:filters.unread?"":"true",started:""});num(0);}}>Unread only</button>
             <Link to="/imports">Import updates →</Link>
             {!!chosen.length && (
               <>
@@ -745,7 +756,7 @@ export function Library({ mode }: { mode: string }) {
                   <td>
                     <Link to={"/title/" + e.id}>{e.title}</Link>
                   </td>
-                  <td>{e.chapter || "—"}</td>
+                  <td>{e.chapter || "Unread"}</td>
                   <td>
                     <Latest e={e} />
                   </td>
@@ -785,7 +796,7 @@ export function Library({ mode }: { mode: string }) {
               </Link>
               <p>
                 {e.format && e.format + " · "}
-                {e.status} · Ch. {e.chapter || "—"} <Latest e={e} compact /> ·{" "}
+                {e.status} · {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact /> ·{" "}
                 {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
@@ -919,7 +930,7 @@ export function Details() {
           )}
           <Stars value={e.rating} rate={(rating) => update(e, { rating })} />
           <div className="row wrap">
-            <strong>Current chapter · {e.chapter || "—"}</strong>
+            <strong>Current chapter · {e.chapter || "Unread"}</strong>
             <Latest e={e} />
           </div>
           {e.summary && (

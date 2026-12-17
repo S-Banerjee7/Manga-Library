@@ -212,4 +212,16 @@ class DatabaseTest {
     jdbc.update("update entries set feed_override='off' where id=?",id);
     assertEquals(0,library.list(owner,Map.of("name","Spring Seas","minPublished","1")).total());
   }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void unreadIsNotZeroAndSearchPrefersExactTitles() {
+    long owner = jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.add(owner,new Library.Add("Winter Levelling","",null));
+    library.add(owner,new Library.Add("Winter Levelling Again","0",null));
+    assertEquals(1,library.list(owner,Map.of("q","Winter","unread","true")).total());
+    assertEquals(1,library.list(owner,Map.of("q","Winter Levelling")).total());
+    assertEquals(id,((Number)library.list(owner,Map.of("q","Winter Leveling")).rows().getFirst().get("id")).longValue());
+    assertEquals(2,library.list(owner,Map.of("q","Winter","coverage","No listed release")).total());
+  }
 }

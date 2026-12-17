@@ -76,20 +76,38 @@ public class Library {
     var args = new ArrayList<Object>();
     args.add(owner);
     String q = f.getOrDefault("q", "").strip();
-    if (!q.isBlank()) {
-      sql +=
-          " and (locate(?,concat_ws('"
-              + " ',e.title,e.notes,e.shelves,c.title,c.aliases,coalesce(e.genre_override,c.genres),coalesce(e.tag_override,c.tags),c.authors,c.artists,coalesce(e.summary_override,c.summary)))>0"
-              + " or match(e.title,e.notes) against (? in boolean mode))";
-      args.add(q);
-      args.add("\"" + q.replaceAll("[^\\p{L}\\p{N} ]", " ") + "\"");
+    String term = f.getOrDefault("name","").strip();
+    if(term.isEmpty()) term=q;
+    String coverage=f.getOrDefault("coverage","");
+    if(!term.isBlank() || !coverage.isBlank()) {
+      var matches = new ArrayList<Long>();
+      var exact = new ArrayList<Long>();
+      for(var row:db.queryForList("select e.id,e.title,e.chapter,c.title canonical,c.aliases,rf.latest,rf.problem"
+          +FROM+"where e.owner=?",owner)) {
+        if(!coverage.isBlank() && !Insights.coverage(row).equals(coverage)) continue;
+        long id=((Number)row.get("id")).longValue();
+        int score=term.isBlank()?2:com.mangavault.common.TitleSearch.score(term,row);
+        if(score==3) exact.add(id);
+        if(score>0) matches.add(id);
+      }
+      List<Long> selected=exact.isEmpty()?matches:exact;
+      boolean broad=!q.isBlank() && coverage.isBlank() && exact.isEmpty() && f.getOrDefault("name","").isBlank();
+      sql+=" and ("+(selected.isEmpty()?"false":"e.id in ("+String.join(",",Collections.nCopies(selected.size(),"?"))+")");
+      args.addAll(selected);
+      if(broad) {
+        sql+=" or locate(?,concat_ws(' ',e.notes,e.shelves,coalesce(e.genre_override,c.genres),coalesce(e.tag_override,c.tags),c.authors,c.artists,coalesce(e.summary_override,c.summary)))>0";
+        args.add(q);
+      }
+      sql+=")";
     }
+    if ("true".equals(f.get("unread"))) sql+=" and e.chapter=''";
+    if ("true".equals(f.get("started"))) sql+=" and e.chapter<>''";
     for (String key :
         List.of("status", "format", "sync_state", "rating", "shelves", "genres", "tags")) {
       String val = f.getOrDefault(key, "");
       if (val.isBlank()) continue;
       if (key.equals("format")) {
-        sql += " and coalesce(c.format,e.edition)=?";
+        sql += " and coalesce(c.format,e.edition,'Unknown')=?";
         args.add(val);
         continue;
       }
@@ -119,12 +137,8 @@ public class Library {
       args.add(val);
     }
     if (!f.getOrDefault("publication", "").isBlank()) {
-      sql += " and coalesce(e.publication_override,c.publication)=?";
+      sql += " and coalesce(e.publication_override,c.publication,'unknown')=?";
       args.add(f.get("publication"));
-    }
-    if (!f.getOrDefault("name", "").isBlank()) {
-      sql += " and locate(?,concat_ws(' ',e.title,c.title,c.aliases))>0";
-      args.add(f.get("name"));
     }
     if ("true".equals(f.get("favorite"))) sql += " and favorite=1";
     if ("true".equals(f.get("recent"))) sql += " and last_read is not null";
@@ -347,6 +361,8 @@ public class Library {
           case "set" -> Parser.clean(s.label);
           case "reset" -> "";
           case "add" -> {
+            if(old.isEmpty() && s.amount!=null && s.amount<=0)
+              throw new IllegalArgumentException("Set your first chapter before stepping back.");
             BigDecimal n = old.isEmpty() ? BigDecimal.ZERO : Parser.number(old);
             if (n == null || s.amount == null)
               throw new IllegalArgumentException("Set a numeric position first");

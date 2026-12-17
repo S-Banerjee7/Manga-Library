@@ -76,7 +76,7 @@ function Breakdown({
               </i>
             </>
           );
-          return filter && r.name !== "Unknown" && r.name !== "unknown" ? (
+          return filter ? (
             <Link
               className="metricBar"
               key={r.name}
@@ -132,15 +132,15 @@ export default function Analytics() {
         </div>
         <div className="metricCards">
           {[
-            ["With progress", m.started],
-            ["Reading", s.reading],
-            ["Completed", s.completed],
-            ["Favorites", m.favorites],
-          ].map(([label, n]) => (
-            <div key={label}>
+            ["With progress", m.started,"started=true"],
+            ["Reading", s.reading,"status=Reading"],
+            ["Completed", s.completed,"status=Completed"],
+            ["Favorites", m.favorites,"favorite=true"],
+          ].map(([label, n, query]) => (
+            <Link key={label} to={"/library?"+query}>
               <small>{label}</small>
               <strong>{n}</strong>
-            </div>
+            </Link>
           ))}
         </div>
         <div className="coverage">
@@ -273,7 +273,7 @@ export default function Analytics() {
         )}
       </section>
       <div className="insightGrid">
-        <Breakdown name="Release coverage" rows={m.gaps} tone="mint" />
+        <Breakdown name="Release coverage" rows={m.gaps} filter="coverage" tone="mint" />
         <Breakdown name="Reading status" rows={s.statuses} filter="status" />
         <Breakdown
           name="Formats"

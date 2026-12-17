@@ -2,6 +2,7 @@ package com.mangavault.metadata;
 
 import com.github.benmanes.caffeine.cache.*;
 import com.mangavault.auth.Owner;
+import com.mangavault.common.TitleSearch;
 import com.mangavault.library.Library;
 import com.mangavault.metadata.MetadataProvider.Comic;
 import com.mangavault.metadata.MetadataProvider.BrowsePage;
@@ -56,7 +57,7 @@ public class Discovery {
               || c.cover() == null
               || c.cover().isBlank()
               || c.genres().isBlank())) continue;
-      ids.add(catalogue.storeForDiscovery(c));
+      ids.add(catalogue.storePageItem(c));
     }
     return result.more();
   }
@@ -134,10 +135,14 @@ public class Discovery {
     Batch batch = new Batch(format, page, term);
     Sources sources = cached ? new Sources(Set.of(), List.of(), false) : batches.get(batch, this::fetch);
     if (!cached && sources.names.isEmpty()) batches.invalidate(batch);
+    if(!cached && page==1 && !term.isBlank() && sources.ids.isEmpty()) {
+      String fallback=TitleSearch.fallback(term);
+      if(!fallback.equals(term)) sources=batches.get(new Batch(format,page,fallback),this::fetch);
+    }
 
     // A remote page contains the union of both providers. Never truncate it or
     // fill short pages with previously seen random rows from the local cache.
-    boolean local = sources.names.isEmpty();
+    boolean local = sources.names.isEmpty() || (!term.isBlank() && sources.ids.isEmpty() && page==1);
     boolean more = sources.more;
     List<Object> args = new ArrayList<>(List.of(account, format));
     String sql = SELECT + " where c.format=? and not exists(select 1 from discovery_bans ban where ban.manga=c.id)";
@@ -146,8 +151,11 @@ public class Discovery {
           + " or exists(select 1 from entries e where e.owner=? and e.manga=c.id))";
       args.add(account);
       if (!term.isEmpty()) {
-        sql += " and locate(?,concat_ws(' ',c.title,c.aliases,c.genres,c.tags))>0";
-        args.add(term);
+        var matches=db.queryForList("select id,title,aliases,genres,tags from catalogue where format=? order by refreshed desc limit 3000",format);
+        TitleSearch.narrow(matches,term);
+        if(matches.isEmpty()) return new Shelf(List.of(),sources.names,false);
+        sql+=" and c.id in ("+slots(matches.size())+")";
+        for(var candidate:matches) args.add(candidate.get("id"));
       }
     } else {
       if (sources.ids.isEmpty()) return new Shelf(List.of(), sources.names, more);
@@ -172,18 +180,8 @@ public class Discovery {
       if (more) rows = rows.subList(0,24);
     }
     if (!local && !term.isEmpty()) {
-      String match = com.mangavault.importer.Parser.fuzzy(term);
-      rows.removeIf(
-          r ->
-              !com.mangavault.importer.Parser.fuzzy(
-                      r.get("title")
-                          + " "
-                          + r.get("aliases")
-                          + " "
-                          + r.get("genres")
-                          + " "
-                          + r.get("tags"))
-                  .contains(match));
+      TitleSearch.narrow(rows,term);
+      if(!rows.isEmpty() && TitleSearch.score(term,rows.getFirst())==3) more=false;
     }
     return new Shelf(project(account, rows), sources.names, more);
   }

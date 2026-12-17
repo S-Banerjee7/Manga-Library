@@ -151,6 +151,7 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [url],
+    staleTime: url.startsWith("discover/feed?") ? 180000 : 10000,
     queryFn: () => request<T>(url),
     refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });

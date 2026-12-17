@@ -32,6 +32,15 @@ public class Insights {
     if (name != null && !name.isBlank()) target.merge(name.strip(), 1, Integer::sum);
   }
 
+  static String coverage(Map<String,Object> row) {
+    String latest=(String)row.get("latest"), read=(String)row.get("chapter");
+    if(row.get("problem")!=null) return "Check failed";
+    if(Releases.order(latest).signum()<0) return "No listed release";
+    if(Releases.order(read).signum()<0) return "No numeric progress";
+    int cmp=Releases.compare(latest,read);
+    return cmp>0 ? "New chapters" : cmp<0 ? "Source behind" : "Caught up";
+  }
+
   @GetMapping("/api/insights")
   Object report(
       @RequestParam(defaultValue = "30") int days,
@@ -74,21 +83,7 @@ public class Insights {
           || "1".equals(String.valueOf(row.get("favorite")))) favorites++;
       String label = (String) row.get("chapter");
       if (!label.isBlank()) started++;
-      var read = Releases.order(label);
-      var latest = Releases.order(Objects.toString(row.get("latest"), ""));
-      add(
-          gaps,
-          row.get("problem") != null
-              ? "Check failed"
-              : latest.signum() < 0
-                  ? "No listed release"
-                  : read.signum() < 0
-                      ? "No numeric progress"
-                      : Releases.compare((String) row.get("latest"), label) > 0
-                          ? "New chapters"
-                          : Releases.compare((String) row.get("latest"), label) < 0
-                              ? "Source behind"
-                              : "Caught up");
+      add(gaps, coverage(row));
     }
     var activity =
         db.queryForList(
