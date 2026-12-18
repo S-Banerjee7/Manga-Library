@@ -196,13 +196,6 @@ function Manage({ r }: { r: Reader }) {
                 const fields = Object.fromEntries(
                   new FormData(ev.currentTarget),
                 );
-                if (
-                  fields.username !== r.username &&
-                  !confirm(
-                    "Changing this username will sign the reader out. Continue?",
-                  )
-                )
-                  return;
                 await change("profile", { ...fields, badges: tokens });
               }}
             >
@@ -352,7 +345,7 @@ export default function Admin() {
     ) : (
       <div className="skeleton" />
     );
-  const readers = people.filter((r) => r.role === "READER");
+  const readers = people.filter((r) => r.role === "READER" || (tab==="telegram" && r.role==="MODERATOR"));
   const selected = readers.find((r) => String(r.id) === user);
   const matches = (s: string) =>
     s.toLowerCase().includes(query.trim().toLowerCase());

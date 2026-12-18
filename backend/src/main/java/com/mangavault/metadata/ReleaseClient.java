@@ -84,6 +84,7 @@ public class ReleaseClient {
       long wait = after - System.currentTimeMillis();
       if (wait > 0) Thread.sleep(wait);
       after = System.currentTimeMillis() + 1800;
+      MangaBaka.recordFetch(url.startsWith(MU)?"MangaUpdates":"MangaDex");
       return body == null
           ? client.get().uri(URI.create(url)).retrieve().body(JsonNode.class)
           : client

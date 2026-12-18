@@ -77,10 +77,11 @@ function Grant({person}:{person:Person}){
     <button onClick={()=>confirm("Apply access changes? This signs the user out and disconnects Lily.")&&save("admin/grant/"+g.id,{role:g.role,tier:g.tier,permissions:g.permissions})}>Apply access</button>
   </article>
 }
-type Ops={requests:number;errors:number;meanMs:number;heap:number;maxHeap:number;jobs:number;mailFailures:number;people:Person[];events:{actor_id:number;action:string;flag_id:number;created:string}[]};
+type Ops={batches:{state:string;total:number;failures:number}[];requests:number;errors:number;meanMs:number;heap:number;maxHeap:number;jobs:number;mailFailures:number;people:Person[];events:{actor_id:number;action:string;flag_id:number;created:string}[]};
 export function AdminConsole(){
   const [open,toggle]=useState(false),[email,set]=useState("");
   const state=useOptions(), {data:d,refetch}=useData<Ops>("admin/operations",undefined,open);
+  const providers=useData<Record<string,number>>("admin/providers",undefined,open);
   return <details className="panel" onToggle={event=>toggle(event.currentTarget.open)}>
     <summary>Registration, permissions &amp; service health</summary>
     {open&&<div className="stack">
@@ -96,7 +97,11 @@ export function AdminConsole(){
       <h3 className="row"><Activity/> Service since restart</h3>
       {d&&<><p>{d.heap} / {d.maxHeap} MiB heap · {d.requests} API calls · {d.errors} server errors · {d.meanMs} ms average</p>
       <small>{d.jobs} import jobs on file · {d.mailFailures} mail errors since restart</small>
-      <button onClick={()=>refetch()}>Refresh health</button>
+      {d.batches.map(b=><small key={b.state}>{b.state} · {b.total} jobs · {b.failures} failed rows</small>)}
+      <h3>External fetch attempts</h3>
+      {Object.entries(providers.data||{}).map(([name,n])=><small key={name}>{name} · {n}</small>)}
+      {!Object.keys(providers.data||{}).length&&<small>No requests recorded yet</small>}
+      <button onClick={()=>{refetch();providers.refetch()}}>Refresh health</button>
       <h3>Recent moderation</h3>{d.events.map((v,i)=><small key={i}>Staff #{v.actor_id} · {v.action} · Report #{v.flag_id} · {new Date(v.created).toLocaleString()}</small>)}</>}
     </div>}
   </details>

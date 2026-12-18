@@ -68,7 +68,7 @@ class RestoreTest {
     assertFalse(store.files.containsKey(saved.history.getLast().filename));
   }
   @Test void restoreIntoDifferentServer()throws Exception {
-    Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).load().migrate();
+    Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).target("12").load().migrate();
     var key=new byte[32];
     var encrypted=new ByteArrayOutputStream();
     try(var c=open(source);var s=c.createStatement()){
@@ -80,6 +80,10 @@ class RestoreTest {
       s.executeUpdate("insert into comments(topic,author,body,spoiler) values('series:5',444,'Synthetic reply',false)");
       s.executeUpdate("insert into lily_tracking values(5)");
       s.executeUpdate("insert into artwork(entry_id,image) values(5,'aGk=')");
+      var inventory=MigrationGate.counts(c);
+      assertTrue(MigrationGate.grants(c));
+      Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).load().migrate();
+      assertEquals(inventory,MigrationGate.counts(c));
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
       try(var writer=VaultArchive.encode(encrypted,key)){
         MysqlSnapshot.write(c,writer,stage->{

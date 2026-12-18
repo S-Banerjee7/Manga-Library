@@ -207,7 +207,7 @@ function Preferences() {
       <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
-        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.
+        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. WEBTOON, NovelUpdates and MADNovels automated lookups require explicit server configuration.
         Set METADATA_ENABLED=false on the server for offline tracking.
         Recommendations run locally in Java.
       </p>

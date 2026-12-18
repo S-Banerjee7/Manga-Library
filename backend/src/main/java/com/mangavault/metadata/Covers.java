@@ -36,6 +36,9 @@ public class Covers {
                 "https://uploads\\.mangadex\\.org/covers/[a-f0-9-]{36}/[a-f0-9-]{36}\\.(jpg|png|jpeg)\\.256\\.jpg"));
   }
 
+  @GetMapping("/api/admin/providers")
+  java.util.Map<String,Long> counters(){return MangaBaka.counters();}
+
   @GetMapping("/api/library/{id}/source-cover")
   ResponseEntity<byte[]> external(@PathVariable long id) {
     var url =
@@ -67,9 +70,12 @@ public class Covers {
   }
 
   private ResponseEntity<byte[]> download(String url) {
+    String key=url.contains("mangabaka.org/")?"MB":url.contains("mangadex.org/")?"DEX":url.contains("novelupdates.com/")?"NU":"MU";
+    if(!MangaBaka.allowed(key))return ResponseEntity.notFound().build();
     var hit = art.getIfPresent(url);
     if (hit != null) return jpeg(hit);
     try {
+      MangaBaka.recordFetch(key+" covers");
       var response =
           client.send(
               java.net.http.HttpRequest.newBuilder(URI.create(url))

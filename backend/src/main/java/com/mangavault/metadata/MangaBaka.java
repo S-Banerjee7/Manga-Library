@@ -13,9 +13,21 @@ import tools.jackson.databind.*;
 
 @Component
 class MangaBaka implements MetadataProvider {
+  private static final java.util.concurrent.ConcurrentMap<String,java.util.concurrent.atomic.LongAdder> attempts=new java.util.concurrent.ConcurrentHashMap<>();
+  static boolean allowed(String key){
+    return Boolean.parseBoolean(System.getenv().getOrDefault("SOURCE_"+key.toUpperCase(Locale.ROOT),
+        Set.of("nu","mad","wt").contains(key.toLowerCase(Locale.ROOT))?"false":"true"));
+  }
   static void requireSource(String key){
-    if(!Boolean.parseBoolean(System.getenv().getOrDefault("SOURCE_"+key.toUpperCase(Locale.ROOT),"true")))
-      throw new IllegalArgumentException("This provider is disabled.");
+    if(!allowed(key))throw new IllegalArgumentException("This provider is disabled.");
+  }
+  static void recordFetch(String key){
+    attempts.computeIfAbsent(key,k->new java.util.concurrent.atomic.LongAdder()).increment();
+  }
+  static Map<String,Long> counters(){
+    var hits=new TreeMap<String,Long>();
+    attempts.forEach((k,v)->hits.put(k,v.sum()));
+    return hits;
   }
   final RestClient rest;
   final Cache<String, List<Comic>> cache =
@@ -51,6 +63,7 @@ class MangaBaka implements MetadataProvider {
   private synchronized JsonNode fetch(String path, String q) {
     requireSource("MB");
     if (!active || !limiter.acquirePermission()) throw new IllegalStateException();
+    recordFetch("MangaBaka");
     return rest.get().uri(path, q).retrieve().body(JsonNode.class).path("data");
   }
 

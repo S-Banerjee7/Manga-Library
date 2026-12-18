@@ -69,6 +69,11 @@ class DatabaseTest {
     for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
     assertTrue(telegram.handle(1,562,876,"/library").toString().contains("See more"));
     assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
+    assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
+    assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
+    assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
+    telegram.handle(1,567,876,"/cancel");
+    assertNull(jdbc.queryForObject("select export_nonce from telegram_links where chat_id=876",String.class));
   }
 
   @Test

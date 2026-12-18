@@ -146,6 +146,7 @@ class SeriesPages {
   }
 
   private Document download(String url, boolean html) throws java.io.IOException {
+    MangaBaka.recordFetch(URI.create(url).getHost());
     return Jsoup.connect(url)
         .userAgent(com.mangavault.common.Brand.NAME+"/0.7 (personal reading tracker)")
         .timeout(8500).followRedirects(false).maxBodySize(1500000)
