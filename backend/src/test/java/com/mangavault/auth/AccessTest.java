@@ -59,15 +59,18 @@ class AccessTest {
   @Autowired org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder;
   @Autowired org.springframework.test.web.servlet.MockMvc mvc;
   @Test
-  @org.springframework.security.test.context.support.WithMockUser(username="admin",roles="ADMIN")
   void bindWithBrowserJson()throws Exception{
     org.mockito.Mockito.when(mail.ready()).thenReturn(true);
+    var login=mvc.perform(post("/api/login").with(csrf()).param("username","admin")
+        .param("password","synthetic-access-only")).andExpect(status().isNoContent()).andReturn();
+    var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+    assertNotNull(session);
     String url="/api/account/email";
     // Send the exact two fields from Settings, without the invite-only skipBinding flag.
     String request="""
         {"email":"test.inbox+alias@gmail.com","password":"synthetic-access-only"}
         """;
-    mvc.perform(post(url).with(csrf()).contentType("application/json").content(request))
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(request))
         .andExpect(status().isOk());
     var capture=org.mockito.ArgumentCaptor.forClass(String.class);
     org.mockito.Mockito.verify(mail).send(org.mockito.Mockito.eq("testinbox@gmail.com"),
@@ -76,10 +79,10 @@ class AccessTest {
     String confirmation="""
         {"email":"test.inbox+alias@gmail.com","password":"synthetic-access-only","code":"%s"}
         """.formatted(capture.getValue());
-    mvc.perform(post(url).with(csrf()).contentType("application/json").content(confirmation))
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isOk());
     assertEquals("admin",accounts.findByVerifiedEmail("testinbox@gmail.com").orElseThrow().username);
-    mvc.perform(post(url).with(csrf()).contentType("application/json").content(confirmation))
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isBadRequest());
     jdbc.update("update accounts set verified_email=null where username='admin'");
   }
