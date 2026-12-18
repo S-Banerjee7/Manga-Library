@@ -64,12 +64,14 @@ class SeriesPages {
     if (!provider.enabled()) throw new IllegalArgumentException("External lookups are disabled.");
     Target t = target(URI.create(ReleaseClient.url(input)));
     if (t == null) throw new IllegalArgumentException("Choose a supported series URL.");
+    MangaBaka.requireSource(t.kind());
     return cache.get(t.key(), unused -> fetch(t));
   }
 
   ReleaseClient.Page page(String input, int page) {
     Target t = target(URI.create(ReleaseClient.url(input)));
     if (t == null || !provider.enabled()) throw new IllegalArgumentException("Source unavailable.");
+    MangaBaka.requireSource(t.kind());
     if (t.kind().equals("wt") && t.endpoint().contains("/en/")) {
       try {
         return archive(t, page);
@@ -144,8 +146,9 @@ class SeriesPages {
   }
 
   private Document download(String url, boolean html) throws java.io.IOException {
+    MangaBaka.recordFetch(URI.create(url).getHost());
     return Jsoup.connect(url)
-        .userAgent("MangaVault/0.7 (personal reading tracker)")
+        .userAgent(com.mangavault.common.Brand.NAME+"/0.7 (personal reading tracker)")
         .timeout(8500).followRedirects(false).maxBodySize(1500000)
         .ignoreContentType(true).parser(html ? Parser.htmlParser() : Parser.xmlParser()).get();
   }

@@ -2303,6 +2303,169 @@
           }
         ]
       }
+    },
+    "/api/admin/database/health": {
+      "get": {
+        "tags": [
+          "recovery-service"
+        ],
+        "operationId": "adminDatabaseHealth",
+        "summary": "Check database health and storage estimates (administrator only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Administrator or CSRF check failed"
+          }
+        }
+      }
+    },
+    "/api/admin/database/history": {
+      "get": {
+        "tags": [
+          "recovery-service"
+        ],
+        "operationId": "adminDatabaseHistory",
+        "summary": "List recovery attempts and verified copies (administrator only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Administrator or CSRF check failed"
+          }
+        }
+      }
+    },
+    "/api/admin/database/progress": {
+      "get": {
+        "tags": [
+          "recovery-service"
+        ],
+        "operationId": "adminDatabaseProgress",
+        "summary": "Check the current manual backup stage (administrator only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Administrator or CSRF check failed"
+          }
+        }
+      }
+    },
+    "/api/admin/database/backup": {
+      "post": {
+        "tags": [
+          "recovery-service"
+        ],
+        "operationId": "adminDatabaseBackup",
+        "summary": "Request a manual encrypted database backup (administrator only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Administrator or CSRF check failed"
+          },
+          "409": {
+            "description": "Already running"
+          },
+          "503": {
+            "description": "Unavailable"
+          }
+        }
+      }
+    },
+    "/api/admin/database/download/{id}": {
+      "get": {
+        "tags": [
+          "recovery-service"
+        ],
+        "operationId": "adminDatabaseDownload",
+        "summary": "Verify and download an encrypted archive (administrator only)",
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Sign in required"
+          },
+          "403": {
+            "description": "Administrator or CSRF check failed"
+          },
+          "404": {
+            "description": "Unavailable recovery point"
+          },
+          "502": {
+            "description": "Verification failed"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ]
+      }
     }
   },
   "components": {

@@ -28,7 +28,7 @@ public class ReleaseClient {
     client =
         RestClient.builder()
             .requestFactory(f)
-            .defaultHeader("User-Agent", "MangaVault/0.5 (personal chapter tracker)")
+            .defaultHeader("User-Agent", com.mangavault.common.Brand.NAME+"/0.5 (personal chapter tracker)")
             .build();
   }
 
@@ -78,11 +78,13 @@ public class ReleaseClient {
   }
 
   private synchronized JsonNode fetch(String url, Object body) {
+    MangaBaka.requireSource(url.startsWith(MU)?"MU":"DEX");
     if (!provider.enabled()) throw new IllegalArgumentException("External lookups are disabled.");
     try {
       long wait = after - System.currentTimeMillis();
       if (wait > 0) Thread.sleep(wait);
       after = System.currentTimeMillis() + 1800;
+      MangaBaka.recordFetch(url.startsWith(MU)?"MangaUpdates":"MangaDex");
       return body == null
           ? client.get().uri(URI.create(url)).retrieve().body(JsonNode.class)
           : client

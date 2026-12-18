@@ -9,13 +9,20 @@ public final class TitleSearch {
   public static String fallback(String query) {
     String base = query.replaceFirst("\\s*[\\[(][^\\[\\]()]+[\\])]\\s*$","").strip();
     if (!base.isEmpty() && !base.equals(query)) return base;
+    String phrase=query.replaceFirst("(?i)\\bof\\s+(?!the\\b)","of the ");
+    if(!phrase.equals(query))return phrase;
     return Arrays.stream(query.split("\\s+")).filter(s->s.length()>=3)
         .min(Comparator.comparingInt(String::length)).orElse(query);
+  }
+
+  static String articleFree(String text){
+    return Parser.fuzzy(text.replaceAll("(?i)\\b(?:a|an|the)\\b"," "));
   }
 
   public static int score(String query, Object... names) {
     String q=Parser.fuzzy(query);
     if(q.isEmpty()) return 0;
+    String simple=articleFree(query);
     int best=0;
     int limit=q.length()<5 ? 0 : q.length()<10 ? 1 : 2;
     var distance=new LevenshteinDistance(limit);
@@ -24,7 +31,7 @@ public final class TitleSearch {
       for(String raw:Objects.toString(value).split(",\\s*|\\n")) {
         String name=Parser.fuzzy(raw);
         if(name.equals(q)) return 3;
-        if(name.contains(q)) best=2;
+        if(name.contains(q) || (!simple.isEmpty() && articleFree(raw).contains(simple))) best=2;
         else if(best<2 && ((Math.abs(q.length()-name.length())<=limit && distance.apply(q,name)>=0)
             || (name.length()>=4 && q.startsWith(name) && q.length()-name.length()<=8))) best=1;
       }

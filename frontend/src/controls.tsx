@@ -264,8 +264,22 @@ export function Finder({
   const nav = useNavigate(),
     [open, toggle] = useState(false);
   const { data } = useData<Index>("labels");
+  const scope = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !scope.current?.contains(event.target)) toggle(false);
+    };
+    document.addEventListener("pointerdown", outside, true);
+    document.addEventListener("focusin", outside);
+    return () => {
+      document.removeEventListener("pointerdown", outside, true);
+      document.removeEventListener("focusin", outside);
+    };
+  }, [open]);
   return (
     <form
+      ref={scope}
       className="search"
       onKeyDown={(ev) => {
         if (ev.key === "Escape") toggle(false);

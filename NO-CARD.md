@@ -1,4 +1,4 @@
-# Try MangaVault online without a payment card
+# Try Glypharyn online without a payment card
 
 Checked 16 December 2026. Free plans change. Check the plan screen before creating resources. Stop if signup requests payment details. No external host is required for a private Codespaces preview. Save a private JSON export before trying any host. Use disposable data until you have tested restart, restore and access controls.
 

@@ -308,12 +308,12 @@ export function Genres() {
       select(null);
   };
   return (
-    <div className="stack">
-      <div className="row between wrap">
-        <p>
-          Open a label to see its titles. Your edits shape For You
-          recommendations.
-        </p>
+    <div className="stack topicIndex">
+      <div className="row between wrap panel topicHead">
+        <div>
+          <h2>{terms.length} {kind}</h2>
+          <p>Open a label to browse its titles. Your labels shape For You.</p>
+        </div>
         <Button onClick={() => open(true)}>
           <Plus /> Add to title
         </Button>

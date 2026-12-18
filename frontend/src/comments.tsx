@@ -66,6 +66,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
               <p>{c.body}</p>
             )}
             <div className="row wrap">
+              {!c.mine && c.author_role==="READER" && <button onClick={()=>confirm("Report this comment for review?")&&save("flags/"+c.id,{},"POST","Reported for review")}>Report</button>}
               {!muted && !c.parent && (
                 <button
                   onClick={() => {

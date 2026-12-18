@@ -1,8 +1,32 @@
-# MangaVault
+# Glypharyn
 
-A private, self-hosted tracker for manga, manhwa, manhua and novels. MangaVault imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
+A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
-## Telegram
+## One application, three projects
+
+| Project | Responsibility |
+| --- | --- |
+| **Project Glypharyn** | Website, catalogue, identity, permissions, reader data and recovery |
+| **Project Lily** | Lily the Librarian, private Telegram commands, progress and notifications |
+| **Project Moriarty** | Reserved recommendation and assistance interfaces. No model, external inference, or automation is enabled |
+
+[Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Provider review](PROVIDERS.md) · [Verification](TESTING.md)
+
+### Access and notifications
+
+The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Usernames are permanent. Sign in by username or a verified email address. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.
+
+The dashboard uses local browser time. Open the inbox to switch between General and Manga updates. General includes replies and linked chats. Settings → Inbox controls swipe dismissal and optional Telegram delivery. The chapter tab uses configured alert lists when selected and otherwise shows library updates. Discover sorting, genre and tag refinements apply to the loaded page. Community ratings are separate from your stars.
+
+### Notes from Lily
+
+In Settings, verify a Gmail address with your current password and the code from Lily. Each mailbox maps to one account, including dotted names and plus labels. Replacing a verified address switches off optional emails. Choose replies and account activity separately from chapter updates. Choose favorites, the full library or the same alert lists you selected for Lily. New selections start from the current inbox so older updates stay quiet. Delivery can wait while the host sleeps. If a delivery fails, the next attempt waits 30 minutes. An ambiguous timeout may cause a duplicate.
+
+## Manual recovery for administrators
+
+Open **Backup & Restore → Database & Backup** to check database health, space estimates and the independent backup history. The optional encrypted backup feature requires a private Dropbox app folder and an offline recovery key. Five verified snapshots are retained. Personal JSON, CSV and TXT exports remain separate. Read [BACKUP_AND_RECOVERY.md](BACKUP_AND_RECOVERY.md) before enabling full database backups or recovering a system.
+
+## Project Lily · Telegram
 
 An administrator can [enable the optional bot on Render](RENDER.md#telegram-setup). Open **Settings → Telegram → Connect Telegram**. Choose **Open Telegram** and tap **Start** within five minutes. On another device, copy the private command under **Link on another device**. Anyone with that code can pair a chat before it expires, so keep it private. Select **Check connection** if the screen hasn't refreshed. Repeat with **Connect second account** for a second private chat. Each chat belongs to one reader. Both chats use that reader’s library and notification preferences.
 
@@ -10,26 +34,38 @@ An administrator can [enable the optional bot on Render](RENDER.md#telegram-setu
 
 Send `Garden 10`, forward a post headed **Garden** with **Chapter 10** underneath, or forward a PDF named `[ch010] Garden.pdf`. Lily uses the text, caption or filename. She does not download the file. Check the title and edition, then tap **Save chapter** within five minutes. If your position was 5, the reply shows **5 → 10** and a gain of 5. A new preview replaces the old one. Tap **Cancel** or send `/cancel` to discard it. A conflicting web edit requires a new preview.
 
+When a forwarded title is missing, Lily previews its name and chapter. Check both and tap **Add & save** within five minutes to create it at that position. Cancel incorrect guesses and type the corrected title and chapter. Similar names may require choosing an existing edition. Reading History identifies new website and Telegram changes. Older manual changes have an unknown origin.
+
 | Send in a linked private chat | Result |
 | --- | --- |
 | `/start` or `/help` | Open the menu. The Telegram command list appears after a background check |
 | `/recent` or `/search Garden` | Find a recent title or search the library. Use the entry number to distinguish editions |
-| `/progress #42` | See your saved chapter and available release numbers |
+| `/export` | Choose JSON, CSV or TXT, then confirm sharing your personal file with the private chat. Only JSON supports full personal restore. |
+| `/library` | Browse eight titles at a time with Previous and See more. Tap a title for options |
+| `/progress #42` | See the saved chapter, listing gap and tracking options. Open the next numbered chapter when available |
 | `/read #42 50.5` | Preview a progress change. Lettered chapters such as 45a also work |
 | `/undo #42` | Reverse the latest eligible progress change immediately |
+| `/latest` | Review listings for your alert selection. Lily requests checks for supported feeds on the current page. Refresh for the results |
 | `/latest #42` | See saved numbers and request a check for a supported feed |
 | `/chapter #42 50` | Choose an available chapter link or review a progress update |
 | `/catalog Garden` or `/dex Garden` | Search MangaBaka or MangaDex in chat when metadata is enabled |
 | `/find Garden` | Open a search on MangaDex, WEBTOON, NovelUpdates or MangaUpdates |
 | `/add Garden` or `/remove #42` | Add an unread title immediately or confirm removal within two minutes |
-| `/alerts` or `/month` | See alert settings or this month’s reading recap |
-| `/unlink` | Disconnect just this chat |
+| `/alerts` | Toggle the same preferences used on the website, including the monthly recap |
+| `/tracking` | Review custom titles. Open any library title and tap Custom tracking to toggle it |
+| `/month` | See this month’s reading recap |
+
+Administrator chats also support `/unlink` to disconnect their own chat, `/dbstatus`, `/backup` with confirmation, `/backupstatus` and `/backups`. Other readers disconnect in Settings.
 
 Use **Settings → Telegram** to rename, pause, resume or disconnect chats. **Release notifications** start off. Combine **Favorites**, **Bookmarks** and **Custom list**, or choose **Full library** alone. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
 The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in India time. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity.
 
 **Admin → Telegram** lets administrators inspect masked connections, activity, alert preferences and tracked titles. They can pause, disconnect, cancel pending links, block access or allow fresh verification. In an admin-linked chat use `/admin` for service statistics and `/admin username` to pause a reader’s chat. A paused chat can be resumed by the reader. Blocking revokes both links. Activity shows action names and times, without chat text or files.
+
+## Finding titles
+
+Library and Discover searches tolerate missing articles such as “the” in “Ode of the Brave”. Discover also tries a provider query with “of the” when needed. The source must have the title or an alias. Empty results hide page controls. Click outside the search filters or press Escape to close them.
 
 ## Reading dashboard
 
@@ -69,7 +105,7 @@ See [Render with Enzonic MySQL](RENDER.md) for single-service hosting and verifi
 
 ## Manage readers and Discover
 
-Open **Admin** from the account menu or navigation. In **Readers**, choose a standard account to edit its username, display name or decorative badges, remove a photo, reset a password, sign out sessions, mute comments or ban access. A username change, password reset or ban signs the reader out on their next API request. Unbanning requires a fresh login.
+Open **Admin** from the account menu or navigation. In **Readers**, choose a standard account to edit its display name or decorative badges, remove a photo, reset a password, sign out sessions, mute comments or ban access. A password reset or ban signs the reader out on their next API request. Unbanning requires a fresh login.
 
 Tell readers that administrators can see recent title updates, chapter activity, comments and the last sign-in. This view omits private notes and credentials. The **Admin** label on comments comes from the account role. Custom badges grant no permissions. **Activity log** records moderation actions.
 
@@ -91,13 +127,13 @@ In **Released chapters**, click an underlined chapter to open the source reader 
 
 For direct links, use **Edit source & details** to save the correct MangaDex series (English feed), English WEBTOON series list or MADNovels series. Clear any manual list only if you want to switch to automatic tracking. Choose **Check releases** after saving. Recent checks can be cached for five minutes. **Load more chapters** retrieves older pages when the provider supports them.
 
-When you open a MangaUpdates-backed comic or save a new source, MangaVault checks for a matching English MangaDex edition if online metadata is enabled. It uses the public provider title and format. A unique source ID match takes priority. You can see how many chapters have links. **Find older English links** checks further pages. **Load more chapters** extends the release list itself. English WEBTOON links use the actual episode viewer address, including on supported archive pages.
+When you open a MangaUpdates-backed comic or save a new source, Glypharyn checks for a matching English MangaDex edition if online metadata is enabled. It uses the public provider title and format. A unique source ID match takes priority. You can see how many chapters have links. **Find older English links** checks further pages. **Load more chapters** extends the release list itself. English WEBTOON links use the actual episode viewer address, including on supported archive pages.
 
 **Manual chapter list** controls the rows. Open **Edit source & details**. For an incomplete feed, enter the last whole number in **Number chapters from 1 through** and press **Fill list**. For example, 30 creates 30 draft rows. Edit the draft to remove gaps or add extras like `2.5`. You can also type individual numbers separated by commas or new lines. Typing `30` in the list creates a single row. Review the draft and save. To go back to automatic checks, empty the draft, restore a supported series link and save. For MangaUpdates and MangaDex, clear the automatic series link before saving a manual list.
 
 **Chapter reader link** controls the destination for each unlinked row. Leave it blank to use only links supplied by the sources. Compare the URLs for two chapters to see whether just the number changes. If a reader uses predictable public URLs, expand **Edit source & details → Chapter reader link (optional)**. Replace just the chapter number in a real English link with `{chapter}`, for example `https://example.org/story/chapter-{chapter}`. Review the preview and save. This supplies links for unlinked single chapter numbers, including decimals and letter suffixes. It works with manually entered chapters too. Never paste login links or access codes. Your pattern is included in your private JSON backup. Clear it to remove it or when switching editions. Pattern links are generated from your input and may lead to unavailable pages.
 
-Unlinked labels remain usable for progress. Catalogue totals, manual entries, MangaUpdates and NovelUpdates listings alone do not identify a verified reader page. Availability, sign-in, payment and region rules depend on the source. No chapter content is stored by MangaVault.
+Unlinked labels remain usable for progress. Catalogue totals, manual entries, MangaUpdates and NovelUpdates listings alone do not identify a verified reader page. Availability, sign-in, payment and region rules depend on the source. No chapter content is stored by Glypharyn.
 
 ## Discover
 
@@ -134,11 +170,11 @@ Flyway migrates the current schema. On port 8088, sign in again. **Backup & Rest
 
 ## Try it online
 
-[Open MangaVault in GitHub Codespaces](https://codespaces.new/S-Banerjee7/Manga-Library)
+[Open Glypharyn in GitHub Codespaces](https://codespaces.new/S-Banerjee7/Manga-Library)
 
 1. Sign in to GitHub, review the machine choice and quota, then choose **Create codespace**. Your browser opens the editor. Docker, Spring Boot and MySQL run in the codespace.
 2. Let the first build finish. In the file explorer, open the generated **.env** file and copy the value after **ADMIN_PASSWORD=**. Keep the file private.
-3. Open the **Ports** tab in the bottom panel. Check that **MangaVault (8088)** is **Private** and click its globe icon to open the app in a new tab. Sign in as **admin**. If the page opened early, refresh after startup. To retry startup, run `bash scripts/preview.sh` in the codespace terminal.
+3. Open the **Ports** tab in the bottom panel. Check that **Glypharyn (8088)** is **Private** and click its globe icon to open the app in a new tab. Sign in as **admin**. If the page opened early, refresh after startup. To retry startup, run `bash scripts/preview.sh` in the codespace terminal.
 4. The new library is empty. Try **Discover** to add a sample title. To load your own backup instead, choose **Backup & Restore → Restore library** inside the empty app. Choose the file directly from your computer. Keep personal files out of the repository and editor. A restore stores the data on GitHub's cloud machine. With metadata enabled, Spring sends unmatched title searches, provider IDs and artwork requests to MangaBaka and MangaUpdates. To turn those off, set **METADATA_ENABLED=false** in **.env** and rerun the startup command before importing.
 5. Export a backup before deleting or rebuilding the codespace. [Stop or delete the codespace](https://github.com/codespaces) when finished. Stopping ends active compute usage. Storage can still count toward your [GitHub quota](https://docs.github.com/en/billing/concepts/product-billing/github-codespaces).
 
@@ -170,7 +206,7 @@ py -3 scripts/init.py
 docker compose up -d --build --wait
 ```
 
-Open [MangaVault](http://127.0.0.1:8088), use **admin** and read **ADMIN_PASSWORD** from the generated **.env** file. Keep it private. Python is optional if you copy **.env.example** to **.env** yourself and fill in three different random secrets of 24–64 ASCII characters. Initial setup creates the account only once. Changing the environment later does not reset a database password or an existing account.
+Open [Glypharyn](http://127.0.0.1:8088), use **admin** and read **ADMIN_PASSWORD** from the generated **.env** file. Keep it private. Python is optional if you copy **.env.example** to **.env** yourself and fill in three different random secrets of 24–64 ASCII characters. Initial setup creates the account only once. Changing the environment later does not reset a database password or an existing account.
 
 The server binds to loopback. To turn off all external metadata requests before your first import, set **METADATA_ENABLED=false** in **.env** before starting. By default, title queries and cover requests go through Spring Boot to MangaBaka. Spring may use a public provider title for English reader search. It also sends public series identifiers to MangaUpdates and MangaDex for enabled feeds. Your ratings, progress and notes stay in MySQL. See [deployment](DEPLOYMENT.md) for native development, HTTPS, upgrades and backups.
 

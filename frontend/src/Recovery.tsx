@@ -74,7 +74,7 @@ export function Recovery({backup, clear, lock, saving}: {backup:unknown; clear:(
       if (!Array.isArray(JSON.parse(await file.text()).entries)) throw Error("Invalid download.");
       const a = document.createElement("a");
       a.href = URL.createObjectURL(file);
-      a.download = "mangavault-before-replace-" + Date.now() + ".json";
+      a.download = document.title.toLowerCase()+"-before-replace-" + Date.now() + ".json";
       a.click();
       window.setTimeout(()=>URL.revokeObjectURL(a.href),60000);
       acknowledge(true);

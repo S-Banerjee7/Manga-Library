@@ -1,6 +1,40 @@
 # REST API
 
+## Glypharyn and Lily additions
+
+Paths below are relative to `/api`. Mutations require the session CSRF header except the private Telegram webhook, which uses its own secret. A reader cannot change username or role through profile updates.
+
+| Endpoint | Scope and behavior |
+| --- | --- |
+| GET `/access/options` | Public registration mode and mail readiness |
+| POST `/access/request` | Email and purpose `register` or `reset`. Responses omit account existence |
+| POST `/access/complete` | Purpose, code and password. Supply permanent username for `invite` or `register` |
+| POST `/account/email` | Current password with email to request, then password with code to verify |
+| POST /account/delivery | Verified Gmail required. Choose general (boolean) and chapters (off, favorites, library or tracked) |
+| POST `/account/delete` | Username and current password, protected administrator excluded |
+| POST `/admin/access` | Administrator chooses purpose `closed`, `invite` or `public`. Add email to send an invitation in invite mode |
+| POST `/admin/grant/{id}` | Administrator sets role READER or MODERATOR, permissions mask (1 review, 2 remove, 4 mute) and tier FREE or PREMIUM |
+| GET `/admin/operations` and `/admin/providers` | Restricted runtime counters, recent staff actions, jobs and provider attempts |
+| POST `/flags/{id}` | Report a Reader comment once |
+| GET `/staff` and POST `/staff/{id}/{action}` | Restricted queue and per-action permission checks for resolve, remove or mute |
+| GET and POST `/notices` | Read general items and preferences. Actions include general, updates, swipe, delivery, open, read, seen, dismiss and release |
+| Lily `/export` | Personal file only, bound to the current private chat, two-minute confirmation |
+
 See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
+
+## Administrator disaster recovery
+
+All five endpoints require a current administrator session. Use the session CSRF token for POST. These endpoints operate independently of personal JSON export and restore. There is no database import endpoint. See [recovery instructions](BACKUP_AND_RECOVERY.md).
+
+| Path under /api/admin/database | Verb | Result |
+| --- | --- | --- |
+| /health | GET | Connection and query time, checked timestamp, schema, MySQL and Flyway versions, exact readers and entries, per-table estimated records and bytes, optional quota |
+| /progress | GET | Running flag, stage, configuration presence and retention limit. Poll only during a manual job |
+| /history | GET | Encrypted ledger contents after server-side verification, newest first, or a warning. Missing points means history is unavailable. Times are epoch milliseconds |
+| /backup | POST | Request a manual job without a body. Returns current progress, 409 for process contention or 503 when disabled. Check history for completion |
+| /download/{id} | GET | UUID of a verified archive. Streams an encrypted attachment after validation. Missing points return 404, verification failure returns 502 |
+
+History rows from progress edits can now include origin (Website or Telegram). The source field continues to record manual, import or undo semantics. Legacy records can lack origin.
 
 ## Session sequence
 
@@ -66,12 +100,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers/{id} | GET | Admin only. Up to 30 recent updates, chapter changes and visible comments per category. |
-| /admin/readers/{id} | PUT | Admin only, standard targets. Send action `profile` with username, displayName and badges (up to three, 24 characters each), `reset password` with password, or `remove photo`, `sign out`, `ban`, `unban`, `mute` or `unmute`. |
+| /admin/readers/{id} | PUT | Admin only, standard targets. Send action `profile` with unchanged username, displayName and badges (up to three, 24 characters each), `reset password` with password, or `remove photo`, `sign out`, `ban`, `unban`, `mute` or `unmute`. |
 | /admin/readers/{id}/comments/{comment} | DELETE | Admin only. Remove the selected reader's comment. |
 | /admin/bans | GET | Admin only. List hidden catalogue titles. |
 | /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
 | /admin/log | GET | Admin only. Latest 80 moderation actions. |
-| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS includes administrators when configured above zero. |
+| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS counts all accounts and defaults to five for absent or nonpositive values. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover, art and readerPattern. This optional HTTPS pattern has exactly one {chapter} in its path or query. The details endpoint accepts the same field. Send an empty string to clear it. Entry and JSON exports use reader_pattern. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |

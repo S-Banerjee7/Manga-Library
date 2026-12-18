@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 class Profiles {
-  @org.springframework.beans.factory.annotation.Value("${VAULT_MAX_ACCOUNTS:0}")
+  @org.springframework.beans.factory.annotation.Value("${VAULT_MAX_ACCOUNTS:5}")
   int maxAccounts;
 
   final Owner owner;
@@ -20,7 +20,7 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select username,display_name,role,avatar,badges,muted from accounts where id=?",
+        "select username,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
         owner.id());
   }
 
@@ -55,6 +55,7 @@ class Profiles {
         Pictures.clean(c.avatar),
         hash,
         id);
+    if (hash != null) db.update("delete from access_tokens where account_id=?",id);
     if (hash != null) db.update("delete from telegram_links where owner=?",id);
   }
 
@@ -73,8 +74,9 @@ class Profiles {
         Long.class);
     if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
       throw new IllegalArgumentException("Username already taken. Choose another username.");
-    if (maxAccounts > 0 && db.queryForObject("select count(*) from accounts", Long.class) >= maxAccounts)
-      throw new IllegalArgumentException("Account limit reached (" + maxAccounts + " including admins).");
+    int cap=maxAccounts>0?maxAccounts:5;
+    if (db.queryForObject("select count(*) from accounts", Long.class) >= cap)
+      throw new IllegalArgumentException("Account limit reached (" + cap + " including admins).");
     db.update("insert into accounts(username,password_hash,role) values(?,?,'READER')", name, hash);
   }
 

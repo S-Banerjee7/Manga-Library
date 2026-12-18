@@ -421,6 +421,7 @@ export function Releases({ e }: { e: Entry }) {
     [q, filter] = useState(""),
     [reverse, flip] = useState(false),
     [limit, expand] = useState(100);
+  const [loadingMore,loading]=useState(false);
   const { data, isError } = useData<Feed>(path);
   const enabled = data?.enabled;
   useEffect(() => {
@@ -647,12 +648,21 @@ export function Releases({ e }: { e: Entry }) {
             enabled && (
               <Button
                 variant="outline"
+                disabled={loadingMore} aria-busy={loadingMore}
                 onClick={async () => {
-                  if (await save(path + "?more=true", {}, "POST", ""))
-                    expand(limit + 100);
+                  if(loadingMore)return;
+                  loading(true);
+                  try{
+                    const next=await request<Feed>(path+"?more=true","POST",{});
+                    if(next)client.setQueryData([path],next);
+                    else await client.invalidateQueries({queryKey:[path]});
+                    expand(n=>n+100);
+                    void client.invalidateQueries({queryKey:["library/"+e.id]});
+                  }catch{notify("Could not load chapters. Please retry.")}
+                  finally{loading(false)}
                 }}
               >
-                Load more chapters
+                {loadingMore?"Loading chapters…":"Load more chapters"}
               </Button>
             )
           )}

@@ -20,6 +20,7 @@ import org.testcontainers.mysql.MySQLContainer;
 @SpringBootTest(properties = {"vault.metadata=false", "vault.password=integration-test-only"})
 @AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker = true)
+@org.springframework.test.annotation.DirtiesContext
 class DatabaseTest {
   @Container static MySQLContainer mysql = new MySQLContainer("mysql:8.4");
 
@@ -30,8 +31,50 @@ class DatabaseTest {
     r.add("spring.datasource.password", mysql::getPassword);
   }
 
+  // Stop timers before the disposable server is removed, including when another suite follows.
+  @AfterAll
+  static void stopTimers(@Autowired org.springframework.context.ApplicationContext context) {
+    context.getBeansOfType(org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler.class)
+        .values().forEach(org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler::shutdown);
+  }
+
   @Autowired MockMvc mvc;
   @Autowired com.mangavault.telegram.TelegramBot telegram;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void forwardedNotesAndSharedAlerts() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('sample-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='sample-reader'",Long.class);
+    telegram.handle(1,550,876,"/start "+telegram.issue(owner));
+    for(String command:List.of("/unlink","/backup","/dbstatus"))
+      assertTrue(telegram.handle(1,551+List.of("/unlink","/backup","/dbstatus").indexOf(command),876,command).toString().contains("administrators"));
+    assertTrue(telegram.handle(1,554,876,"/search").toString().contains("/search Garden"));
+    String raw="Ode of the Sky ❞\n➥ ᴄʜᴀᴘᴛᴇʀ 021 ᴜᴘʟᴏᴀᴅᴇᴅ\n➥ Read here";
+    String prompt=telegram.handle(1,555,876,raw).toString();
+    assertTrue(prompt.contains("Title not found") && prompt.contains("Ode of the Sky") && prompt.contains("Chapter 21"));
+    assertEquals(0,library.list(owner,Map.of()).total());
+    String code=jdbc.queryForObject("select pending_code from telegram_links where chat_id=876",String.class);
+    telegram.handle(1,556,876,"/newtitle "+code);
+    var row=library.list(owner,Map.of("name","Ode of Sky")).rows().getFirst();
+    assertEquals("Ode of the Sky",row.get("title"));
+    assertEquals("21",row.get("chapter"));
+    assertEquals("Telegram",library.history(owner,null).getFirst().get("origin"));
+    assertTrue(telegram.handle(1,557,876,"/alerts").toString().contains("Full library"));
+    telegram.handle(1,558,876,"/track "+row.get("id"));
+    telegram.handle(1,559,876,"/alert 4");
+    assertTrue(telegram.handle(1,560,876,"/latest").toString().contains("Ode of the Sky"));
+    telegram.handle(1,561,876,"/alert 8");
+    assertEquals(8,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,owner));
+    for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
+    assertTrue(telegram.handle(1,562,876,"/library").toString().contains("See more"));
+    assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
+    assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
+    assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
+    assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
+    telegram.handle(1,567,876,"/cancel");
+    assertNull(jdbc.queryForObject("select export_nonce from telegram_links where chat_id=876",String.class));
+  }
 
   @Test
   void telegramProgressAndLinkLifecycle() throws Exception {

@@ -14,7 +14,7 @@ public class Account {
   @GeneratedValue(strategy = GenerationType.IDENTITY)
   Long id;
 
-  String username, passwordHash, role;
+  String username, passwordHash, role, verifiedEmail;
   boolean banned;
   long sessionVersion;
 
@@ -34,5 +34,6 @@ public class Account {
 }
 
 interface Accounts extends JpaRepository<Account, Long> {
+  Optional<Account> findByVerifiedEmail(String email);
   Optional<Account> findByUsername(String name);
 }

@@ -81,21 +81,32 @@ public class Imports {
     if (lines.isEmpty() || lines.size() > 50000)
       throw new IllegalArgumentException("Include 1 to 50,000 entries");
     Map<String, String> seen = new HashMap<>();
-    db.query(
-        "select title_key,chapter from entries where owner=?",
-        rs -> {
-          seen.put(rs.getString(1), rs.getString(2));
-        },
-        owner);
+    Map<String,Set<String>> aliases=new HashMap<>();
+    Map<String,String> originals=new HashMap<>();
+    db.query("""
+        select e.title_key,e.chapter,e.title,c.title,c.aliases from entries e
+        left join catalogue c on c.id=e.manga where e.owner=?
+        """,rs -> {
+          String k=rs.getString(1);
+          seen.put(k,rs.getString(2));originals.put(k,rs.getString(3));
+          for(int i=3;i<=5;i++)for(String name:Objects.toString(rs.getString(i),"").split(i==5?"[,\\n]":"\\n")){
+            String normalized=fuzzy(name);
+            if(!normalized.isBlank()) aliases.computeIfAbsent(normalized,ignore->new HashSet<>()).add(k);
+          }
+        },owner);
     return lines.stream()
         .map(
             l -> {
-              String old = seen.putIfAbsent(key(l.title()), l.chapter());
+              var candidates=aliases.getOrDefault(fuzzy(l.title()),Set.of());
+              boolean exact=seen.containsKey(key(l.title()));
+              boolean ambiguous=!exact && candidates.size()>1;
+              String selected=(!exact && candidates.size()==1)?originals.get(candidates.iterator().next()):l.title();
+              String old = seen.putIfAbsent(key(selected), l.chapter());
               return new Preview(
                   l.raw(),
-                  l.title(),
+                  selected,
                   l.chapter(),
-                  l.review() || l.title().isBlank(),
+                  ambiguous || l.review() || l.title().isBlank(),
                   old != null,
                   old,
                   "auto");

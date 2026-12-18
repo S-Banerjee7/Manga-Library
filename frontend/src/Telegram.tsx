@@ -105,11 +105,11 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
           <input type="checkbox" checked={!!(d.alerts&flag)} disabled={disabled} onChange={()=>{
             const alerts=flag===8 ? (d.alerts===8?0:8) : (d.alerts&7)^flag;
             void change("preferences",{alerts,monthly:!!d.monthly});
-          }}/>{label}
+          }}/><span>{label}</span>
         </label>)}
       </div>
-      <label><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
-        change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/>Monthly reading recap · India time</label>
+      <label className="recapChoice"><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
+        change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/><span>Monthly reading recap · India time</span></label>
       <small>Alerts use new source listings. The first check sets a baseline. Delivery resumes when the server wakes.</small>
     </div>
     <details open={!!(d.alerts&4)}>

@@ -1,0 +1,132 @@
+package com.mangavault.auth;
+
+import org.junit.jupiter.api.*;
+import static org.junit.jupiter.api.Assertions.*;
+import java.util.*;
+import java.util.concurrent.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.*;
+import org.testcontainers.junit.jupiter.*;
+import org.testcontainers.mysql.MySQLContainer;
+
+@SpringBootTest(properties={"vault.metadata=false","vault.password=synthetic-access-only","VAULT_MAX_ACCOUNTS=5"})
+@Testcontainers(disabledWithoutDocker=true)
+@org.springframework.test.annotation.DirtiesContext
+class AccessTest {
+  @Container static MySQLContainer mysql=new MySQLContainer("mysql:8.4");
+  @DynamicPropertySource static void db(DynamicPropertyRegistry r){
+    r.add("spring.datasource.url",mysql::getJdbcUrl);
+    r.add("spring.datasource.username",mysql::getUsername);
+    r.add("spring.datasource.password",mysql::getPassword);
+  }
+  @Autowired JdbcTemplate jdbc;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean Mail mail;
+  @Autowired com.mangavault.telegram.LilyNews news;
+  @Autowired com.mangavault.telegram.TelegramBot bot;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean com.mangavault.recovery.RecoveryService recovery;
+  @Test void lilyBackupNeedsFreshAdminConfirmation(){
+    long id=accounts.findByUsername("admin").orElseThrow().id;
+    org.mockito.Mockito.when(recovery.configured()).thenReturn(true);
+    org.mockito.Mockito.when(recovery.report(org.mockito.Mockito.anyString())).thenReturn("test report");
+    long chat=44332;
+    bot.handle(2,1,chat,"/start "+bot.issue(id));
+    long seq=2;
+    for(var command:List.of("/backups","/backupstatus","/dbstatus")){
+      assertEquals("test report",bot.handle(2,seq++,chat,command).get("text"));
+      org.mockito.Mockito.verify(recovery).report(command);
+    }
+    assertTrue(bot.handle(2,seq++,chat,"/backup").toString().contains("Create backup"));
+    String first=jdbc.queryForObject("select backup_nonce from telegram_links where chat_id=?",String.class,chat);
+    bot.handle(2,seq++,chat,"/cancel");
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+first).toString().contains("expired"));
+    org.mockito.Mockito.verify(recovery,org.mockito.Mockito.never()).start(org.mockito.Mockito.anyLong(),org.mockito.Mockito.anyString(),org.mockito.Mockito.any());
+    bot.handle(2,seq++,chat,"/backup");
+    String next=jdbc.queryForObject("select backup_nonce from telegram_links where chat_id=?",String.class,chat);
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+next).toString().contains("Backup requested"));
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+next).toString().contains("expired"));
+    org.mockito.Mockito.verify(recovery,org.mockito.Mockito.timeout(5000).times(1)).start(org.mockito.Mockito.eq(id),org.mockito.Mockito.eq("Telegram"),org.mockito.Mockito.any());
+  }
+  @Autowired Access access;
+  @Autowired Profiles profiles;
+  @Autowired Accounts accounts;
+  @Autowired com.mangavault.library.Library library;
+  @Autowired org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder;
+  @Test void redemptionAndAdmissionRace()throws Exception{
+    String email="reader@gmail.com";
+    assertEquals(email,Access.address("R.e.Ader+news@googlemail.com"));
+    assertThrows(IllegalArgumentException.class,()->Access.address("x@example.invalid"));
+    String secret=UUID.randomUUID().toString();
+    String token=secret.replace("-","");
+    var form=new Access.Form(null,"invite",token,"example",secret);
+    assertEquals("closed",access.mode());
+    jdbc.update("insert into access_tokens values(?,'invite',null,?,timestampadd(minute,10,now()))",Access.hash(token),email);
+    assertThrows(IllegalArgumentException.class,()->access.complete(form));
+    jdbc.update("update access_config set mode='invite'");
+    access.complete(form);
+    assertThrows(IllegalArgumentException.class,()->access.complete(form));
+    var user=accounts.findByVerifiedEmail(email).orElseThrow();
+    assertEquals("READER",user.role);
+    assertThrows(org.springframework.dao.DataIntegrityViolationException.class,()->
+      jdbc.update("update accounts set verified_email=? where role='ADMIN'",Access.address("read.er+second@gmail.com")));
+    assertTrue(encoder.matches(secret,user.passwordHash));
+    String reset=UUID.randomUUID().toString().replace("-","");
+    jdbc.update("insert into access_tokens values(?,'reset',?,?,timestampadd(minute,10,now()))",Access.hash(reset),user.id,email);
+    access.complete(new Access.Form(null,"reset",reset,null,secret+"2"));
+    var changed=accounts.findByVerifiedEmail(email).orElseThrow();
+    assertEquals(user.sessionVersion+1,changed.sessionVersion);
+    assertTrue(encoder.matches(secret+"2",changed.passwordHash));
+    org.mockito.Mockito.when(mail.site()).thenReturn("https://example.invalid");
+    jdbc.update("update accounts set email_general=true,email_chapters='favorites' where id=?",user.id);
+    jdbc.update("insert into notifications(owner,message) values(?,'Reader replied')",user.id);
+    jdbc.update("insert into entries(owner,title,title_key,chapter,favorite,feed_override,sync_state) values(?,'Frost','frost','11',true,'mu:frost','disabled')",user.id);
+    jdbc.update("insert into lily_inbox(owner,entry_id,feed,label) select owner,id,'mu:frost','12' from entries where owner=?",user.id);
+    for(int i=0;i<2;i++)news.digest(jdbc.queryForMap("select id,verified_email,email_general+0 general,email_chapters,email_notice_id,email_release_id,0 mask from accounts where id=?",user.id));
+    org.mockito.Mockito.verify(mail,org.mockito.Mockito.times(1)).digest(org.mockito.Mockito.eq(email),org.mockito.Mockito.argThat(text->text.contains("Reader replied")&&text.contains("Frost")&&text.contains("12")));
+    jdbc.update("delete from lily_inbox where owner=?",user.id);
+    jdbc.update("delete from entries where owner=?",user.id);
+    var gate=new CountDownLatch(1);
+    try(var pool=Executors.newFixedThreadPool(5)){
+      List<Future<Boolean>> futures=new ArrayList<>();
+      for(int i=0;i<5;i++){
+        String name="racer"+i;
+        futures.add(pool.submit(()->{
+          gate.await();
+          try{profiles.create(new Profiles.Create(name,secret));return true;}
+          catch(IllegalArgumentException e){assertTrue(e.getMessage().contains("limit"));return false;}
+        }));
+      }
+      gate.countDown();
+      int admitted=0;
+      for(var result:futures)if(result.get(60,TimeUnit.SECONDS))admitted++;
+      assertEquals(3,admitted);
+      assertEquals(5,accounts.count());
+      var owners=jdbc.queryForList("select id from accounts",Long.class);
+      var batch=new ArrayList<Object[]>();
+      for(long owner:owners)for(int i=1;i<=600;i++){
+        String title="Shelf "+owner+" Volume "+i;
+        batch.add(new Object[]{owner,title,title.toLowerCase(Locale.ROOT),String.valueOf(i)});
+      }
+      jdbc.batchUpdate("insert into entries(owner,title,title_key,chapter,sync_state) values(?,?,?,?,'disabled')",batch);
+      var measures=new ArrayList<Future<List<Long>>>();
+      for(long owner:owners)measures.add(pool.submit(()->{
+        var times=new ArrayList<Long>();
+        for(int n=0;n<12;n++){
+          String prefix="Shelf "+owner+" Volume ";
+          long start=System.nanoTime();
+          var page=library.list(owner,n%3==0?Map.of("name",prefix+"301"):Map.of("page","1"));
+          times.add(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-start));
+          assertEquals(n%3==0?1:600,page.total());
+          assertFalse(page.rows().isEmpty());
+          assertTrue(page.rows().stream().allMatch(row->row.get("title").toString().startsWith(prefix)));
+        }
+        return times;
+      }));
+      var times=new ArrayList<Long>();
+      for(var result:measures)times.addAll(result.get(90,TimeUnit.SECONDS));
+      Collections.sort(times);
+      System.out.println("Synthetic owner reads n=60 p50="+times.get(29)+"ms p95="+times.get(56)+"ms");
+    }
+  }
+}

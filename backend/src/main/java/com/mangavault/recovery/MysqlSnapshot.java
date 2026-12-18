@@ -1,0 +1,90 @@
+package com.mangavault.recovery;
+
+import java.io.*;
+import java.sql.*;
+import java.util.*;
+import java.util.function.Consumer;
+import static java.nio.charset.StandardCharsets.UTF_8;
+
+/** Logical dump for the application's InnoDB tables. Does not export server users or grants. */
+final class MysqlSnapshot {
+  static String quote(String s) {return "\u0060"+s.replace("\u0060","\u0060\u0060")+"\u0060";}
+  static void write(Connection c,OutputStream stream, Consumer<String> stage)throws Exception {
+    var out=new BufferedWriter(new OutputStreamWriter(stream,UTF_8),65536);
+    var tables=new ArrayList<String>();
+    var views=new ArrayList<String>();
+    try(var s=c.createStatement()) {
+      s.execute("SET SESSION time_zone='+00:00'");
+      s.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ");
+      s.execute("START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY");
+      try {
+        try(var rs=s.executeQuery("select table_name,engine,table_type from information_schema.tables where table_schema=database() order by table_name")){
+          while(rs.next()){
+            if("VIEW".equals(rs.getString(3))){views.add(rs.getString(1));continue;}
+            if(!"InnoDB".equalsIgnoreCase(rs.getString(2)))throw new SQLException("Unsupported database object");
+            tables.add(rs.getString(1));
+          }
+        }
+        if(!views.contains("reading_sources") || !tables.containsAll(List.of(
+            "flyway_schema_history","accounts","catalogue","entries","history","chapters","jobs","items",
+            "feedback","artwork","release_feeds","discover_pool","reader_marks","discovery_bans","moderation_log",
+            "telegram_links","telegram_updates","lily_preferences","lily_tracking","lily_events","lily_milestones","lily_inbox")))
+          throw new SQLException("Incomplete application schema");
+        out.write("SET NAMES utf8mb4;\nSET time_zone='+00:00';\nSET sql_mode='NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES';\nSET FOREIGN_KEY_CHECKS=0;\n");
+        int i=0;
+        for(String table:tables){
+          stage.accept("Exporting table "+(++i)+" of "+tables.size());
+          String name=quote(table);
+          try(var r=s.executeQuery("SHOW CREATE TABLE "+name)) {
+            if(!r.next())throw new SQLException();
+            out.write(r.getString(2)+";\n");
+          }
+          s.setFetchSize(Integer.MIN_VALUE);
+          try(var r=s.executeQuery("SELECT * FROM "+name)){
+            var meta=r.getMetaData();
+            int count=meta.getColumnCount();
+            var cols=new StringJoiner(",");
+            for(int a=1;a<=count;a++) cols.add(quote(meta.getColumnName(a)));
+            String insert="INSERT INTO "+name+" ("+cols+") VALUES (";
+            long rows=0;
+            while(r.next()){
+              out.write(insert);
+              for(int a=1;a<=count;a++){
+                if(a>1)out.write(',');
+                byte[] bytes=r.getBytes(a);
+                if(bytes==null){out.write("NULL");continue;}
+                switch(meta.getColumnType(a)){
+                  case Types.TINYINT,Types.INTEGER,Types.BIGINT,Types.SMALLINT,Types.NUMERIC,
+                       Types.BOOLEAN,Types.BIT,Types.DECIMAL,Types.FLOAT,Types.DOUBLE,Types.REAL -> {
+                    String value=new String(bytes,UTF_8);
+                    if(!value.matches("[-+0-9.eE]+"))throw new SQLException("Unsupported numeric encoding");
+                    out.write(value);
+                  }
+                  default -> {
+                    out.write("X'");
+                    HexFormat.of().formatHex(out,bytes);
+                    out.write("'");
+                  }
+                }
+              }
+              out.write(");\n");rows++;
+            }
+            out.write("-- "+name+" rows "+rows+"\n");
+          }
+          s.setFetchSize(0);
+        }
+        for(String name:views) {
+          try(var r=s.executeQuery("SHOW CREATE VIEW "+quote(name))){
+            if(!r.next())throw new SQLException("Missing view");
+            String ddl=r.getString(2);
+            int start=ddl.indexOf(" VIEW ");
+            if(start<0)throw new SQLException("Unexpected view definition");
+            out.write("CREATE SQL SECURITY INVOKER"+ddl.substring(start).replace(quote(c.getCatalog())+".","")+";\n");
+          }
+        }
+        out.write("SET FOREIGN_KEY_CHECKS=1;\n-- MangaVault snapshot complete\n");
+        out.flush();
+      } finally {s.execute("ROLLBACK");}
+    }
+  }
+}

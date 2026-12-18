@@ -35,3 +35,9 @@ mangavault.txt
 /*.txt
 /*.json
 /*.sql
+
+# Private disaster recovery material
+*.mva
+*.sql
+!backend/src/main/resources/db/migration/*.sql
+*.recovery-key

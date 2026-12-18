@@ -80,10 +80,9 @@ act("unban")
 sign("testreader",pwd)
 readerSession=s
 s=admin
-act("profile",username="newreader",displayName="Rose",badges=["Collector"])
+api(base,dict(action="profile",username="newreader",displayName="Rose",badges=["Collector"]),"PUT",400)
+act("profile",username="testreader",displayName="Rose",badges=["Collector"])
 s=readerSession
-api("library",status=401)
-sign("newreader",pwd)
 assert api("library")["total"]==1
 readerSession=s
 s=admin
@@ -92,6 +91,6 @@ act("reset password",password=newpwd)
 assert newpwd not in str(api("admin/log"))
 s=readerSession
 api("library",status=401)
-sign("newreader",newpwd)
+sign("testreader",newpwd)
 assert api("me")["badges"]=="Collector"
-print("Admin isolation, progress, badges, mute, removal, title bans, session expiry, rename and reset passed")
+print("Admin isolation, progress, badges, mute, removal, title bans, session expiry, permanent username and reset passed")

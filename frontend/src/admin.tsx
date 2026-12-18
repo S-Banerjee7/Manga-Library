@@ -1,3 +1,4 @@
+import { AdminConsole } from "./Access";
 import { Telegram } from "./Telegram";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -195,20 +196,13 @@ function Manage({ r }: { r: Reader }) {
                 const fields = Object.fromEntries(
                   new FormData(ev.currentTarget),
                 );
-                if (
-                  fields.username !== r.username &&
-                  !confirm(
-                    "Changing this username will sign the reader out. Continue?",
-                  )
-                )
-                  return;
                 await change("profile", { ...fields, badges: tokens });
               }}
             >
               <label>
                 Username
                 <input
-                  name="username"
+                  name="username" readOnly
                   required
                   autoComplete="off"
                   minLength={3}
@@ -351,7 +345,7 @@ export default function Admin() {
     ) : (
       <div className="skeleton" />
     );
-  const readers = people.filter((r) => r.role === "READER");
+  const readers = people.filter((r) => r.role === "READER" || (tab==="telegram" && r.role==="MODERATOR"));
   const selected = readers.find((r) => String(r.id) === user);
   const matches = (s: string) =>
     s.toLowerCase().includes(query.trim().toLowerCase());
@@ -370,6 +364,7 @@ export default function Admin() {
           banned
         </small>
       </div>
+      <AdminConsole/>
       <nav className="adminTabs">
         {(
           [

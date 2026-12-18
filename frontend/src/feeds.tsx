@@ -290,6 +290,7 @@ export function DiscoveryTile({
           {body}
         </button>
       )}
+      {c.community!=null && <span className="scoreTag" title="Community rating">◆ {c.community}/100</span>}
       <small className="tileGenre">
         {meta.genres && (
           <Link to={"/library?genres=" + encodeURIComponent(meta.genres)}>
@@ -328,6 +329,8 @@ export function Feed({ format }: { format: string }) {
     if (!data?.sources.length && data) url.set("cached","true");
     change(url);
   }
+  const [genre,byGenre]=useState(""),[tag,byTag]=useState(""),[order,sort]=useState("");
+  useEffect(()=>{byGenre("");byTag("");sort("")},[term,format]);
   const path =
     "discover/feed?" +
     new URLSearchParams({
@@ -339,6 +342,10 @@ export function Feed({ format }: { format: string }) {
     path,
     term ? undefined : 30 * 60 * 1000,
   );
+  const cards=data?.cards||[];
+  const visible=cards.filter(({comic:c})=>(!genre||split(c.genres).includes(genre))&&(!tag||split(c.tags).includes(tag)));
+  if(order)visible.sort(({comic:a},{comic:b})=>order==="Title"?a.title.localeCompare(b.title):
+    order==="Rating"?(b.community??-1)-(a.community??-1):(b.total??-1)-(a.total??-1));
   return (
     <div className="stack">
       <div className="row wrap between feedHead">
@@ -406,6 +413,17 @@ export function Feed({ format }: { format: string }) {
           Bookmarks
         </Link>
       </div>
+      {!!cards.length && <details className="feedChoices"><summary>Sort &amp; filter this page · {visible.length} titles</summary>
+        <div className="row wrap">
+          <select aria-label="Discover order" value={order} onChange={e=>sort(e.target.value)}><option value="">Default order</option>
+          {["Rating","Title","Chapters"].map(o=><option key={o}>{o}</option>)}</select>
+          {(["genres","tags"] as const).map(k=><select key={k} aria-label={"Discover "+k}
+            value={k==="genres"?genre:tag} onChange={e=>(k==="genres"?byGenre:byTag)(e.target.value)}>
+            <option value="">All {k}</option>
+            {[...new Set(cards.flatMap(c=>split(c.comic[k])))].sort().map(s=><option key={s}>{s}</option>)}
+          </select>)}
+          <button onClick={()=>{byGenre("");byTag("");sort("")}}>Reset</button>
+        </div></details>}
       {isError ? (
         <Empty>
           <p>Unable to load titles.</p>
@@ -422,12 +440,11 @@ export function Feed({ format }: { format: string }) {
           ))}
         </div>
       ) : data.cards.length ? (
-        <Cards cards={data.cards} canBan={admin} />
+        visible.length?<Cards cards={visible} canBan={admin} />:<p>No matches on this page. Adjust filters.</p>
       ) : (
         <Empty>
           <p>
-            {data.more ? "No visible matches on this page. Try the next page."
-             : page>1 ? "End of available results."
+            {page>1 ? "End of available results."
              : term
               ? "No matching series. Try another title."
               : "No titles available for this format yet. Check online metadata settings or try again."}
@@ -435,7 +452,8 @@ export function Feed({ format }: { format: string }) {
           <button onClick={() => refetch()}>Retry</button>
         </Empty>
       )}
-      {(page>1 || data) && <nav className="pageBar" aria-label="Discover pages">
+      {page > 1 && data?.cards.length === 0 && <button onClick={()=>go(1)}>Back to first page</button>}
+      {!!visible.length && (page>1 || data?.more) && <nav className="pageBar" aria-label="Discover pages">
         <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
         <span aria-live="polite">Page {page}</span>
         <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>

@@ -204,7 +204,16 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
-  const {data:me}=useData<{username:string}>("me");
+  const {data:me}=useData<{username:string;display_name?:string}>("me");
+  const [hour,setHour]=useState(()=>new Date().getHours());
+  useEffect(()=>{
+    const update=()=>setHour(new Date().getHours());
+    const id=setInterval(update,60000);
+    window.addEventListener("focus",update);
+    return ()=>{clearInterval(id);window.removeEventListener("focus",update)};
+  },[]);
+  const greeting=hour<5?"Good evening":hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
+  const name=me?.display_name?.trim() || (me?.username==="admin"?"Admin":me?.username) || "Reader";
   const { data: s } = useData<Stats>("analytics", 8000),
     { data } = useData<Page>("library?size=6", 8000);
   const { data: recent } = useData<Page>(
@@ -215,7 +224,7 @@ export function Dashboard() {
     <div className="stack dashboard">
       <ReleaseInbox />
       <section className="hero">
-        <h2 style={{overflowWrap:"anywhere"}}>Welcome back{me?.username && ", "+me.username}</h2>
+        <h2 style={{overflowWrap:"anywhere"}}>{greeting}, {name}</h2>
         <p>
           {s?.total
             ? "Update your chapters or bring more titles into your collection."
@@ -1065,22 +1074,23 @@ export function HistoryPage({ id }: { id?: number }) {
       title: string;
       previous: string;
       current_label: string;
+      origin?: string;
       source: string;
       happened: string;
     }[]
   >("history" + (id ? "?id=" + id : ""));
   return (
-    <div>
+    <div className="activityList">
       {data?.length ? (
         data.map((h) => (
-          <div className="history row wrap between" key={h.id}>
+          <div className="activityItem" key={h.id}>
             <Link to={"/title/" + h.entry_id}>{h.title}</Link>
             <span>
-              {h.previous || "—"} → {h.current_label || "—"}
+              {h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b>
             </span>
-            <p>
-              {h.source} · {date(h.happened)}
-            </p>
+            <small>{h.origin || (h.source === "manual" ? "Source unknown" : h.source)}
+              {h.origin && h.source !== "manual" && " · " + h.source}</small>
+            <time dateTime={h.happened}>{date(h.happened)}</time>
           </div>
         ))
       ) : (
@@ -1108,15 +1118,14 @@ export function Updates() {
         catalogue corrections.
       </p>
       {data?.length ? (
-        data.map((u, i) => (
-          <div key={i} className="row wrap between panel">
+        <div className="activityList">{data.map((u, i) => (
+          <div key={i} className="activityItem">
             <Link to={"/title/" + u.id}>{u.title}</Link>
-            <b>
-              {u.before_total} → {u.after_total}
-            </b>
-            <p>{date(u.detected)}</p>
+            <span>{u.before_total} → <b>{u.after_total}</b></span>
+            <small>+{u.after_total-u.before_total} listed</small>
+            <time dateTime={u.detected}>{date(u.detected)}</time>
           </div>
-        ))
+        ))}</div>
       ) : (
         <Empty>No increases recorded yet.</Empty>
       )}

@@ -24,6 +24,67 @@ public class LilyNews {
   final TelegramGateway gateway;
   final LilySources sources;
   final TransactionTemplate tx;
+  final com.mangavault.auth.Mail mail;
+  final java.util.concurrent.atomic.AtomicBoolean emailing=new java.util.concurrent.atomic.AtomicBoolean();
+
+  void sendMail(){
+    if(!mail.ready()||!emailing.compareAndSet(false,true))return;
+    Thread.startVirtualThread(()->{
+      try{
+        for(var user:db.queryForList("""
+          select a.id,a.verified_email,a.email_general+0 general,a.email_chapters,a.email_notice_id,a.email_release_id,
+            coalesce(p.alerts,0) mask from accounts a left join lily_preferences p on p.owner=a.id
+          where a.verified_email is not null and not a.banned and (a.email_general or a.email_chapters<>'off')
+            and (a.email_retry is null or a.email_retry<=now())
+          """)){
+          try{digest(user);}
+          catch(Exception unavailable){
+            db.update("update accounts set email_retry=timestampadd(minute,30,now()) where id=?",user.get("id"));
+          }
+        }
+      }finally{emailing.set(false);}
+    });
+  }
+
+  // Track each delivery stream independently. No older alerts when a reader opts in.
+  public void digest(Map<String,Object> user)throws Exception{
+    long id=num(user,"id"),note=num(user,"email_notice_id"),release=num(user,"email_release_id");
+    String recipient=(String)user.get("verified_email"),scope=(String)user.get("email_chapters");
+    var content=new StringBuilder();
+    if(num(user,"general")==1){
+      for(var item:db.queryForList("select id,message,target from notifications where owner=? and id>? order by id limit 12",id,note)){
+        note=num(item,"id");
+        if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
+        content.append("• ").append(safeText(item.get("message"))).append("\n");
+        if(item.get("target")!=null)content.append(mail.site()).append("/title/").append(item.get("target")).append("#discussion\n");
+      }
+    }
+    int mask=switch(scope){case "library"->8;case "favorites"->1;case "tracked"->(int)num(user,"mask");default->0;};
+    boolean heading=false;
+    if(!scope.equals("off")){
+      for(var item:db.queryForList(ITEMS+" and n.id>? and not n.dismissed order by n.id limit 24",id,release)){
+        release=num(item,"id");
+        String label=(String)item.get("label");
+        if(!eligible(mask,item)||Releases.compare(label,(String)item.get("chapter"))<=0)continue;
+        if(!heading){content.append("\nNEW ON YOUR SHELVES\n");heading=true;}
+        content.append("• ").append(safeText(item.get("title"))).append(" · Chapter ").append(safeText(label)).append("\n");
+        if(item.get("entry_id")!=null)content.append(mail.site()).append("/title/").append(item.get("entry_id")).append("\n");
+        else content.append(mail.site()).append("/bookmarks\n");
+      }
+    }
+    if(note==num(user,"email_notice_id")&&release==num(user,"email_release_id"))return;
+    Object[] expected={id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id")};
+    String where=" where id=? and verified_email=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
+    if(!content.isEmpty()){
+      if(db.queryForObject("select count(*) from accounts"+where,Integer.class,expected)!=1)return;
+      mail.digest(recipient,content.toString());
+    }
+    db.update("update accounts set email_notice_id=?,email_release_id=?,email_retry=null"+where,
+      note,release,id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id"));
+  }
+  static String safeText(Object value){
+    return Objects.toString(value,"").replaceAll("[\\p{Cntrl}]"," ").replaceAll("(?i)(https?://|www\\.)\\S+","[link omitted]");
+  }
   static final ZoneId ZONE=ZoneId.of("Asia/Kolkata");
 
   // Watch listed numeric releases. Totals alone can include extras, so never announce them.
@@ -58,6 +119,7 @@ public class LilyNews {
       }
       db.update("delete b from lily_milestones b left join ("+WATCH+") w on w.owner=b.owner and w.item=b.item where w.item is null");
       db.update("delete from lily_inbox where created<timestampadd(day,-45,now())");
+      db.update("delete from notifications where created<timestampadd(day,-45,now()) limit 200");
       db.update("delete from lily_events where created<timestampadd(day,-30,now())");
     });
   }
@@ -73,9 +135,38 @@ public class LilyNews {
       where n.owner=? and n.feed=coalesce(e.feed_override,concat('mu:',c.mu_id))
       """;
 
+  @GetMapping("/api/notices")
+  Object notices(){
+    long id=owner.id();
+    var result=db.queryForMap("select general_lily+0 general,swipe+0 swipe,inbox_tab tab from accounts where id=?",id);
+    result.put("items",db.queryForList("select id,message,target,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
+    return result;
+  }
+  @PostMapping("/api/notices")
+  void changeNotice(@RequestParam String action,@RequestParam(defaultValue="0") long item){
+    long id=owner.id();
+    switch(action){
+      case "general","updates" -> db.update("update accounts set inbox_tab=? where id=?",action,id);
+      case "swipe" -> db.update("update accounts set swipe=? where id=?",item==1,id);
+      case "delivery" -> db.update("update accounts set general_lily=? where id=?",item==1,id);
+      case "dismiss" -> db.update("delete from notifications where id=? and owner=?",item,id);
+      case "release" -> db.update("update lily_inbox set dismissed=true,opened=true where id=? and owner=?",item,id);
+      case "read" -> db.update("update notifications set opened=true where id<=? and owner=?",item,id);
+      case "open" -> db.update("update notifications set opened=true where id=? and owner=?",item,id);
+      case "seen" -> db.update("update lily_inbox set opened=true where id=? and owner=?",item,id);
+      default -> throw new IllegalArgumentException();
+    }
+  }
+
   @GetMapping("/api/inbox")
   List<Map<String,Object>> inbox() {
-    return db.queryForList(ITEMS+" and n.entry_id is not null order by favorite desc,n.id desc limit 60",owner.id());
+    return db.queryForList(ITEMS+"""
+      and n.entry_id is not null and not n.dismissed and
+      (select case when p.alerts between 1 and 7 then
+        ((p.alerts & 1)>0 and e.favorite or (p.alerts & 2)>0 and r.bookmark or (p.alerts & 4)>0 and t.entry_id is not null)
+        else true end from accounts a left join lily_preferences p on p.owner=a.id where a.id=n.owner)
+      order by n.opened,favorite desc,n.id desc limit 60
+      """,owner.id());
   }
 
   @PostMapping("/api/inbox/read")
@@ -140,9 +231,10 @@ public class LilyNews {
   public void sweep() {
     if(window.idle()) return;
     collect();
+    sendMail();
     if(gateway.username==null) return;
     var links=db.queryForList("""
-        select l.*,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
+        select l.*,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
         from telegram_links l join accounts a on a.id=l.owner left join lily_preferences p on p.owner=l.owner
         where l.chat_id is not null and not l.paused and not a.banned and coalesce(p.blocked,0)=0
         """);
@@ -158,6 +250,11 @@ public class LilyNews {
     long id=num(link,"owner"),chat=num(link,"chat_id");
     if(num(link,"ready_menu")==0 && gateway.menu(chat,"ADMIN".equals(link.get("role")))) {
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
+    }
+    long through=num(link,"general_through");
+    for(var item:db.queryForList("select id,message from notifications where owner=? and id>? order by id limit 5",id,through)){
+      if(num(link,"general")==1 && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
+      db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
     }
     YearMonth month=YearMonth.now(ZONE).minusMonths(1);
     if(num(link,"reports")==1 && !month.toString().equals(link.get("last_report"))) {

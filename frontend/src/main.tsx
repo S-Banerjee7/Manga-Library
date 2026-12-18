@@ -40,6 +40,8 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Account, Profile, Finder, signOut } from "./controls";
+import { AccountSecurity, SignInHelp, StaffPanel } from "./Access";
+import { InboxSettings } from "./Inbox";
 import { Telegram } from "./Telegram";
 import { TitleDialog } from "./releases";
 import { client, session, useUI, request, notify, useData } from "./api";
@@ -89,7 +91,7 @@ const links = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/icon.png" alt="" /> MangaVault
+      <img src="/glyph.svg" alt="" /> {document.title}
     </div>
   );
 }
@@ -125,7 +127,7 @@ function Login() {
         <Brand />
         <h1>Welcome back</h1>
         <label>
-          Username
+          Username or verified email
           <input
             required
             autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -142,6 +144,7 @@ function Login() {
           />
         </label>
         <Button disabled={isSubmitting}>Sign in</Button>
+        <SignInHelp/>
       </form>
     </div>
   );
@@ -149,7 +152,15 @@ function Login() {
 function Preferences() {
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
-    <div className="panel stack">
+    <div className="stack settingsDesk">
+      <header className="stack"><h1>Settings</h1>
+        <div className="row wrap">{[["security","Account"],["delivery","Email"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+          <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
+      </header>
+      <AccountSecurity/>
+      <div id="inbox"><InboxSettings/></div>
+      <div id="lily"><Telegram /></div>
+      <section id="reading" className="panel stack">
       <h2>Appearance</h2>
       <label>
         Theme
@@ -198,11 +209,12 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
-      <Telegram />
+      </section>
+      <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
-        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. Linked series may also contact WEBTOON, NovelUpdates or MADNovels for listings.
+        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. WEBTOON, NovelUpdates and MADNovels automated lookups require explicit server configuration.
         Set METADATA_ENABLED=false on the server for offline tracking.
         Recommendations run locally in Java.
       </p>
@@ -213,14 +225,26 @@ function Preferences() {
       >
         <LogOut /> Sign out
       </Button>
+      </section>
     </div>
   );
+}
+import { useTraffic } from "./api";
+function Traffic(){
+  const busy=useTraffic(s=>s.count>0);
+  const [phase,set]=useState("");
+  useEffect(()=>{
+    if(!busy)set(old=>old?"done":"");
+    const timer=setTimeout(()=>set(busy?"moving":""),busy?130:270);
+    return ()=>clearTimeout(timer);
+  },[busy]);
+  return phase?<div role="progressbar" aria-label="Loading" className={"traffic "+phase}/>:null;
 }
 function Shell() {
   const { data: me } = useData<{ role: string }>("me", 60000);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
-  const { pathname } = useLocation(),
+  const { pathname,search } = useLocation(),
     menu = useUI((s) => s.menu);
   const [add, toggle] = useState(false),
     [compact, collapse] = useState(false),
@@ -257,6 +281,7 @@ function Shell() {
           <Brand />
         </Link>
         <nav>
+          {me?.role==="MODERATOR"&&<div><NavLink to="/settings?panel=moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
@@ -362,7 +387,7 @@ function Shell() {
               }
             />
             <Route path="/profile" element={<Profile />} />
-            <Route path="/settings" element={<Preferences />} />
+            <Route path="/settings" element={me?.role==="MODERATOR"&&new URLSearchParams(search).get("panel")==="moderation"?<StaffPanel/>:<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
             <Route path="/updates" element={<Updates />} />
           </Routes>
@@ -388,10 +413,10 @@ function Shell() {
         </footer>
       </motion.main>
       <div className="dock">
-        {links.slice(0, 4).map(([p, name, Icon], i) => (
+        {[...links.slice(0,3),links[12]].map(([p, name, Icon], i) => (
           <NavLink key={p} to={"/" + p}>
             <Icon />
-            {["Home", "Library", "Chapters", "Import"][i]}
+            {["Home", "Library", "Chapters", "For You"][i]}
           </NavLink>
         ))}
         <button onClick={() => useUI.setState({ menu: true })}>
@@ -399,7 +424,7 @@ function Shell() {
           More
         </button>
       </div>
-      {saving && <div className="saving" aria-label="Saving" />}
+      <Traffic />
       {add && <TitleDialog close={() => toggle(false)} />}
     </div>
   );

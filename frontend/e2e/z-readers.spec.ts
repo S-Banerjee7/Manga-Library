@@ -39,6 +39,11 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await first.request.get("/api/me")).status()).toBe(401);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
+    for (const path of ["health","history","progress","download/"+randomUUID()])
+      expect((await last.request.get("/api/admin/database/"+path)).status()).toBe(403);
+    expect((await last.request.post("/api/admin/database/backup", {
+      headers:{"X-CSRF-TOKEN":session.csrf}
+    })).status()).toBe(403);
     expect((await last.request.post("/api/admin/telegram/1/manage", {
       headers:{"X-CSRF-TOKEN":session.csrf}, data:{action:"cancel"}
     })).status()).toBe(403);
@@ -53,6 +58,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     }
     await page.setViewportSize({width:360,height:760});
     await page.getByLabel("Search library").fill(user);
+    await page.getByRole("button",{name:"Search filters"}).click();
+    await expect(page.locator(".search .popover")).toBeVisible();
+    await page.locator("h1").first().click();
+    await expect(page.locator(".search .popover")).toHaveCount(0);
     await page.getByRole("button",{name:"Search filters"}).click();
     await page.getByLabel("Minimum published chapters").fill("45");
     await page.getByLabel("Maximum published chapters").fill("50");
@@ -106,6 +115,12 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const data = {version:4, entries:[{...entry, chapter:"99"},
       {...entry, id:999999, title:user+" New"}], history:[], chapters:[], marks:[]};
     await page.goto("/backup");
+    const dbPanel=page.getByRole("button",{name:/Database & Backup/});
+    await dbPanel.click();
+    await expect(page.locator(".databasePanel")).toContainText("Connected");
+    await expect(page.locator(".databasePanel")).toContainText("Configure independent storage");
+    await expect(page.getByRole("button",{name:"Create Database Backup"})).toBeDisabled();
+    await dbPanel.click();
     await page.getByLabel("Backup file").setInputFiles({name:"library.json",
       mimeType:"application/json", buffer:Buffer.from(JSON.stringify(data))});
     await page.getByLabel("Restore mode").selectOption("replace");
@@ -148,6 +163,9 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect(secondPage.cards).toHaveLength(1);
       expect(new Set([...firstPage.cards,...secondPage.cards].map(c=>c.comic.id)).size).toBe(25);
     }
+    await page.goto("/discover/novel?q=absentwordzzzz");
+    await expect(page.getByText(/No matching series/)).toBeVisible();
+    await expect(page.getByLabel("Discover pages")).toHaveCount(0);
     await page.goto("/discover/novel?q=Paging");
     await page.getByRole("button",{name:"Next",exact:true}).click();
     await expect(page.locator(".discoveryTile")).toHaveCount(1);
@@ -161,6 +179,41 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const readerToken = (await (await last.request.get("/api/session")).json()).csrf;
     expect((await last.request.delete(target,{headers:{"X-CSRF-TOKEN":readerToken},data:{username:user}})).status()).toBe(403);
     expect((await page.request.delete(target,{headers,data:{username:"wrong"}})).ok()).toBe(false);
+    await page.goto("/admin?tab=telegram&reader="+id);
+    for(const width of [360,1280]){
+      await page.setViewportSize({width,height:760});
+      const options=page.locator(".lilyOptions");
+      await expect(options).toBeVisible();
+      expect(await options.locator("label").first().evaluate(el=>el.clientHeight)).toBeLessThan(88);
+      expect(await options.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+    }
+    await page.goto("/admin");
+    await page.getByText("Registration, permissions & service health").click();
+    await expect(page.getByText("Refresh health",{exact:true})).toBeVisible();
+    await expect(page.getByLabel("Who can join")).toHaveValue("closed");
+    expect((await last.request.get("/api/staff")).status()).toBe(403);
+    const grant=(role:string)=>page.request.post("/api/admin/grant/"+id,{headers,data:{role,permissions:1,tier:"FREE"}});
+    expect((await grant("MODERATOR")).ok()).toBe(true);
+    expect((await last.request.get("/api/me")).status()).toBe(401);
+    const fresh=(await (await last.request.get("/api/session")).json()).csrf;
+    expect((await last.request.post("/api/login",{form:{username:user,password},headers:{"X-CSRF-TOKEN":fresh}})).ok()).toBe(true);
+    const mod={"X-CSRF-TOKEN":(await (await last.request.get("/api/session")).json()).csrf};
+    expect((await last.request.get("/api/staff")).ok()).toBe(true);
+    for(const url of ["operations","readers","database/history","database/health","telegram/1"])
+      expect((await last.request.get("/api/admin/"+url)).status()).toBe(403);
+    for(const url of ["staff/1/mute","staff/1/remove","admin/access","admin/grant/"+id,"admin/database/backup"])
+      expect((await last.request.post("/api/"+url,{headers:mod,data:{}})).status()).toBe(403);
+    const timings:number[]=[];
+    await Promise.all(Array.from({length:5},async()=>{
+      for(const url of ["me","staff","library","me","library"]){
+        const start=Date.now();
+        expect((await last.request.get("/api/"+url)).ok()).toBe(true);
+        timings.push(Date.now()-start);
+      }
+    }));
+    console.log("Disposable mixed requests p95 ms",timings.sort((a,b)=>a-b)[23]);
+    expect((await grant("READER")).ok()).toBe(true);
+    expect((await last.request.get("/api/staff")).status()).toBe(401);
     await page.goto("/admin?reader="+id);
     await page.getByText("Delete reader",{exact:true}).click();
     const remove = page.getByRole("button",{name:"Permanently delete reader"});

@@ -1,40 +1,84 @@
-import { useRef, useState } from "react";
-import { Inbox, X, Heart } from "lucide-react";
-import { Link } from "react-router-dom";
-import { useData, date, save } from "./api";
+import {useRef,useState} from "react";
+import {Inbox, X, Heart, BookOpen, MessageCircle} from "lucide-react";
+import {Link} from "react-router-dom";
+import {useData,date,request,notify,client} from "./api";
 
-type Alert = {id:number;entry_id:number;favorite:number;title:string;label:string;created:string;opened:number};
-
-export function ReleaseInbox() {
+type Item={id:number;created:string;opened:number;message?:string;target?:number;entry_id?:number;title?:string;favorite?:number;label?:string};
+type Preferences={tab:string;swipe:number;general:number;items:Item[]};
+async function update(action:string,item=0){
+  try{
+    await request("notices?action="+action+"&item="+item,"POST",{});
+    await client.invalidateQueries({queryKey:["notices"]});
+    if(action==="release"||action==="seen")await client.invalidateQueries({queryKey:["inbox"]});
+  }catch{notify("Could not update the inbox. Please retry.")}
+}
+export function InboxSettings(){
+  const {data}=useData<Preferences>("notices",30000);
+  return <section className="panel stack"><h2>Inbox</h2>
+    <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.swipe}
+      onChange={e=>update("swipe",Number(e.target.checked))}/> Swipe left to dismiss</label>
+    <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.general}
+      onChange={e=>update("delivery",Number(e.target.checked))}/> Send general notifications to Lily</label>
+    <small>Both linked chats share these preferences. Adjust chapter alerts under Telegram.</small></section>;
+}
+export function ReleaseInbox(){
   const dialog=useRef<HTMLDialogElement>(null);
   const [favorites,show]=useState(false);
-  const {data,isError,refetch}=useData<Alert[]>("inbox",60000);
-  const items=(data||[]).filter(item=>!favorites||item.favorite);
-  const unread=data?.filter(item=>!item.opened).length||0;
+  const [tab,choose]=useState("");
+  const start=useRef<{x:number;y:number}|null>(null);
+  const swiped=useRef(false);
+  const news=useData<Preferences>("notices",60000);
+  const feed=useData<Item[]>("inbox",60000);
+  const general=(tab||news.data?.tab)==="general";
+  const notices=news.data?.items||[],updates=feed.data||[];
+  const count=(rows:Item[])=>rows.filter(r=>!r.opened).length;
+  const g=count(notices),u=count(updates);
+  const items=general?notices:updates.filter(i=>!favorites||i.favorite);
+  const dismiss=(id:number)=>update(general?"dismiss":"release",id);
+  function change(value:string){choose(value);void update(value)}
   return <>
-    <button aria-label={"Release inbox · "+unread+" unread"} title="Release inbox" className="inboxToggle"
-      onClick={()=>{dialog.current?.showModal(); void refetch();}}>
-      <Inbox/>{!!unread&&<i/>}
+    <button aria-label={"Release inbox · "+g+" general and "+u+" manga unread"} title="Inbox" className="inboxToggle"
+      onClick={()=>{dialog.current?.showModal();void news.refetch();void feed.refetch()}}>
+      <Inbox/>{g+u>0&&<i className={g&&u?"both":g?"general":"updates"}/>}
     </button>
-    <dialog className="releaseInbox" ref={dialog} aria-label="Release inbox"
-      onClick={e=>{if(e.target===dialog.current)dialog.current.close();}}>
-      <section className="stack">
-        <div className="row between"><h2>Release inbox</h2>
-          <button aria-label="Close inbox" onClick={()=>dialog.current?.close()}><X/></button>
+    <dialog ref={dialog} className="releaseInbox" aria-label="Release inbox" onClick={e=>{if(e.target===dialog.current)dialog.current.close()}}>
+      <section>
+        <div className="row between"><h2>Inbox</h2><button aria-label="Close inbox" onClick={()=>dialog.current?.close()}><X/></button></div>
+        <div className="mailTabs">
+          <button aria-pressed={general} onClick={()=>change("general")}>General {g||""}</button>
+          <button aria-pressed={!general} onClick={()=>change("updates")}>Manga updates {u||""}</button>
         </div>
-        <div className="row wrap">
+        <div className="row">{general?<small>Replies and account activity</small>:<>
           <button aria-pressed={!favorites} onClick={()=>show(false)}>All titles</button>
-          <button aria-pressed={favorites} onClick={()=>show(true)}><Heart/> Favorites</button>
+          <button aria-pressed={favorites} onClick={()=>show(true)}><Heart size={15}/> Favorites</button></>}</div>
+        <div className="inboxItems" key={general?"general":favorites?"favorites":"all"}>
+          {(general?news:feed).isError?<button onClick={()=>general?news.refetch():feed.refetch()}>Retry inbox</button>:
+          !(general?news.data:feed.data)?<div className="skeleton"/>:!items.length?<p>{general?"You’re all caught up.":"No new chapters here yet."}</p>:
+          items.map(i=>{
+            const target=i.target||i.entry_id;
+            return <div key={i.id} className={"mailRow "+(i.opened?"read":"fresh")}
+              onTouchStart={e=>{swiped.current=false;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
+              onTouchEnd={e=>{
+                const t=e.changedTouches[0],s=start.current;
+                if(news.data?.swipe&&s&&s.x-t.clientX>72&&Math.abs(s.y-t.clientY)<38){swiped.current=true;void dismiss(i.id)}
+                start.current=null
+              }}>
+              <Link to={target?"/title/"+target+(general?"#discussion":""):"/settings"}
+                onClick={e=>{if(swiped.current){swiped.current=false;e.preventDefault();return}
+                  if(!i.opened)void update(general?"open":"seen",i.id);dialog.current?.close()}}>
+                <strong>{!i.opened&&<i aria-label="Unread"/>}{!!i.favorite&&"♥ "}{i.message||i.title}</strong>
+                <span>{general?<MessageCircle size={14}/>:<><BookOpen size={14}/>Chapter {i.label} · </>}{date(i.created)}</span>
+              </Link>
+              <button aria-label={"Dismiss "+(i.title||i.message)} onClick={()=>dismiss(i.id)}><X size={15}/></button>
+            </div>
+          })}
         </div>
-        {isError?<button onClick={()=>refetch()}>Retry inbox</button>:!data?<div className="skeleton"/>:
-          !items.length?<p>No new releases here yet. We’ll start with the next increase in a tracked source.</p>:
-          <div className="inboxItems">{items.map(item=>
-            <Link key={item.id} to={"/title/"+item.entry_id} onClick={()=>dialog.current?.close()}>
-              <strong>{!item.opened && <i/>}{!!item.favorite && "♥ "}{item.title}</strong>
-              <span>Chapter {item.label} · {date(item.created)}</span>
-            </Link>)}</div>}
-        {items.some(item=>!item.opened)&&<button onClick={()=>save("inbox/read?through="+Math.max(...items.map(item=>item.id))+"&favorites="+favorites,{})}>Mark as read</button>}
-        <small>Favorites appear first. Open a title and choose Edit source & details to switch feeds.</small>
+        <div className="row between"><small>{news.data?.swipe?"Swipe left to dismiss":"Use × to dismiss"}</small>
+          {!!count(items)&&<button onClick={async()=>{
+            const last=Math.max(...items.map(i=>i.id));
+            if(general)await update("read",last);
+            else try{await request("inbox/read?through="+last+"&favorites="+favorites,"POST",{});await feed.refetch()}catch{notify("Please retry")}
+          }}>Mark as read</button>}</div>
       </section>
     </dialog>
   </>;

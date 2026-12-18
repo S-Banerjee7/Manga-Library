@@ -13,6 +13,22 @@ import tools.jackson.databind.*;
 
 @Component
 class MangaBaka implements MetadataProvider {
+  private static final java.util.concurrent.ConcurrentMap<String,java.util.concurrent.atomic.LongAdder> attempts=new java.util.concurrent.ConcurrentHashMap<>();
+  static boolean allowed(String key){
+    return Boolean.parseBoolean(System.getenv().getOrDefault("SOURCE_"+key.toUpperCase(Locale.ROOT),
+        Set.of("nu","mad","wt").contains(key.toLowerCase(Locale.ROOT))?"false":"true"));
+  }
+  static void requireSource(String key){
+    if(!allowed(key))throw new IllegalArgumentException("This provider is disabled.");
+  }
+  static void recordFetch(String key){
+    attempts.computeIfAbsent(key,k->new java.util.concurrent.atomic.LongAdder()).increment();
+  }
+  static Map<String,Long> counters(){
+    var hits=new TreeMap<String,Long>();
+    attempts.forEach((k,v)->hits.put(k,v.sum()));
+    return hits;
+  }
   final RestClient rest;
   final Cache<String, List<Comic>> cache =
       Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(6)).maximumSize(300).build();
@@ -35,7 +51,7 @@ class MangaBaka implements MetadataProvider {
     rest =
         RestClient.builder()
             .baseUrl("https://api.mangabaka.org/v1/series")
-            .defaultHeader("User-Agent", "MangaVault/0.5 personal tracker")
+            .defaultHeader("User-Agent", com.mangavault.common.Brand.NAME+"/0.5 personal tracker")
             .requestFactory(f)
             .build();
   }
@@ -45,7 +61,9 @@ class MangaBaka implements MetadataProvider {
   }
 
   private synchronized JsonNode fetch(String path, String q) {
+    requireSource("MB");
     if (!active || !limiter.acquirePermission()) throw new IllegalStateException();
+    recordFetch("MangaBaka");
     return rest.get().uri(path, q).retrieve().body(JsonNode.class).path("data");
   }
 
