@@ -87,7 +87,7 @@ class Gmail implements Mail {
   void deliver(String recipient,String subject,String body)throws Exception{
     if(!Access.address(recipient).equals(recipient))throw new IllegalArgumentException();
     String bearer=bearer();
-    String message="From: "+com.mangavault.common.Brand.MAIL_SENDER+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
+    String message="From: "+NAME+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
       "\r\nSubject: "+NAME+" - "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
       Base64.getMimeEncoder().encodeToString(body.getBytes(UTF_8));
     post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",

@@ -88,3 +88,5 @@ The synchronized Discover test verified separate marks and progress for 15 concu
 Account and Lily follow-up · Username sign-in, invitation opt-out, account limits, folded bookmark mark, public OAuth information pages and in-place Telegram navigation. No new schema migration. Status summaries for moderators exclude archives and operational controls.
 
 Gmail verification accepts the Settings request without invitation fields. Telegram introductions and controls require an active chat link. The sidebar and sign-in icon scale with the wordmark. No schema or credential changes.
+
+Verification and notification emails use the site name Glypharyn in the From header. The sending address still comes from the deployment environment.
