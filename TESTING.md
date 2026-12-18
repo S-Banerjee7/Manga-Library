@@ -4,6 +4,8 @@
 
 [Migration and role checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50297477289) passed 45 Java tests and eight browser scenarios. The disposable five-way HTTP exercise performed 25 requests on one moderator session with a measured p95 of 21 ms in CI. These measurements do not predict production latency. Tests include a race for the remaining account slots and V12 profile and discussion data migrated and restored into a fresh database. No live secrets were used in CI.
 
+The email suite uses a fake transport and synthetic messages. It checks Gmail aliases, duplicate binding, opt-in filtering and a second pass without duplicate delivery. A five-reader fixture exercises 600 entries per reader. The administrator bot test substitutes the recovery service to exercise status routing, cancellation, confirmation, replay rejection and handoff after commit. Encryption, storage and recovery are tested separately.
+
 For a release candidate, run the verification workflow with network providers disabled. Confirm sign-in isolation, a denied moderator backup command, inbox controls and desktop/mobile layouts. Test storage corruption and rotation only on a separate backend. Keep production backup validation read-only except for the explicitly requested backup files. Do not test account deletion, posting or recovery against reader data.
 
 ## Recovery, alerts and responsive controls · 18 December 2026

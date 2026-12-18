@@ -24,6 +24,30 @@ class AccessTest {
   @Autowired JdbcTemplate jdbc;
   @org.springframework.test.context.bean.override.mockito.MockitoBean Mail mail;
   @Autowired com.mangavault.telegram.LilyNews news;
+  @Autowired com.mangavault.telegram.TelegramBot bot;
+  @org.springframework.test.context.bean.override.mockito.MockitoBean com.mangavault.recovery.RecoveryService recovery;
+  @Test void lilyBackupNeedsFreshAdminConfirmation(){
+    long id=accounts.findByUsername("admin").orElseThrow().id;
+    org.mockito.Mockito.when(recovery.configured()).thenReturn(true);
+    org.mockito.Mockito.when(recovery.report(org.mockito.Mockito.anyString())).thenReturn("test report");
+    long chat=44332;
+    bot.handle(2,1,chat,"/start "+bot.issue(id));
+    long seq=2;
+    for(var command:List.of("/backups","/backupstatus","/dbstatus")){
+      assertEquals("test report",bot.handle(2,seq++,chat,command).get("text"));
+      org.mockito.Mockito.verify(recovery).report(command);
+    }
+    assertTrue(bot.handle(2,seq++,chat,"/backup").toString().contains("Create backup"));
+    String first=jdbc.queryForObject("select backup_nonce from telegram_links where chat_id=?",String.class,chat);
+    bot.handle(2,seq++,chat,"/cancel");
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+first).toString().contains("expired"));
+    org.mockito.Mockito.verify(recovery,org.mockito.Mockito.never()).start(org.mockito.Mockito.anyLong(),org.mockito.Mockito.anyString(),org.mockito.Mockito.any());
+    bot.handle(2,seq++,chat,"/backup");
+    String next=jdbc.queryForObject("select backup_nonce from telegram_links where chat_id=?",String.class,chat);
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+next).toString().contains("Backup requested"));
+    assertTrue(bot.handle(2,seq++,chat,"/runbackup "+next).toString().contains("expired"));
+    org.mockito.Mockito.verify(recovery,org.mockito.Mockito.timeout(5000).times(1)).start(org.mockito.Mockito.eq(id),org.mockito.Mockito.eq("Telegram"),org.mockito.Mockito.any());
+  }
   @Autowired Access access;
   @Autowired Profiles profiles;
   @Autowired Accounts accounts;
