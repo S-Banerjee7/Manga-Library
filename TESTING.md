@@ -170,3 +170,5 @@ TEST_DISPOSABLE=yes BENCH_PORT=8090 python3 scripts/benchmark.py
 ```
 
 A Docker daemon enables the two integration tests automatically. The CI workflow runs the offline browser path on a fresh Compose installation. The Docker-specific SQL backup and restore scripts still need a separate recovery drill.
+
+Exercise Gmail binding with a mock sender, rejected duplicate send and single-use redemption. Check the mobile settings grid, account capacity and alternate access modes. Use disposable identities only.

@@ -96,6 +96,7 @@ function Brand() {
   );
 }
 function Login() {
+  const [screen,show]=useState("login");
   const [active, activate] = useState(false);
   const {
     register, reset,
@@ -104,15 +105,17 @@ function Login() {
   } = useForm<{ username: string; password: string }>({defaultValues:{username:"",password:""}});
   useEffect(()=>{
     function onShow(event: PageTransitionEvent) {
-      if (event.persisted) { reset(); activate(false); }
+      if (event.persisted) { reset(); activate(false); show("login"); }
     }
     window.addEventListener("pageshow", onShow);
     return ()=>window.removeEventListener("pageshow", onShow);
   },[reset]);
   return (
-    <div className="login">
-      <form
-        className="panel stack"
+    <div className="login authPage">
+      <div className="panel stack authCard">
+      <Brand/>
+      {screen==="login"&&<form
+        className="stack authStep"
         autoComplete="off"
         onFocus={()=>activate(true)}
         onSubmit={handleSubmit(async (v) => {
@@ -124,10 +127,9 @@ function Login() {
           }
         })}
       >
-        <Brand />
-        <h1>Welcome back</h1>
+        <div><h1>Welcome back</h1><p>Pick up where you left off.</p></div>
         <label>
-          Username or verified email
+          Username
           <input
             required
             autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -144,8 +146,10 @@ function Login() {
           />
         </label>
         <Button disabled={isSubmitting}>Sign in</Button>
-        <SignInHelp/>
-      </form>
+      </form>}
+      <SignInHelp screen={screen} show={next=>{reset();show(next)}}/>
+      <div className="infoLinks"><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a></div>
+      </div>
     </div>
   );
 }
@@ -153,10 +157,10 @@ function Preferences() {
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
     <div className="stack settingsDesk">
-      <header className="stack"><h1>Settings</h1>
+      <div className="settingsNav">
         <div className="row wrap">{[["security","Account"],["delivery","Email"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
-      </header>
+      </div>
       <AccountSecurity/>
       <div id="inbox"><InboxSettings/></div>
       <div id="lily"><Telegram /></div>
@@ -443,7 +447,7 @@ function App() {
         <Login />
       )}
       {message && (
-        <div role="status" className="toast">
+        <div key={message} role="status" className="toast" data-warning={/failed|unavailable|check your username|expired|limit|couldn’t|invalid|cannot|wrong|wait|too many/i.test(message)}>
           {message}
         </div>
       )}

@@ -53,6 +53,24 @@ class AccessTest {
   @Autowired Accounts accounts;
   @Autowired com.mangavault.library.Library library;
   @Autowired org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder;
+  @Test void verifyBindingAndDeliveryErrors()throws Exception{
+    org.mockito.Mockito.when(mail.ready()).thenReturn(true);
+    long id=accounts.findByUsername("admin").orElseThrow().id;
+    String email="binding@gmail.com";
+    access.issue(email,"bind",id);
+    var token=org.mockito.ArgumentCaptor.forClass(String.class);
+    org.mockito.Mockito.verify(mail).send(org.mockito.Mockito.eq(email),org.mockito.Mockito.eq("bind"),token.capture());
+    assertThrows(IllegalArgumentException.class,()->access.issue(email,"bind",id));
+    var form=new Access.Form(email,"bind",token.getValue(),null,"synthetic-access-only");
+    access.confirm(id,form);
+    assertTrue(accounts.findByVerifiedEmail(email).isPresent());
+    assertThrows(IllegalArgumentException.class,()->access.confirm(id,form));
+    jdbc.update("update accounts set verified_email=null where id=?",id);
+    org.mockito.Mockito.doThrow(new java.io.IOException()).when(mail).send(
+        org.mockito.Mockito.eq("failure@gmail.com"),org.mockito.Mockito.eq("bind"),org.mockito.Mockito.anyString());
+    assertThrows(IllegalArgumentException.class,()->access.issue("failure@gmail.com","bind",id));
+    assertEquals(0,jdbc.queryForObject("select count(*) from access_tokens where mailbox='failure@gmail.com'",Integer.class));
+  }
   @Test void redemptionAndAdmissionRace()throws Exception{
     String email="reader@gmail.com";
     assertEquals(email,Access.address("R.e.Ader+news@googlemail.com"));
@@ -61,6 +79,17 @@ class AccessTest {
     String token=secret.replace("-","");
     var form=new Access.Form(null,"invite",token,"example",secret);
     assertEquals("closed",access.mode());
+    for(String kind:List.of("invite","register")){
+      String mode=kind.equals("invite")?"invite":"public";
+      jdbc.update("update access_config set mode=?",mode);
+      String code=UUID.randomUUID().toString().replace("-","");
+      jdbc.update("insert into access_tokens values(?,?,null,?,timestampadd(minute,10,now()))",Access.hash(code),kind,email);
+      access.complete(new Access.Form(null,kind,code,"tester",secret,"Test Reader",true));
+      assertEquals("Test Reader",jdbc.queryForObject("select display_name from accounts where username='tester'",String.class));
+      assertEquals(kind.equals("register"),accounts.findByVerifiedEmail(email).isPresent());
+      jdbc.update("delete from accounts where username='tester'");
+    }
+    jdbc.update("update access_config set mode='closed'");
     jdbc.update("insert into access_tokens values(?,'invite',null,?,timestampadd(minute,10,now()))",Access.hash(token),email);
     assertThrows(IllegalArgumentException.class,()->access.complete(form));
     jdbc.update("update access_config set mode='invite'");

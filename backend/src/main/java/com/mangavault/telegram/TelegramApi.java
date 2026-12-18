@@ -55,8 +55,8 @@ class TelegramApi {
       if(text.isEmpty()) text=caption.isBlank()?file:caption;
       if(!file.isBlank() && LilyNotes.parse(text)==null) text=file;
       if((message.has("forward_origin") || !file.isBlank() || !caption.isBlank())
-          && com.mangavault.importer.Parser.clean(text).startsWith("/")) text="/help";
-      if(text.isBlank()) text="/help";
+          && com.mangavault.importer.Parser.clean(text).startsWith("/")) text="/start";
+      if(text.isBlank()) text="/start";
     }
     if (number < 0 || chat <= 0 || chat != sender.path("id").asLong(0)
         || sender.path("is_bot").asBoolean(false)
@@ -72,7 +72,15 @@ class TelegramApi {
     } catch (IllegalArgumentException ex) {
       reply = TelegramBot.message(chat,"Check the title and chapter. Send /help for examples.");
     }
-    if (tap) gateway.acknowledge(callback.path("id").asString(""));
+    if (tap) {
+      gateway.acknowledge(callback.path("id").asString(""));
+      long messageId=message.path("message_id").asLong(0);
+      if(messageId>0 && reply.containsKey("reply_markup") &&
+          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6})")){
+        reply.put("method","editMessageText");
+        reply.put("message_id",messageId);
+      }
+    }
     return ResponseEntity.ok(reply);
   }
 }

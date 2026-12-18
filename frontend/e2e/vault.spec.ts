@@ -160,3 +160,15 @@ test("live match, cover, recommendation and add", async ({ page }) => {
   await page.goto("/library");
   await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
 });
+
+test("settings shortcuts stay above security on small and wide screens",async({page})=>{
+  await page.goto("/settings");
+  for(const width of [360,412,1280]){
+    await page.setViewportSize({width,height:800});
+    await expect(page.getByRole("heading",{name:"Settings",exact:true})).toHaveCount(1);
+    const nav=await page.locator(".settingsNav").boundingBox();
+    const card=await page.locator("#security").boundingBox();
+    expect(nav!.y+nav!.height).toBeLessThanOrEqual(card!.y);
+    expect(card!.x+card!.width).toBeLessThanOrEqual(width+1);
+  }
+});

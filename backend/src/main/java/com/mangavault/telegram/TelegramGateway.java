@@ -96,11 +96,11 @@ class TelegramGateway {
     }catch(Exception unavailable){return false;}
   }
 
-  boolean menu(long chat,boolean admin) {
+  boolean menu(long chat,String role) {
     if(username==null) return false;
     try {
       List<Map<String,String>> commands=new ArrayList<>();
-      for(String line:(TelegramBot.HELP+(admin?TelegramBot.STAFF:"")).lines().toList()) {
+      for(String line:(TelegramBot.HELP+(role.equals("ADMIN")?TelegramBot.STAFF+TelegramBot.STATUS:role.equals("MODERATOR")?TelegramBot.STATUS:"")).lines().toList()) {
         if(!line.startsWith("/") || !line.contains(" — ")) continue;
         String[] halves=line.split(" — ",2);
         commands.add(Map.of("command",halves[0].split(" ")[0].substring(1),"description",halves[1]));

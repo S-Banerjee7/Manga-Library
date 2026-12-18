@@ -1,45 +1,113 @@
-import {useState} from "react";
-import {save, useData} from "./api";
+import {useEffect,useState} from "react";
+import {save, useData, notify} from "./api";
 import {ShieldCheck, KeyRound, Activity, Mail} from "lucide-react";
 
-type Options = {mode:string; email:boolean};
+type Options = {mode:string; email:boolean; full:boolean};
 const useOptions=()=>useData<Options>("access/options").data;
 function Field({label,value,set,secret=false}:{label:string;value:string;set:(s:string)=>void;secret?:boolean}){
   return <label>{label}<input type={secret?"password":"text"} autoComplete={secret?"new-password":"off"} spellCheck={false} value={value} onChange={e=>set(e.target.value)}/></label>
 }
-export function SignInHelp(){
+function useCode(){
+  const [expires,setExpiry]=useState(0),[now,tick]=useState(Date.now),[busy,wait]=useState(false);
+  useEffect(()=>{
+    if(!expires)return;
+    const interval=setInterval(()=>{tick(Date.now());if(Date.now()>=expires)clearInterval(interval)},1000);
+    return ()=>clearInterval(interval);
+  },[expires]);
+  async function send(path:string,body:object,message:string){
+    if(busy)return false;
+    wait(true);
+    try{
+      if(!await save(path,body,"POST",message))return false;
+      tick(Date.now());setExpiry(Date.now()+1200000);return true;
+    }finally{wait(false)}
+  }
+  const left=Math.max(0,Math.ceil((expires-now)/1000));
+  const cooldown=Math.max(0,left-1080);
+  return {busy,send,clear:()=>setExpiry(0),sent:!!expires,expired:!!expires&&!left,cooldown,
+    timer:left?Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Expired"};
+}
+function Code({clock,code,set,resend}:{clock:ReturnType<typeof useCode>;code:string;set:(s:string)=>void;resend:()=>void}){
+  return <div className="codeBlock">
+    <label>Verification code<input autoCapitalize="none" autoComplete="one-time-code" spellCheck={false} required
+      placeholder="Paste the code from Lily" value={code} onChange={e=>set(e.target.value)}/></label>
+    {clock.sent&&<div className="row between wrap"><small>{clock.expired?"Code expired":"Expires in "+clock.timer}</small>
+      <button type="button" disabled={clock.busy||!!clock.cooldown} onClick={resend}>
+        {clock.busy?"Sending…":clock.cooldown?"Resend in "+clock.cooldown+"s":"Resend email"}</button></div>}
+  </div>
+}
+export function SignInHelp({screen,show}:{screen:string;show:(s:string)=>void}){
   const state=useOptions();
-  const [email,e]=useState(""), [username,u]=useState(""), [password,p]=useState(""), [code,c]=useState(""), [purpose,m]=useState("reset");
-  if(!state?.email)return null;
-  return <details><summary>Forgot your password? {state.mode!=="closed"&&"· Join"}</summary>
-    <div className="stack" onKeyDown={event=>{if(event.key==="Enter"&&event.target instanceof HTMLInputElement)event.preventDefault()}}>
-      <select aria-label="Account help" value={purpose} onChange={event=>m(event.target.value)}>
-        <option value="reset">Reset password</option>
-        {state.mode!=="closed"&&<option value={state.mode==="invite"?"invite":"register"}>{state.mode==="invite"?"Use invitation":"Create account"}</option>}
-      </select>
-      {purpose!=="invite"&&<><Field label="Email address" value={email} set={e}/>
-        <button type="button" onClick={()=>save("access/request",{purpose,email},"POST","If eligible, check your inbox for a 20-minute code.")}>Send code</button></>}
-      <Field label="Code from email" value={code} set={c}/>
-      {purpose!=="reset"&&<Field label="Permanent username" value={username} set={u}/>}
-      <Field label="New password · 14+ characters" secret value={password} set={p}/>
-      <button type="button" onClick={async()=>{if(await save("access/complete",{purpose,username,password,code:code.trim()},"POST","Ready to sign in"))location.reload()}}>Verify and save</button>
-    </div>
-  </details>
+  if(screen!=="login")return <AccessSteps key={screen} purpose={screen} back={()=>show("login")}/>;
+  const invite=state?.mode==="invite";
+  return <div className="accessActions">
+    <button onClick={()=>state?.email?show("reset"):notify("Email recovery is unavailable. Contact your administrator.")}>Forgot your password?</button>
+    {state&&state.mode!=="closed"?<button className="join" onClick={()=>{
+      if(state.full)return notify("Account limit reached. Please try again later.");
+      if(!state.email)return notify("Email is unavailable. Please try again later.");
+      show(invite?"invite":"register");
+    }}>{invite?"Use invitation":"Create account"}</button>:state&&<small>Registration is closed. Ask your administrator for access.</small>}
+  </div>
+}
+function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
+  const reset=purpose==="reset",invite=purpose==="invite";
+  const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
+  const [displayName,d]=useState(""),[skipBinding,skip]=useState(false),[step,next]=useState(false),[busy,wait]=useState(false);
+  const clock=useCode();
+  async function send(){
+    if(await clock.send("access/request",{purpose,email:email.trim()},"If eligible, check your Gmail inbox and spam folder for Lily’s code.")){
+      c("");next(true);
+    }
+  }
+  return <form className="stack authStep" onSubmit={async ev=>{
+    ev.preventDefault();
+    if(busy||clock.busy)return;
+    if(!step){
+      if(!reset&&(Array.from(password.trim()).length<14||new TextEncoder().encode(password).length>72))return notify("Use at least 14 characters and at most 72 UTF-8 bytes.");
+      if(invite)next(true);else await send();
+      return;
+    }
+    wait(true);
+    try{
+      if(await save("access/complete",{purpose,username,password,displayName,skipBinding,email:invite?undefined:email.trim(),code:code.trim()},"POST",reset?"Password updated. Sign in again.":"Your library is ready. Sign in with your username."))back();
+    }finally{wait(false)}
+  }}>
+    <div><small className="stepLabel">{reset?"ACCOUNT RECOVERY":invite?"PRIVATE INVITATION":"JOIN GLYPHARYN"} · {step?"2":"1"} / 2</small>
+      <h1>{step?(reset?"Choose a new password":"Your reader profile"):(reset?"Forgot your password?":invite?"Use invitation":"Create account")}</h1>
+      <p>{step?(reset?"This signs out all sessions and disconnects Lily.":"Your username is for sign-in. You can change your display name anytime."):
+        reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
+    {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>e(ev.target.value)}/></label>}
+    {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
+    {step===reset&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>At least 14 characters, up to 72 UTF-8 bytes.</small></label>}
+    {step&&!reset&&<>
+      <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>
+      <label>Display name<input required maxLength={70} value={displayName} onChange={ev=>d(ev.target.value)}/></label>
+      {invite&&<label className="row"><input style={{width:"auto"}} type="checkbox" checked={skipBinding} onChange={ev=>skip(ev.target.checked)}/>Skip linking Gmail. Email recovery will be unavailable.</label>}
+    </>}
+    <button className="primary" disabled={clock.busy||busy||(step&&clock.expired)}>{clock.busy?"Sending…":busy?"Saving…":step?(reset?"Reset password":"Create account"):invite?"Continue":"Send verification code"}</button>
+    {step&&<button type="button" disabled={busy||clock.busy} onClick={()=>next(false)}>Back to step 1</button>}
+    <button type="button" disabled={busy||clock.busy} onClick={back}>Back to sign in</button>
+  </form>
 }
 export function AccountSecurity(){
   const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
+  const clock=useCode();
+  const [deletePassword,setDeletePassword]=useState("");
+  async function send(){
+    if(await clock.send("account/email",{email:email.trim(),password},"Lily sent your code. Check Gmail and Spam."))c("");
+  }
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
-    <small>@{me?.username} · Permanent username · {me?.verified_email||"No verified email"}</small>
-    {state?.email?<details><summary>Verify or replace your Gmail</summary><div className="stack">
+    <small>@{me?.username} · Admin-managed username · {me?.verified_email||"No verified email"}</small>
+    {state?.email?<details onToggle={ev=>{if(!ev.currentTarget.open)p("")}}><summary>Verify or replace your Gmail</summary><div className="stack">
       <Field label="Current password" value={password} set={p} secret/>
       <small>Each account has one verified Gmail. Dots and + labels refer to the same inbox. Replacing your address switches off optional emails until you choose them again.</small>
-      <Field label="New Gmail address" value={email} set={e}/>
-      <button onClick={()=>save("account/email",{email,password},"POST","Check the new address for a verification code.")}>Send code</button>
-      <Field label="20-minute code" value={code} set={c}/>
-      <button disabled={!code.trim()} onClick={async()=>{if(await save("account/email",{code:code.trim(),password})) {p("");c("");}}}>Verify address</button>
+      <Field label="New Gmail address" value={email} set={value=>{e(value);c("");clock.clear()}}/>
+      {!clock.sent&&<button className="primary" disabled={clock.busy||!email.trim()||!password} onClick={send}>{clock.busy?"Sending…":"Send verification code"}</button>}
+      <Code clock={clock} code={code} set={c} resend={send}/>
+      <button disabled={clock.busy||clock.expired||!code.trim()||!password||!email.trim()} onClick={async()=>{if(await save("account/email",{email:email.trim(),code:code.trim(),password},"POST","Gmail verified")) {p("");c("");e("");clock.clear()}}}>Verify address</button>
     </div></details>:<small>Email verification is unavailable. Contact the administrator for access help.</small>}
     </section>
     <section id="delivery" className="panel stack">
@@ -62,13 +130,13 @@ export function AccountSecurity(){
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable all notification emails</button>}
       <small>These choices apply to future updates. Verification and recovery messages are separate.</small>
     </section>
-    <section className="panel stack settingsDanger"><details onToggle={()=>p("")}><summary className="danger">Danger zone · Delete account</summary>
+    <section className="panel stack settingsDanger"><details onToggle={()=>setDeletePassword("")}><summary className="danger">Danger zone · Delete account</summary>
       {me?.role==="ADMIN"?<p>The administrator account is protected to prevent lockout.</p>:<div className="stack">
         <p>Permanently erase your library, profile, comments and connections. Encrypted recovery copies remain until rotated.</p>
         <Field label="Confirm username" value={username} set={u}/>
-        <Field label="Current password" value={password} set={p} secret/>
-        <button className="danger" disabled={username!==me?.username||!password} onClick={async()=>{
-          if(confirm("Permanently delete your account and library?")&&await save("account/delete",{password,username},"POST",""))location.replace("/")
+        <Field label="Current password" value={deletePassword} set={setDeletePassword} secret/>
+        <button className="danger" disabled={username!==me?.username||!deletePassword} onClick={async()=>{
+          if(confirm("Permanently delete your account and library?")&&await save("account/delete",{password:deletePassword,username},"POST",""))location.replace("/")
         }}>Delete my account</button>
       </div>}
     </details>
@@ -97,6 +165,10 @@ function Grant({person}:{person:Person}){
       <label>Future plan<select value={g.tier} onChange={e=>set({...g,tier:e.target.value})}><option>FREE</option><option>PREMIUM</option></select></label>
     </div>
     {g.role==="MODERATOR"&&<><small>Can review and dismiss reports</small>{[2,4].map(bit=><label key={bit} className="row"><input style={{width:"auto"}} type="checkbox" checked={!!(g.permissions&bit)} onChange={()=>set({...g,permissions:g.permissions^bit})}/>{bit===2?"Remove reported comments":"Mute reported readers"}</label>)}</>}
+    <details><summary>Change sign-in name</summary>
+      <Field label="New sign-in name" value={g.username} set={username=>set({...g,username})}/>
+      <button disabled={g.username===person.username} onClick={()=>confirm("Rename this account and end its sessions?")&&save("admin/username/"+g.id,{username:g.username})}>Rename reader</button>
+    </details>
     <button onClick={()=>confirm("Apply access changes? This signs the user out and disconnects Lily.")&&save("admin/grant/"+g.id,{role:g.role,tier:g.tier,permissions:g.permissions})}>Apply access</button>
   </article>
 }
@@ -116,7 +188,7 @@ export function AdminConsole(){
       {state?.mode==="invite"&&<><Field label="Invite by email" value={email} set={set}/><button onClick={()=>save("admin/access",{purpose:"invite",email})}>Send invitation</button></>}
       <StaffPanel/>
       <h3>Access levels</h3><small>Plan labels are reserved for future features. Billing and ads are off.</small>
-      {d?.people.filter(p=>p.role!=="ADMIN").map(p=><Grant key={[p.id,p.role,p.tier,p.permissions].join("-")} person={p}/>)}
+      {d?.people.filter(p=>p.role!=="ADMIN").map(p=><Grant key={[p.id,p.username,p.role,p.tier,p.permissions].join("-")} person={p}/>)}
       <h3 className="row"><Activity/> Service since restart</h3>
       {d&&<><p>{d.heap} / {d.maxHeap} MiB heap · {d.requests} API calls · {d.errors} server errors · {d.meanMs} ms average</p>
       <small>{d.jobs} import jobs on file · {d.mailFailures} mail errors since restart</small>

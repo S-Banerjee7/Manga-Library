@@ -1,6 +1,18 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-<defs><linearGradient id="l" x2=".4" y2="1"><stop stop-color="#fff1bc"/><stop offset=".4" stop-color="#caa7ff"/><stop offset="1" stop-color="#8350f4"/></linearGradient></defs>
-<path fill="url(#l)" d="M32 2 55 15 45 23 44 17 32 10 18 19 18 42 31 50 44 43V34H32L26 27H59L52 35V48L32 60 10 47V21L5 16Z"/>
-<path fill="#ffdb89" d="M31 13 33 19 39 21 33 23 31 26 29 23 23 21 29 19ZM31 37l3 6-3 4-3-4Z"/>
-<path stroke="#cdb1ff" stroke-width="1.7" d="m3 45 3 7 17 10M61 45l-3 7-17 10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="667 190 440 440" role="img" aria-label="Glypharyn">
+  <defs>
+    <linearGradient id="ink" x1=".7" x2=".36" y2="1">
+      <stop stop-color="#ffe1cf"/><stop offset=".26" stop-color="#d7a7ff"/>
+      <stop offset=".72" stop-color="#8743d6"/><stop offset="1" stop-color="#c18afc"/>
+    </linearGradient>
+    <linearGradient id="leaf" x2="1" y2=".3">
+      <stop stop-color="#ffdecd"/><stop offset=".23" stop-color="#cf95ff"/>
+      <stop offset=".53" stop-color="#9143df"/><stop offset=".78" stop-color="#da98ff"/>
+      <stop offset="1" stop-color="#ffe1c9"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#ink)" d="M1040 250Q1020 277 1007 308C1007 221 810 196 775 361Q753 450 825 502Q868 534 887 584Q849 524 759 505C621 464 696 215 900 215C969 215 1009 241 1040 250Z"/>
+  <path fill="url(#leaf)" d="M692 426C708 476 782 464 825 502Q868 534 887 584Q849 524 759 505Q703 488 692 426Z"/>
+  <path fill="url(#ink)" d="M901 399L922 386H1086Q1041 402 1041 452V508Q956 506 887 584Q916 522 974 496V449Q972 397 901 399Z"/>
+  <path fill="url(#leaf)" d="M901 399L922 386H1086L1061 400Z"/>
+  <path fill="url(#leaf)" d="M677 556L711 523Q795 510 887 595Q979 510 1063 523L1098 556Q981 527 887 605Q793 527 677 556Z"/>
 </svg>

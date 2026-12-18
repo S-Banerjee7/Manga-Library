@@ -59,6 +59,14 @@ class Profiles {
     if (hash != null) db.update("delete from telegram_links where owner=?",id);
   }
 
+  boolean full() {
+    return db.queryForObject("select count(*) from accounts", Long.class) >= (maxAccounts>0?maxAccounts:5);
+  }
+
+  void checkCapacity(){
+    if(full())throw new IllegalArgumentException("Account limit reached. Please try again later.");
+  }
+
   record Create(String username, String password) {}
 
   @PostMapping("/api/admin/readers")
@@ -74,9 +82,7 @@ class Profiles {
         Long.class);
     if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
       throw new IllegalArgumentException("Username already taken. Choose another username.");
-    int cap=maxAccounts>0?maxAccounts:5;
-    if (db.queryForObject("select count(*) from accounts", Long.class) >= cap)
-      throw new IllegalArgumentException("Account limit reached (" + cap + " including admins).");
+    checkCapacity();
     db.update("insert into accounts(username,password_hash,role) values(?,?,'READER')", name, hash);
   }
 

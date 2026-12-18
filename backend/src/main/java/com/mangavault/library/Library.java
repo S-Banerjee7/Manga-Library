@@ -315,9 +315,16 @@ public class Library {
 
   public List<?> updates(long owner) {
     return db.queryForList(
-        "select e.id,e.title,e.chapter,u.before_total,u.after_total,u.detected from updates_feed u"
-            + " join entries e on e.manga=u.manga where e.owner=? and u.detected>=e.added order by"
-            + " u.detected desc limit 100",
+        """
+        select e.id,e.title,e.chapter,u.before_total,u.after_total,u.detected,c.url,e.reader_pattern,
+          json_unquote(json_extract(rf.releases,replace(json_unquote(
+            json_search(rf.releases,'one',cast(u.after_total as char),null,'$[*].label')
+          ),'.label','.readerUrl'))) chapter_url
+        from updates_feed u join entries e on e.manga=u.manga
+        join catalogue c on c.id=e.manga
+        left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
+        where e.owner=? and u.detected>=e.added order by u.detected desc limit 100
+        """,
         owner);
   }
 

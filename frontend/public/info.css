@@ -1,0 +1,11 @@
+html {color-scheme:dark;background:#0b0b11;font:17px/1.65 system-ui,sans-serif;color:#c3bfd2}
+body {background:radial-gradient(ellipse at top left,#291844,transparent 56%);margin:0}
+main {max-width:680px;margin:auto;padding:clamp(24px,7vw,92px) 6vw}
+h1,h2,.brand {color:#faf8ff;line-height:1.18;letter-spacing:-.035em}
+h1 {font-size:clamp(2rem,7vw,3rem);margin-top:48px}
+h2 {font-size:1.28rem;margin-top:32px}
+a {color:#ceb1ff;text-underline-offset:4px}
+.brand,footer {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.brand {font-weight:700;font-size:1.4rem;text-decoration:none}
+.cta {display:inline-block;margin-top:12px;border-radius:12px;background:#713ace;color:white;padding:12px 20px;text-decoration:none}
+footer {margin-top:48px;padding-top:24px;border-top:1px solid #403451;font-size:.9rem}
