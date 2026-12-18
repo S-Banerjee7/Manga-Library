@@ -94,7 +94,9 @@ test("phone navigation, file import preview and correction", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole("link", { name: "Import", exact: true }).click();
+  await expect(page.locator(".dock").getByText("For You")).toBeVisible();
+  await page.locator(".dock").getByText("More").click();
+  await page.getByRole("link", { name: "Import Center", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles({
     name: "list.txt",
     mimeType: "text/plain",

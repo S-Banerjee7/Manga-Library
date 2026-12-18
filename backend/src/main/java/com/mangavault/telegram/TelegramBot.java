@@ -119,6 +119,9 @@ public class TelegramBot {
         if(linked==0) return message(chat,CONNECT);
         long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
         settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");
+        db.update("insert into notifications(owner,message) values(?,'A new Telegram chat was connected. Review your connections in Settings.')",linkedOwner);
+        db.update("insert into notifications(owner,message) select id,'A reader connected a Telegram chat.' from accounts where role='ADMIN' and id<>?",linkedOwner);
+        db.update("update telegram_links set general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,chat);
         return welcome(chat,linkedOwner,"✨ You’re connected!\n");
       }
       return message(chat,CONNECT);
@@ -218,7 +221,7 @@ public class TelegramBot {
       }
       case "/unlink" -> {
         db.update("delete from telegram_links where chat_id=?",chat);
-        return message(chat,"Disconnected from MangaVault.");
+        return message(chat,"Disconnected from "+com.mangavault.common.Brand.NAME+".");
       }
       case "/recent" -> {
         return results(chat,library.list(owner,Map.of("recent","true","sort","Last read","size","8")));
@@ -440,7 +443,7 @@ public class TelegramBot {
     }
     rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id"))));
     if (gateway.site.startsWith("https://"))
-      rows.add(List.of(Map.of("text","Open in MangaVault","url",gateway.site+"/title/"+e.get("id"))));
+      rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
     return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+"\n\nUpdate with /read "+key+" followed by a chapter.",rows);
   }
 }

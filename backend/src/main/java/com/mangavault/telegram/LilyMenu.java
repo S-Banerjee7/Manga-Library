@@ -23,6 +23,8 @@ class LilyMenu {
   private static String option(boolean selected,String name){return (selected?"✓ ":"○ ")+name;}
   Map<String,Object> alerts(long id,long chat,String arg){
     db.update("insert ignore into lily_preferences(owner) values(?)",id);
+    if(arg.equals("general"))db.update("update accounts set general_lily=not general_lily where id=?",id);
+    boolean general=db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id);
     if(arg.matches("[1248]")){
       int bit=Integer.parseInt(arg);
       db.update("update lily_preferences set alerts=if(?=8,if(alerts=8,0,8),(alerts & 7) ^ ?) where owner=?",bit,bit,id);
@@ -31,6 +33,7 @@ class LilyMenu {
     var row=db.queryForMap("select alerts,monthly+0 reports from lily_preferences where owner=?",id);
     long mask=number(row,"alerts");
     return buttons(chat,"🔔 "+news.preferences(id)+"\nTap to toggle. Full library replaces the other lists. Both chats share settings.\nFor one title, try /latest Garden.",List.of(
+      List.of(tap(option(general,"💬 General notifications"),"/alert general")),
       List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2")),
       List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"),tap(option(mask==8,"Full library"),"/alert 8")),
       List.of(tap("Edit custom list","/tracking"),tap("Mute releases","/alert off")),

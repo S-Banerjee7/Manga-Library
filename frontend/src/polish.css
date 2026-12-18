@@ -856,3 +856,35 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   .topicIndex .term:hover,.shelfGrid .shelfChip:hover {transform:translateY(-2px)}
   .dbBody {animation:vault-in .2s ease-out}
 }
+
+.traffic {position:fixed;inset:0 0 auto;pointer-events:none;overflow:hidden;z-index:999;height:3px;background:#a178ff25}
+.traffic::before {content:"";display:block;height:100%;width:48%;background:linear-gradient(90deg,transparent,#8e5cff,#dfbfff,#9570ff);box-shadow:0 0 8px #ba8aff;animation:glide 1.45s ease-in-out infinite}
+.traffic.done {animation:finish .27s forwards}
+.traffic.done::before {animation:none;width:100%;background:#c6a5ff}
+@keyframes glide {from{transform:translateX(-105%)}to{transform:translateX(210%)}}
+@keyframes finish {from{opacity:1}to{opacity:0}}
+.scoreTag {width:fit-content;padding:3px 7px;color:#64cfcb;background:#289b9b20;border-radius:8px;font-size:.76rem;font-weight:620}
+.feedChoices {font-size:.9rem;color:var(--sub)}
+.feedChoices[open] summary {margin-bottom:12px}
+.feedChoices select {max-width:100%}
+.discussion .comment.response {position:relative;margin-left:18px;padding-left:22px;border-left:1px solid var(--border)}
+.comment.response::before {content:"";position:absolute;left:-1px;top:0;height:28px;width:15px;border:solid var(--accent);border-width:0 0 1px 1px;border-radius:0 0 0 11px;opacity:.7}
+.inboxToggle i.general {background:#ffc26c}
+.inboxToggle i.both {background:linear-gradient(115deg,#ffc26c 48%,#70ecd0 52%);width:12px;height:12px}
+.releaseInbox section {height:min(560px,86dvh);display:grid;grid-template-rows:auto auto 38px minmax(0,1fr) 38px;gap:10px}
+.mailTabs {display:grid;grid-template-columns:1fr 1.3fr;padding:4px;border-radius:13px;background:var(--bg)}
+.releaseInbox button {padding:8px;border-radius:10px;font-size:.86rem}
+.releaseInbox .inboxItems {max-height:none;scrollbar-gutter:stable;touch-action:pan-y}
+.mailRow {display:flex;align-items:center;gap:6px;border-radius:12px;padding:0 6px 0 12px;margin-bottom:6px}
+.mailRow.fresh {background:color-mix(in srgb,var(--active) 42%,var(--card))}
+.mailRow.read strong {font-weight:480;color:var(--sub)}
+.mailRow a {flex:1;min-width:0;border:none;display:grid;gap:6px}
+.mailRow strong {color:var(--fg)}
+.mailRow i {background:#ffbf61;box-shadow:0 0 6px #ffbb5555}
+.mailRow span {display:flex;align-items:center;gap:6px;color:color-mix(in srgb,#38bcb5 79%,var(--fg))}
+.mailRow button {color:var(--sub)}
+@media(prefers-reduced-motion:no-preference){
+  .releaseInbox[open] .inboxItems {animation:filterOpen .21s ease-out}
+  :root:not([data-motion="Reduced"]) .releaseInbox[open]{animation:filterOpen .25s cubic-bezier(.17,.88,.27,1.1)}
+}
+@media(prefers-reduced-motion:reduce){.traffic::before{animation:none;width:100%}}

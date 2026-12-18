@@ -239,7 +239,7 @@ export function Backup() {
         <section className="panel stack">
           <h2>Restore or apply metadata</h2>
           <p>
-            Use a trusted MangaVault export. Choose Restore, Merge or Replace after selecting a file.
+            Use a trusted {document.title} or legacy export. Choose Restore, Merge or Replace after selecting a file.
             Apply metadata fills matching titles from a v3 or newer file and
             keeps your reading progress, ratings and custom edits.
           </p>

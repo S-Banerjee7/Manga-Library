@@ -169,7 +169,7 @@ export function ImportCenter() {
           </div>
           <p>
             {rows.filter((r) => r.duplicate).length} duplicates · {pending} need
-            confirmation. Artwork and match review follow import. Ratings stay
+            confirmation. A unique catalogue alias uses the existing library name. Check the original line above each title. Ambiguous editions need your review. Artwork and match review follow import. Ratings stay
             unchanged.
           </p>
           <div className="row wrap between">

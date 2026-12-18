@@ -204,7 +204,16 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
-  const {data:me}=useData<{username:string}>("me");
+  const {data:me}=useData<{username:string;display_name?:string}>("me");
+  const [hour,setHour]=useState(()=>new Date().getHours());
+  useEffect(()=>{
+    const update=()=>setHour(new Date().getHours());
+    const id=setInterval(update,60000);
+    window.addEventListener("focus",update);
+    return ()=>{clearInterval(id);window.removeEventListener("focus",update)};
+  },[]);
+  const greeting=hour<5?"Good evening":hour<12?"Good morning":hour<17?"Good afternoon":"Good evening";
+  const name=me?.display_name?.trim() || (me?.username==="admin"?"Admin":me?.username) || "Reader";
   const { data: s } = useData<Stats>("analytics", 8000),
     { data } = useData<Page>("library?size=6", 8000);
   const { data: recent } = useData<Page>(
@@ -215,7 +224,7 @@ export function Dashboard() {
     <div className="stack dashboard">
       <ReleaseInbox />
       <section className="hero">
-        <h2 style={{overflowWrap:"anywhere"}}>Welcome back{me?.username && ", "+me.username}</h2>
+        <h2 style={{overflowWrap:"anywhere"}}>{greeting}, {name}</h2>
         <p>
           {s?.total
             ? "Update your chapters or bring more titles into your collection."

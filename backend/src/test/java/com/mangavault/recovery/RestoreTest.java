@@ -76,6 +76,8 @@ class RestoreTest {
       s.executeUpdate("insert into entries(id,owner,title,title_key,chapter,position_num,favorite) values(5,444,'星🌟','sample','21.5',21.5,1)");
       s.executeUpdate("insert into telegram_links(owner,slot,chat_id) values(444,2,80001)");
       s.executeUpdate("insert into history(entry_id,previous,current_label,source) values(5,'0','21.5','manual')");
+      s.executeUpdate("update accounts set display_name='Test Reader',avatar='aGk=' where id=444");
+      s.executeUpdate("insert into comments(topic,author,body,spoiler) values('series:5',444,'Synthetic reply',false)");
       s.executeUpdate("insert into lily_tracking values(5)");
       s.executeUpdate("insert into artwork(entry_id,image) values(5,'aGk=')");
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
@@ -95,6 +97,10 @@ class RestoreTest {
       try(var r=s.executeQuery("select a.password_hash,h.origin,w.image from accounts a join entries e on e.owner=a.id join history h on h.entry_id=e.id join artwork w on w.entry_id=e.id where e.id=5")){
         assertTrue(r.next());assertEquals("fixture",r.getString(1));assertEquals("Telegram",r.getString(2));
         assertEquals("aGk=",r.getString(3));
+      }
+      try(var profile=s.executeQuery("select display_name,avatar,body from accounts join comments on author=accounts.id where accounts.id=444")){
+        assertTrue(profile.next());assertEquals("Test Reader",profile.getString(1));
+        assertEquals("aGk=",profile.getString(2));assertEquals("Synthetic reply",profile.getString(3));
       }
       try(var view=s.executeQuery("select count(*) from reading_sources")){assertTrue(view.next());}
       try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){

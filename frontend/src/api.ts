@@ -96,7 +96,13 @@ export function notify(message: string) {
   useUI.setState({ message });
   timer = window.setTimeout(() => useUI.setState({ message: "" }), 4400);
 }
-export async function request<T>(
+export const useTraffic=create<{count:number}>(()=>({count:0}));
+export async function request<T>(url:string,method="GET",data?:unknown):Promise<T>{
+  useTraffic.setState(s=>({count:s.count+1}));
+  try{return await perform<T>(url,method,data)}
+  finally{useTraffic.setState(s=>({count:s.count-1}))}
+}
+async function perform<T>(
   url: string,
   method = "GET",
   data?: unknown,

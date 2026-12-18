@@ -87,7 +87,7 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
     .toBe("41.5");
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/");
-  await expect(page.locator(".hero h2")).toContainText("Welcome back, admin");
+  await expect(page.locator(".hero h2")).toHaveText(/^Good (morning|afternoon|evening), admin$/i);
   await page.getByRole("button",{name:/Release inbox/}).click();
   const inbox=page.getByRole("dialog",{name:"Release inbox"});
   await inbox.getByRole("button",{name:"Favorites"}).click();

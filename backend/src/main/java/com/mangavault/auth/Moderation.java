@@ -94,6 +94,7 @@ class Moderation {
     switch (action) {
       case "profile" -> {
         String name = Objects.toString(edit.username, "").strip().toLowerCase(Locale.ROOT);
+        if(!old.equals(name))throw new IllegalArgumentException("Usernames are permanent.");
         String display = Objects.toString(edit.displayName, "").strip();
         if (!name.matches("[a-z0-9][a-z0-9._-]{2,39}") || display.length() > 70)
           throw new IllegalArgumentException("Check the username and display name.");

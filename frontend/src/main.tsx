@@ -40,6 +40,7 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Account, Profile, Finder, signOut } from "./controls";
+import { InboxSettings } from "./Inbox";
 import { Telegram } from "./Telegram";
 import { TitleDialog } from "./releases";
 import { client, session, useUI, request, notify, useData } from "./api";
@@ -89,7 +90,7 @@ const links = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/icon.png" alt="" /> MangaVault
+      <img src="/glyph.svg" alt="" /> {document.title}
     </div>
   );
 }
@@ -198,6 +199,7 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
+      <InboxSettings/>
       <Telegram />
       <h2>Data &amp; privacy</h2>
       <p>
@@ -215,6 +217,17 @@ function Preferences() {
       </Button>
     </div>
   );
+}
+import { useTraffic } from "./api";
+function Traffic(){
+  const busy=useTraffic(s=>s.count>0);
+  const [phase,set]=useState("");
+  useEffect(()=>{
+    if(!busy)set(old=>old?"done":"");
+    const timer=setTimeout(()=>set(busy?"moving":""),busy?130:270);
+    return ()=>clearTimeout(timer);
+  },[busy]);
+  return phase?<div role="progressbar" aria-label="Loading" className={"traffic "+phase}/>:null;
 }
 function Shell() {
   const { data: me } = useData<{ role: string }>("me", 60000);
@@ -388,10 +401,10 @@ function Shell() {
         </footer>
       </motion.main>
       <div className="dock">
-        {links.slice(0, 4).map(([p, name, Icon], i) => (
+        {[...links.slice(0,3),links[12]].map(([p, name, Icon], i) => (
           <NavLink key={p} to={"/" + p}>
             <Icon />
-            {["Home", "Library", "Chapters", "Import"][i]}
+            {["Home", "Library", "Chapters", "For You"][i]}
           </NavLink>
         ))}
         <button onClick={() => useUI.setState({ menu: true })}>
@@ -399,7 +412,7 @@ function Shell() {
           More
         </button>
       </div>
-      {saving && <div className="saving" aria-label="Saving" />}
+      <Traffic />
       {add && <TitleDialog close={() => toggle(false)} />}
     </div>
   );

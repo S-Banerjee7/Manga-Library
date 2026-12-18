@@ -123,7 +123,15 @@ public class Discussion {
         message.parent,
         validate(message),
         message.spoiler);
-    return db.queryForObject("select last_insert_id()", Long.class);
+    long sent=db.queryForObject("select last_insert_id()", Long.class);
+    if(message.parent!=null)db.update("""
+      insert into notifications(owner,message,target)
+      select c.author,concat(coalesce(nullif(a.display_name,''),a.username),' replied to your comment'),
+        (select min(e.id) from entries e where e.owner=c.author and
+        (concat('series:',e.manga)=c.topic or (e.manga is null and concat('name:',sha2(concat(e.edition,'|',e.title_key),256))=c.topic)))
+      from comments c join accounts a on a.id=? where c.id=? and c.author<>?
+      """,uid,message.parent,uid);
+    return sent;
   }
 
   @PutMapping("/{id}")

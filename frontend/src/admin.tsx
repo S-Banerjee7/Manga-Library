@@ -208,7 +208,7 @@ function Manage({ r }: { r: Reader }) {
               <label>
                 Username
                 <input
-                  name="username"
+                  name="username" readOnly
                   required
                   autoComplete="off"
                   minLength={3}

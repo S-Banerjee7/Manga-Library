@@ -66,7 +66,7 @@ class Security {
                         "/",
                         "/index.html",
                         "/assets/**",
-                        "/icon.png",
+                        "/icon.png","/glyph.svg",
                         "/dusk.webp",
                         "/library",
                         "/title/*",
