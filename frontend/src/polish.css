@@ -891,8 +891,8 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 
 .settingsDesk {max-width:960px;margin-inline:auto;width:100%;gap:18px}
 .settingsDesk > * {min-width:0;scroll-margin-top:96px;overflow-wrap:anywhere}
-.settingsDesk>header button,.deliveryBadge {font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 24%,transparent)}
-.settingsDesk>header button:hover {border-color:var(--accent)}
+.settingsNav button,.deliveryBadge {font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 24%,transparent)}
+.settingsNav button:hover {border-color:var(--accent)}
 .settingsDesk #delivery {background:linear-gradient(122deg,#9363eb13,transparent 75%)}
 .settingsDesk .mailControl {display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
 .settingsDesk .mailControl small {display:block;margin-top:5px}
@@ -905,4 +905,53 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .settingsDesk .settingsDanger {order:5;border-color:#e1717c50}
 .settingsDesk .settingsDanger summary {color:#e87e8d}
 .settingsDesk .panel {min-width:0}
-@media(max-width:540px){.settingsDesk>header button {padding:.37rem .64rem}.settingsDesk h2 {font-size:1.15rem}}
+@media(max-width:540px){.settingsNav button {padding:.37rem .64rem}.settingsDesk h2 {font-size:1.15rem}}
+
+/* Keep section shortcuts in the flow, independent of the sticky app header. */
+.settingsNav > div.row {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+.settingsNav button {min-height:42px;white-space:normal;padding:.4rem}
+.settingsDesk .panel {padding:clamp(16px,3vw,28px)}
+.settingsDesk details[open] > summary {margin-bottom:16px}
+.settingsDesk .panel h2 {margin:0;line-height:1.3}
+.settingsDesk input:not([type=checkbox]),.settingsDesk select {max-width:100%}
+.settingsDesk .row > svg {flex:none}
+.settingsDesk #security small {line-height:1.55}
+.activityItem small a {color:var(--accent);overflow-wrap:anywhere;display:inline}
+.activityItem small {max-width:100%}
+.login.authPage {padding-block:max(32px,5vh);background-attachment:scroll}
+.authPage .authCard {width:min(100%,430px);padding:clamp(22px,4vw,34px);gap:20px;border-radius:24px;
+  background:color-mix(in srgb,var(--card) 93%,transparent);backdrop-filter:blur(22px);
+  border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));box-shadow:0 32px 90px #03000b70}
+.authCard .brand {padding:0;display:flex;gap:12px;align-items:center;font-weight:700}
+.authCard .brand img {width:42px;height:42px}
+.authPage .authCard form {width:100%;padding:0;box-shadow:none;gap:18px}
+.authStep h1 {margin:0 0 6px;line-height:1.18;letter-spacing:-.035em}
+.authStep p,.authCard small {color:var(--sub);line-height:1.5}
+.authStep small {display:block;margin:5px 0}
+.authStep .stepLabel {font-size:.72rem;color:var(--accent);letter-spacing:.1em;font-weight:650}
+.authStep input,.codeBlock input {font-size:16px}
+.authStep input:focus,.codeBlock input:focus {border-color:var(--accent);box-shadow:0 0 0 3px #a572ff22}
+.authCard .primary,.authCard .join {min-height:46px}
+.accessActions {display:grid;gap:14px;text-align:center}
+.accessActions button,.codeBlock button {color:var(--accent)}
+.accessActions .join {border:1px solid var(--border);border-radius:12px;background:#9969ff0e}
+.codeBlock small {font-variant-numeric:tabular-nums}
+.codeBlock button {min-height:40px}
+.infoLinks {display:flex;gap:18px;justify-content:center;border-top:1px solid var(--border);padding-top:15px}
+.infoLinks a {font-size:.83rem;color:var(--sub)}
+.infoLinks a:hover {color:var(--accent)}
+.toast {display:flex;align-items:center;gap:12px;--signal:#c8a5ff;z-index:1000;max-width:min(92vw,440px);
+  background:linear-gradient(110deg,#302340,#191823);border:1px solid #c69bff60;color:#faf7ff;
+  box-shadow:0 12px 46px #03000b75;border-radius:16px;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
+.toast[data-warning=true] {--signal:#ffab89;background:linear-gradient(110deg,#412336,#201923);border-color:#ffab8960}
+.toast::before {content:"";width:9px;height:9px;background:var(--signal);box-shadow:0 0 0 5px #ffffff0d,0 0 16px var(--signal);border-radius:50%;flex:none}
+@keyframes deskEnter {from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+  :root:not([data-motion="Reduced"]) :is(.authCard,.authStep,.toast,.settingsDesk details[open] > .stack){animation:deskEnter .25s ease-out both}
+}
+@media(max-width:740px){
+  .settingsNav > div.row {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .settingsDesk {gap:14px}
+  .login.authPage {padding-inline:14px;align-items:center;justify-content:center}
+  .toast {bottom:calc(86px + env(safe-area-inset-bottom));left:4vw;right:4vw;margin:auto}
+}

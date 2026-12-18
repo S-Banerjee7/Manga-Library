@@ -128,6 +128,7 @@ async function perform<T>(
     }
     if (res.status === 429 && url === "login")
       throw Error("Too many sign-in attempts. Wait a minute and try again.");
+    if (res.status === 429) throw Error("Too many requests. Please wait a minute and try again.");
     if (res.status >= 502 && res.status <= 504)
       throw Error("Server unavailable (" + res.status + "). Wait for startup, then refresh and check before retrying.");
     const error = await res.json().catch(() => ({}));

@@ -6,12 +6,13 @@ Paths below are relative to `/api`. Mutations require the session CSRF header ex
 
 | Endpoint | Scope and behavior |
 | --- | --- |
-| GET `/access/options` | Public registration mode and mail readiness |
+| GET `/access/options` | Registration mode, mail configuration and full flag |
 | POST `/access/request` | Email and purpose `register` or `reset`. Responses omit account existence |
-| POST `/access/complete` | Purpose, code and password. Supply permanent username for `invite` or `register` |
+| POST `/access/complete` | Purpose, code and password. Supply username and displayName for signup. Only invite honors skipBinding |
 | POST `/account/email` | Current password with email to request, then password with code to verify |
 | POST /account/delivery | Verified Gmail required. Choose general (boolean) and chapters (off, favorites, library or tracked) |
 | POST `/account/delete` | Username and current password, protected administrator excluded |
+| POST `/admin/username/{id}` | Rename a non-administrator account and expire sessions |
 | POST `/admin/access` | Administrator chooses purpose `closed`, `invite` or `public`. Add email to send an invitation in invite mode |
 | POST `/admin/grant/{id}` | Administrator sets role READER or MODERATOR, permissions mask (1 review, 2 remove, 4 mute) and tier FREE or PREMIUM |
 | GET `/admin/operations` and `/admin/providers` | Restricted runtime counters, recent staff actions, jobs and provider attempts |

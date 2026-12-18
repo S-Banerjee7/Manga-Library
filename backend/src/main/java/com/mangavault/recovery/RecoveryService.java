@@ -172,6 +172,15 @@ public class RecoveryService {
     return "Backup "+point.status+" · "+Instant.ofEpochMilli(point.created).atZone(IST).toLocalDateTime().withNano(0)+
         " IST · "+point.duration+" ms · "+point.size+" bytes. "+point.reason;
   }
+  public String staffStatus(String command){
+    if(command.equals("/dbstatus"))return "🟢 Database connected. The library is responding.";
+    if(busy.get())return "🗄 Backup in progress.";
+    if(!configured())return "Backup service unavailable.";
+    try{
+      var points=ledger().available();
+      return "🗄 "+points.size()+" verified recovery points available. Recovery is restricted to administrators.";
+    }catch(Exception unavailable){return "Recovery status unavailable.";}
+  }
   public String report(String command){
     if(command.equals("/dbstatus")){
       var h=health();

@@ -14,6 +14,7 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 class Access {
+  final org.springframework.transaction.support.TransactionTemplate transactions;
   final Owner owner;
   final Profiles profiles;
   final Mail mail;
@@ -34,8 +35,26 @@ class Access {
   }
   String mode(){return db.queryForObject("select mode from access_config where id=1",String.class);}
   @GetMapping("/access/options")
-  Object options(){return Map.of("mode",mode(),"email",mail.ready());}
-  record Form(String email,String purpose,String code,String username,String password){}
+  Object options(){return Map.of("mode",mode(),"email",mail.ready(),"full",profiles.full());}
+  record Form(String email,String purpose,String code,String username,String password,String displayName,boolean skipBinding){
+    Form(String email,String purpose,String code,String username,String password){
+      this(email,purpose,code,username,password,null,false);
+    }
+  }
+  @PostMapping("/admin/username/{id}")
+  @Transactional
+  void rename(@PathVariable long id,@RequestBody Form f){
+    String name=Objects.toString(f.username,"").strip().toLowerCase(Locale.ROOT);
+    if(!name.matches("[a-z0-9][a-z0-9._-]{2,39}"))
+      throw new IllegalArgumentException("Use 3–40 letters, digits, dots, underscores or dashes. Start with a letter or digit.");
+    String before=db.queryForObject("select username from accounts where id=? and role<>'ADMIN' for update",String.class,id);
+    if(before.equals(name))return;
+    if(db.queryForObject("select count(*) from accounts where username=?",Integer.class,name)>0)
+      throw new IllegalArgumentException("Username already taken.");
+    db.update("update accounts set username=?,session_version=session_version+1 where id=?",name,id);
+    db.update("insert into notifications(owner,message) values(?,?)",id,"Your administrator changed your username to "+name+".");
+    moderation.log(id,"rename",before);
+  }
   void password(long id,String value){
     if(value==null||value.length()>100||!encoder.matches(value,db.queryForObject(
       "select password_hash from accounts where id=? for update",String.class,id)))
@@ -53,27 +72,52 @@ class Access {
   void issue(String raw,String purpose,Long id){
     String email=address(raw);
     if(!mail.ready())throw new IllegalArgumentException("Email is not configured.");
-    if(sent.asMap().putIfAbsent(purpose+"|"+email,true)!=null)return;
-    Thread.startVirtualThread(()->{
-      try{
-        Long account=id;
-        if(purpose.equals("reset")){
-          var users=db.queryForList("select id from accounts where verified_email=? and not banned",Long.class,email);
-          if(users.isEmpty())return;
-          account=users.getFirst();
-        }else if(db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0)return;
-        String token=UUID.randomUUID().toString().replace("-","");
-        db.update("delete from access_tokens where expires<now() or (purpose=? and mailbox=?)",purpose,email);
-        db.update("insert into access_tokens values(?,?,?,?,timestampadd(minute,20,now()))",hash(token),purpose,account,email);
-        mail.send(email,purpose,token);
-      }catch(Exception unavailable){failures.incrementAndGet();}
-    });
+    String key=purpose+"|"+email+Objects.toString(id,"");
+    if(sent.asMap().putIfAbsent(key,true)!=null)
+      throw new IllegalArgumentException("A code was recently requested. Wait two minutes before resending.");
+    // Keep anonymous recovery and sign-up responses independent of mailbox membership.
+    if(id==null && !purpose.equals("invite")){
+      Thread.startVirtualThread(()->{
+        try{deliver(email,purpose,null);}catch(Exception failed){deliveryFailed(purpose,failed);}
+      });
+      return;
+    }
+    try{deliver(email,purpose,id);}
+    catch(IllegalArgumentException invalid){throw invalid;}
+    catch(Exception failed){
+      deliveryFailed(purpose,failed);
+      throw new IllegalArgumentException("Lily couldn’t send the email. Try again in two minutes or contact the administrator.");
+    }
+  }
+  void deliveryFailed(String purpose,Exception failed){
+    failures.incrementAndGet();
+    org.slf4j.LoggerFactory.getLogger(Access.class).warn("Mail delivery failed for {} ({})",purpose,
+      failed instanceof Gmail.ProviderError provider?provider.getMessage():failed.getClass().getSimpleName());
+  }
+  void deliver(String email,String purpose,Long account)throws Exception{
+    if(purpose.equals("reset")){
+      var users=db.queryForList("select id from accounts where verified_email=? and not banned",Long.class,email);
+      if(users.isEmpty())return;
+      account=users.getFirst();
+    }else if(db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0){
+      if(purpose.equals("register"))return;
+      throw new IllegalArgumentException("This Gmail address is already linked.");
+    }
+    String token=UUID.randomUUID().toString().replace("-","");
+    db.update("delete from access_tokens where expires<now() or (purpose=? and mailbox=? and account_id <=> ?)",purpose,email,account);
+    db.update("insert into access_tokens values(?,?,?,?,timestampadd(minute,20,now()))",hash(token),purpose,account,email);
+    try{mail.send(email,purpose,token);}
+    catch(Exception error){
+      db.update("delete from access_tokens where digest=?",hash(token));
+      throw error;
+    }
   }
   @PostMapping("/access/request")
   void request(@RequestBody Form f){
     limit();
     if(!"reset".equals(f.purpose)&&!("register".equals(f.purpose)&&mode().equals("public")))
       throw new IllegalArgumentException("Registration is closed.");
+    if("register".equals(f.purpose))profiles.checkCapacity();
     issue(f.email,f.purpose,null);
   }
   @PostMapping("/admin/access")
@@ -81,6 +125,7 @@ class Access {
   void config(@RequestBody Form f){
     if("invite".equals(f.purpose)&&f.email!=null){
       if(!mode().equals("invite"))throw new IllegalArgumentException("Choose invitation mode first.");
+      profiles.checkCapacity();
       issue(f.email,"invite",null);
     }else{
       if(!Set.of("invite","public","closed").contains(f.purpose)||(!mail.ready()&&!f.purpose.equals("closed")))
@@ -91,14 +136,20 @@ class Access {
     moderation.log(null,"registration",f.purpose);
   }
   @PostMapping("/account/email")
-  @Transactional
   void bind(@RequestBody Form f){
     limit();
     long id=owner.id();
+    if(Objects.toString(f.code,"").isBlank()){
+      password(id,f.password);
+      issue(f.email,"bind",id);
+      return;
+    }
+    transactions.executeWithoutResult(status->confirm(id,f));
+  }
+  void confirm(long id,Form f){
     password(id,f.password);
-    if(Objects.toString(f.code,"").isBlank()){issue(f.email,"bind",id);return;}
     var row=redeem(f.code);
-    if(!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
+    if((f.email!=null&&!address(f.email).equals(row.get("mailbox")))||!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
     db.update("update accounts set verified_email=?,email_general=false,email_chapters='off' where id=?",address((String)row.get("mailbox")),id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
@@ -119,6 +170,7 @@ class Access {
     String purpose=(String)row.get("purpose");
     if(!purpose.equals(f.purpose))throw invalid();
     String email=address((String)row.get("mailbox"));
+    if(f.email!=null&&!address(f.email).equals(email))throw invalid();
     if(purpose.equals("reset")){
       Profiles.check(f.password);
       Object id=row.get("account_id");
@@ -130,7 +182,14 @@ class Access {
       String state=db.queryForObject("select mode from access_config where id=1 for update",String.class);
       if(!(purpose.equals("register")&&state.equals("public")||purpose.equals("invite")&&state.equals("invite")))throw invalid();
       profiles.create(new Profiles.Create(f.username,f.password));
-      if(db.update("update accounts set verified_email=? where username=?",email,f.username.strip().toLowerCase(Locale.ROOT))!=1)throw invalid();
+      String display=Objects.toString(f.displayName,"").strip();
+      if(display.length()>70)throw new IllegalArgumentException("Choose a shorter display name.");
+      boolean bind=purpose.equals("register")||!f.skipBinding;
+      if(bind && db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0)
+        throw new IllegalArgumentException("This Gmail address is already linked.");
+      if(bind||!display.isEmpty())
+        db.update("update accounts set verified_email=?,display_name=? where username=?",bind?email:null,
+          display.isBlank()?f.username.strip():display,f.username.strip().toLowerCase(Locale.ROOT));
       db.update("insert into notifications(owner,message) select id,'A new reader joined.' from accounts where role='ADMIN'");
     }
   }

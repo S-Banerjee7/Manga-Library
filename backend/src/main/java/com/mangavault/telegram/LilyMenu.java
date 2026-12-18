@@ -70,7 +70,7 @@ class LilyMenu {
     }
     var nav=new ArrayList<Map<String,String>>();
     if(p>0)nav.add(tap("← Previous",command+" "+(p-1)));
-    if((p+1)*8<shelf.total())nav.add(tap("See more →",command+" "+(p+1)));
+    if((p+1)*8<shelf.total())nav.add(tap("Next →",command+" "+(p+1)));
     if(!nav.isEmpty())rows.add(nav);
     if(custom)rows.add(List.of(tap("Browse library","/library"),tap("Alerts","/alerts")));
     return buttons(chat,(custom?"⭐ Custom tracking":"📚 My library")+" · "+shelf.total()+" titles · Page "+(p+1)+
@@ -109,7 +109,7 @@ class LilyMenu {
     var nav=new ArrayList<Map<String,String>>();
     if(p>0)nav.add(tap("Previous","/latest page:"+(p-1)));
     nav.add(tap("Refresh","/latest page:"+p));
-    if(list.size()>8)nav.add(tap("See more","/latest page:"+(p+1)));
+    if(list.size()>8)nav.add(tap("Next →","/latest page:"+(p+1)));
     return buttons(chat,text.toString(),List.of(nav,List.of(tap("Change alerts","/alerts"))));
   }
 

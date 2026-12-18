@@ -67,11 +67,19 @@ class DatabaseTest {
     telegram.handle(1,561,876,"/alert 8");
     assertEquals(8,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,owner));
     for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
-    assertTrue(telegram.handle(1,562,876,"/library").toString().contains("See more"));
+    assertTrue(telegram.handle(1,562,876,"/library").toString().contains("Next →"));
     assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
     assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
     assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
     assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
+    var intro=telegram.handle(1,568,876,"/start").get("text").toString();
+    assertTrue(intro.contains("Lily")&&!intro.contains("/search title"));
+    assertFalse(telegram.handle(1,569,876,"/help").toString().contains("/dbstatus"));
+    jdbc.update("update accounts set role='MODERATOR' where id=?",owner);
+    assertTrue(telegram.handle(1,570,876,"/help").toString().contains("/dbstatus"));
+    assertTrue(telegram.handle(1,571,876,"/dbstatus").toString().contains("Database connected"));
+    assertTrue(telegram.handle(1,572,876,"/backup").toString().contains("administrators"));
+    assertTrue(telegram.handle(1,573,876,"/unlink").toString().contains("administrators"));
     telegram.handle(1,567,876,"/cancel");
     assertNull(jdbc.queryForObject("select export_nonce from telegram_links where chat_id=876",String.class));
   }
@@ -96,7 +104,12 @@ class DatabaseTest {
       String draft=jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner);
       telegram.handle(1,105,123,"/save "+draft);
       assertEquals("45.10",library.one(owner,id).get("chapter"));
-      telegram.handle(1,6,123,"/undo "+ref);
+      assertTrue(telegram.handle(1,600,123,"Test Garden 41").toString().contains("left it there"));
+      assertNull(jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner));
+      assertTrue(telegram.handle(1,601,123,"/read "+ref+" 41").toString().contains("Move back"));
+      assertTrue(telegram.handle(1,6,123,"/undo "+ref).toString().contains("Confirm undo"));
+      assertEquals("45.10",library.one(owner,id).get("chapter"));
+      telegram.handle(1,602,123,"/save "+jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner));
       var row = library.one(owner,id);
       assertEquals("41",row.get("chapter"));
       String plus = "/plus "+id+" "+row.get("revision");

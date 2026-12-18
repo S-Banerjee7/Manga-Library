@@ -1,6 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-<defs><linearGradient id="l" x2=".4" y2="1"><stop stop-color="#fff1bc"/><stop offset=".4" stop-color="#caa7ff"/><stop offset="1" stop-color="#8350f4"/></linearGradient></defs>
-<path fill="url(#l)" d="M32 2 55 15 45 23 44 17 32 10 18 19 18 42 31 50 44 43V34H32L26 27H59L52 35V48L32 60 10 47V21L5 16Z"/>
-<path fill="#ffdb89" d="M31 13 33 19 39 21 33 23 31 26 29 23 23 21 29 19ZM31 37l3 6-3 4-3-4Z"/>
-<path stroke="#cdb1ff" stroke-width="1.7" d="m3 45 3 7 17 10M61 45l-3 7-17 10"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1339 221 360 360" role="img" aria-label="Glypharyn">
+  <defs>
+    <linearGradient id="fold" x1="0" y1=".85" x2=".98" y2=".14">
+      <stop stop-color="#b784f8"/><stop offset=".5" stop-color="#e3b1fe"/><stop offset="1" stop-color="#ffdccc"/>
+    </linearGradient>
+    <linearGradient id="spine" x1=".42" y1="0" x2=".6" y2="1">
+      <stop stop-color="#6829bf"/><stop offset=".47" stop-color="#b174f8"/><stop offset="1" stop-color="#8038e6"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" y1=".31" x2="1" y2=".5">
+      <stop stop-color="#bc83fa"/><stop offset=".48" stop-color="#8636e7"/><stop offset="1" stop-color="#6313d5"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1=".2" y1=".65" x2=".95" y2="0">
+      <stop stop-color="#ac6bf5"/><stop offset=".52" stop-color="#dba8ff"/><stop offset="1" stop-color="#ffe2ce"/>
+    </linearGradient>
+  </defs>
+  <path fill="url(#spine)" d="M1361 386L1435 333V535L1361 458Z"/>
+  <path fill="url(#fold)" d="M1361 398V366Q1360 310 1435 263Q1501 222 1538 230Q1596 234 1658 292L1627 322Q1576 276 1492 319L1435 350Z"/>
+  <path fill="#fff0d6" opacity=".4" d="M1520 229Q1588 227 1658 292L1627 322Q1576 269 1520 229Z"/>
+  <path fill="#924ae3" opacity=".3" d="M1361 398V366Q1360 310 1435 263V350Z"/>
+  <path fill="url(#tail)" d="M1361 398L1435 453Q1539 541 1609 506Q1557 588 1495 571Q1454 560 1404 528Q1361 500 1361 458Z"/>
+  <path fill="url(#ribbon)" d="M1501 433L1552 381H1678V505L1643 475L1609 506V433Z"/>
+  <path fill="#9b4bee" opacity=".25" d="M1501 433L1552 381H1609V433Z"/>
 </svg>

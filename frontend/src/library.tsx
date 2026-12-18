@@ -1101,11 +1101,29 @@ export function HistoryPage({ id }: { id?: number }) {
 }
 export { Collections } from "./Shelves";
 
+function UpdateSource({update:u}:{update:{after_total:number;url?:string;chapter_url?:string;reader_pattern?:string}}){
+  const label=String(u.after_total);
+  for(const raw of [u.chapter_url,u.reader_pattern?.replaceAll("{chapter}",label),u.url]){
+    if(!raw?.startsWith("https://"))continue;
+    try{
+      const url=new URL(raw);
+      if(url.username||url.password)continue;
+      const chapter=raw!==u.url;
+      const host=url.hostname.replace(/^www\./,"");
+      return <small><a href={url.href} rel="noopener noreferrer" target="_blank"
+        title={chapter?"Open chapter "+label+" on "+host:"View series on "+host}>
+        {host==="mangabaka.org"?"MangaBaka":host==="mangadex.org"?"MangaDex":host} ↗</a></small>
+    }catch{continue}
+  }
+  return <small>MangaBaka</small>
+}
+
 export function Updates() {
   const { data } = useData<
     {
       id: number;
       title: string;
+      url?:string; chapter_url?:string; reader_pattern?:string;
       before_total: number;
       after_total: number;
       detected: string;
@@ -1114,15 +1132,14 @@ export function Updates() {
   return (
     <div className="stack">
       <p>
-        Changes in MangaBaka’s reported chapter totals. These can include
-        catalogue corrections.
+        MangaBaka chapter totals may include corrections. Open the source for the matching chapter or series.
       </p>
       {data?.length ? (
         <div className="activityList">{data.map((u, i) => (
           <div key={i} className="activityItem">
             <Link to={"/title/" + u.id}>{u.title}</Link>
             <span>{u.before_total} → <b>{u.after_total}</b></span>
-            <small>+{u.after_total-u.before_total} listed</small>
+            <UpdateSource update={u}/>
             <time dateTime={u.detected}>{date(u.detected)}</time>
           </div>
         ))}</div>

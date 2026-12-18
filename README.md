@@ -14,7 +14,7 @@ A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn i
 
 ### Access and notifications
 
-The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Usernames are permanent. Sign in by username or a verified email address. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.
+The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Sign in with username and password. Only administrators can rename readers. Public registration requires verified Gmail. An invited reader may skip linking the invitation mailbox. Admin-created accounts can link Gmail later. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.
 
 The dashboard uses local browser time. Open the inbox to switch between General and Manga updates. General includes replies and linked chats. Settings → Inbox controls swipe dismissal and optional Telegram delivery. The chapter tab uses configured alert lists when selected and otherwise shows library updates. Discover sorting, genre and tag refinements apply to the loaded page. Community ratings are separate from your stars.
 
@@ -38,13 +38,13 @@ When a forwarded title is missing, Lily previews its name and chapter. Check bot
 
 | Send in a linked private chat | Result |
 | --- | --- |
-| `/start` or `/help` | Open the menu. The Telegram command list appears after a background check |
+| `/start` or `/help` | Meet Lily or request the command guide respectively |
 | `/recent` or `/search Garden` | Find a recent title or search the library. Use the entry number to distinguish editions |
 | `/export` | Choose JSON, CSV or TXT, then confirm sharing your personal file with the private chat. Only JSON supports full personal restore. |
-| `/library` | Browse eight titles at a time with Previous and See more. Tap a title for options |
+| `/library` | Browse eight titles at a time with Previous and Next in one message. Tap a title for options |
 | `/progress #42` | See the saved chapter, listing gap and tracking options. Open the next numbered chapter when available |
 | `/read #42 50.5` | Preview a progress change. Lettered chapters such as 45a also work |
-| `/undo #42` | Reverse the latest eligible progress change immediately |
+| `/undo #42` | Review and confirm the last eligible change before reversing it |
 | `/latest` | Review listings for your alert selection. Lily requests checks for supported feeds on the current page. Refresh for the results |
 | `/latest #42` | See saved numbers and request a check for a supported feed |
 | `/chapter #42 50` | Choose an available chapter link or review a progress update |

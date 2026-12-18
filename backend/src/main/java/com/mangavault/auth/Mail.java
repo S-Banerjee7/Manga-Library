@@ -31,12 +31,15 @@ class Gmail implements Mail {
       && site().matches("https://[a-zA-Z0-9.-]+") && List.of("GMAIL_CLIENT_ID","GMAIL_CLIENT_SECRET","GMAIL_REFRESH_TOKEN")
         .stream().noneMatch(k->value(k).isBlank());
   }
+  static final class ProviderError extends java.io.IOException {
+    ProviderError(boolean refresh,int status){super((refresh?"OAuth":"Gmail API")+" HTTP "+status);}
+  }
   String post(String url,String body,String access) throws Exception{
     var b=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12))
       .header("Content-Type",access==null?"application/x-www-form-urlencoded":"application/json");
     if(access!=null)b.header("Authorization","Bearer "+access);
     var res=http.send(b.POST(HttpRequest.BodyPublishers.ofString(body)).build(),HttpResponse.BodyHandlers.ofString());
-    if(res.statusCode()!=200)throw new java.io.IOException("Email unavailable");
+    if(res.statusCode()!=200)throw new ProviderError(access==null,res.statusCode());
     return res.body();
   }
   String bearer()throws Exception{
@@ -69,8 +72,8 @@ class Gmail implements Mail {
     String next=switch(kind){
       case "bind" -> "Open Account security in Settings and enter this code with your current password.";
       case "reset" -> "Choose Forgot your password, then enter this code and your new password. This signs out existing sessions and disconnects Lily chats.";
-      case "invite" -> "Choose Join, then Use invitation. Pick your permanent username and a password.";
-      default -> "Choose Join, then Create account. Enter this code with your new username and password.";
+      case "invite" -> "Choose Use invitation. Choose your password, username and display name. Linking this mailbox is optional.";
+      default -> "Return to Create account. Paste this code and choose your username and display name.";
     };
     deliver(recipient,purpose,"Hello, reader!\r\n\r\nLily here. I’ve saved your place at the library desk.\r\n\r\n"+
       purpose+"\r\n"+site()+route+"\r\n"+next+"\r\n\r\nYour private code (valid for 20 minutes)\r\n"+token+
