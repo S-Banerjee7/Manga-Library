@@ -82,7 +82,7 @@ public class TelegramBot {
       🔔 Tell me which stories to watch and I’ll bring news of new chapters. You can also peek at the latest releases or pick up your last read.
 
       Where shall we begin? Tap a shelf below or use /help for examples.""";
-  static final String CONNECT = "🔐 Open Settings → Telegram in Glypharyn to connect or resume this private chat.";
+  static final String CONNECT = "🔐 Please verify your account to continue.";
 
   @Transactional
   public String issue(long account) {
@@ -132,15 +132,18 @@ public class TelegramBot {
     String arg = parts.length>1 ? parts[1] : "";
     var owners = db.queryForList("""
         select l.owner from telegram_links l join accounts a on a.id=l.owner
-        where l.chat_id=? and a.banned=false and l.paused=false for update
+        left join lily_preferences p on p.owner=l.owner
+        where l.chat_id=? and a.banned=false and l.paused=false and coalesce(p.blocked,0)=0 for update
         """,Long.class,chat);
     if (owners.isEmpty()) {
       if(db.queryForObject("select count(*) from telegram_links where chat_id=?",Integer.class,chat)>0) return message(chat,CONNECT);
       if ((command.equals("/start") || command.equals("/link")) && arg.matches("[0-9a-f]{32}")) {
         int linked = db.update("""
             update telegram_links l join accounts a on a.id=l.owner
+            left join lily_preferences p on p.owner=l.owner
             set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now(),l.last_report=date_format(date_sub(utc_timestamp(),interval 1 month),'%Y-%m')
             where l.code_hash=? and l.expires>now() and l.chat_id is null and a.banned=false
+              and l.paused=false and coalesce(p.blocked,0)=0
             """,chat,TelegramGateway.digest(arg));
         if(linked==0) return message(chat,CONNECT);
         long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
@@ -150,7 +153,7 @@ public class TelegramBot {
         db.update("update telegram_links set general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,chat);
         return welcome(chat,linkedOwner,"✨ You’re connected!\n");
       }
-      return message(chat,(command.equals("/start")?INTRO+"\n\n":"")+CONNECT);
+      return message(chat,CONNECT);
     }
     long owner = owners.getFirst();
     window.active();

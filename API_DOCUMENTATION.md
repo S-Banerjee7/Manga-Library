@@ -9,7 +9,7 @@ Paths below are relative to `/api`. Mutations require the session CSRF header ex
 | GET `/access/options` | Registration mode, mail configuration and full flag |
 | POST `/access/request` | Email and purpose `register` or `reset`. Responses omit account existence |
 | POST `/access/complete` | Purpose, code and password. Supply username and displayName for signup. Only invite honors skipBinding |
-| POST `/account/email` | Current password with email to request, then password with code to verify |
+| POST `/account/email` | Send email and current account password, then include the emailed code to verify. The optional invitation flag skipBinding is irrelevant here |
 | POST /account/delivery | Verified Gmail required. Choose general (boolean) and chapters (off, favorites, library or tracked) |
 | POST `/account/delete` | Username and current password, protected administrator excluded |
 | POST `/admin/username/{id}` | Rename a non-administrator account and expire sessions |

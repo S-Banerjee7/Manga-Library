@@ -172,3 +172,7 @@ TEST_DISPOSABLE=yes BENCH_PORT=8090 python3 scripts/benchmark.py
 A Docker daemon enables the two integration tests automatically. The CI workflow runs the offline browser path on a fresh Compose installation. The Docker-specific SQL backup and restore scripts still need a separate recovery drill.
 
 The [access follow-up](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50373398615) passed Maven verification with a mock sender, duplicate send rejection, single-use redemption and the concurrent account cap. Test the mobile settings grid at 360, 412 and 1280 pixels. The browser access test uses simulated delivery and cannot establish Gmail inbox delivery. Telegram paging uses synthetic callbacks.
+
+## Verification and chat privacy · 19 December 2026
+
+AccessTest sends authenticated Settings JSON through Spring MVC with CSRF and a simulated mail provider, then verifies redemption and rejects reuse. DatabaseTest checks anonymous, invalid, paused, blocked, banned and linked chats. The browser suite checks Gmail field visibility, expiry and wordmark proportions on phones and desktop. Live mailbox delivery requires a separate verification request by the reader.

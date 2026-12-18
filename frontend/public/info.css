@@ -6,6 +6,7 @@ h1 {font-size:clamp(2rem,7vw,3rem);margin-top:48px}
 h2 {font-size:1.28rem;margin-top:32px}
 a {color:#ceb1ff;text-underline-offset:4px}
 .brand,footer {display:flex;align-items:center;gap:16px;flex-wrap:wrap}
-.brand {font-weight:700;font-size:1.4rem;text-decoration:none}
+.brand img {width:2.1rem;height:2.1rem}
+.brand {gap:9px;font-weight:700;font-size:1.4rem;text-decoration:none}
 .cta {display:inline-block;margin-top:12px;border-radius:12px;background:#713ace;color:white;padding:12px 20px;text-decoration:none}
 footer {margin-top:48px;padding-top:24px;border-top:1px solid #403451;font-size:.9rem}
