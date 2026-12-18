@@ -4,6 +4,8 @@
 
 ### Project Glypharyn
 
+- Replaced the legacy M PNG with a 120 px rendering of the G, linked the touch icon and made the logo visible on the mobile Home tab.
+
 - New identity, G favicon, local greeting, global loading feedback and For You mobile shortcut. Main artwork stays unchanged.
 - Two inbox views, reply threads, swipe dismissal, source-labelled reading history, better search, discovery filtering, community ratings and alternate-title import review.
 - Administrator recovery console, encrypted Dropbox snapshots, five verified recovery points and offline restore instructions.

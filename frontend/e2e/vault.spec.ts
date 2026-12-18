@@ -94,6 +94,17 @@ test("phone navigation, file import preview and correction", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
+  const homeLogo = page.locator(".dock").getByRole("link", {name:"Home"}).locator("img");
+  await expect(homeLogo).toBeVisible();
+  await expect(homeLogo).toHaveAttribute("src", "/glyph.svg");
+  await expect.poll(() => homeLogo.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  await expect(page.locator('link[rel="icon"][type="image/svg+xml"]')).toHaveAttribute("href", "/glyph.svg");
+  const touch = await page.locator('link[rel="apple-touch-icon"]').getAttribute("href");
+  expect(touch).toMatch(/^\/icon\.png/);
+  const png = await page.request.get(touch!);
+  expect(png.status()).toBe(200);
+  const bytes = await png.body();
+  expect([bytes.readUInt32BE(16), bytes.readUInt32BE(20)]).toEqual([120, 120]);
   await expect(page.locator(".dock").getByText("For You")).toBeVisible();
   await page.locator(".dock").getByText("More").click();
   await page.getByRole("link", { name: "Import Center", exact: true }).click();

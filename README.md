@@ -1,4 +1,4 @@
-# Glypharyn
+# <img src="frontend/public/glyph.svg" alt="" width="42" height="42" /> Glypharyn
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
