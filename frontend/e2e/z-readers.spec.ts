@@ -1,5 +1,6 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
+import { setTimeout as delay } from "node:timers/promises";
 
 test("reader validation, duplicate errors and last sign-in wins", async ({page, browser}) => {
   test.skip(process.env.TEST_DISPOSABLE !== "yes", "Disposable installation only");
@@ -28,12 +29,25 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
   await expect(form.getByRole("alert")).toContainText("already taken");
   const first = await browser.newContext({baseURL:process.env.TEST_URL});
   const last = await browser.newContext({baseURL:process.env.TEST_URL});
+  const signIn = async (ctx: BrowserContext) => {
+    const submitLogin = async () => {
+      const {csrf} = await (await ctx.request.get("/api/session")).json();
+      return ctx.request.post("/api/login", {
+        form: {username:user, password}, headers:{"X-CSRF-TOKEN":csrf}
+      });
+    };
+    let response = await submitLogin();
+    // All disposable sessions share one IP. nginx replenishes one login every six seconds.
+    if (response.status() === 429) {
+      console.log("Shared test IP reached the sign-in limit. Waiting for the next slot.");
+      await delay(6500);
+      response = await submitLogin();
+    }
+    expect(response.status()).toBe(204);
+  };
   try {
     for (const ctx of [first, last]) {
-      const {csrf} = await (await ctx.request.get("/api/session")).json();
-      expect((await ctx.request.post("/api/login", {
-        form: {username:user, password}, headers:{"X-CSRF-TOKEN":csrf}
-      })).status()).toBe(204);
+      await signIn(ctx);
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
@@ -195,8 +209,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const grant=(role:string)=>page.request.post("/api/admin/grant/"+id,{headers,data:{role,permissions:1,tier:"FREE"}});
     expect((await grant("MODERATOR")).ok()).toBe(true);
     expect((await last.request.get("/api/me")).status()).toBe(401);
-    const fresh=(await (await last.request.get("/api/session")).json()).csrf;
-    expect((await last.request.post("/api/login",{form:{username:user,password},headers:{"X-CSRF-TOKEN":fresh}})).ok()).toBe(true);
+    await signIn(last);
     const mod={"X-CSRF-TOKEN":(await (await last.request.get("/api/session")).json()).csrf};
     expect((await last.request.get("/api/staff")).ok()).toBe(true);
     for(const url of ["operations","readers","database/history","database/health","telegram/1"])

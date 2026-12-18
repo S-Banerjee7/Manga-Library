@@ -10,6 +10,8 @@ During cutover the new service verified TLS, grants and a previous independent a
 
 The email suite uses a fake transport and synthetic messages. It checks Gmail aliases, duplicate binding, opt-in filtering and a second pass without duplicate delivery. A five-reader fixture exercises 600 entries per reader. The administrator bot test substitutes the recovery service to exercise status routing, cancellation, confirmation, replay rejection and handoff after commit. Encryption, storage and recovery are tested separately.
 
+A [repeat run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50325511703) failed at moderator reauthentication without reporting the HTTP status. The browser suite shares a single source IP. It now checks for 204 explicitly and waits one nginx refill interval for a single retry only on 429. A 401, 403 or any other unexpected response fails immediately. Production limits are unchanged.
+
 For a release candidate, run the verification workflow with network providers disabled. Confirm sign-in isolation, a denied moderator backup command, inbox controls and desktop/mobile layouts. Test storage corruption and rotation only on a separate backend. Keep production backup validation read-only except for the explicitly requested backup files. Do not test account deletion, posting or recovery against reader data.
 
 ## Recovery, alerts and responsive controls · 18 December 2026
