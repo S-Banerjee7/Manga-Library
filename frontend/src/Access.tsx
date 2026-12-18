@@ -64,7 +64,7 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
     if(busy||clock.busy)return;
     if(!step){
       if(!reset&&(Array.from(password.trim()).length<14||new TextEncoder().encode(password).length>72))return notify("Use at least 14 characters and at most 72 UTF-8 bytes.");
-      if(invite)next(true);else await send();
+      if(invite||clock.cooldown)next(true);else await send();
       return;
     }
     wait(true);
@@ -76,15 +76,15 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
       <h1>{step?(reset?"Choose a new password":"Your reader profile"):(reset?"Forgot your password?":invite?"Use invitation":"Create account")}</h1>
       <p>{step?(reset?"This signs out all sessions and disconnects Lily.":"Your username is for sign-in. You can change your display name anytime."):
         reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
-    {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>e(ev.target.value)}/></label>}
+    {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();e(ev.target.value)}}/></label>}
     {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
-    {step===reset&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>At least 14 characters, up to 72 UTF-8 bytes.</small></label>}
+    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>At least 14 characters, up to 72 UTF-8 bytes.</small></label>}
     {step&&!reset&&<>
       <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>
       <label>Display name<input required maxLength={70} value={displayName} onChange={ev=>d(ev.target.value)}/></label>
       {invite&&<label className="row"><input style={{width:"auto"}} type="checkbox" checked={skipBinding} onChange={ev=>skip(ev.target.checked)}/>Skip linking Gmail. Email recovery will be unavailable.</label>}
     </>}
-    <button className="primary" disabled={clock.busy||busy||(step&&clock.expired)}>{clock.busy?"Sending…":busy?"Saving…":step?(reset?"Reset password":"Create account"):invite?"Continue":"Send verification code"}</button>
+    <button className="primary" disabled={clock.busy||busy||(step&&clock.expired)}>{clock.busy?"Sending…":busy?"Saving…":step?(reset?"Reset password":"Create account"):invite||clock.cooldown?"Continue":"Send verification code"}</button>
     {step&&<button type="button" disabled={busy||clock.busy} onClick={()=>next(false)}>Back to step 1</button>}
     <button type="button" disabled={busy||clock.busy} onClick={back}>Back to sign in</button>
   </form>

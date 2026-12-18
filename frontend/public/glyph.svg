@@ -1,18 +1,23 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="667 190 440 440" role="img" aria-label="Glypharyn">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="1339 221 360 360" role="img" aria-label="Glypharyn">
   <defs>
-    <linearGradient id="ink" x1=".7" x2=".36" y2="1">
-      <stop stop-color="#ffe1cf"/><stop offset=".26" stop-color="#d7a7ff"/>
-      <stop offset=".72" stop-color="#8743d6"/><stop offset="1" stop-color="#c18afc"/>
+    <linearGradient id="fold" x1="0" y1=".85" x2=".98" y2=".14">
+      <stop stop-color="#b784f8"/><stop offset=".5" stop-color="#e3b1fe"/><stop offset="1" stop-color="#ffdccc"/>
     </linearGradient>
-    <linearGradient id="leaf" x2="1" y2=".3">
-      <stop stop-color="#ffdecd"/><stop offset=".23" stop-color="#cf95ff"/>
-      <stop offset=".53" stop-color="#9143df"/><stop offset=".78" stop-color="#da98ff"/>
-      <stop offset="1" stop-color="#ffe1c9"/>
+    <linearGradient id="spine" x1=".42" y1="0" x2=".6" y2="1">
+      <stop stop-color="#6829bf"/><stop offset=".47" stop-color="#b174f8"/><stop offset="1" stop-color="#8038e6"/>
+    </linearGradient>
+    <linearGradient id="tail" x1="0" y1=".31" x2="1" y2=".5">
+      <stop stop-color="#bc83fa"/><stop offset=".48" stop-color="#8636e7"/><stop offset="1" stop-color="#6313d5"/>
+    </linearGradient>
+    <linearGradient id="ribbon" x1=".2" y1=".65" x2=".95" y2="0">
+      <stop stop-color="#ac6bf5"/><stop offset=".52" stop-color="#dba8ff"/><stop offset="1" stop-color="#ffe2ce"/>
     </linearGradient>
   </defs>
-  <path fill="url(#ink)" d="M1040 250Q1020 277 1007 308C1007 221 810 196 775 361Q753 450 825 502Q868 534 887 584Q849 524 759 505C621 464 696 215 900 215C969 215 1009 241 1040 250Z"/>
-  <path fill="url(#leaf)" d="M692 426C708 476 782 464 825 502Q868 534 887 584Q849 524 759 505Q703 488 692 426Z"/>
-  <path fill="url(#ink)" d="M901 399L922 386H1086Q1041 402 1041 452V508Q956 506 887 584Q916 522 974 496V449Q972 397 901 399Z"/>
-  <path fill="url(#leaf)" d="M901 399L922 386H1086L1061 400Z"/>
-  <path fill="url(#leaf)" d="M677 556L711 523Q795 510 887 595Q979 510 1063 523L1098 556Q981 527 887 605Q793 527 677 556Z"/>
+  <path fill="url(#spine)" d="M1361 386L1435 333V535L1361 458Z"/>
+  <path fill="url(#fold)" d="M1361 398V366Q1360 310 1435 263Q1501 222 1538 230Q1596 234 1658 292L1627 322Q1576 276 1492 319L1435 350Z"/>
+  <path fill="#fff0d6" opacity=".4" d="M1520 229Q1588 227 1658 292L1627 322Q1576 269 1520 229Z"/>
+  <path fill="#924ae3" opacity=".3" d="M1361 398V366Q1360 310 1435 263V350Z"/>
+  <path fill="url(#tail)" d="M1361 398L1435 453Q1539 541 1609 506Q1557 588 1495 571Q1454 560 1404 528Q1361 500 1361 458Z"/>
+  <path fill="url(#ribbon)" d="M1501 433L1552 381H1678V505L1643 475L1609 506V433Z"/>
+  <path fill="#9b4bee" opacity=".25" d="M1501 433L1552 381H1609V433Z"/>
 </svg>

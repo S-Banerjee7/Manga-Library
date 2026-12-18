@@ -72,6 +72,14 @@ class DatabaseTest {
     assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
     assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
     assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
+    var intro=telegram.handle(1,568,876,"/start").get("text").toString();
+    assertTrue(intro.contains("Lily")&&!intro.contains("/search title"));
+    assertFalse(telegram.handle(1,569,876,"/help").toString().contains("/dbstatus"));
+    jdbc.update("update accounts set role='MODERATOR' where id=?",owner);
+    assertTrue(telegram.handle(1,570,876,"/help").toString().contains("/dbstatus"));
+    assertTrue(telegram.handle(1,571,876,"/dbstatus").toString().contains("Database connected"));
+    assertTrue(telegram.handle(1,572,876,"/backup").toString().contains("administrators"));
+    assertTrue(telegram.handle(1,573,876,"/unlink").toString().contains("administrators"));
     telegram.handle(1,567,876,"/cancel");
     assertNull(jdbc.queryForObject("select export_nonce from telegram_links where chat_id=876",String.class));
   }
