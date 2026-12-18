@@ -888,3 +888,21 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   :root:not([data-motion="Reduced"]) .releaseInbox[open]{animation:filterOpen .25s cubic-bezier(.17,.88,.27,1.1)}
 }
 @media(prefers-reduced-motion:reduce){.traffic::before{animation:none;width:100%}}
+
+.settingsDesk {max-width:960px;margin-inline:auto;width:100%;gap:18px}
+.settingsDesk > * {min-width:0;scroll-margin-top:96px;overflow-wrap:anywhere}
+.settingsDesk>header button,.deliveryBadge {font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 24%,transparent)}
+.settingsDesk>header button:hover {border-color:var(--accent)}
+.settingsDesk #delivery {background:linear-gradient(122deg,#9363eb13,transparent 75%)}
+.settingsDesk .mailControl {display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
+.settingsDesk .mailControl small {display:block;margin-top:5px}
+.settingsDesk input[type=checkbox]{width:18px;height:18px;flex:none}
+.settingsDesk input[role=switch] {appearance:none;cursor:pointer;background:#79798c69;width:42px;height:24px;border-radius:18px;padding:3px;border:0}
+.settingsDesk input[role=switch]::after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white;transition:transform .18s}
+.settingsDesk input[role=switch]:checked {background:#8553d9}
+.settingsDesk input[role=switch]:checked::after {transform:translateX(18px)}
+.settingsDesk input[role=switch]:disabled {opacity:.5;cursor:default}
+.settingsDesk .settingsDanger {order:5;border-color:#e1717c50}
+.settingsDesk .settingsDanger summary {color:#e87e8d}
+.settingsDesk .panel {min-width:0}
+@media(max-width:540px){.settingsDesk>header button {padding:.37rem .64rem}.settingsDesk h2 {font-size:1.15rem}}

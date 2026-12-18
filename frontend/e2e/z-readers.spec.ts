@@ -187,6 +187,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect(await options.locator("label").first().evaluate(el=>el.clientHeight)).toBeLessThan(88);
       expect(await options.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     }
+    await page.goto("/admin");
+    await page.getByText("Registration, permissions & service health").click();
+    await expect(page.getByText("Refresh health",{exact:true})).toBeVisible();
+    await expect(page.getByLabel("Who can join")).toHaveValue("closed");
     expect((await last.request.get("/api/staff")).status()).toBe(403);
     const grant=(role:string)=>page.request.post("/api/admin/grant/"+id,{headers,data:{role,permissions:1,tier:"FREE"}});
     expect((await grant("MODERATOR")).ok()).toBe(true);

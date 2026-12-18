@@ -115,7 +115,7 @@ public class RecoveryService {
     public void write(int value)throws IOException{out.write(value);size++;}
     public void write(byte[] data,int off,int len)throws IOException{out.write(data,off,len);size+=len;}
   }
-  private String run(long id,String origin)throws Exception{
+  String run(long id,String origin)throws Exception{
     var point=new BackupLedger.Point();
     point.origin=origin;
     point.actor=db.queryForObject("select username from accounts where id=? and role='ADMIN' and not banned",String.class,id);

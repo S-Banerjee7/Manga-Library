@@ -1,27 +1,21 @@
-# Roadmap
+# Launch roadmap
 
-## Current vertical slice
+## 1 · Private deployment
 
-Phases 1 through 8 have runnable code. The acceptance path spans login, personal import and match review, library search, details, chapter records, undo, ratings, discovery, non-LLM recommendations, exports and restore. See DEVELOPMENT_STATUS.md for scope boundaries.
+**Project Glypharyn** stays closed with five total accounts. Verify backups, restore tests, database growth, moderation isolation and account recovery. Check heap, query plans, latency, error rates and usage against [Render Free](https://render.com/docs/free) and [Enzonic](https://databases.enzonic.com/) limits. No public signup, scheduled backups, payments or ads by default.
 
-## Next iteration
+**Project Lily** shares this deployment. Verify delivery, revocation and source correctness on opt-in private chats. Watch for sleeping-host delays, upstream throttling and timeouts. Keep receipts and activity windows bounded.
 
-1. Add a full MySQL dump and restore drill to the Compose CI job. Expand typed API projections, explicit provider errors, audit records and password rotation.
-2. Harden import review with local alias candidates, per-row provider previews, a correction queue for failed decisions, and streaming preview for very large files. Automate full catalogue regression checks.
-3. Extend discovery beyond the cached candidate pool. Add editable preference weights, blocked genres, diversity controls, held-out evaluation and feedback management.
-4. Extend the MangaUpdates and MangaDex feeds with additional verified providers. Expand collection management, activity analytics, saved searches, bulk chapter record operations and dashboard customization.
-5. Add encrypted scheduled backups with retention controls and granular restore previews. Benchmark on the target host.
+**Project Moriarty** reserves recommendations and conversation boundaries only. Continue using local deterministic ranking.
 
-## Deployment and Telegram
+## 2 · Invitation pilot
 
-Measure memory, latency, MySQL storage and scheduled refresh behavior on the intended host with realistic libraries. Require HTTPS and reliable storage before inviting readers. A sleeping host suspends scheduled checks.
+Configure mail, rehearse expired invitations and account removal, agree moderation coverage and test the abuse budget. Validate every provider against [the source register](PROVIDERS.md). Keep the cap in place. Compare realistic imports, hundreds of entries per reader, reply queues and chapter sweeps at five concurrent sessions. Record p50/p95, errors, pool waits and peak memory under the actual container limits.
 
-Telegram supports two linked chats per reader, confirmed progress updates, source searches, release notifications and monthly recaps. Future work includes additional licensed reader integrations and authorized offline downloads.
+## 3 · Public readiness decision
 
-## Optional phases 9 and 10
+Require privacy, consent, accessibility and rights reviews. Rehearse recovery against a clean target, stream large exports, introduce durable mail retries, edge rate controls, retention and deletion workflows. Benchmark search indexes and background processing. Raising resource or user limits requires an explicit decision. Budget hosting changes separately. A free sleeping service cannot promise immediate notifications or continuous availability.
 
-Evaluate permitted local embeddings, then an optional Spring AI and Ollama adapter for a configurable 4B-class model. Validate licensing and hardware before selecting a model. Limit inputs to approved fields. Reject invented IDs. Ship a conversational assistant only after a reliable offline fallback and explicit confirmation for edits.
+## 4 · Optional later features
 
-## Release gate
-
-Phase 11 includes a production security review, real-world catalogue verification, mobile accessibility, upgrade migration and disaster recovery exercises. This version is intended for private local evaluation.
+Only after provider clearance, review server-side Free and Premium eligibility for advanced Lily and ad-free capabilities. No billing or ad SDK is included. Evaluate opt-in Project Moriarty against a local recommendation baseline with redaction, cancellation, confirmation and rollback. Keep a single deployable until measurements justify separation.

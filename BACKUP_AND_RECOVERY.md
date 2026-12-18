@@ -1,8 +1,18 @@
 # Database backup and disaster recovery
 
+## Glypharyn upgrade
+
+Legacy encrypted archives and the existing independent ledger remain compatible. [Enzonic lists 3 GB per database](https://databases.enzonic.com/). Use `DB_QUOTA_BYTES=3000000000` for a conservative estimate unless the dashboard specifies a different byte value. InnoDB estimates can differ from billed storage.
+
+For a Render V12 upgrade, use a quiet maintenance window with a recent, independently verified copy in the configured app folder. Confirm the correct database and operator before deploying. Startup checks encrypted transport and certificate settings, then checks SHOW GRANTS for SELECT, INSERT, UPDATE, DELETE, REFERENCES, CREATE, INDEX and ALTER on the intended schema. Indirect roles may require manual review. The latest verified file is downloaded, authenticated and decoded to a discard stream. A missing or mismatched recovery key stops migration. An empty schema with an existing backup key is rejected. V13–V16 add reading origins, bot confirmations, access controls, email verification, notifications and audit records. Counts for profiles, comments, entries, history and chat links are compared during this upgrade.
+
+If a migration fails, stop traffic. MySQL DDL can commit separately. Review Flyway state and the inventory before any retry. Never blindly repair history, remove a migration or restart an older writer on the upgraded schema. Restore to an empty compatible database if needed. After recovery, review active sessions, invalidate outstanding access codes and reconfirm chat bindings before resuming mail and Telegram. Deleted personal data can remain in older recovery points. Reapply authorized erasures after restoration.
+
+Lily `/export` is separate. Only a confirmed personal library file goes to a private cloud chat. The database archive, key and OAuth secrets never do.
+
 ## What to keep
 
-The administrator can take a manual snapshot of the entire MangaVault MySQL schema. Reader JSON exports still work separately. Keep an encrypted offline copy, its SHA-256 digest, the matching release or commit, the decoder source and this guide. Save the recovery key in a separate password manager with an offline recovery plan. Anyone who obtains the key and the archive can read every reader's data. Losing the key makes recovery impossible.
+The administrator can take a manual snapshot of the entire Glypharyn MySQL schema. Reader JSON exports still work separately. Keep an encrypted offline copy, its SHA-256 digest, the matching release or commit, the decoder source and this guide. Save the recovery key in a separate password manager with an offline recovery plan. Anyone who obtains the key and the archive can read every reader's data. Losing the key makes recovery impossible.
 
 There is no schedule, keep-alive, cloud restore button or automatic write into a recovery target. Changes after the latest snapshot are outside that recovery point. Before upgrades, take and test an independent copy with the tools already available to you. For the first installation of this feature, use the provider's export or a verified MySQL dump before applying Flyway V13.
 

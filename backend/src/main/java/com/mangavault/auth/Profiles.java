@@ -20,7 +20,7 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select username,display_name,role,avatar,badges,muted,verified_email,tier from accounts where id=?",
+        "select username,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
         owner.id());
   }
 

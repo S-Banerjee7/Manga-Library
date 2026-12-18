@@ -1,6 +1,6 @@
 import {useState} from "react";
 import {save, useData} from "./api";
-import {ShieldCheck, KeyRound, Activity} from "lucide-react";
+import {ShieldCheck, KeyRound, Activity, Mail} from "lucide-react";
 
 type Options = {mode:string; email:boolean};
 const useOptions=()=>useData<Options>("access/options").data;
@@ -27,19 +27,42 @@ export function SignInHelp(){
   </details>
 }
 export function AccountSecurity(){
-  const state=useOptions(), me=useData<{verified_email?:string;role:string;username:string}>("me").data;
+  const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
-  return <section className="stack">
+  const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
+  return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Permanent username · {me?.verified_email||"No verified email"}</small>
-    {state?.email?<details><summary>Verify or change email</summary><div className="stack">
+    {state?.email?<details><summary>Verify or replace your Gmail</summary><div className="stack">
       <Field label="Current password" value={password} set={p} secret/>
-      <Field label="New email" value={email} set={e}/>
+      <small>Each account has one verified Gmail. Dots and + labels refer to the same inbox. Replacing your address switches off optional emails until you choose them again.</small>
+      <Field label="New Gmail address" value={email} set={e}/>
       <button onClick={()=>save("account/email",{email,password},"POST","Check the new address for a verification code.")}>Send code</button>
       <Field label="20-minute code" value={code} set={c}/>
       <button disabled={!code.trim()} onClick={async()=>{if(await save("account/email",{code:code.trim(),password})) {p("");c("");}}}>Verify address</button>
     </div></details>:<small>Email verification is unavailable. Contact the administrator for access help.</small>}
-    <details onToggle={()=>p("")}><summary className="danger">Danger zone · Delete account</summary>
+    </section>
+    <section id="delivery" className="panel stack">
+      <div className="row wrap between"><h2 className="row"><Mail/> Notes from Lily</h2>
+        <small className="deliveryBadge">{verified?(general||chapters!=="off"?"Email updates on":"Email updates off"):"Verification needed"}</small>
+      </div>
+      <p>{verified?"I’ll gather new items into a single email when the library is awake.":"Verify your Gmail in Account security to receive updates."}</p>
+      <label className="mailControl"><span>Replies &amp; account activity<small>General notices from your inbox</small></span>
+        <input type="checkbox" role="switch" checked={general} disabled={!verified||(!state?.email&&!general)}
+          onChange={e=>save("account/delivery",{general:e.target.checked,chapters})}/></label>
+      <label>New chapter emails
+        <select value={chapters} disabled={!verified||(!state?.email&&chapters==="off")}
+          onChange={e=>save("account/delivery",{general,chapters:e.target.value})}>
+          <option value="off">Off</option><option value="favorites">Favorites</option>
+          <option value="tracked">Use Lily’s release alert lists</option><option value="library">Full library</option>
+        </select>
+      </label>
+      {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
+      {me?.email_retry&&<small>Delivery paused. Lily will retry after {new Date(me.email_retry).toLocaleString()}.</small>}
+      {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable all notification emails</button>}
+      <small>These choices apply to future updates. Verification and recovery messages are separate.</small>
+    </section>
+    <section className="panel stack settingsDanger"><details onToggle={()=>p("")}><summary className="danger">Danger zone · Delete account</summary>
       {me?.role==="ADMIN"?<p>The administrator account is protected to prevent lockout.</p>:<div className="stack">
         <p>Permanently erase your library, profile, comments and connections. Encrypted recovery copies remain until rotated.</p>
         <Field label="Confirm username" value={username} set={u}/>
@@ -49,7 +72,7 @@ export function AccountSecurity(){
         }}>Delete my account</button>
       </div>}
     </details>
-  </section>
+  </section></>
 }
 export function StaffPanel(){
   const {data}=useData<{bits:number;rows:{id:number;username:string;body:string}[]}>("staff");

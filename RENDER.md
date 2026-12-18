@@ -1,5 +1,20 @@
 # One Render service and Enzonic MySQL
 
+## Glypharyn release and domain changes
+
+Use `main`, manual deploy, Free Docker and the root Dockerfile. Keep one active writer. The previous service must not compete for the same webhook or scheduled jobs. Preserve its settings privately until the new service has passed verification and retirement is approved. Render assigns a service URL. Server-side links use `RENDER_EXTERNAL_URL` by default. For a custom HTTPS origin set `PUBLIC_URL` and `TELEGRAM_PUBLIC_URL` to the same trusted origin without path or trailing slash. The frontend uses relative API and asset paths. Verify the webhook registration log, a private chat and a sign-in on the new origin. Sessions and browser-only preferences do not follow domains.
+
+For a V12 upgrade verify an independent encrypted recovery point before deployment. The Render migration guard checks database TLS, explicit grants, the most recent encrypted copy, and pre/post inventory. See [disaster recovery](BACKUP_AND_RECOVERY.md). Never give an empty database the existing backup configuration to bootstrap a new installation. Keep the old origin out of traffic during the cutover. Confirm usage of shared free hours in Render.
+
+For an explicitly authorized final V12 backup, set V12_CUTOVER_BACKUP=true before the first migration deploy. Pause the previous service before starting. This takes a second snapshot after checking the existing one. Clear the flag after cutover. It does nothing once the migration has finished.
+
+### Gmail over HTTPS
+
+1. In a private Google Cloud project enable Gmail API, configure the OAuth consent screen, and add the sending mailbox as a test user if required. Use only [gmail.send](https://developers.google.com/workspace/gmail/api/auth/scopes).
+2. Create a web client. For a one-time private setup add `https://developers.google.com/oauthplayground` as an authorized redirect. In [OAuth Playground](https://developers.google.com/oauthplayground/) use your own client credentials, offline access and a consent prompt. Authorize the sender, exchange the code, securely retain the refresh token and remove the temporary redirect. Never paste a token in chat or Git.
+3. Set `MAIL_PROVIDER=gmail`, `MAIL_FROM` to the authorized Gmail address, `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `GMAIL_REFRESH_TOKEN` in the service environment only. The configured From display name is Glypherin. The underlying Gmail address is still visible in message details. A mailbox name alone grants no access. Testing-mode OAuth grants can [expire after seven days](https://developers.google.com/identity/protocols/oauth2#expiration). Review consent and verification requirements before public use.
+4. Keep registration closed. Bind and verify a test address in Settings before enabling invitations. Verify code expiry and recovery. If delivery fails, inspect the mail error counter, OAuth grant and environment. No SMTP, mailbox reading, or paid relay is required. Implement the Mail interface for another provider.
+
 Use a private, invitation-only library. The root Dockerfile builds the Vite client and bundles its assets into the Spring Boot JAR. The browser downloads the React app from Render over HTTPS. Its API calls stay on that same origin. GitHub supplies code at build time only. Spring owns the metadata clients and connects to Enzonic with Connector/J. Codespaces and Compose are separate installations.
 
 ## Optional manual recovery

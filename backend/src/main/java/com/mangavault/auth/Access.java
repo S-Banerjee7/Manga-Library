@@ -41,10 +41,17 @@ class Access {
       "select password_hash from accounts where id=? for update",String.class,id)))
       throw new IllegalArgumentException("Check your current password.");
   }
-  void issue(String raw,String purpose,Long id){
+  // Gmail aliases share a single account identity. Preserve the authenticated sender as configured.
+  static String address(String raw){
     String email=Objects.toString(raw,"").strip().toLowerCase(Locale.ROOT);
-    if(email.length()>254||!email.matches("[a-z0-9._+-]{1,64}@[a-z0-9.-]+\\.[a-z]{2,63}"))
-      throw new IllegalArgumentException("Enter a valid email address.");
+    if(email.length()>254||!email.matches("[a-z0-9.]{1,64}(?:\\+[a-z0-9._+-]{1,64})?@(?:gmail|googlemail)\\.com"))
+      throw new IllegalArgumentException("Enter a Gmail address.");
+    String local=email.split("[+@]",2)[0].replace(".","");
+    if(local.isEmpty())throw new IllegalArgumentException("Check your Gmail address.");
+    return local+"@gmail.com";
+  }
+  void issue(String raw,String purpose,Long id){
+    String email=address(raw);
     if(!mail.ready())throw new IllegalArgumentException("Email is not configured.");
     if(sent.asMap().putIfAbsent(purpose+"|"+email,true)!=null)return;
     Thread.startVirtualThread(()->{
@@ -92,7 +99,7 @@ class Access {
     if(Objects.toString(f.code,"").isBlank()){issue(f.email,"bind",id);return;}
     var row=redeem(f.code);
     if(!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
-    db.update("update accounts set verified_email=? where id=?",row.get("mailbox"),id);
+    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off' where id=?",address((String)row.get("mailbox")),id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
   }
@@ -111,7 +118,7 @@ class Access {
     var row=redeem(f.code);
     String purpose=(String)row.get("purpose");
     if(!purpose.equals(f.purpose))throw invalid();
-    Object email=row.get("mailbox");
+    String email=address((String)row.get("mailbox"));
     if(purpose.equals("reset")){
       Profiles.check(f.password);
       Object id=row.get("account_id");
@@ -126,6 +133,24 @@ class Access {
       if(db.update("update accounts set verified_email=? where username=?",email,f.username.strip().toLowerCase(Locale.ROOT))!=1)throw invalid();
       db.update("insert into notifications(owner,message) select id,'A new reader joined.' from accounts where role='ADMIN'");
     }
+  }
+  record Delivery(boolean general,String chapters){}
+  @PostMapping("/account/delivery")
+  @Transactional
+  void delivery(@RequestBody Delivery f){
+    if(f.chapters==null||!Set.of("off","library","favorites","tracked").contains(f.chapters))
+      throw new IllegalArgumentException("Choose a chapter list.");
+    if(!mail.ready() && (f.general||!f.chapters.equals("off")))
+      throw new IllegalArgumentException("Email unavailable. Disable both options together.");
+    long id=owner.id();
+    if(db.update("""
+        update accounts set
+          email_notice_id=if(email_general=?,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
+          email_release_id=if(email_chapters=?,email_release_id,(select coalesce(max(id),0) from lily_inbox where owner=?)),
+          email_general=?,email_chapters=?,email_retry=null
+        where id=? and verified_email is not null and not banned
+        """,f.general,id,f.chapters,id,f.general,f.chapters,id)!=1)
+      throw new IllegalArgumentException("Verify a Gmail address first.");
   }
   @PostMapping("/account/delete")
   @Transactional

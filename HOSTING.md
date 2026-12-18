@@ -1,4 +1,4 @@
-# Run MangaVault on a free cloud VM
+# Run Glypharyn on a free cloud VM
 
 This guide is for a small, invite-only group. Your laptop only needs a browser and SSH. Docker, Spring Boot, React, MySQL and the HTTPS proxy run on one server. No Telegram bot or paid API is needed.
 
@@ -59,7 +59,7 @@ curl -fsSI "https://$domain/"
 
 Open the HTTPS URL and check for a valid certificate before signing in. Run `grep '^ADMIN_PASSWORD=' .env` privately on the server for the initial admin password. Sign in as **admin** and change it under **Profile**. Editing .env later does not change an existing account password.
 
-For JSON migration, use **Backup & Restore**. Choose Restore for an empty library or Merge to add missing titles. Check the title count, a few decimal chapters, favorites and bookmarks. Verify that the data survives a restart. Add a separate login for each person under **Profile → Reader accounts**. Have each reader change their initial password. Test one second account before sharing the URL. Registration is closed. The server administrator controls the database.
+For JSON migration, use **Backup & Restore → Restore library** on an empty library. Check the title count, a few decimal chapters, favorites and bookmarks. Verify that the data survives a restart. Add a separate login for each person under **Profile → Reader accounts**. Have each reader change their initial password. Test one second account before sharing the URL. Registration is closed. The server administrator controls the database.
 
 ## Full migration and maintenance
 

@@ -152,7 +152,15 @@ function Login() {
 function Preferences() {
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
-    <div className="panel stack">
+    <div className="stack settingsDesk">
+      <header className="stack"><h1>Settings</h1>
+        <div className="row wrap">{[["security","Account"],["delivery","Email"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+          <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
+      </header>
+      <AccountSecurity/>
+      <div id="inbox"><InboxSettings/></div>
+      <div id="lily"><Telegram /></div>
+      <section id="reading" className="panel stack">
       <h2>Appearance</h2>
       <label>
         Theme
@@ -201,9 +209,8 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
-      <AccountSecurity/>
-      <InboxSettings/>
-      <Telegram />
+      </section>
+      <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
       <p>
         When metadata is enabled, title searches go to MangaBaka through your
@@ -218,6 +225,7 @@ function Preferences() {
       >
         <LogOut /> Sign out
       </Button>
+      </section>
     </div>
   );
 }
@@ -236,7 +244,7 @@ function Shell() {
   const { data: me } = useData<{ role: string }>("me", 60000);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
-  const { pathname } = useLocation(),
+  const { pathname,search } = useLocation(),
     menu = useUI((s) => s.menu);
   const [add, toggle] = useState(false),
     [compact, collapse] = useState(false),
@@ -273,7 +281,7 @@ function Shell() {
           <Brand />
         </Link>
         <nav>
-          {me?.role==="MODERATOR"&&<div><NavLink to="/moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
+          {me?.role==="MODERATOR"&&<div><NavLink to="/settings?panel=moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
@@ -379,8 +387,7 @@ function Shell() {
               }
             />
             <Route path="/profile" element={<Profile />} />
-            {me?.role==="MODERATOR"&&<Route path="/moderation" element={<StaffPanel/>}/>}
-            <Route path="/settings" element={<Preferences />} />
+            <Route path="/settings" element={me?.role==="MODERATOR"&&new URLSearchParams(search).get("panel")==="moderation"?<StaffPanel/>:<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
             <Route path="/updates" element={<Updates />} />
           </Routes>

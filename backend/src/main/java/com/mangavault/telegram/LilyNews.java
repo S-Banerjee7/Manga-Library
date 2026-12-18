@@ -24,6 +24,67 @@ public class LilyNews {
   final TelegramGateway gateway;
   final LilySources sources;
   final TransactionTemplate tx;
+  final com.mangavault.auth.Mail mail;
+  final java.util.concurrent.atomic.AtomicBoolean emailing=new java.util.concurrent.atomic.AtomicBoolean();
+
+  void sendMail(){
+    if(!mail.ready()||!emailing.compareAndSet(false,true))return;
+    Thread.startVirtualThread(()->{
+      try{
+        for(var user:db.queryForList("""
+          select a.id,a.verified_email,a.email_general+0 general,a.email_chapters,a.email_notice_id,a.email_release_id,
+            coalesce(p.alerts,0) mask from accounts a left join lily_preferences p on p.owner=a.id
+          where a.verified_email is not null and not a.banned and (a.email_general or a.email_chapters<>'off')
+            and (a.email_retry is null or a.email_retry<=now())
+          """)){
+          try{digest(user);}
+          catch(Exception unavailable){
+            db.update("update accounts set email_retry=timestampadd(minute,30,now()) where id=?",user.get("id"));
+          }
+        }
+      }finally{emailing.set(false);}
+    });
+  }
+
+  // Track each delivery stream independently. No older alerts when a reader opts in.
+  public void digest(Map<String,Object> user)throws Exception{
+    long id=num(user,"id"),note=num(user,"email_notice_id"),release=num(user,"email_release_id");
+    String recipient=(String)user.get("verified_email"),scope=(String)user.get("email_chapters");
+    var content=new StringBuilder();
+    if(num(user,"general")==1){
+      for(var item:db.queryForList("select id,message,target from notifications where owner=? and id>? order by id limit 12",id,note)){
+        note=num(item,"id");
+        if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
+        content.append("• ").append(safeText(item.get("message"))).append("\n");
+        if(item.get("target")!=null)content.append(mail.site()).append("/title/").append(item.get("target")).append("#discussion\n");
+      }
+    }
+    int mask=switch(scope){case "library"->8;case "favorites"->1;case "tracked"->(int)num(user,"mask");default->0;};
+    boolean heading=false;
+    if(!scope.equals("off")){
+      for(var item:db.queryForList(ITEMS+" and n.id>? and not n.dismissed order by n.id limit 24",id,release)){
+        release=num(item,"id");
+        String label=(String)item.get("label");
+        if(!eligible(mask,item)||Releases.compare(label,(String)item.get("chapter"))<=0)continue;
+        if(!heading){content.append("\nNEW ON YOUR SHELVES\n");heading=true;}
+        content.append("• ").append(safeText(item.get("title"))).append(" · Chapter ").append(safeText(label)).append("\n");
+        if(item.get("entry_id")!=null)content.append(mail.site()).append("/title/").append(item.get("entry_id")).append("\n");
+        else content.append(mail.site()).append("/bookmarks\n");
+      }
+    }
+    if(note==num(user,"email_notice_id")&&release==num(user,"email_release_id"))return;
+    Object[] expected={id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id")};
+    String where=" where id=? and verified_email=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
+    if(!content.isEmpty()){
+      if(db.queryForObject("select count(*) from accounts"+where,Integer.class,expected)!=1)return;
+      mail.digest(recipient,content.toString());
+    }
+    db.update("update accounts set email_notice_id=?,email_release_id=?,email_retry=null"+where,
+      note,release,id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id"));
+  }
+  static String safeText(Object value){
+    return Objects.toString(value,"").replaceAll("[\\p{Cntrl}]"," ").replaceAll("(?i)(https?://|www\\.)\\S+","[link omitted]");
+  }
   static final ZoneId ZONE=ZoneId.of("Asia/Kolkata");
 
   // Watch listed numeric releases. Totals alone can include extras, so never announce them.
@@ -170,6 +231,7 @@ public class LilyNews {
   public void sweep() {
     if(window.idle()) return;
     collect();
+    sendMail();
     if(gateway.username==null) return;
     var links=db.queryForList("""
         select l.*,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask

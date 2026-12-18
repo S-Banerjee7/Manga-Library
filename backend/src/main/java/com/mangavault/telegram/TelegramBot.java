@@ -207,7 +207,7 @@ public class TelegramBot {
         int channel=Integer.parseInt(fields[1]);
         int changed=db.update("""
             update telegram_links l join accounts a on a.id=l.owner set l.paused=true
-            where a.role='READER' and l.owner=? and l.slot=? and unix_timestamp(l.connected)=?
+            where a.role in ('READER','MODERATOR') and l.owner=? and l.slot=? and unix_timestamp(l.connected)=?
             and l.chat_id is not null and l.paused=false
             """,reader,channel,Long.parseLong(fields[2]));
         if(changed==0) return message(chat,"That connection changed. Check the reader again.");
@@ -221,7 +221,7 @@ public class TelegramBot {
           for(var link:db.queryForList("""
               select l.slot,l.owner,unix_timestamp(l.connected) since_at
               from telegram_links l join accounts a on a.id=l.owner
-              where a.role='READER' and a.username=? and l.chat_id is not null and not l.paused
+              where a.role in ('READER','MODERATOR') and a.username=? and l.chat_id is not null and not l.paused
               """,arg.replaceFirst("^@",""))) {
             rows.add(List.of(tap("Pause chat "+link.get("slot"),"/pausechat "+link.get("owner")+" "+link.get("slot")+" "+link.get("since_at"))));
           }

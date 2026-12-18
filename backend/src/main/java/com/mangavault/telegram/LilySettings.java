@@ -53,7 +53,7 @@ public class LilySettings {
   @PostMapping("/admin/telegram/{id}/manage")
   @Transactional
   void moderate(@PathVariable long id,@RequestBody Edit edit) {
-    if (!"READER".equals(db.queryForObject("select role from accounts where id=?",String.class,id)))
+    if (!Set.of("READER","MODERATOR").contains(db.queryForObject("select role from accounts where id=? for update",String.class,id)))
       throw new IllegalArgumentException("Select a reader.");
     change(id,edit,true);
   }

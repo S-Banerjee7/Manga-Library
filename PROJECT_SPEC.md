@@ -1,4 +1,4 @@
-# MangaVault scope
+# Glypharyn scope
 
 A private tracker with an administrator and invited readers for manga, manhwa and manhua. One Spring Boot REST application owns the business rules, authentication, provider integration and MySQL persistence. The React client supports desktop and mobile browsers.
 

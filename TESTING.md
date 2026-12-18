@@ -1,5 +1,11 @@
 # Verification report
 
+## Glypharyn and Lily · 18 December 2026
+
+[Migration and role checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50297477289) passed 45 Java tests and eight browser scenarios. The disposable five-way HTTP exercise performed 25 requests on one moderator session with a measured p95 of 21 ms in CI. These measurements do not predict production latency. Tests include a race for the remaining account slots and V12 profile and discussion data migrated and restored into a fresh database. No live secrets were used in CI.
+
+For a release candidate, run the verification workflow with network providers disabled. Confirm sign-in isolation, a denied moderator backup command, inbox controls and desktop/mobile layouts. Test storage corruption and rotation only on a separate backend. Keep production backup validation read-only except for the explicitly requested backup files. Do not test account deletion, posting or recovery against reader data.
+
 ## Recovery, alerts and responsive controls · 18 December 2026
 
 The [branch integration run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50131775631) passed 44 Java tests, the frontend unit test and production build, eight Chromium scenarios and the production dependency audit. The log also showed scheduled work trying to use a disposable database during teardown. The [follow-up check](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50132374058) passed the same suite with no shutdown errors after stopping test timers before database removal. It checks backup account visibility in the service and adds recovery assertions for a wrong key, stored hash, artwork and reading origin. A separate local mock checked the Dropbox authorization helper's offline flow with synthetic values.

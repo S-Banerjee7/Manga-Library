@@ -71,6 +71,15 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
         if(!grants(c))throw new SQLException();
         check="independent archive";
         verify();
+        if(Boolean.parseBoolean(setting("V12_CUTOVER_BACKUP"))){
+          check="final V12 snapshot";
+          var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
+          long admin=db.queryForObject("select id from accounts where role='ADMIN' and banned=false order by id limit 1",Long.class);
+          var service=new RecoveryService(db,env,null);
+          String outcome=service.run(admin,"Manual domain cutover");
+          if(!outcome.startsWith("Backup verified"))throw new SQLException();
+          LOG.info("Cutover archive verified");
+        }
         check="reader inventory";
         before=counts(c);
         LOG.info("Migration gate passed TLS, grants and independent archive verification");

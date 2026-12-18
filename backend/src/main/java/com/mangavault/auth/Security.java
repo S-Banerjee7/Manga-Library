@@ -35,11 +35,16 @@ class Security {
     };
   }
 
+  static java.util.Optional<Account> byEmail(Accounts accounts,String name){
+    try{return accounts.findByVerifiedEmail(Access.address(name));}
+    catch(IllegalArgumentException invalid){return java.util.Optional.empty();}
+  }
+
   @Bean
   UserDetailsService users(Accounts accounts) {
     return name -> {
       Account a =
-          (name.contains("@")?accounts.findByVerifiedEmail(name.trim().toLowerCase(java.util.Locale.ROOT)):accounts.findByUsername(name))
+          (name.contains("@")?byEmail(accounts,name):accounts.findByUsername(name))
               .orElseThrow(() -> new UsernameNotFoundException("Invalid login"));
       return new ReaderIdentity(a);
     };
@@ -85,7 +90,7 @@ class Security {
                         "/backup",
                         "/updates",
                         "/profile",
-                        "/moderation", "/settings")
+                        "/settings")
                     .permitAll()
                     .requestMatchers("/api/access/options","/api/access/request","/api/access/complete","/api/telegram/webhook", "/api/session", "/api/login", "/actuator/health", "/error")
                     .permitAll()

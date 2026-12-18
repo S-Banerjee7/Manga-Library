@@ -1,5 +1,42 @@
 # Architecture
 
+## Project boundaries
+
+```mermaid
+flowchart TD
+  Web[React client] --> Security[Project Glypharyn]
+  Chat[Private chat] --> Lily[Project Lily]
+  Lily --> Core[Owner-scoped services]
+  Security --> Core
+  Core --> MySQL[(MySQL)]
+  Core --> Ranking[Local ranking]
+  Ranking -.-> Moriarty[Project Moriarty · reserved]
+  Core --> Sources[Provider adapters]
+  Security --> Mail[HTTPS email]
+  Security --> Backup[Admin recovery]
+  Lily --> Backup
+  Backup --> MySQL
+  Backup --> Storage[Encrypted Dropbox folder]
+```
+
+These are responsibilities inside a single application. Stable Java packages, archive framing, secret derivation, personal export versions, browser preference keys and API paths preserve compatibility. The HTML title supplies the client name and `common.Brand` supplies server copy. The bot keeps its own identity. The avatar, hero artwork and existing cover storage stay separate from the G favicon.
+
+### Authorization and future plans
+
+Role checks operate on authenticated account IDs. Each protected request compares its server session version to MySQL. Signing in again, recovery, bans and changing grants invalidate old sessions. Changing grants also disconnects Telegram. A moderator may resolve flags on Reader comments. Additional bits allow removal or muting. Every action locks the actor and target before writing an audit record. Admin URLs, backups, grants and protected accounts stay out of moderator scope. Revoke a moderator role before using ordinary reader management.
+
+Account creation serializes on the administrator row. Username and verified email are database-unique. The Mail interface isolates credential handling. Verification uses purpose-bound single-use SHA-256 digests with a 20-minute lifetime. Public issuance and completion have a process-wide rate budget plus per-address delivery cooldown. Passwords use BCrypt. A reset requires the still-bound address and revokes linked chats. Use edge throttling and durable abuse controls before a public launch.
+
+FREE and PREMIUM are dormant account labels. All readers retain the same features. Plan labels never confer permissions. Future Lily capabilities and ad-free preferences belong behind server-side eligibility decisions, independently of staff roles. Project Moriarty may implement `RecommendationProvider` behind opt-in controls. Require an owner-scoped preview and explicit confirmation for future write actions. Never pass account credentials, recovery data or private reading histories to a model.
+
+### Capacity review
+
+The root container limits heap to 164 MiB, CPUs visible to Java to one, Tomcat threads to 24 and Hikari connections to four with zero minimum idle. Backups temporarily use one extra connection and an advisory lock. The default two-minute activity window pauses routine polling. No scheduler keeps the host awake. Monitor API attempts, average duration, server errors, heap, import status, source activity and mail failures on demand. In-memory counters restart with the process. Use Render metrics for container memory and CPU.
+
+Cached browses share public results. Reader flags are joined afterwards. Cover bytes use a bounded 24 MiB cache. Per-source requests are rate limited. Fuzzy local discovery currently examines up to 3,000 recent rows per format and local ranking takes up to 1,000 candidates. Large libraries and artwork-heavy exports can strain heap. Personal exports materialize data before delivery. Lily serializes file generation and caps sends at 8 MiB. Use a streamed export before increasing limits.
+
+Review query plans at each capacity increase, especially full-library watch joins, alias scans and ranking. Indexing includes per-owner notification order, expiring token lookup and unresolved flag ordering. Retain one instance until sessions, mail delivery, rate limits, webhook ownership and scheduled work have shared coordination. Update receipts deduplicate Telegram changes. Delivery following a network timeout may repeat. Free-host sleep delays alerts and recaps.
+
 ## Single-service hosting
 
 [Render deployment](RENDER.md) uses the root Dockerfile. GitHub is the build source. Render terminates HTTPS and forwards the web UI, client routes and same-origin API to one Spring process. Only Spring opens the TLS database connection to Enzonic MySQL. The embedded client has no database configuration. The account version advances on successful login. An earlier session is rejected at its next API check. The optional Telegram adapter shares the Spring process. Local inference is a future extension.
