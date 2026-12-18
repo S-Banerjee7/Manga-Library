@@ -176,3 +176,5 @@ The [access follow-up](https://github.com/S-Banerjee7/Manga-Library/actions/runs
 ## Verification and chat privacy · 19 December 2026
 
 AccessTest sends authenticated Settings JSON through Spring MVC with CSRF and a simulated mail provider, then verifies redemption and rejects reuse. DatabaseTest checks anonymous, invalid, paused, blocked, banned and linked chats. The browser suite checks Gmail field visibility, expiry and wordmark proportions on phones and desktop. Live mailbox delivery requires a separate verification request by the reader.
+
+GmailSenderTest intercepts both verification and digest requests offline and decodes their Gmail API messages to check the sender name and configured address.
