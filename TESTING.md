@@ -2,6 +2,10 @@
 
 ## Glypharyn and Lily · 18 December 2026
 
+The [merged release](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50323871577) passed 46 backend tests, one frontend unit test and eight Chromium scenarios. The browser run skipped the separate clean-install administrator scenario and live provider scenario. The production npm dependency audit reported zero known vulnerabilities. Sixty synthetic owner reads across five libraries of 600 entries each had a median of 28 ms and p95 of 181 ms in CI.
+
+During cutover the new service verified TLS, grants and a previous independent archive, then created and verified a fresh V12 archive before applying V13–V16. The seven before-and-after counts matched for accounts, populated display names, avatars, comments, library entries, history and linked chats. This compares counts only. The public health check returned UP, registration was closed, email was enabled and unauthenticated database diagnostics returned 401. The webhook registered and Gmail OAuth refreshed. Message receipt remains untested on live accounts. The restore and destructive retention drills used disposable data.
+
 [Migration and role checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50297477289) passed 45 Java tests and eight browser scenarios. The disposable five-way HTTP exercise performed 25 requests on one moderator session with a measured p95 of 21 ms in CI. These measurements do not predict production latency. Tests include a race for the remaining account slots and V12 profile and discussion data migrated and restored into a fresh database. No live secrets were used in CI.
 
 The email suite uses a fake transport and synthetic messages. It checks Gmail aliases, duplicate binding, opt-in filtering and a second pass without duplicate delivery. A five-reader fixture exercises 600 entries per reader. The administrator bot test substitutes the recovery service to exercise status routing, cancellation, confirmation, replay rejection and handoff after commit. Encryption, storage and recovery are tested separately.

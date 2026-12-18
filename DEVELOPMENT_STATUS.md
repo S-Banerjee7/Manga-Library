@@ -4,6 +4,8 @@ Updated 18 December 2026. This release supports private local and hosted librari
 
 ## Project Glypharyn
 
+The [release](https://github.com/S-Banerjee7/Manga-Library/pull/6) is live from main on a single free service. The former service is suspended. Keep it suspended to avoid a second writer and duplicate jobs on a newer schema. See [test results](TESTING.md) for verification boundaries. After publishing the sender OAuth project, rotate the testing refresh token and verify receipt using the account owner's mailbox.
+
 Closed by default. The authenticated site and private Telegram webhook run together. V14–V16 add registration, email, moderation, notifications and expiring file confirmations. See [configuration](RENDER.md) and [launch limits](ROADMAP.md). GitHub test evidence is recorded separately from production rollout.
 
 ## Project Moriarty
@@ -12,7 +14,7 @@ The existing RecommendationProvider is the extension point. Local ranking remain
 
 ## Manual recovery and Project Lily · 18 December 2026
 
-[Manual recovery](BACKUP_AND_RECOVERY.md) adds a private, externally stored history, a five-copy retention window, verified downloads and a standalone offline decoder. Both admin entry points use the same service. No production backup, merge, hosting change or automatic schedule is part of testing. Live storage authorization and a private recovery drill are required before relying on the service.
+[Manual recovery](BACKUP_AND_RECOVERY.md) adds a private, externally stored history, a five-copy retention window, verified downloads and a standalone offline decoder. Both admin entry points use the same service. The cutover verified live storage access. Keep a separate offline key and an encrypted download for a privately authorized recovery drill. Backups remain manual.
 
 Flyway V13 adds progress origin and expiring confirmations. Lily supports paged library browsing, shared alerts, per-page manual feed checks, and new-title confirmation. Administrator chats alone can unlink by command. History and updates use aligned responsive rows, alerts have compact controls, shelves and labels have refreshed navigation, and title queries tolerate missing articles.
 

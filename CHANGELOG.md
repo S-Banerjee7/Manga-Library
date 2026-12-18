@@ -12,6 +12,7 @@
 
 ### Project Lily
 
+- Added optional email updates for account activity and new chapters. Each verified Gmail mailbox belongs to one account. Replacing it turns optional mail off until the reader opts in again.
 - Added paged library access, clearer usage examples, alert settings, notification preferences and confirmed additions from forwarded notes.
 - Added administrator recovery commands and a separate confirmation for personal JSON, CSV or TXT chat delivery.
 
