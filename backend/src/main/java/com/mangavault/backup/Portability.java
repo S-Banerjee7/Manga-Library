@@ -15,7 +15,7 @@ import tools.jackson.databind.ObjectMapper;
 
 @Service
 @RequiredArgsConstructor
-class Portability {
+public class Portability {
   final JdbcTemplate db;
   final Library library;
   final Pictures pictures;

@@ -39,8 +39,7 @@ class Security {
   UserDetailsService users(Accounts accounts) {
     return name -> {
       Account a =
-          accounts
-              .findByUsername(name)
+          (name.contains("@")?accounts.findByVerifiedEmail(name.trim().toLowerCase(java.util.Locale.ROOT)):accounts.findByUsername(name))
               .orElseThrow(() -> new UsernameNotFoundException("Invalid login"));
       return new ReaderIdentity(a);
     };
@@ -86,9 +85,9 @@ class Security {
                         "/backup",
                         "/updates",
                         "/profile",
-                        "/settings")
+                        "/moderation", "/settings")
                     .permitAll()
-                    .requestMatchers("/api/telegram/webhook", "/api/session", "/api/login", "/actuator/health", "/error")
+                    .requestMatchers("/api/access/options","/api/access/request","/api/access/complete","/api/telegram/webhook", "/api/session", "/api/login", "/actuator/health", "/error")
                     .permitAll()
                     .requestMatchers(
                         "/api/admin/**",

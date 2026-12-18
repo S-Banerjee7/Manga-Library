@@ -129,6 +129,8 @@ class Moderation {
     }
     if (Set.of("reset password", "ban", "sign out").contains(action))
       db.update("delete from telegram_links where owner=?", id);
+    if(Set.of("reset password","ban").contains(action))
+      db.update("delete from access_tokens where account_id=?",id);
     log(id, action, old);
   }
 
@@ -176,6 +178,11 @@ class Moderation {
     String username = reader(id);
     if (id == owner.id() || !username.equals(confirmation.get("username")))
       throw new IllegalArgumentException("Type the reader’s exact username to confirm.");
+    purge(id);
+    log(null, "delete reader", username);
+  }
+
+  void purge(long id){
     db.update("update comments set author=null,removed=true,body='',spoiler=false where author=?", id);
     db.update("update moderation_log set reader=null where reader=?", id);
     db.update("delete i from items i join jobs j on i.job=j.id where j.owner=?", id);
@@ -183,7 +190,6 @@ class Moderation {
     db.update("delete from feedback where owner=?", id);
     db.update("delete f from release_feeds f join entries e on f.feed_key=concat('local:',e.id) where e.owner=?", id);
     db.update("delete from entries where owner=?", id);
-    db.update("delete from accounts where role='READER' and id=?", id);
-    log(null, "delete reader", username);
+    if(db.update("delete from accounts where role<>'ADMIN' and id=?", id)!=1)throw new IllegalStateException();
   }
 }

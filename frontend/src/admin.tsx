@@ -1,3 +1,4 @@
+import { AdminConsole } from "./Access";
 import { Telegram } from "./Telegram";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -370,6 +371,7 @@ export default function Admin() {
           banned
         </small>
       </div>
+      <AdminConsole/>
       <nav className="adminTabs">
         {(
           [

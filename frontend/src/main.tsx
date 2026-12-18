@@ -40,6 +40,7 @@ import {
 import { motion, MotionConfig } from "motion/react";
 import { useForm } from "react-hook-form";
 import { Account, Profile, Finder, signOut } from "./controls";
+import { AccountSecurity, SignInHelp, StaffPanel } from "./Access";
 import { InboxSettings } from "./Inbox";
 import { Telegram } from "./Telegram";
 import { TitleDialog } from "./releases";
@@ -126,7 +127,7 @@ function Login() {
         <Brand />
         <h1>Welcome back</h1>
         <label>
-          Username
+          Username or verified email
           <input
             required
             autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -143,6 +144,7 @@ function Login() {
           />
         </label>
         <Button disabled={isSubmitting}>Sign in</Button>
+        <SignInHelp/>
       </form>
     </div>
   );
@@ -199,6 +201,7 @@ function Preferences() {
           window.location.reload();
         }}>Reset browser preferences</button>
       </div>
+      <AccountSecurity/>
       <InboxSettings/>
       <Telegram />
       <h2>Data &amp; privacy</h2>
@@ -270,6 +273,7 @@ function Shell() {
           <Brand />
         </Link>
         <nav>
+          {me?.role==="MODERATOR"&&<div><NavLink to="/moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
@@ -375,6 +379,7 @@ function Shell() {
               }
             />
             <Route path="/profile" element={<Profile />} />
+            {me?.role==="MODERATOR"&&<Route path="/moderation" element={<StaffPanel/>}/>}
             <Route path="/settings" element={<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
             <Route path="/updates" element={<Updates />} />

@@ -22,7 +22,22 @@ public class TelegramBot {
   final LilyNews news;
   final com.mangavault.metadata.LilySources sources;
 
+  final com.mangavault.backup.Portability files;
+  final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
+
+  void deliver(long owner,long chat,String type) {
+    if(!sending.tryAcquire()){gateway.send(message(chat,"📚 Another export is finishing. Try /export again shortly."));return;}
+    try{
+      byte[] data=files.export(owner,type).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+      if(db.queryForObject("select count(*) from telegram_links l join accounts a on a.id=l.owner where l.owner=? and chat_id=? and not paused and not a.banned and not exists(select 1 from lily_preferences p where p.owner=l.owner and p.blocked)",Integer.class,owner,chat)!=1)return;
+      if(gateway.document(chat,type,data))return;
+    }catch(Exception unavailable){
+      // The Telegram endpoint can contain credentials.
+    }finally{sending.release();}
+    gateway.send(message(chat,"📚 I couldn’t send this file. Download it in Backup & Restore instead. Chat exports are limited to 8 MiB."));
+  }
+
   static final String STAFF="""
 
       /admin — Review connections and service activity
@@ -50,6 +65,7 @@ public class TelegramBot {
       /add title — Save an unread title
       /remove title — Review a removal
       /month — Read your monthly recap
+      /export — Choose a personal library export
       /alerts — Change notifications and custom tracking
       /tracking — Review your custom list
       /cancel — Cancel pending changes
@@ -133,7 +149,29 @@ public class TelegramBot {
     String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog",
         "/progress","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
-    settings.event(owner,slot,action);
+    settings.event(owner,slot,command.equals("/export")?"/export":action);
+    if(command.equals("/cancel")||command.equals("/export"))
+      db.update("update telegram_links set export_nonce=null where chat_id=?",chat);
+    if(command.equals("/export")){
+      if(!Set.of("csv","json","txt").contains(arg))return buttons(chat,
+        "📚 Take your library with you\nJSON · restorable personal backup\nCSV · spreadsheet\nTXT · reading list",
+        List.of(List.of(tap("JSON","/export json"),tap("CSV","/export csv"),tap("TXT","/export txt"))));
+      String secret=nonce();
+      db.update("update telegram_links set export_nonce=?, export_type=?,export_until=timestampadd(minute,2,now()) where chat_id=?",
+          TelegramGateway.digest(secret),arg,chat);
+      return buttons(chat,"🔐 Send your "+arg.toUpperCase(Locale.ROOT)+" file to this Telegram cloud chat? It may include private notes or history. Confirm within two minutes.",
+          List.of(List.of(tap("Send my file","/sendfile "+secret),tap("Cancel","/cancel"))));
+    }
+    if(command.equals("/sendfile")){
+      String type=db.queryForObject("select export_type from telegram_links where chat_id=?",String.class,chat);
+      if(db.update("update telegram_links set export_nonce=null where chat_id=? and export_nonce=? and export_until>now()",chat,TelegramGateway.digest(arg))!=1)
+        return message(chat,"🔐 That request expired. Use /export to start again.");
+      org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+        new org.springframework.transaction.support.TransactionSynchronization(){
+          public void afterCommit(){Thread.startVirtualThread(()->deliver(owner,chat,type));}
+        });
+      return message(chat,"📦 Preparing your personal export…");
+    }
     if(Set.of("/backup","/backupstatus","/backups","/dbstatus","/runbackup","/unlink").contains(command)){
       if(!admin(owner))return message(chat,"🔒 This command is for administrators. Manage your own connections in Settings.");
       if(!command.equals("/unlink"))return menu.backup(owner,chat,command,arg);

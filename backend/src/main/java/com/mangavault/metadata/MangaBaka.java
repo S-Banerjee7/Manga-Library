@@ -13,6 +13,10 @@ import tools.jackson.databind.*;
 
 @Component
 class MangaBaka implements MetadataProvider {
+  static void requireSource(String key){
+    if(!Boolean.parseBoolean(System.getenv().getOrDefault("SOURCE_"+key.toUpperCase(Locale.ROOT),"true")))
+      throw new IllegalArgumentException("This provider is disabled.");
+  }
   final RestClient rest;
   final Cache<String, List<Comic>> cache =
       Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(6)).maximumSize(300).build();
@@ -35,7 +39,7 @@ class MangaBaka implements MetadataProvider {
     rest =
         RestClient.builder()
             .baseUrl("https://api.mangabaka.org/v1/series")
-            .defaultHeader("User-Agent", "MangaVault/0.5 personal tracker")
+            .defaultHeader("User-Agent", com.mangavault.common.Brand.NAME+"/0.5 personal tracker")
             .requestFactory(f)
             .build();
   }
@@ -45,6 +49,7 @@ class MangaBaka implements MetadataProvider {
   }
 
   private synchronized JsonNode fetch(String path, String q) {
+    requireSource("MB");
     if (!active || !limiter.acquirePermission()) throw new IllegalStateException();
     return rest.get().uri(path, q).retrieve().body(JsonNode.class).path("data");
   }

@@ -80,6 +80,22 @@ class TelegramGateway {
     } catch(RuntimeException ex) { return false; }
   }
 
+  boolean document(long chat,String type,byte[] content){
+    if(username==null||content.length>8*1024*1024)return false;
+    String boundary="Glyph"+UUID.randomUUID().toString().replace("-","");
+    String prefix="--"+boundary+"\r\nContent-Disposition: form-data; name=\"chat_id\"\r\n\r\n"+chat+
+      "\r\n--"+boundary+"\r\nContent-Disposition: form-data; name=\"protect_content\"\r\n\r\ntrue"+
+      "\r\n--"+boundary+"\r\nContent-Disposition: form-data; name=\"document\"; filename=\"library."+type+
+      "\"\r\nContent-Type: application/octet-stream\r\n\r\n";
+    try{
+      var body=HttpRequest.BodyPublishers.concat(HttpRequest.BodyPublishers.ofString(prefix),
+        HttpRequest.BodyPublishers.ofByteArray(content),HttpRequest.BodyPublishers.ofString("\r\n--"+boundary+"--\r\n"));
+      var request=HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/sendDocument"))
+        .timeout(Duration.ofSeconds(30)).header("Content-Type","multipart/form-data; boundary="+boundary).POST(body).build();
+      return http.send(request,HttpResponse.BodyHandlers.discarding()).statusCode()==200;
+    }catch(Exception unavailable){return false;}
+  }
+
   boolean menu(long chat,boolean admin) {
     if(username==null) return false;
     try {

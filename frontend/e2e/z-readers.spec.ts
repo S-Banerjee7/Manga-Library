@@ -187,6 +187,29 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect(await options.locator("label").first().evaluate(el=>el.clientHeight)).toBeLessThan(88);
       expect(await options.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
     }
+    expect((await last.request.get("/api/staff")).status()).toBe(403);
+    const grant=(role:string)=>page.request.post("/api/admin/grant/"+id,{headers,data:{role,permissions:1,tier:"FREE"}});
+    expect((await grant("MODERATOR")).ok()).toBe(true);
+    expect((await last.request.get("/api/me")).status()).toBe(401);
+    const fresh=(await (await last.request.get("/api/session")).json()).csrf;
+    expect((await last.request.post("/api/login",{form:{username:user,password},headers:{"X-CSRF-TOKEN":fresh}})).ok()).toBe(true);
+    const mod={"X-CSRF-TOKEN":(await (await last.request.get("/api/session")).json()).csrf};
+    expect((await last.request.get("/api/staff")).ok()).toBe(true);
+    for(const url of ["operations","readers","database/history","database/health","telegram/1"])
+      expect((await last.request.get("/api/admin/"+url)).status()).toBe(403);
+    for(const url of ["staff/1/mute","staff/1/remove","admin/access","admin/grant/"+id,"admin/database/backup"])
+      expect((await last.request.post("/api/"+url,{headers:mod,data:{}})).status()).toBe(403);
+    const timings:number[]=[];
+    await Promise.all(Array.from({length:5},async()=>{
+      for(const url of ["me","staff","library","me","library"]){
+        const start=Date.now();
+        expect((await last.request.get("/api/"+url)).ok()).toBe(true);
+        timings.push(Date.now()-start);
+      }
+    }));
+    console.log("Disposable mixed requests p95 ms",timings.sort((a,b)=>a-b)[23]);
+    expect((await grant("READER")).ok()).toBe(true);
+    expect((await last.request.get("/api/staff")).status()).toBe(401);
     await page.goto("/admin?reader="+id);
     await page.getByText("Delete reader",{exact:true}).click();
     const remove = page.getByRole("button",{name:"Permanently delete reader"});
