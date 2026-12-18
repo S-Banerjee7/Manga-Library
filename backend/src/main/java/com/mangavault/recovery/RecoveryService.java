@@ -1,0 +1,193 @@
+package com.mangavault.recovery;
+
+import com.mangavault.auth.Owner;
+import java.io.*;
+import java.nio.file.*;
+import java.sql.*;
+import java.time.*;
+import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import lombok.RequiredArgsConstructor;
+import org.springframework.core.env.Environment;
+import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
+import jakarta.servlet.http.HttpServletResponse;
+
+@RestController
+@RequestMapping("/api/admin/database")
+@RequiredArgsConstructor
+public class RecoveryService {
+  final JdbcTemplate db;
+  final Environment env;
+  final Owner owner;
+  private final AtomicBoolean busy=new AtomicBoolean();
+  volatile String stage="Idle";
+  static final ZoneId IST=ZoneId.of("Asia/Kolkata");
+  static final String[] REQUIRED={"BACKUP_KEY","DROPBOX_APP_KEY","DROPBOX_APP_SECRET","DROPBOX_REFRESH_TOKEN"};
+  String setting(String key){return env.getProperty(key,"").strip();}
+  public boolean configured(){
+    if(Arrays.stream(REQUIRED).anyMatch(k->setting(k).isBlank()))return false;
+    try{VaultArchive.key(setting("BACKUP_KEY"));return true;}catch(IllegalArgumentException e){return false;}
+  }
+  BackupLedger ledger()throws Exception{
+    if(!configured())throw new IOException();
+    return new BackupLedger(new DropboxStore(setting("DROPBOX_APP_KEY"),setting("DROPBOX_APP_SECRET"),
+        setting("DROPBOX_REFRESH_TOKEN")),VaultArchive.key(setting("BACKUP_KEY")));
+  }
+  @GetMapping("/health")
+  public Map<String,Object> health(){
+    long start=System.nanoTime();
+    var status=new LinkedHashMap<String,Object>();
+    status.put("checked",System.currentTimeMillis());
+    status.put("provider",setting("DB_PROVIDER").isBlank()?
+        (setting("spring.datasource.url").contains(".enzonic.")?"Enzonic":"MySQL"):setting("DB_PROVIDER"));
+    try {
+      var identities=db.queryForMap("select database() schema_name,version() mysql_version");
+      status.put("latency",(System.nanoTime()-start)/1000000);
+      status.putAll(identities);
+      status.put("migration",db.queryForObject("select version from flyway_schema_history where success=1 and version is not null order by installed_rank desc limit 1",String.class));
+      status.putAll(db.queryForMap("select (select count(*) from accounts) accounts,(select count(*) from entries) entries"));
+      var tables=db.queryForList("""
+          select table_name label,table_rows records,coalesce(data_length,0)+coalesce(index_length,0) bytes
+          from information_schema.tables where table_schema=database() order by bytes desc,table_name
+          """);
+      status.put("tables",tables);
+      for(String key:List.of("bytes","records"))status.put(key,tables.stream().mapToLong(t->t.get(key) instanceof Number n?n.longValue():0L).sum());
+      status.put("quota",env.getProperty("DB_QUOTA_BYTES",Long.class,0L));
+      status.put("online",true);
+    } catch(RuntimeException e){status.put("online",false);}
+    return status;
+  }
+  @GetMapping("/progress")
+  public Map<String,Object> progress(){
+    return Map.of("running",busy.get(),"stage",stage,"configured",configured(),"keep",BackupLedger.KEEP);
+  }
+  @GetMapping("/history")
+  public Map<String,Object> history(){
+    if(!configured())return Map.of("points",List.of(),"warning","Configure independent storage and a recovery key first.");
+    try{
+      var data=ledger();
+      return Map.of("points",data.history,"warning",data.history.stream().anyMatch(p->p.status.equals("running")) && !busy.get()?
+          "Unfinished attempt. Check storage. The next backup will reconcile interrupted jobs.":"");
+    }catch(Exception e){return Map.of("warning","History unavailable. Check Dropbox access and the recovery key. Existing copies are unchanged.");}
+  }
+  @GetMapping("/download/{id}")
+  void download(@PathVariable UUID id,HttpServletResponse response)throws Exception{
+    if(!configured())throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE);
+    var temp=Files.createTempFile("offline-",".mva");
+    try {
+      var data=ledger();
+      var point=data.available().stream().filter(p->p.id.equals(id.toString())).findFirst()
+          .orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+      data.verify(point,temp);
+      response.setContentType("application/octet-stream");
+      response.setHeader("Cache-Control","private, no-store");
+      response.setHeader("Content-Disposition","attachment; filename=\""+point.filename+"\"");
+      response.setContentLengthLong(point.size);
+      Files.copy(temp,response.getOutputStream());
+    }catch(ResponseStatusException e){throw e;}
+    catch(Exception e){if(!response.isCommitted())response.sendError(502,"Could not verify the stored copy");}
+    finally{Files.deleteIfExists(temp);}
+  }
+  @PostMapping("/backup")
+  Map<String,Object> create(){
+    if(!start(owner.id(),"Website",unused->{}))throw new ResponseStatusException(busy.get()?HttpStatus.CONFLICT:HttpStatus.SERVICE_UNAVAILABLE);
+    return progress();
+  }
+  public boolean start(long id,String origin,Consumer<String> notify){
+    if(!configured() || !busy.compareAndSet(false,true))return false;
+    stage="Starting";
+    Thread.startVirtualThread(()->{
+      String message;
+      try {message=run(id,origin);}
+      catch(Exception failure){message="Backup could not start. Check database access, storage and key configuration.";}
+      stage=message;busy.set(false);
+      try {notify.accept(message);}catch(RuntimeException ignored){/* status remains available */}
+    });
+    return true;
+  }
+  static class Counter extends FilterOutputStream {
+    long size;
+    Counter(OutputStream target){super(target);}
+    public void write(int value)throws IOException{out.write(value);size++;}
+    public void write(byte[] data,int off,int len)throws IOException{out.write(data,off,len);size+=len;}
+  }
+  private String run(long id,String origin)throws Exception{
+    var point=new BackupLedger.Point();
+    point.origin=origin;
+    point.actor=db.queryForObject("select username from accounts where id=? and role='ADMIN' and not banned",String.class,id);
+    stage="Opening independent history";
+    var data=ledger();
+    String url=setting("spring.datasource.url");
+    String user=setting("BACKUP_DB_USER");
+    String pass=env.getProperty(user.isEmpty()?"spring.datasource.password":"BACKUP_DB_PASSWORD","");
+    if(user.isEmpty())user=setting("spring.datasource.username");
+    Path temp=Files.createTempFile("recovery-",".mva");
+    try {
+      stage="Checking database TLS and access";
+      if(!url.startsWith("jdbc:mysql://") || !url.contains("?") ||
+          !Arrays.stream(url.substring(url.indexOf('?')+1).split("&"))
+              .filter(k->k.toLowerCase(Locale.ROOT).startsWith("sslmode=")).toList()
+              .equals(List.of("sslMode=VERIFY_IDENTITY")))
+        throw new IOException("Database certificate verification required");
+      // An unpooled connection releases the advisory lock even on error or shutdown.
+      try(var c=DriverManager.getConnection(url,user,pass);var s=c.createStatement()){
+        try(var lock=s.executeQuery("select get_lock(concat('mv:',left(sha2(database(),256),48)),0)")){
+          if(!lock.next()||lock.getInt(1)!=1)return "Another backup holds the database lock.";
+        }
+        for(var old:data.history)if(old.status.equals("running")){
+          old.status="failed";old.reason="Interrupted before verification was recorded";
+        }
+        data.history.addFirst(point);
+        data.persist();
+        stage="Checking schema visibility";
+        var expected=new TreeSet<>(db.queryForList(
+            "select table_name from information_schema.tables where table_schema=database()",String.class));
+        var visible=new TreeSet<String>();
+        try(var result=s.executeQuery("select table_name from information_schema.tables where table_schema=database()")){
+          while(result.next())visible.add(result.getString(1));
+        }
+        if(!visible.equals(expected))throw new SQLException("The backup account cannot see the application schema");
+        stage="Reading snapshot";
+        try(var out=new Counter(VaultArchive.encode(Files.newOutputStream(temp),data.key))){
+          MysqlSnapshot.write(c,out,label->stage=label);
+          point.original=out.size;
+        }
+        data.publish(point,temp,label->stage=label);
+      }
+    } catch(Exception failure){
+      if(point.status.equals("verified") && data.committed) {
+        return "Backup verified · "+point.size+" bytes · "+point.duration+" ms · "+
+            Instant.ofEpochMilli(point.created).atZone(IST)+" · Check the database connection.";
+      }
+      point.status="failed";
+      point.reason="Stopped during "+stage+". Check MySQL grants, verified TLS, free space, file size and storage permissions.";
+      point.duration=System.currentTimeMillis()-point.created;
+      if(!data.history.contains(point))data.history.addFirst(point);
+      try{data.persist();}catch(Exception unavailable){point.reason+=" History write unavailable.";}
+    } finally {Files.deleteIfExists(temp);}
+    return "Backup "+point.status+" · "+Instant.ofEpochMilli(point.created).atZone(IST).toLocalDateTime().withNano(0)+
+        " IST · "+point.duration+" ms · "+point.size+" bytes. "+point.reason;
+  }
+  public String report(String command){
+    if(command.equals("/dbstatus")){
+      var h=health();
+      return Boolean.TRUE.equals(h.get("online"))?"MySQL · "+h.get("latency")+" ms · schema v"+h.get("migration")+
+        "\n"+h.get("accounts")+" accounts · "+h.get("entries")+" titles\nEstimated storage · "+h.get("bytes")+" bytes":"Database health unavailable.";
+    }
+    if(busy.get())return "🗄 "+stage;
+    if(!configured())return "Independent storage is not configured yet.";
+    try{
+      var data=ledger();
+      var points=data.available();
+      StringBuilder result=new StringBuilder("🗄 ").append(stage).append("\n").append(points.size()).append(" available · ")
+        .append(data.history.size()).append(" attempts · ").append(data.history.stream().filter(p->p.status.equals("failed")).count()).append(" failed");
+      for(var p:command.equals("/backups")?points:data.history.stream().limit(1).toList())
+        result.append("\n").append(Instant.ofEpochMilli(p.created).atZone(IST).toLocalDateTime().withNano(0)).append(" IST · ").append(p.status).append(" · ").append(p.size).append(" bytes");
+      return result.toString();
+    }catch(Exception e){return stage+"\nRecovery history unavailable.";}
+  }
+}
