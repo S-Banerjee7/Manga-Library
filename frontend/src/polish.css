@@ -922,8 +922,8 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .authPage .authCard {width:min(100%,430px);padding:clamp(22px,4vw,34px);gap:20px;border-radius:24px;
   background:color-mix(in srgb,var(--card) 93%,transparent);backdrop-filter:blur(22px);
   border:1px solid color-mix(in srgb,var(--accent) 26%,var(--border));box-shadow:0 32px 90px #03000b70}
-.authCard .brand {padding:0;display:flex;gap:12px;align-items:center;font-weight:700}
-.authCard .brand img {width:42px;height:42px}
+.authCard .brand {padding:0;font-weight:700}
+.codeBlock > small {display:block;margin-top:8px;line-height:1.45}
 .authPage .authCard form {width:100%;padding:0;box-shadow:none;gap:18px}
 .authStep h1 {margin:0 0 6px;line-height:1.18;letter-spacing:-.035em}
 .authStep p,.authCard small {color:var(--sub);line-height:1.5}

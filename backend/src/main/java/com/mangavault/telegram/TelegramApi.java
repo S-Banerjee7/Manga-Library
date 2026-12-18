@@ -68,7 +68,7 @@ class TelegramApi {
     } catch (EmptyResultDataAccessException | IllegalStateException ex) {
       reply = TelegramBot.message(chat,"That entry changed or is unavailable. Check /progress again.");
     } catch (DuplicateKeyException ex) {
-      reply = TelegramBot.message(chat,"Please verify your account or check your saved titles.");
+      reply = TelegramBot.message(chat,TelegramBot.CONNECT);
     } catch (IllegalArgumentException ex) {
       reply = TelegramBot.message(chat,"Check the title and chapter. Send /help for examples.");
     }

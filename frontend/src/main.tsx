@@ -91,7 +91,7 @@ const links = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/glyph.svg" alt="" width={43} height={43} /> {document.title}
+      <img src="/glyph.svg" alt="" width={31} height={31} /> {document.title}
     </div>
   );
 }

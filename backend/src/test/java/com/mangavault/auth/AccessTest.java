@@ -2,6 +2,9 @@ package com.mangavault.auth;
 
 import org.junit.jupiter.api.*;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import java.util.*;
 import java.util.concurrent.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +15,7 @@ import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.mysql.MySQLContainer;
 
 @SpringBootTest(properties={"vault.metadata=false","vault.password=synthetic-access-only","VAULT_MAX_ACCOUNTS=5"})
+@org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 @Testcontainers(disabledWithoutDocker=true)
 @org.springframework.test.annotation.DirtiesContext
 class AccessTest {
@@ -53,6 +57,35 @@ class AccessTest {
   @Autowired Accounts accounts;
   @Autowired com.mangavault.library.Library library;
   @Autowired org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder encoder;
+  @Autowired org.springframework.test.web.servlet.MockMvc mvc;
+  @Test
+  void bindWithBrowserJson()throws Exception{
+    org.mockito.Mockito.when(mail.ready()).thenReturn(true);
+    var login=mvc.perform(post("/api/login").with(csrf()).param("username","admin")
+        .param("password","synthetic-access-only")).andExpect(status().isNoContent()).andReturn();
+    var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+    assertNotNull(session);
+    String url="/api/account/email";
+    // Send the exact two fields from Settings, without the invite-only skipBinding flag.
+    String request="""
+        {"email":"test.inbox+alias@gmail.com","password":"synthetic-access-only"}
+        """;
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(request))
+        .andExpect(status().isOk());
+    var capture=org.mockito.ArgumentCaptor.forClass(String.class);
+    org.mockito.Mockito.verify(mail).send(org.mockito.Mockito.eq("testinbox@gmail.com"),
+        org.mockito.Mockito.eq("bind"),capture.capture());
+    assertTrue(accounts.findByVerifiedEmail("testinbox@gmail.com").isEmpty());
+    String confirmation="""
+        {"email":"test.inbox+alias@gmail.com","password":"synthetic-access-only","code":"%s"}
+        """.formatted(capture.getValue());
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
+        .andExpect(status().isOk());
+    assertEquals("admin",accounts.findByVerifiedEmail("testinbox@gmail.com").orElseThrow().username);
+    mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
+        .andExpect(status().isBadRequest());
+    jdbc.update("update accounts set verified_email=null where username='admin'");
+  }
   @Test void verifyBindingAndDeliveryErrors()throws Exception{
     org.mockito.Mockito.when(mail.ready()).thenReturn(true);
     long id=accounts.findByUsername("admin").orElseThrow().id;

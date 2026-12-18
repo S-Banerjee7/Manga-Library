@@ -20,7 +20,7 @@ The dashboard uses local browser time. Open the inbox to switch between General 
 
 ### Notes from Lily
 
-In Settings, verify a Gmail address with your current password and the code from Lily. Each mailbox maps to one account, including dotted names and plus labels. Replacing a verified address switches off optional emails. Choose replies and account activity separately from chapter updates. Choose favorites, the full library or the same alert lists you selected for Lily. New selections start from the current inbox so older updates stay quiet. Delivery can wait while the host sleeps. If a delivery fails, the next attempt waits 30 minutes. An ambiguous timeout may cause a duplicate.
+In Settings, verify a Gmail address with your current Glypharyn password and the code sent to the requested Gmail inbox. Enter the code in Settings. Telegram is separate. Each mailbox maps to one account, including dotted names and plus labels. Replacing a verified address switches off optional emails. Choose replies and account activity separately from chapter updates. Choose favorites, the full library or the same alert lists you selected for Lily. New selections start from the current inbox so older updates stay quiet. Delivery can wait while the host sleeps. If a delivery fails, the next attempt waits 30 minutes. An ambiguous timeout may cause a duplicate.
 
 ## Manual recovery for administrators
 
@@ -29,6 +29,8 @@ Open **Backup & Restore → Database & Backup** to check database health, space 
 ## Project Lily · Telegram
 
 An administrator can [enable the optional bot on Render](RENDER.md#telegram-setup). Open **Settings → Telegram → Connect Telegram**. Choose **Open Telegram** and tap **Start** within five minutes. On another device, copy the private command under **Link on another device**. Anyone with that code can pair a chat before it expires, so keep it private. Select **Check connection** if the screen hasn't refreshed. Repeat with **Connect second account** for a second private chat. Each chat belongs to one reader. Both chats use that reader’s library and notification preferences.
+
+Unlinked, paused and blocked chats receive only a generic verification prompt. The introduction and command guide require an active link.
 
 ### Save a reading update
 

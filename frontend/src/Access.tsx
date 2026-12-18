@@ -30,7 +30,8 @@ function useCode(){
 function Code({clock,code,set,resend}:{clock:ReturnType<typeof useCode>;code:string;set:(s:string)=>void;resend:()=>void}){
   return <div className="codeBlock">
     <label>Verification code<input autoCapitalize="none" autoComplete="one-time-code" spellCheck={false} required
-      placeholder="Paste the code from Lily" value={code} onChange={e=>set(e.target.value)}/></label>
+      placeholder="Enter the code from your email" value={code} onChange={e=>set(e.target.value)}/></label>
+    {clock.sent&&<small>Check your Gmail inbox and Spam folder for the latest email.</small>}
     {clock.sent&&<div className="row between wrap"><small>{clock.expired?"Code expired":"Expires in "+clock.timer}</small>
       <button type="button" disabled={clock.busy||!!clock.cooldown} onClick={resend}>
         {clock.busy?"Sending…":clock.cooldown?"Resend in "+clock.cooldown+"s":"Resend email"}</button></div>}
@@ -55,7 +56,7 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
   const [displayName,d]=useState(""),[skipBinding,skip]=useState(false),[step,next]=useState(false),[busy,wait]=useState(false);
   const clock=useCode();
   async function send(){
-    if(await clock.send("access/request",{purpose,email:email.trim()},"If eligible, check your Gmail inbox and spam folder for Lily’s code.")){
+    if(await clock.send("access/request",{purpose,email:email.trim()},"If eligible, you’ll receive a verification code by email.")){
       c("");next(true);
     }
   }
@@ -93,21 +94,27 @@ export function AccountSecurity(){
   const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
   const clock=useCode();
+  const [hasCode,setHasCode]=useState(false);
   const [deletePassword,setDeletePassword]=useState("");
   async function send(){
-    if(await clock.send("account/email",{email:email.trim(),password},"Lily sent your code. Check Gmail and Spam."))c("");
+    if(await clock.send("account/email",{email:email.trim(),password},"Verification email sent. Check your Gmail inbox."))c("");
   }
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Admin-managed username · {me?.verified_email||"No verified email"}</small>
     {state?.email?<details onToggle={ev=>{if(!ev.currentTarget.open)p("")}}><summary>Verify or replace your Gmail</summary><div className="stack">
-      <Field label="Current password" value={password} set={p} secret/>
+      <label>Current account password<input type="password" autoComplete="current-password" value={password} onChange={ev=>p(ev.target.value)}/></label>
       <small>Each account has one verified Gmail. Dots and + labels refer to the same inbox. Replacing your address switches off optional emails until you choose them again.</small>
-      <Field label="New Gmail address" value={email} set={value=>{e(value);c("");clock.clear()}}/>
+      <label>New Gmail address<input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
+        disabled={clock.busy} value={email} onChange={ev=>{e(ev.target.value);c("");clock.clear();setHasCode(false)}}/></label>
+      {!clock.sent&&<small>We’ll email a code to this address. You won’t receive it in Telegram.</small>}
       {!clock.sent&&<button className="primary" disabled={clock.busy||!email.trim()||!password} onClick={send}>{clock.busy?"Sending…":"Send verification code"}</button>}
+      {!clock.sent&&!hasCode&&<button disabled={!email.trim()||clock.busy} onClick={()=>setHasCode(true)}>I already have an email code</button>}
+      {(clock.sent||hasCode)&&<>
       <Code clock={clock} code={code} set={c} resend={send}/>
-      <button disabled={clock.busy||clock.expired||!code.trim()||!password||!email.trim()} onClick={async()=>{if(await save("account/email",{email:email.trim(),code:code.trim(),password},"POST","Gmail verified")) {p("");c("");e("");clock.clear()}}}>Verify address</button>
+      <button className="primary" disabled={clock.busy||clock.expired||!code.trim()||!password||!email.trim()} onClick={async()=>{if(await save("account/email",{email:email.trim(),code:code.trim(),password},"POST","Gmail verified")) {p("");c("");e("");clock.clear();setHasCode(false)}}}>Verify address</button>
+      </>}
     </div></details>:<small>Email verification is unavailable. Contact the administrator for access help.</small>}
     </section>
     <section id="delivery" className="panel stack">

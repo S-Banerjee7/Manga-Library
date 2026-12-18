@@ -85,6 +85,30 @@ class DatabaseTest {
   }
 
   @Test
+  @org.springframework.transaction.annotation.Transactional
+  void unverifiedChatsNeverReceiveTheIntroductionOrButtons(){
+    String prompt="🔐 Please verify your account to continue.";
+    long update=700;
+    for(String raw:List.of("/start","/start@Bot","/menu","/help","/library","/dbstatus","/link bad","/start "+"f".repeat(32),"Test Garden 11")){
+      var reply=telegram.handle(5,update++,654,raw);
+      assertEquals(prompt,reply.get("text"));
+      assertFalse(reply.containsKey("reply_markup"));
+    }
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    var welcome=telegram.handle(5,update++,654,"/start "+telegram.issue(owner));
+    assertTrue(welcome.get("text").toString().contains("Lily"));
+    assertTrue(welcome.containsKey("reply_markup"));
+    jdbc.update("update telegram_links set paused=true where chat_id=654");
+    assertEquals(prompt,telegram.handle(5,update++,654,"/start").get("text"));
+    jdbc.update("update telegram_links set paused=false where chat_id=654");
+    jdbc.update("insert into lily_preferences(owner,blocked) values(?,true) on duplicate key update blocked=true",owner);
+    assertEquals(prompt,telegram.handle(5,update++,654,"/help").get("text"));
+    jdbc.update("update lily_preferences set blocked=false where owner=?",owner);
+    jdbc.update("update accounts set banned=true where id=?",owner);
+    assertEquals(prompt,telegram.handle(5,update,654,"/library").get("text"));
+  }
+
+  @Test
   void telegramProgressAndLinkLifecycle() throws Exception {
     mvc.perform(post("/api/telegram/webhook").contentType("application/json").content("{}"))
         .andExpect(status().isForbidden());

@@ -86,3 +86,5 @@ The synchronized Discover test verified separate marks and progress for 15 concu
 - No Ollama, local language model, vector store or assistant is active. The next tasks are a Docker volume recovery drill, additional catalogue checks and expanded regression coverage. See ROADMAP.md.
 
 Account and Lily follow-up · Username sign-in, invitation opt-out, account limits, folded bookmark mark, public OAuth information pages and in-place Telegram navigation. No new schema migration. Status summaries for moderators exclude archives and operational controls.
+
+Gmail verification accepts the Settings request without invitation fields. Telegram introductions and controls require an active chat link. The sidebar and sign-in icon scale with the wordmark. No schema or credential changes.

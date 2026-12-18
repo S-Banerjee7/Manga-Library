@@ -162,6 +162,8 @@ test("live match, cover, recommendation and add", async ({ page }) => {
 });
 
 test("settings shortcuts stay above security on small and wide screens",async({page})=>{
+  await page.route("**/api/access/options",route=>route.fulfill({json:{mode:"closed",full:false,email:true}}));
+  await page.route("**/api/account/email",route=>route.fulfill({status:204}));
   await page.goto("/settings");
   for(const width of [360,412,1280]){
     await page.setViewportSize({width,height:800});
@@ -170,5 +172,18 @@ test("settings shortcuts stay above security on small and wide screens",async({p
     const card=await page.locator("#security").boundingBox();
     expect(nav!.y+nav!.height).toBeLessThanOrEqual(card!.y);
     expect(card!.x+card!.width).toBeLessThanOrEqual(width+1);
+    const ratio=await page.locator("aside .brand").evaluate(el=>
+      parseFloat(getComputedStyle(el.querySelector("img")!).width)/parseFloat(getComputedStyle(el).fontSize));
+    expect(ratio).toBeGreaterThan(1.25);
+    expect(ratio).toBeLessThan(1.7);
   }
+  await page.setViewportSize({width:360,height:800});
+  const security=page.locator("#security");
+  await security.getByText("Verify or replace your Gmail").click();
+  await expect(security.getByLabel("Verification code")).toHaveCount(0);
+  await security.getByLabel("Current account password").fill("disposable-ui-fixture");
+  await security.getByLabel("New Gmail address").fill("inbox@example.invalid");
+  await security.getByRole("button",{name:"Send verification code"}).click();
+  await expect(security.getByPlaceholder("Enter the code from your email")).toBeVisible();
+  await expect(security.getByText(/Expires in/)).toBeVisible();
 });

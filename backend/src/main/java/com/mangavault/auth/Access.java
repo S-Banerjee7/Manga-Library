@@ -36,7 +36,8 @@ class Access {
   String mode(){return db.queryForObject("select mode from access_config where id=1",String.class);}
   @GetMapping("/access/options")
   Object options(){return Map.of("mode",mode(),"email",mail.ready(),"full",profiles.full());}
-  record Form(String email,String purpose,String code,String username,String password,String displayName,boolean skipBinding){
+  // Only invitation redemption can opt out. Other requests omit this JSON field.
+  record Form(String email,String purpose,String code,String username,String password,String displayName,Boolean skipBinding){
     Form(String email,String purpose,String code,String username,String password){
       this(email,purpose,code,username,password,null,false);
     }
@@ -184,7 +185,7 @@ class Access {
       profiles.create(new Profiles.Create(f.username,f.password));
       String display=Objects.toString(f.displayName,"").strip();
       if(display.length()>70)throw new IllegalArgumentException("Choose a shorter display name.");
-      boolean bind=purpose.equals("register")||!f.skipBinding;
+      boolean bind=purpose.equals("register")||!Boolean.TRUE.equals(f.skipBinding);
       if(bind && db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0)
         throw new IllegalArgumentException("This Gmail address is already linked.");
       if(bind||!display.isEmpty())
