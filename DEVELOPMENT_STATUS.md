@@ -4,6 +4,8 @@ Updated 18 December 2026. This release supports private local and hosted librari
 
 ## Project Glypharyn
 
+The [G emblem](frontend/public/glyph.svg) appears on the sign-in screen, sidebar and mobile Home tab. The [120 px PNG](frontend/public/icon.png) is a raster export of the same artwork. Google OAuth branding is configured separately in the sender's Cloud project.
+
 The [release](https://github.com/S-Banerjee7/Manga-Library/pull/6) is live from main on a single free service. The former service is suspended. Keep it suspended to avoid a second writer and duplicate jobs on a newer schema. See [test results](TESTING.md) for verification boundaries. After publishing the sender OAuth project, rotate the testing refresh token and verify receipt using the account owner's mailbox.
 
 Closed by default. The authenticated site and private Telegram webhook run together. V14–V16 add registration, email, moderation, notifications and expiring file confirmations. See [configuration](RENDER.md) and [launch limits](ROADMAP.md). GitHub test evidence is recorded separately from production rollout.

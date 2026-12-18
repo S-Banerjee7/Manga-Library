@@ -91,7 +91,7 @@ const links = [
 function Brand() {
   return (
     <div className="brand">
-      <img src="/glyph.svg" alt="" /> {document.title}
+      <img src="/glyph.svg" alt="" width={43} height={43} /> {document.title}
     </div>
   );
 }
@@ -415,7 +415,7 @@ function Shell() {
       <div className="dock">
         {[...links.slice(0,3),links[12]].map(([p, name, Icon], i) => (
           <NavLink key={p} to={"/" + p}>
-            <Icon />
+            {p === "" ? <img src="/glyph.svg" width={24} height={24} alt="" /> : <Icon />}
             {["Home", "Library", "Chapters", "For You"][i]}
           </NavLink>
         ))}

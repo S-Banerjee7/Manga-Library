@@ -2,6 +2,8 @@
 
 ## Glypharyn and Lily · 18 December 2026
 
+The mobile navigation regression also checks that Home displays the G with the drawer closed, the SVG favicon is linked, and the public touch icon decodes to the expected PNG dimensions. When updating branding, inspect both logo variants alongside the login screen.
+
 The [merged release](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50323871577) passed 46 backend tests, one frontend unit test and eight Chromium scenarios. The browser run skipped the separate clean-install administrator scenario and live provider scenario. The production npm dependency audit reported zero known vulnerabilities. Sixty synthetic owner reads across five libraries of 600 entries each had a median of 28 ms and p95 of 181 ms in CI.
 
 During cutover the new service verified TLS, grants and a previous independent archive, then created and verified a fresh V12 archive before applying V13–V16. The seven before-and-after counts matched for accounts, populated display names, avatars, comments, library entries, history and linked chats. This compares counts only. The public health check returned UP, registration was closed, email was enabled and unauthenticated database diagnostics returned 401. The webhook registered and Gmail OAuth refreshed. Message receipt remains untested on live accounts. The restore and destructive retention drills used disposable data.
