@@ -90,3 +90,5 @@ Account and Lily follow-up · Username sign-in, invitation opt-out, account limi
 Gmail verification accepts the Settings request without invitation fields. Telegram introductions and controls require an active chat link. The sidebar and sign-in icon scale with the wordmark. No schema or credential changes.
 
 Verification and notification emails use the site name Glypharyn in the From header. The sending address still comes from the deployment environment.
+
+Reader screens now explain actions, privacy choices and common errors in everyday language. Settings keeps site-by-site sharing details in an expandable section. Administrative diagnostics remain available to staff.

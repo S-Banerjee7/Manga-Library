@@ -117,6 +117,8 @@ async function perform<T>(
         : "application/json",
     },
     body: form ? data : JSON.stringify(data),
+  }).catch(() => {
+    throw Error(`Can’t connect to ${document.title}. Check your connection and try again.`);
   });
   if (!res.ok) {
     if (res.status === 401 && url !== "login") {
@@ -130,13 +132,16 @@ async function perform<T>(
       throw Error("Too many sign-in attempts. Wait a minute and try again.");
     if (res.status === 429) throw Error("Too many requests. Please wait a minute and try again.");
     if (res.status >= 502 && res.status <= 504)
-      throw Error("Server unavailable (" + res.status + "). Wait for startup, then refresh and check before retrying.");
+      throw Error(`${document.title} is starting up or temporarily unavailable. Refresh in a minute and check whether your changes were saved.`);
     const error = await res.json().catch(() => ({}));
     throw Error(
-      error.message ||
+      (res.status < 500 && error?.message) ||
         (url === "login"
           ? "Check your username and password."
-          : "Request failed (" + res.status + "). Please try again."),
+          : res.status === 403 ? "You don’t have access to this. If you just signed in, refresh the page."
+          : res.status === 404 ? "We couldn’t find that item. Refresh the page and try again."
+          : res.status === 400 ? "Check what you entered and try again."
+          : "Something went wrong. Refresh the page and check your changes before trying again."),
     );
   }
   const text = await res.text();
@@ -150,7 +155,7 @@ export async function session() {
     csrf = data.csrf;
     useUI.setState({ ready: true, logged: data.authenticated });
   } catch {
-    notify("Cannot reach Spring Boot. Retrying…");
+    notify(`Can’t connect to ${document.title}. Trying again…`);
     setTimeout(session, 5000);
   }
 }

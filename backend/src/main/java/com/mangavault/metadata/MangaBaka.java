@@ -19,7 +19,7 @@ class MangaBaka implements MetadataProvider {
         Set.of("nu","mad","wt").contains(key.toLowerCase(Locale.ROOT))?"false":"true"));
   }
   static void requireSource(String key){
-    if(!allowed(key))throw new IllegalArgumentException("This provider is disabled.");
+    if(!allowed(key))throw new IllegalArgumentException("This site is turned off for this library.");
   }
   static void recordFetch(String key){
     attempts.computeIfAbsent(key,k->new java.util.concurrent.atomic.LongAdder()).increment();

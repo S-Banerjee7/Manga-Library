@@ -55,7 +55,7 @@ export function Discover({
               name="q"
               defaultValue={q}
               placeholder="Title or MangaBaka link"
-              aria-label="Catalogue query"
+              aria-label="Search for a title"
             />
             <Button>Search</Button>
           </form>
@@ -76,11 +76,11 @@ export function Discover({
       </div>
       <p>
         {picks
-          ? "Local similarity scores use your ratings, favorites, genres, tags, authors and format. They are not probabilities."
+          ? "These suggestions use your ratings, favorites, genres, tags, authors and preferred formats. A higher score means a closer match."
           : data && !data.online
-            ? "Offline · Showing cached titles."
+            ? "Showing titles from earlier searches while we’re offline."
             : q
-              ? "MangaBaka · Title similarity is a guide. Check the format and authors."
+              ? "Check the format and author before choosing a match from MangaBaka."
               : "Popular on MangaBaka"}
       </p>
       {picks ? <Picks key={format} format={format} /> : isError ? (
@@ -89,7 +89,7 @@ export function Discover({
         <div className="skeleton" />
       ) : !hits.length ? (
         <Empty>
-          No candidates found. Try another name or select All formats.
+          No matches found. Try another name or select All formats.
         </Empty>
       ) : (
         <div className={target ? "matchResults" : "gridbooks"}>
@@ -166,7 +166,7 @@ function Picks({format}: {format:string}) {
         {picks.isError ? "Could not load recommendations. Please retry."
           : picks.isFetching ? "Finding recommendations…"
           : !picks.hasNextPage ? "No more matches right now. Refresh later or try another format."
-          : !batches.at(-1)?.items.length ? "No new matches in this batch. Try the next one." : ""}
+          : !batches.at(-1)?.items.length ? "No new matches here. Try the next page." : ""}
       </small>
       <div className="row wrap">
         {picks.hasNextPage && <Button disabled={picks.isFetching} onClick={()=>void picks.fetchNextPage()}>
@@ -220,10 +220,8 @@ export function Backup() {
       <section className="panel stack">
         <h2>Export your library</h2>
         <p>
-          JSON includes bookmarks, favorites, personal ratings, notes,
-          collections, genres, tags, metadata IDs, chapter records and progress
-          history. CSV is for spreadsheets. TXT recreates your simple title and
-          chapter list.
+          Choose <strong>JSON</strong> to back up your library, including notes, ratings, bookmarks, collections and reading history.
+          Choose <strong>CSV</strong> for a spreadsheet or <strong>TXT</strong> for a simple list of titles and chapters.
         </p>
         <div className="row wrap">
           {["json", "csv", "txt"].map((f) => (
@@ -237,11 +235,10 @@ export function Backup() {
       </section>
       {admin && (
         <section className="panel stack">
-          <h2>Restore or apply metadata</h2>
+          <h2>Restore a backup or update title details</h2>
           <p>
-            Use a trusted {document.title} or legacy export. Choose Restore, Merge or Replace after selecting a file.
-            Apply metadata fills matching titles from a v3 or newer file and
-            keeps your reading progress, ratings and custom edits.
+            Choose a trusted JSON backup, then decide whether to restore, merge or replace your library.
+            With newer backups, you can also update just the book details. This keeps your progress, ratings and edits.
           </p>
           <input
             ref={file} disabled={locked || saving}
@@ -264,7 +261,7 @@ export function Backup() {
                 set(b);
               } catch {
                 if (file.current?.files?.[0] !== f) return;
-                clear(); notify("Invalid backup file");
+                clear(); notify("Choose a valid JSON backup from your library.");
               }
             }}
           />
@@ -284,11 +281,11 @@ export function Backup() {
                     const result = await save("enrich", backup, "POST", "");
                     if (typeof result === "number")
                       notify(
-                        "Applied metadata to " + result + " matching titles.",
+                        "Updated details for " + result + " matching titles.",
                       );
                   }}
                 >
-                  Apply metadata
+                  Update title details only
                 </Button>
               )}
             </>

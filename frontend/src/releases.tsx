@@ -211,18 +211,18 @@ export function TitleDialog({
           <p>
             {disabled
               ? "Release tracking is off."
-              : "Paste a NovelUpdates or MADNovels series, WEBTOON series list, MangaUpdates, MangaDex (English) or MangaBaka link. Other sites support manual lists."}
+              : "Paste the series link from NovelUpdates, MADNovels, WEBTOON, MangaUpdates, MangaDex (English) or MangaBaka. For other sites, add chapters by hand."}
           </p>
           {!disabled && <details open={!!e?.reader_pattern}>
             <summary>Chapter reader link (optional)</summary>
             <div className="stack">
-              <p>Leave this blank for automatic links. Use it to make numbers already in the list clickable when the reader uses the same URL for every chapter except the number.</p>
+              <p>Leave this blank for automatic links. Only fill it in if you want to add missing links yourself.</p>
               <div className="notice" style={{position:"static",overflowWrap:"anywhere"}}>
-                Compare chapters 1 and 2. If only the number changes, copy a chapter URL and replace the number with <code>{"{chapter}"}</code>.
+                Compare the links for chapters 1 and 2. If only the number changes, copy one link and replace the number with <code>{"{chapter}"}</code>.
                 <br />Example chapter 1<br /><code>https://example.org/story/ch-1</code>
-                <br />Pattern to enter for that site<br /><code>{"https://example.org/story/ch-{chapter}"}</code>
+                <br />What to enter<br /><code>{"https://example.org/story/ch-{chapter}"}</code>
               </div>
-              <label>Reader URL pattern
+              <label>Chapter link format
                 <input value={readerPattern} maxLength={1350}
                   placeholder="https://example.org/series/chapter-{chapter}"
                   onChange={ev=>pattern(ev.target.value)}/>
@@ -230,9 +230,9 @@ export function TitleDialog({
               {readerPattern && <small style={{overflowWrap:"anywhere"}} role="status">
                 {readerPattern.startsWith("https://") && readerPattern.split("{chapter}").length===2
                   ? "Chapter 50 preview · "+readerPattern.replace("{chapter}", "50")
-                  : "Use an HTTPS link with exactly one {chapter} placeholder."}
+                  : "Start the link with https:// and use {chapter} once in place of the number."}
               </small>}
-              <small>Save, then click a chapter to open it. Existing source links take priority. Random IDs, padded numbers and private access links won’t work here. Clear the pattern and save to remove it.</small>
+              <small>Use public links with plain chapter numbers (1, 2, 3). Existing chapter links stay the same. Clear this field and save to remove your links.</small>
             </div>
           </details>}
           {!disabled && !!manual.trim() && !!url && (
@@ -242,8 +242,8 @@ export function TitleDialog({
           )}
           {!disabled && slug && <>
             <Button type="button" variant="outline" disabled={loading}
-              onClick={()=>lookup("https://madnovels.com/novel/"+slug)}>Try MADNovels feed</Button>
-            <small>Checks the same slug for a translated edition. Confirm the title before saving. Listings may include premium chapters.</small>
+              onClick={()=>lookup("https://madnovels.com/novel/"+slug)}>Check MADNovels</Button>
+            <small>We’ll look for a translation with a similar link. Check the title before saving. Some chapters may require payment.</small>
           </>}
           {!disabled && (slug || url.includes("madnovels.com/novel/")) &&
             <details>
@@ -257,7 +257,7 @@ export function TitleDialog({
           {!disabled && (
             <details open={!!initial || !!manual && !!pasted}>
               <summary>Manual chapter list</summary>
-              <p>Use this if the site has no chapter feed or the list is incomplete. Enter every chapter you want to see, including extras such as 2.5. This replaces the list and leaves your reading progress alone.</p>
+              <p>If chapters are missing, enter the complete list here, including extras like 2.5. This replaces the list and keeps your reading progress.</p>
               <div className="row wrap">
                 <label className="grow">Number chapters from 1 through
                   <input inputMode="numeric" placeholder="e.g. 30" value={through}
@@ -280,7 +280,7 @@ export function TitleDialog({
                 />
               </label>
               <p>
-                Separate labels with commas or new lines, up to 10,000. Use a blank series link for manual tracking with MangaUpdates or MangaDex. A manual list pauses NovelUpdates, MADNovels or WEBTOON checks. Clear it and save with a supported series link to resume checks.
+                Separate chapters with commas or line breaks (up to 10,000). For MangaUpdates or MangaDex, clear the series link first.</p><p>Adding your own list pauses updates from NovelUpdates, MADNovels and WEBTOON. To start again, clear the list, add a supported series link and save.
               </p>
             </details>
           )}
@@ -410,7 +410,7 @@ export function Latest({
       {compact ? (e.latest ? " / " : " · ") : "Latest · "}
       {e.latest || missing(e)}
       {behind ? " ↓" : ""}
-      {e.latest && e.problem ? " · cached" : ""}
+      {e.latest && e.problem ? " · last known chapter" : ""}
     </span>
   );
 }
@@ -431,7 +431,7 @@ export function Releases({ e }: { e: Entry }) {
           client.setQueryData([path], feed);
           void client.invalidateQueries({ queryKey: ["library/" + e.id] });
         })
-        .catch(() => notify("Could not queue release check."));
+        .catch(() => notify("Couldn’t check for chapters. Please try again."));
   }, [enabled, auto, e.checked, e.problem, path, e.feed]);
   useEffect(() => {
     void client.invalidateQueries({ queryKey: [path] });
@@ -509,7 +509,7 @@ export function Releases({ e }: { e: Entry }) {
                   path,
                   {},
                   "POST",
-                  "Check requested. Recent results are cached for five minutes.",
+                  "Checking for chapters. It can take five minutes for new results to appear.",
                 )
               }
             >
@@ -562,15 +562,15 @@ export function Releases({ e }: { e: Entry }) {
           {readerSeries && <a href={readerSeries} target="_blank" rel="noreferrer">MangaDex · EN ↗</a>}
           {readerSeries && " · "}
           {readers.isFetching ? "Looking for English chapters…" :
-            readers.isError ? "English reader lookup failed. Your release list is still available." :
-            !readerSeries ? "No clear English reader match. Add a MangaDex series or a reader URL pattern in Edit source & details." :
-            !primary.length ? "Showing the English feed while the release index is empty." :
+            readers.isError ? "We couldn’t find English links right now. You can still use the chapter list." :
+            !readerSeries ? "We couldn’t match an English edition. Add a MangaDex series or chapter link under Edit source & details." :
+            !primary.length ? "Showing English chapters until the main list is available." :
             "Only matching chapter labels get links."}
         </small>
         {!readers.isFetching && readers.hasNextPage &&
           <button onClick={()=>void readers.fetchNextPage()}>Find older English links</button>}
         {readers.isError && !readers.hasNextPage &&
-          <button onClick={()=>void readers.refetch()}>Retry reader lookup</button>}
+          <button onClick={()=>void readers.refetch()}>Try finding links again</button>}
       </div>}
       {isError ? (
         <p>Could not load the list. Try again.</p>
@@ -596,8 +596,8 @@ export function Releases({ e }: { e: Entry }) {
           </div>
           <small>
             {linked ? linked+" of "+rows.length+" linked · Open a chapter in a new tab. Set progress separately when you finish."
-              : !supplement && "No direct links yet. Add a supported series or a reader URL pattern in Edit source & details."}
-            {e.reader_pattern && " Custom reader pattern active. Check the destination before opening."}
+              : !supplement && "No chapter links yet. Add a series or chapter link under Edit source & details."}
+            {e.reader_pattern && " Some links use the site you chose. Check the address before opening."}
           </small>
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}

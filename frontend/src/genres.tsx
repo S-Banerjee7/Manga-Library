@@ -192,7 +192,7 @@ function Editor({
             onClick={() => {
               if (
                 confirm(
-                  "Replace your " + kind + " with current provider values?",
+                  "Replace your " + kind + " with the ones from the original listing?",
                 )
               )
                 apply(true);

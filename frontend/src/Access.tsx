@@ -64,7 +64,8 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
     ev.preventDefault();
     if(busy||clock.busy)return;
     if(!step){
-      if(!reset&&(Array.from(password.trim()).length<14||new TextEncoder().encode(password).length>72))return notify("Use at least 14 characters and at most 72 UTF-8 bytes.");
+      if(!reset&&Array.from(password.trim()).length<14)return notify("Use at least 14 characters. Spaces at the start and end don’t count.");
+      if(!reset&&new TextEncoder().encode(password).length>72)return notify("That password is too long. Try shortening it or using fewer emojis.");
       if(invite||clock.cooldown)next(true);else await send();
       return;
     }
@@ -75,11 +76,11 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
   }}>
     <div><small className="stepLabel">{reset?"ACCOUNT RECOVERY":invite?"PRIVATE INVITATION":"JOIN GLYPHARYN"} · {step?"2":"1"} / 2</small>
       <h1>{step?(reset?"Choose a new password":"Your reader profile"):(reset?"Forgot your password?":invite?"Use invitation":"Create account")}</h1>
-      <p>{step?(reset?"This signs out all sessions and disconnects Lily.":"Your username is for sign-in. You can change your display name anytime."):
+      <p>{step?(reset?"This signs you out on all devices and disconnects Lily on Telegram.":"Your username is for sign-in. You can change your display name anytime."):
         reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
     {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();e(ev.target.value)}}/></label>}
     {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
-    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>At least 14 characters, up to 72 UTF-8 bytes.</small></label>}
+    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>Use at least 14 characters. Spaces at the start and end don’t count.</small></label>}
     {step&&!reset&&<>
       <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>
       <label>Display name<input required maxLength={70} value={displayName} onChange={ev=>d(ev.target.value)}/></label>
@@ -102,10 +103,10 @@ export function AccountSecurity(){
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
-    <small>@{me?.username} · Admin-managed username · {me?.verified_email||"No verified email"}</small>
+    <small>@{me?.username} · Only an admin can change your username · {me?.verified_email||"No verified email"}</small>
     {state?.email?<details onToggle={ev=>{if(!ev.currentTarget.open)p("")}}><summary>Verify or replace your Gmail</summary><div className="stack">
       <label>Current account password<input type="password" autoComplete="current-password" value={password} onChange={ev=>p(ev.target.value)}/></label>
-      <small>Each account has one verified Gmail. Dots and + labels refer to the same inbox. Replacing your address switches off optional emails until you choose them again.</small>
+      <small>You can link one Gmail address per account. Adding dots or a + tag still counts as the same address. Changing it turns off optional emails until you switch them back on.</small>
       <label>New Gmail address<input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
         disabled={clock.busy} value={email} onChange={ev=>{e(ev.target.value);c("");clock.clear();setHasCode(false)}}/></label>
       {!clock.sent&&<small>We’ll email a code to this address. You won’t receive it in Telegram.</small>}
@@ -135,11 +136,11 @@ export function AccountSecurity(){
       {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {new Date(me.email_retry).toLocaleString()}.</small>}
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable all notification emails</button>}
-      <small>These choices apply to future updates. Verification and recovery messages are separate.</small>
+      <small>You’ll still get verification and password reset emails when you request them.</small>
     </section>
     <section className="panel stack settingsDanger"><details onToggle={()=>setDeletePassword("")}><summary className="danger">Danger zone · Delete account</summary>
-      {me?.role==="ADMIN"?<p>The administrator account is protected to prevent lockout.</p>:<div className="stack">
-        <p>Permanently erase your library, profile, comments and connections. Encrypted recovery copies remain until rotated.</p>
+      {me?.role==="ADMIN"?<p>You can’t delete this account because the library needs an administrator.</p>:<div className="stack">
+        <p>Permanently erase your library, profile, comments and connections. Encrypted backups may still contain this data until newer backups replace them.</p>
         <Field label="Confirm username" value={username} set={u}/>
         <Field label="Current password" value={deletePassword} set={setDeletePassword} secret/>
         <button className="danger" disabled={username!==me?.username||!deletePassword} onClick={async()=>{

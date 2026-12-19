@@ -257,8 +257,7 @@ export default function Analytics() {
           </p>
         )}
         <small>
-          Activity counts manual changes excluding undone updates. Gain sums
-          positive changes between known chapter numbers, including jumps.
+          Only changes you make count. Undo removes a change. Moving from chapter 10 to 15 adds 5 to your progress, even if you skipped chapters.
         </small>
         {m.leaders.length > 0 && (
           <>

@@ -99,7 +99,7 @@ public class Releases {
     // Preserve manual lists from older backups where these hosts were bookmarks.
     if (SeriesPages.supports(key) && manual != null && !manual.isBlank()) key = "custom";
     if (manual != null && !manual.isBlank() && key != null && !"custom".equals(key) && !disabled)
-      throw new IllegalArgumentException("Clear manual chapters or remove the automatic URL.");
+      throw new IllegalArgumentException("Choose one way to track chapters. Clear your chapter list or remove the series link.");
     boolean local = "custom".equals(key) || (key == null && manual != null && !manual.isBlank());
     if (local) {
       key = "local:" + id;

@@ -403,11 +403,11 @@ export function Feed({ format }: { format: string }) {
             : data?.sources.length
               ? "Browse series"
               : "Discover"}
-          {data && " · " + (data.sources.join(" + ") || "Cached titles")}
+          {data && " · " + (data.sources.join(" + ") || "Previously loaded titles")}
         </small>
         {data && <button className="switchSource" onClick={()=>change({
           ...(term?{q:term}:{}),cached:String(!cached)
-        })}>{cached?"Try online catalogue":"Browse cached titles"}</button>}
+        })}>{cached?"Try online catalogue":"Browse previously loaded titles"}</button>}
         <Link to="/bookmarks">
           <Bookmark />
           Bookmarks
@@ -447,7 +447,7 @@ export function Feed({ format }: { format: string }) {
             {page>1 ? "End of available results."
              : term
               ? "No matching series. Try another title."
-              : "No titles available for this format yet. Check online metadata settings or try again."}
+              : "No titles here yet. Try a different format or check again later."}
           </p>
           <button onClick={() => refetch()}>Retry</button>
         </Empty>
@@ -488,7 +488,7 @@ export function Saved({ favorites = false }: { favorites?: boolean }) {
           {" saved · "}<Link to="/discover/manga">Browse Discover →</Link></p>
         <div className="row wrap savedFilters">
           <input type="search" value={term} onChange={ev=>search(ev.target.value)}
-            aria-label="Search saved titles" placeholder="Title or alias…" />
+            aria-label="Search saved titles" placeholder="Title or alternate name…" />
           <select value={format} aria-label="Saved format" onChange={ev=>choose(ev.target.value)}>
             <option value="">All formats</option>
             {formats.map(f=><option key={f} value={f}>{f[0].toUpperCase()+f.slice(1)}</option>)}

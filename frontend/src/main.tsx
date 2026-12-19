@@ -177,12 +177,12 @@ function Preferences() {
           }}
         >
           <option value="dark">Dark</option>
-          <option value="oled">OLED black</option>
+          <option value="oled">Pure black</option>
           <option value="light">Light</option>
         </select>
       </label>
       <h2>Reading preferences</h2>
-      <p>Saved in this browser. Library defaults apply when you reopen My Library.</p>
+      <p>These choices apply in this browser. Reopen My Library to see your changes.</p>
       <div className="prefGrid">
         {[
           ["vaultView","Default library view",["grid","list","table"]],
@@ -204,24 +204,25 @@ function Preferences() {
           </label>
         ))}
       </div>
-      <p>Data saver checks for changes at most once a minute. Manual pauses periodic screen refreshes. Restore progress and server jobs continue.</p>
+      <p>Data saver checks for changes at most once a minute. With Manual, refresh the page to see changes. Backups and restores still run.</p>
       <div className="row wrap">
         <Link to="/profile">Profile & password →</Link>
         <Link to="/collections">Manage collections →</Link>
         <button onClick={()=>{
           for(const key of ["theme","vaultSize","vaultView","vaultSort","vaultMotion","vaultText","vaultRefresh"]) localStorage.removeItem(key);
           window.location.reload();
-        }}>Reset browser preferences</button>
+        }}>Reset appearance and reading preferences</button>
       </div>
       </section>
       <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
-      <p>
-        When metadata is enabled, title searches go to MangaBaka through your
-        server. Series IDs go to MangaUpdates or MangaDex for updates. Public catalogue titles may be sent to MangaDex to find English chapters. WEBTOON, NovelUpdates and MADNovels automated lookups require explicit server configuration.
-        Set METADATA_ENABLED=false on the server for offline tracking.
-        Recommendations run locally in Java.
-      </p>
+      <p>{document.title} suggests titles based on what you read and like. When you search or check for new chapters, other sites may receive the title or series number.</p>
+      <details>
+        <summary>Which sites get this information?</summary>
+        <p>MangaBaka helps find titles you search for. MangaUpdates and MangaDex use the series number to check for new chapters. MangaDex may also receive the title to find English chapters.</p>
+        <p>If enabled, WEBTOON, NovelUpdates and MADNovels can also check for chapters. You can always update your progress by hand.</p>
+      </details>
+      <a href="/privacy.html">Read the privacy policy →</a>
       <Link to="/backup">Backup & restore →</Link>
       <Button
         variant="outline"

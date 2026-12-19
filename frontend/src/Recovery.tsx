@@ -42,7 +42,7 @@ export function Recovery({backup, clear, lock, saving}: {backup:unknown; clear:(
           }
         } else if (running) {
           setJob(undefined);
-          fail("Server restarted. Check your library before retrying.");
+          fail("We lost track of the restore. Check your library before trying again.");
         }
       } catch (e) {
         if (!active) return;

@@ -18,8 +18,8 @@ export function InboxSettings(){
     <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.swipe}
       onChange={e=>update("swipe",Number(e.target.checked))}/> Swipe left to dismiss</label>
     <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.general}
-      onChange={e=>update("delivery",Number(e.target.checked))}/> Send general notifications to Lily</label>
-    <small>Both linked chats share these preferences. Adjust chapter alerts under Telegram.</small></section>;
+      onChange={e=>update("delivery",Number(e.target.checked))}/> Get replies and account alerts on Telegram</label>
+    <small>This applies to both chats. Choose which chapter alerts to get under Telegram.</small></section>;
 }
 export function ReleaseInbox(){
   const dialog=useRef<HTMLDialogElement>(null);

@@ -45,7 +45,7 @@ public class ReleaseClient {
           && value.length() <= 1400) return value;
     } catch (RuntimeException ignored) {
     }
-    throw new IllegalArgumentException("Use a full HTTPS series URL.");
+    throw new IllegalArgumentException("Paste the full series link, starting with https://.");
   }
 
   public static String identify(String input) {
@@ -79,7 +79,7 @@ public class ReleaseClient {
 
   private synchronized JsonNode fetch(String url, Object body) {
     MangaBaka.requireSource(url.startsWith(MU)?"MU":"DEX");
-    if (!provider.enabled()) throw new IllegalArgumentException("External lookups are disabled.");
+    if (!provider.enabled()) throw new IllegalArgumentException("Online search is turned off. You can still enter details by hand.");
     try {
       long wait = after - System.currentTimeMillis();
       if (wait > 0) Thread.sleep(wait);
@@ -264,7 +264,7 @@ public class ReleaseClient {
                     + ((page - 1) * size),
                 null);
     var nodes = data.path(mu ? "results" : "data");
-    if (!nodes.isArray()) throw new IllegalArgumentException("Unexpected provider response");
+    if (!nodes.isArray()) throw new IllegalArgumentException("We couldn’t read the chapter list. Try again later.");
     var list = new ArrayList<Release>();
     for (var node : nodes) {
       var r = node.path(mu ? "record" : "attributes");

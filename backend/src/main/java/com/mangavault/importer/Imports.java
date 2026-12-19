@@ -38,7 +38,7 @@ public class Imports {
     if (in.text == null
         || in.text.getBytes(StandardCharsets.UTF_8).length > 5000000
         || in.text.contains("\0"))
-      throw new IllegalArgumentException("Use a UTF-8 file up to 5 MB");
+      throw new IllegalArgumentException("Choose a text file up to 5 MB or paste a shorter list.");
     var lines = new ArrayList<Line>();
     try {
       String text = in.text.replaceFirst("^\uFEFF", "");

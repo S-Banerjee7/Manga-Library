@@ -118,7 +118,7 @@ test("phone navigation, file import preview and correction", async ({
   await expect(page.getByLabel("Chapter 2")).toHaveValue("121.5");
   await expect(page.getByText("Confirm import")).toBeDisabled();
   await page.getByLabel("Chapter 3").fill("Prologue");
-  await page.getByText("Confirm split").click();
+  await page.getByText("Confirm title and chapter").click();
   await expect(page.getByText("Confirm import")).toBeEnabled();
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth),
@@ -178,6 +178,14 @@ test("settings shortcuts stay above security on small and wide screens",async({p
     expect(ratio).toBeLessThan(1.7);
   }
   await page.setViewportSize({width:360,height:800});
+  const privacy=page.locator("#privacy");
+  await expect(privacy).not.toContainText(/METADATA_ENABLED|server configuration|in Java/i);
+  await expect(privacy.getByText(/other sites may receive/)).toBeVisible();
+  await expect(privacy.getByText(/MangaBaka helps/)).toBeHidden();
+  await privacy.getByText("Which sites get this information?").click();
+  await expect(privacy.getByText(/MangaBaka helps/)).toBeVisible();
+  await expect(privacy.getByRole("link",{name:/privacy policy/i})).toHaveAttribute("href","/privacy.html");
+  expect(await privacy.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
   const security=page.locator("#security");
   await security.getByText("Verify or replace your Gmail").click();
   await expect(security.getByLabel("Verification code")).toHaveCount(0);

@@ -130,8 +130,8 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
       <small>
         Shared with signed-in readers under your display name or reader number.{" "}
         {series === 0
-          ? "This thread uses your saved title and format. Linking a catalogue edition opens its separate discussion."
-          : "Each edition has a separate thread."}
+          ? "These comments belong to the title and format you saved. If you choose a different edition, you’ll see its comments instead."
+          : "Each edition has its own comments."}
       </small>
       {muted ? (
         <p>Commenting has been paused by an admin.</p>

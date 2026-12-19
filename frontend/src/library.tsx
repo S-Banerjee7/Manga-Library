@@ -274,8 +274,7 @@ export function Dashboard() {
       )}
       {!!s?.review && (
         <Link to="/review">
-          {s.review} {s.review === 1 ? "title needs" : "titles need"} a metadata
-          review →
+          {s.review} {s.review === 1 ? "match to review" : "matches to review"} →
         </Link>
       )}
     </div>
@@ -325,11 +324,11 @@ function Progress({ e }: { e: Entry }) {
       <div className="row wrap">
         <button
           onClick={() => {
-            const n = prompt("Increment by an integer");
+            const n = prompt("How many chapters do you want to add? Enter a whole number.");
             if (n && Number.isSafeInteger(Number(n))) move("add", Number(n));
           }}
         >
-          Custom increment
+          Add chapters
         </button>
         <button
           onClick={() => {
@@ -921,7 +920,7 @@ export function Details() {
               e.community ? "Community " + e.community + "/100" : "",
             ]
               .filter(Boolean)
-              .join(" · ") || "Metadata " + e.sync_state}
+              .join(" · ") || "No book details yet"}
           </p>
           {e.canonical && e.title !== e.canonical && (
             <small>Saved as {e.title}</small>
@@ -967,7 +966,7 @@ export function Details() {
             </button>
             <button
               onClick={() =>
-                save("library/" + id + "/sync", {}, "POST", "Refresh queued")
+                save("library/" + id + "/sync", {}, "POST", "We’ll check for updated details shortly.")
               }
             >
               <RefreshCw /> Refresh
@@ -1132,7 +1131,7 @@ export function Updates() {
   return (
     <div className="stack">
       <p>
-        MangaBaka chapter totals may include corrections. Open the source for the matching chapter or series.
+        A higher count can mean a new chapter or a correction. Tap the site name to open the chapter or series.
       </p>
       {data?.length ? (
         <div className="activityList">{data.map((u, i) => (
