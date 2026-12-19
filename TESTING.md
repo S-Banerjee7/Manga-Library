@@ -1,6 +1,10 @@
 # Verification report
 
-## December reader controls
+## V17 · 19 December 2026
+
+[Final verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50488533942) passed 53 backend tests, one frontend unit test and ten browser scenarios. Two browser scenarios were skipped. The production npm audit found no known vulnerabilities. Sixty simulated library reads had a median of 27 ms and p95 of 165 ms. These measurements exclude live catalogue provider latency.
+
+Startup verified an encrypted recovery point before applying V17. The Gmail authorization refresh and Telegram webhook registration both succeeded. The public verification file and seven-day sign-in option were visible in a signed-out browser. This check did not send a real email or Telegram message. The scheduled backup tests used a simulated storage job.
 
 [Initial Gmail and mobile checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50487684063) passed. Additional tests in PR #12 cover failed registration delivery, multipart messages, session restoration and sign-out, scheduled job claims, bot access and reader permissions. Tests use disposable data. Provider acceptance does not prove inbox placement.
 

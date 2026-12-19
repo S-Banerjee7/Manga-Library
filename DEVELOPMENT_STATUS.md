@@ -2,9 +2,9 @@
 
 ## V17 release checks
 
-The first [reader controls build](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50487684063) passed. Follow [PR #12](https://github.com/S-Banerjee7/Manga-Library/pull/12) for the integrated tests. See GUIDE.md for user flows and RENDER.md for upgrade checks. The monthly schedule and trusted device option default to off.
+The first [reader controls build](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50487684063) passed. [PR #12](https://github.com/S-Banerjee7/Manga-Library/pull/12) passed its integrated checks and shipped on 19 December 2026. See [verification results](TESTING.md) for test scope and remaining live checks. See GUIDE.md for user flows and RENDER.md for upgrade checks. The monthly schedule and trusted device option default to off.
 
-Updated 18 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
+Updated 19 December 2026. This release supports private local and hosted libraries. See PROJECT_SPEC.md and ROADMAP.md for scope.
 
 ## Project Glypharyn
 
