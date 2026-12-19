@@ -77,7 +77,7 @@ The separate encrypted `recovery-history.json.mva` preserves attempt metadata an
 
 1. Obtain explicit authorization for a restore. Stop writes and isolate the old service. Keep the original database and every backup untouched. Record the release, affected users, recovery point and time of the incident. Assess any permissions or chat links revoked since that time.
 2. If the application works, expand a verified history item and choose **Download encrypted copy**. During a database outage the admin session and bot can be unavailable. Sign in to Dropbox independently, open the private app folder under Apps, and download the encrypted history and the matching `snapshot-…sql.mva`. Use an offline copy if Dropbox is unavailable. Verify the key and files in a private, access-restricted, encrypted directory outside the repository. Treat the decoded history as private too.
-3. Run the following in a private terminal with JDK 25. Use the matching decoder path and substitute the actual downloaded filename for `snapshot.sql.mva`. The key prompt is hidden. The first command reads history, the second verifies without creating SQL, and the last writes a new file only. Compare the printed encrypted SHA-256 and decoded byte count with the verified history item before continuing.
+3. Run the following in a private terminal with JDK 25. Use the matching decoder path and substitute the actual downloaded filename for `snapshot.sql.mva`. The key prompt is hidden. The first command reads history, the second verifies without creating SQL, and the last writes a new file only. Compare the printed encrypted SHA-256 and decoded size (multiply the exact six-decimal MB value by 1,000,000 for the history byte count) with the verified history item before continuing.
 
 ```sh
 decoder=/absolute/path/to/backend/src/main/java/com/mangavault/recovery/VaultArchive.java
@@ -122,3 +122,28 @@ SELECT COUNT(*) FROM history h LEFT JOIN entries e ON e.id=h.entry_id WHERE e.id
 - **Interrupted, full or slow storage.** An old running attempt is reconciled when the next job gets the lock. Failed uploads may leave unindexed encrypted files. Check the folder and size before retrying. Keep copies if retention did not finish. Failures before storage access or during a provider outage may only appear in current process status. An unavailable index cannot record a durable failure.
 - **Integrity failure.** Stop. Re-download the same revision and check the offline key. Try the prior verified point and its matching key. Never import partially decrypted output. An encrypted history file and its snapshots on one account can be lost together, so keep an offline set.
 - **Import error.** Confirm MySQL version, collation, CREATE VIEW permission and maximum packet size for large artwork. Restore only to a new schema. Check the matching release's Flyway checksums before any later upgrade.
+
+## V18 recovery checks
+
+A Dropbox recovery point includes the definitions and rows of every visible InnoDB table in the selected database, plus view definitions. It covers all accounts. It includes personal titles, the catalogue and match IDs, reading links, chapter labels, history, artwork stored in MySQL, notifications, trusted devices, backup scheduling and chart settings. Remote images and chapter pages referenced by URL are outside the snapshot. Keep the matching code revision, deployment settings, provider credentials and recovery key separately.
+
+A verified point passed a download, revision and SHA-256 comparison, authenticated decoding and a size comparison. Only an isolated restore drill checks the restored data. Use the exact counts in the offline history and SQL comments for recovery checks. The dashboard and Telegram round sizes to decimal MB. Database storage includes indexes and allocated space, while the archive contains compressed logical data.
+
+After step 5 above, compare the restored table counts with the dump, including the V17 and V18 tables. Run these read-only checks before reconnecting any integrations. Investigate missing catalogue rows or unexpected counts before cutover.
+
+```sql
+SELECT owner, COUNT(*) AS entries, COUNT(manga) AS linked FROM entries GROUP BY owner;
+SELECT COUNT(*) AS missing_catalogue_rows
+FROM entries e LEFT JOIN catalogue c ON c.id=e.manga
+WHERE e.manga IS NOT NULL AND c.id IS NULL;
+SELECT COUNT(*) FROM trusted_device;
+SELECT enabled, completed_month FROM backup_schedule;
+SELECT sources FROM chart_settings;
+SELECT accent, COUNT(*) FROM accounts GROUP BY accent;
+```
+
+Sample a few matched and deferred editions and compare personal names, catalogue names, URLs and fractional chapter labels with a contemporaneous personal JSON export. Check the schedule before reconnecting Dropbox to avoid a catch-up backup from the drill. The V18 startup gate takes a recovery point when upgrading from V16 or V17 with a configured key. A pause during the TLS stage can also mean the database connection could not be opened. Check availability and certificate settings before retrying. Keep identity verification enabled.
+
+### Personal files
+
+Use JSON with **Backup & Restore** for a reader's library. CSV includes the saved name, chapter, reading status, match state, catalogue name and link, publication details and personal reading URL. Treat links and notes as private. TXT sorts the current personal names alphabetically and keeps chapter labels as saved. Matching preserves that name. Renaming or replacing an entry changes future exports. Keep the original import file separately. The Import Center reads only titles and chapters from CSV or TXT.

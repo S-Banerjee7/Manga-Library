@@ -100,3 +100,7 @@ Gmail verification accepts the Settings request without invitation fields. Teleg
 Verification and notification emails use the site name Glypharyn in the From header. The sending address still comes from the deployment environment.
 
 Reader screens now explain actions, privacy choices and common errors in everyday language. Settings keeps site-by-site sharing details in an expandable section. Administrative diagnostics remain available to staff.
+
+### Reader activity and portable exports
+
+Reader activity uses page scrolling. Password fields have individual visibility controls and title details show publication badges. Match review exposes alternate names and optional external searches. TXT uses sorted personal names and current labels. CSV adds catalogue and reading links. The personal JSON format and database schema remain unchanged. Dashboard and bot storage use decimal MB. See BACKUP_AND_RECOVERY.md for V18 restore checks.

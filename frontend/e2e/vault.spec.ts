@@ -8,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await expect(page.getByLabel("Username")).toHaveValue("");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
@@ -190,7 +190,7 @@ test("settings shortcuts stay above security on small and wide screens",async({p
   const security=page.locator("#security");
   await security.getByText("Verify or replace your Gmail").click();
   await expect(security.getByLabel("Verification code")).toHaveCount(0);
-  await security.getByLabel("Current account password").fill("disposable-ui-fixture");
+  await security.getByLabel("Current account password", { exact: true }).fill("disposable-ui-fixture");
   await security.getByLabel("New Gmail address").fill("inbox@example.invalid");
   await security.getByRole("button",{name:"Send verification code"}).click();
   await expect(security.getByPlaceholder("Enter the code from your email")).toBeVisible();

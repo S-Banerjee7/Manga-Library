@@ -14,7 +14,7 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   await page.goto("/backup");
   await expect(page.getByLabel("Username")).toHaveValue("");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
   await button("Sign in").click();
   page.on("dialog", (d) => d.accept());
   const backup = {
@@ -166,7 +166,7 @@ test("For You appends distinct batches and refreshes the selection",async({page}
   });
   await page.goto("/picks");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
   await page.getByRole("button",{name:"Sign in"}).click();
   const headings=page.locator(".discoveryTile h3");
   await expect(headings).toHaveText(["Garden 1"]);

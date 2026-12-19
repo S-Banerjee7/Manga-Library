@@ -36,7 +36,7 @@ public class TelegramBot {
     }catch(Exception unavailable){
       // The Telegram endpoint can contain credentials.
     }finally{sending.release();}
-    gateway.send(message(chat,"📚 I couldn’t send this file. Download it in Backup & Restore instead. Chat exports are limited to 8 MiB."));
+    gateway.send(message(chat,"📚 I couldn’t send this file. Download it in Backup & Restore instead. Chat exports are limited to about 8.39 MB."));
   }
 
   static final String STAFF="""

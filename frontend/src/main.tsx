@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField";
 import {useAccent, AccentPicker} from "./Appearance";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
@@ -138,15 +139,9 @@ function Login() {
             {...register("username")}
           />
         </label>
-        <label>
-          Password
-          <input
-            type="password"
-            readOnly={!active} autoComplete="off"
+        <PasswordField label="Password" readOnly={!active} autoComplete="off"
             required
-            {...register("password")}
-          />
-        </label>
+            {...register("password")}/>
         <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Stay signed in for 7 days on this device</label>
         <Button disabled={isSubmitting}>Sign in</Button>
       </form>}

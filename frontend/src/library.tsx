@@ -1,6 +1,6 @@
 import { Published, publishedOrder } from "./Published";
 import { TitleBookmark } from "./feeds";
-import { Releases, status, publications } from "./releases";
+import { Releases, status, publications, PublicationBadge } from "./releases";
 import { SlidersHorizontal, Table2 } from "lucide-react";
 import { LabelEditor, type Index } from "./genres";
 import { useState, useEffect, type ReactNode } from "react";
@@ -912,16 +912,16 @@ export function Details() {
               <Favorite e={e} />
             </div>
           </div>
-          <p>
-            {[
+          <div className="row wrap">
+            <PublicationBadge entry={e} />
+            <p>{[
               e.format,
-              status(e),
               e.authors,
               e.community ? "Community " + e.community + "/100" : "",
             ]
               .filter(Boolean)
-              .join(" · ") || "No book details yet"}
-          </p>
+              .join(" · ") || "No book details yet"}</p>
+          </div>
           {e.canonical && e.title !== e.canonical && (
             <small>Saved as {e.title}</small>
           )}

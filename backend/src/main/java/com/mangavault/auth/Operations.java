@@ -42,7 +42,7 @@ class Operations {
     long count=traffic.requests.sum();
     return Map.of("people",db.queryForList("select id,username,role,tier,permissions,last_login from accounts order by username"),
       "requests",count,"errors",traffic.errors.sum(),"meanMs",traffic.elapsed.sum()/1000000/Math.max(count,1),
-      "mailFailures",access.mailErrors(),"heap",(rt.totalMemory()-rt.freeMemory())/1048576,"maxHeap",rt.maxMemory()/1048576,
+      "mailFailures",access.mailErrors(),"heap",(rt.totalMemory()-rt.freeMemory())/1_000_000,"maxHeap",rt.maxMemory()/1_000_000,
       "jobs",db.queryForObject("select count(*) from jobs",Long.class),
       "batches",db.queryForList("select state,count(*) total,coalesce(sum(failed),0) failures from jobs group by state"),
       "events",db.queryForList("select actor_id,action,flag_id,created from staff_events order by id desc limit 30"));

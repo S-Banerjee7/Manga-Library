@@ -11,7 +11,7 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await page.goto("/");
   await expect(page.getByLabel("Username")).toHaveValue("");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
   await click("Sign in");
   await click("Add title");
   const dialog = page.getByRole("dialog");

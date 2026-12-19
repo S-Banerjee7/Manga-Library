@@ -15,7 +15,7 @@ type Point = {
 type Progress = {monthly:boolean;running:boolean; stage:string; configured:boolean; keep:number};
 type History = {points?:Point[]; warning:string};
 const root = "admin/database/";
-const bytes = (n:number) => n<1024 ? n+" B" : n<1048576 ? (n/1024).toFixed(1)+" KiB" : (n/1048576).toFixed(2)+" MiB";
+const bytes = (n:number) => n>0 && n<10000 ? "<0.01 MB" : (n/1_000_000).toFixed(2)+" MB";
 const stamp = (n:number) => n ? new Date(n).toLocaleString("en-IN",{
   timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"medium",
 })+" IST" : "—";
@@ -93,7 +93,7 @@ function Monitor(){
     </div>
     {health && <small>Checked {stamp(health.checked)}</small>}
     {health?.online && <>
-      <Metrics values={{"Readers":health.accounts,"Library entries":health.entries,"Tables and views":health.tables.length,
+      <Metrics values={{"Readers":health.accounts,"Entries across all libraries":health.entries,"Tables and views":health.tables.length,
         "Est. rows":health.records.toLocaleString(),"Est. storage":bytes(health.bytes),
         "Free space":used===null?"Quota unknown":bytes(Math.max(0,health.quota-health.bytes))+" · "+used+"% used"}}/>
       {used!==null && <><progress max={100} value={used} aria-label="Database space used"/>

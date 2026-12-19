@@ -83,6 +83,15 @@ export function Discover({
               ? "Check the format and author before choosing a match from MangaBaka."
               : "Popular on MangaBaka"}
       </p>
+      {target && q && !/^https?:/i.test(q) && <details>
+        <summary>Look up another name</summary>
+        <p>Opening a site shares this search with it. Try a name you find here in the search box above.</p>
+        <div className="row wrap">
+          <a target="_blank" rel="noreferrer" href={"https://www.mangaupdates.com/series?search=" + encodeURIComponent(q)}>MangaUpdates ↗</a>
+          <a target="_blank" rel="noreferrer" href={"https://anilist.co/search/manga?search=" + encodeURIComponent(q)}>AniList ↗</a>
+          <a target="_blank" rel="noreferrer" href={"https://www.novelupdates.com/?post_type=seriesposts&s=" + encodeURIComponent(q)}>Novel Updates ↗</a>
+        </div>
+      </details>}
       {picks ? <Picks key={format} format={format} /> : isError ? (
         <Empty>Could not load the catalogue.</Empty>
       ) : !data ? (
@@ -111,6 +120,10 @@ export function Discover({
                       {c.format} {confidence ? " · " + confidence + "/100" : ""}
                     </p>
                     <p>{c.reason || c.authors || c.genres}</p>
+                    {c.aliases && <details>
+                      <summary>Other names</summary>
+                      <p dir="auto">{c.aliases}</p>
+                    </details>}
                     <details>
                       <summary>Synopsis</summary>
                       <p>{c.summary || "Unavailable"}</p>
@@ -221,7 +234,7 @@ export function Backup() {
         <h2>Export your library</h2>
         <p>
           Choose <strong>JSON</strong> to back up your library, including notes, ratings, bookmarks, collections and reading history.
-          Choose <strong>CSV</strong> for a spreadsheet or <strong>TXT</strong> for a simple list of titles and chapters.
+          Choose <strong>CSV</strong> for a spreadsheet with catalogue links or <strong>TXT</strong> for your saved names in alphabetical order with current chapters. Importing CSV or TXT only brings in titles and chapters.
         </p>
         <div className="row wrap">
           {["json", "csv", "txt"].map((f) => (
