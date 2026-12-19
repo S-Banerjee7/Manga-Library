@@ -36,6 +36,10 @@ class AccessTest {
     org.mockito.Mockito.when(recovery.report(org.mockito.Mockito.anyString())).thenReturn("test report");
     long chat=44332;
     bot.handle(2,1,chat,"/start "+bot.issue(id));
+    assertTrue(bot.handle(2,101,chat,"/trending").toString().contains("/trending novel"));
+    assertTrue(bot.handle(2,102,chat,"/foryou").toString().contains("For You"));
+    assertTrue(bot.handle(2,103,chat,"/trending manga").toString().contains("Trending"));
+    assertFalse(bot.handle(2,104,chat+1,"/trending").toString().contains("Trending"));
     long seq=2;
     for(var command:List.of("/backups","/backupstatus","/dbstatus")){
       assertEquals("test report",bot.handle(2,seq++,chat,command).get("text"));
@@ -84,7 +88,31 @@ class AccessTest {
     assertEquals("admin",accounts.findByVerifiedEmail("testinbox@gmail.com").orElseThrow().username);
     mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isBadRequest());
-    jdbc.update("update accounts set verified_email=null where username='admin'");
+    String unlink=url+"/unlink";
+    mvc.perform(post(unlink).session(session).servletPath(unlink).with(csrf()).contentType("application/json").content(request))
+        .andExpect(status().isOk());
+    assertTrue(accounts.findByVerifiedEmail("testinbox@gmail.com").isEmpty());
+  }
+  @Test void registrationChecksDeliveryBeforeReturning()throws Exception{
+    org.mockito.Mockito.when(mail.ready()).thenReturn(true);
+    org.mockito.Mockito.doThrow(new java.io.IOException()).when(mail).send(
+        org.mockito.Mockito.eq("failedregistration@gmail.com"),org.mockito.Mockito.eq("register"),org.mockito.Mockito.anyString());
+    assertThrows(IllegalArgumentException.class,()->access.issue("failedregistration@gmail.com","register",null));
+    assertEquals(0,jdbc.queryForObject("select count(*) from access_tokens where mailbox='failedregistration@gmail.com'",Integer.class));
+    assertThrows(IllegalArgumentException.class,()->Profiles.check("abcdefgh"));
+    Profiles.check("Garden1!");
+  }
+  @Test void trustedDeviceResumesAndLogoutRevokes()throws Exception{
+    var login=mvc.perform(post("/api/login").with(csrf()).param("username","admin").param("remember","yes")
+        .param("password","synthetic-access-only")).andExpect(status().isNoContent()).andReturn();
+    var cookie=login.getResponse().getCookies();
+    var device=Arrays.stream(cookie).filter(c->c.getName().equals("glyph_device")&&c.getMaxAge()>0).findFirst().orElseThrow();
+    assertTrue(device.isHttpOnly());
+    var restored=mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/session")
+        .servletPath("/api/session").cookie(device)).andReturn();
+    assertTrue(restored.getResponse().getContentAsString().contains("\"authenticated\":true"));
+    mvc.perform(post("/api/logout").cookie(device).with(csrf())).andExpect(status().isNoContent());
+    assertEquals(0,jdbc.queryForObject("select count(*) from trusted_device",Integer.class));
   }
   @Test void verifyBindingAndDeliveryErrors()throws Exception{
     org.mockito.Mockito.when(mail.ready()).thenReturn(true);
@@ -108,8 +136,8 @@ class AccessTest {
     String email="reader@gmail.com";
     assertEquals(email,Access.address("R.e.Ader+news@googlemail.com"));
     assertThrows(IllegalArgumentException.class,()->Access.address("x@example.invalid"));
-    String secret=UUID.randomUUID().toString();
-    String token=secret.replace("-","");
+    String secret="A1!"+UUID.randomUUID().toString();
+    String token=secret.substring(3).replace("-","");
     var form=new Access.Form(null,"invite",token,"example",secret);
     assertEquals("closed",access.mode());
     for(String kind:List.of("invite","register")){

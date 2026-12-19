@@ -22,7 +22,7 @@ api("restore",dict(version=4,entries=[],history=[],chapters=[],marks=[mark]))
 uid=api("library",dict(title="Lily Field",chapter="40.1",manga=series))
 root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
 assert api(f"comments/{series}")["rows"][0]["author_role"]=="ADMIN"
-pwd=uuid.uuid4().hex
+pwd="A1!"+uuid.uuid4().hex
 api("admin/readers",dict(username="testreader",password=pwd))
 reader=next(r for r in api("admin/readers") if r["role"]=="READER")
 base="admin/readers/"+str(reader["id"])
@@ -86,7 +86,7 @@ s=readerSession
 assert api("library")["total"]==1
 readerSession=s
 s=admin
-newpwd=uuid.uuid4().hex
+newpwd="A1!"+uuid.uuid4().hex
 act("reset password",password=newpwd)
 assert newpwd not in str(api("admin/log"))
 s=readerSession

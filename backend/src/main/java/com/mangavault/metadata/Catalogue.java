@@ -98,9 +98,28 @@ public class Catalogue {
   private final com.github.benmanes.caffeine.cache.Cache<Comic,Long> stored =
       com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(500)
           .expireAfterWrite(java.time.Duration.ofMinutes(20)).build();
-  long storePageItem(Comic c) {
-    if(c.id()<0) return storeForDiscovery(c);
-    return stored.get(c,this::storeForDiscovery);
+  // Commit in small groups to avoid a separate network round-trip per transaction per title.
+  // Publish cache entries only once their group has committed.
+  synchronized List<Long> storeBatch(List<Comic> comics){
+    if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
+      return comics.stream().map(this::storeForDiscovery).toList();
+    var result=new ArrayList<Long>();
+    for(int i=0;i<comics.size();i+=8){
+      var group=comics.subList(i,Math.min(i+8,comics.size()));
+      var pending=new HashMap<Comic,Long>();
+      tx.executeWithoutResult(status->{
+        for(var comic:group){
+          Long id=comic.id()>0?stored.getIfPresent(comic):null;
+          if(id==null){
+            id=storeForDiscovery(comic);
+            if(comic.id()>0)pending.put(comic,id);
+          }
+          result.add(id);
+        }
+      });
+      stored.putAll(pending);
+    }
+    return result;
   }
 
   public synchronized long storeForDiscovery(Comic c) {
@@ -199,7 +218,7 @@ public class Catalogue {
           if(!exact.isEmpty()) hits=exact;
           if(hits.isEmpty()) return cachedSearch(q);
         }
-        hits.forEach(this::storePageItem);
+        storeBatch(hits);
         var ranked =
             hits.stream()
                 .map(c -> Map.of("comic", c, "confidence", q.isBlank() ? 0 : confidence(q, c)))

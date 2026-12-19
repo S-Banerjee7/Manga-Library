@@ -25,7 +25,7 @@ test("reader entry modes, capacity, recovery and public links on mobile",async({
   await page.reload();
   await button("Create account").click();
   await page.getByLabel("Gmail address").fill("reader@example.invalid");
-  await page.locator('input[type="password"]').fill(randomUUID());
+  await page.locator('input[type="password"]').fill("A1!"+randomUUID());
   await button("Send verification code").click();
   await expect(page.getByLabel("Verification code")).toBeVisible();
   await expect(page.getByLabel("Display name")).toBeVisible();
@@ -36,7 +36,7 @@ test("reader entry modes, capacity, recovery and public links on mobile",async({
   await page.reload();
   await button("Use invitation").click();
   await page.getByLabel("Verification code").fill("synthetic");
-  await page.locator('input[type="password"]').fill(randomUUID());
+  await page.locator('input[type="password"]').fill("A1!"+randomUUID());
   await button("Continue").click();
   await expect(page.getByLabel(/Skip linking/)).toBeVisible();
   for(const path of ["about","privacy","terms"]){

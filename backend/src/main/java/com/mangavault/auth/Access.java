@@ -77,7 +77,7 @@ class Access {
     if(sent.asMap().putIfAbsent(key,true)!=null)
       throw new IllegalArgumentException("A code was recently requested. Wait two minutes before resending.");
     // Keep anonymous recovery and sign-up responses independent of mailbox membership.
-    if(id==null && !purpose.equals("invite")){
+    if(purpose.equals("reset")){
       Thread.startVirtualThread(()->{
         try{deliver(email,purpose,null);}catch(Exception failed){deliveryFailed(purpose,failed);}
       });
@@ -87,7 +87,7 @@ class Access {
     catch(IllegalArgumentException invalid){throw invalid;}
     catch(Exception failed){
       deliveryFailed(purpose,failed);
-      throw new IllegalArgumentException("Lily couldn’t send the email. Try again in two minutes or contact the administrator.");
+      throw new IllegalArgumentException("We couldn’t send the email. Try again in two minutes or contact the administrator.");
     }
   }
   void deliveryFailed(String purpose,Exception failed){
@@ -101,7 +101,10 @@ class Access {
       if(users.isEmpty())return;
       account=users.getFirst();
     }else if(db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0){
-      if(purpose.equals("register"))return;
+      if(purpose.equals("register")){
+        mail.send(email,"existing","");
+        return;
+      }
       throw new IllegalArgumentException("This Gmail address is already linked.");
     }
     String token=UUID.randomUUID().toString().replace("-","");
@@ -151,7 +154,7 @@ class Access {
     password(id,f.password);
     var row=redeem(f.code);
     if((f.email!=null&&!address(f.email).equals(row.get("mailbox")))||!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
-    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off' where id=?",address((String)row.get("mailbox")),id);
+    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',email_retry=null where id=?",address((String)row.get("mailbox")),id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
   }
@@ -193,6 +196,34 @@ class Access {
           display.isBlank()?f.username.strip():display,f.username.strip().toLowerCase(Locale.ROOT));
       db.update("insert into notifications(owner,message) select id,'A new reader joined.' from accounts where role='ADMIN'");
     }
+  }
+  @GetMapping("/admin/gmail")
+  Object connections(){
+    return db.queryForList("select id,username,verified_email,email_retry,role from accounts order by username");
+  }
+  @PostMapping("/account/email/unlink")
+  @Transactional
+  void unlinkSelf(@RequestBody Form f){
+    limit();
+    long id=owner.id();
+    password(id,f.password);
+    unlink(id,f.email);
+  }
+  @PostMapping("/admin/gmail/{id}/unlink")
+  @Transactional
+  void unlinkReader(@PathVariable long id,@RequestBody Form f){
+    limit();
+    password(owner.id(),f.password);
+    var names=db.queryForList("select username from accounts where id=? and role<>'ADMIN' for update",String.class,id);
+    if(names.isEmpty())throw new IllegalArgumentException("Use Settings for your own Gmail.");
+    unlink(id,f.email);
+    moderation.log(id,"unlink Gmail",names.getFirst());
+  }
+  private void unlink(long id,String email){
+    if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',email_retry=null where id=? and verified_email=?",id,address(email))!=1)
+      throw new IllegalArgumentException("The address changed. Refresh and try again.");
+    db.update("delete from access_tokens where account_id=?",id);
+    db.update("insert into notifications(owner,message) values(?,'Gmail disconnected. Email updates and password recovery are off until you verify a new address.')",id);
   }
   record Delivery(boolean general,String chapters){}
   @PostMapping("/account/delivery")

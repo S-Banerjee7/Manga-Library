@@ -34,7 +34,16 @@ export function ReleaseInbox(){
   const count=(rows:Item[])=>rows.filter(r=>!r.opened).length;
   const g=count(notices),u=count(updates);
   const items=general?notices:updates.filter(i=>!favorites||i.favorite);
-  const dismiss=(id:number)=>update(general?"dismiss":"release",id);
+  async function dismiss(id:number,row:HTMLElement){
+    if(row.dataset.leaving)return;
+    row.dataset.leaving="yes";
+    const motion=matchMedia("(prefers-reduced-motion: reduce)").matches?null:
+      row.animate([{transform:"translateX(0)",opacity:1},{transform:"translateX(-105%)",opacity:0}],
+        {duration:210,easing:"ease-in",fill:"forwards"});
+    await motion?.finished.catch(()=>{});
+    try{await update(general?"dismiss":"release",id)}
+    finally{motion?.cancel();delete row.dataset.leaving}
+  }
   function change(value:string){choose(value);void update(value)}
   return <>
     <button aria-label={"Release inbox · "+g+" general and "+u+" manga unread"} title="Inbox" className="inboxToggle"
@@ -60,7 +69,7 @@ export function ReleaseInbox(){
               onTouchStart={e=>{swiped.current=false;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
               onTouchEnd={e=>{
                 const t=e.changedTouches[0],s=start.current;
-                if(news.data?.swipe&&s&&s.x-t.clientX>72&&Math.abs(s.y-t.clientY)<38){swiped.current=true;void dismiss(i.id)}
+                if(news.data?.swipe&&s&&s.x-t.clientX>72&&Math.abs(s.y-t.clientY)<38){swiped.current=true;void dismiss(i.id,e.currentTarget)}
                 start.current=null
               }}>
               <Link to={target?"/title/"+target+(general?"#discussion":""):"/settings"}
@@ -69,7 +78,7 @@ export function ReleaseInbox(){
                 <strong>{!i.opened&&<i aria-label="Unread"/>}{!!i.favorite&&"♥ "}{i.message||i.title}</strong>
                 <span>{general?<MessageCircle size={14}/>:<><BookOpen size={14}/>Chapter {i.label} · </>}{date(i.created)}</span>
               </Link>
-              <button aria-label={"Dismiss "+(i.title||i.message)} onClick={()=>dismiss(i.id)}><X size={15}/></button>
+              <button aria-label={"Dismiss "+(i.title||i.message)} onClick={e=>dismiss(i.id,e.currentTarget.parentElement!)}><X size={15}/></button>
             </div>
           })}
         </div>

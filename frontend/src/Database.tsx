@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Database, RefreshCw, Download, ShieldCheck } from "lucide-react";
-import { request } from "./api";
+import { request,save } from "./api";
 import { Button } from "./components/ui/button";
 
 type Health = {
@@ -12,7 +12,7 @@ type Point = {
   id:string; filename:string; actor:string; origin:string; status:string; reason:string;
   created:number; duration:number; original:number; size:number; expired:number; sha:string;
 };
-type Progress = {running:boolean; stage:string; configured:boolean; keep:number};
+type Progress = {monthly:boolean;running:boolean; stage:string; configured:boolean; keep:number};
 type History = {points?:Point[]; warning:string};
 const root = "admin/database/";
 const bytes = (n:number) => n<1024 ? n+" B" : n<1048576 ? (n/1024).toFixed(1)+" KiB" : (n/1048576).toFixed(2)+" MiB";
@@ -109,7 +109,15 @@ function Monitor(){
       <Button disabled={loading || !health?.online || !progress?.configured || progress.running || !!issue || !log?.points}
         onClick={create}>Create Database Backup</Button>
     </div>
-    <p>All accounts · Manual only · Encrypted in a private Dropbox app folder. Keep the recovery key separately.</p>
+    <p>All accounts · Encrypted in a private Dropbox app folder. Keep the recovery key separately.</p>
+    {progress&&<label className="row"><input style={{width:"auto"}} type="checkbox" checked={progress.monthly}
+      disabled={loading||(!progress.monthly&&!progress.configured)}
+      onChange={async e=>{
+        const enabled=e.target.checked;
+        if(enabled&&!confirm("Enable monthly backups? If the 7th has passed, the first backup can run today. Only the five newest verified copies are kept."))return;
+        if(await save(root+"monthly?enabled="+enabled,{}))reload(n=>n+1);
+      }}/>Back up monthly on the 7th (India time)</label>}
+    <small>Runs when the service is awake. Admins receive the result in their inbox and connected Telegram chats.</small>
     <div role="status">{progress?.running && <progress aria-label="Backup in progress"/>} {progress?.stage}</div>
     {issue && <p role="alert">{issue}</p>}
     {log?.warning && <p role="alert">{log.warning}</p>}

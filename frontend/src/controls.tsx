@@ -99,7 +99,8 @@ export function Account() {
   );
 }
 
-export const passwordHint = "Use at least 14 characters. Spaces at the start and end don’t count.";
+import {passwordHint,passwordIssue} from "./password";
+export {passwordHint};
 
 export function Readers() {
   const [user, setUser] = useState("");
@@ -111,10 +112,7 @@ export function Readers() {
   const valid = /^[a-z0-9][a-z0-9._-]{2,39}$/.test(name);
   const suggestion = name.replace(/ +/g, "_");
   const length = Array.from(password.trim()).length;
-  const bytes = new TextEncoder().encode(password).length;
-  const issue = !valid ? "Enter a valid username without spaces."
-    : bytes > 72 ? "Password is too long. Use at most 72 UTF-8 bytes."
-    : length < 14 ? "Password needs " + (14 - length) + " more characters." : "";
+  const issue = !valid ? "Enter a valid username without spaces." : passwordIssue(password);
   return (
     <section className="stack">
       <p>Readers have separate libraries and sign-ins. Administrators can review activity.</p>
@@ -155,8 +153,7 @@ export function Readers() {
             onChange={e => setPassword(e.target.value)} />
         </label>
         <small id="reader-pw-help" aria-live="polite">
-          {passwordHint} {password && (bytes > 72 ? "Too long" : length < 14 ?
-            (14 - length) + " more needed" : "✓ Length OK")} {password && " · " + bytes + "/72 bytes"}
+          {passwordHint} {password && " · "+length+" characters"+(passwordIssue(password)?"":" ✓")}
         </small>
         {error && <p role="alert" className="notice">{error}</p>}
         {created && <p className="notice">{created}</p>}
@@ -230,8 +227,8 @@ export function Profile() {
               <input
                 name="password"
                 type="password"
-                minLength={14}
-                placeholder="At least 14 characters"
+                minLength={8}
+                placeholder="At least 8 characters"
                 autoComplete="new-password"
               />
             </label>

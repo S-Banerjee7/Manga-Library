@@ -28,8 +28,11 @@ class Profiles {
 
   static void check(String password) {
     if (password == null
-        || password.strip().codePoints().count() < 14)
-      throw new IllegalArgumentException("Use at least 14 characters. Spaces at the start and end don’t count.");
+        || password.strip().codePoints().count() < 8
+        || password.codePoints().noneMatch(Character::isUpperCase)
+        || password.codePoints().noneMatch(Character::isDigit)
+        || !java.util.regex.Pattern.compile("[\\p{P}\\p{S}]").matcher(password).find())
+      throw new IllegalArgumentException("Use 8 or more characters with an uppercase letter, a number and a symbol.");
     if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
       throw new IllegalArgumentException("That password is too long. Try shortening it or using fewer emojis.");
   }
@@ -56,6 +59,7 @@ class Profiles {
         Pictures.clean(c.avatar),
         hash,
         id);
+    if (hash != null) db.update("delete from trusted_device where owner=?",id);
     if (hash != null) db.update("delete from access_tokens where account_id=?",id);
     if (hash != null) db.update("delete from telegram_links where owner=?",id);
   }

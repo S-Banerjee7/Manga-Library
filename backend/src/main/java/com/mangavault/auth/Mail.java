@@ -61,6 +61,10 @@ class Gmail implements Mail {
     });
   }
   public void send(String recipient,String kind,String token)throws Exception{
+    if(kind.equals("existing")){
+      deliver(recipient,"You already have an account","This Gmail address is already connected. Sign in with your username or choose Forgot your password. If you didn’t request an account, you can ignore this email.","",site()+"/");
+      return;
+    }
     String purpose=switch(kind){
       case "invite" -> "Accept your private invitation";
       case "register" -> "Finish creating your account";
@@ -70,26 +74,48 @@ class Gmail implements Mail {
     };
     String route=kind.equals("bind")?"/settings":"/";
     String next=switch(kind){
-      case "bind" -> "Open Account security in Settings and enter this code with your current password.";
+      case "bind" -> "Open Gmail in Settings and enter this code with your current password.";
       case "reset" -> "Choose Forgot your password, then enter this code and your new password. This signs out existing sessions and disconnects Lily chats.";
       case "invite" -> "Choose Use invitation. Choose your password, username and display name. Linking this mailbox is optional.";
       default -> "Return to Create account. Paste this code and choose your username and display name.";
     };
-    deliver(recipient,purpose,"Hello, reader!\r\n\r\nLily here. I’ve saved your place at the library desk.\r\n\r\n"+
-      purpose+"\r\n"+site()+route+"\r\n"+next+"\r\n\r\nYour private code (valid for 20 minutes)\r\n"+token+
-      "\r\n\r\nOnly use this code on "+site()+". I’ll never ask you to share it by chat or email. If you weren’t expecting this, ignore this message. No changes have been made.\r\n\r\nLily the Librarian · "+NAME);
+    deliver(recipient,purpose,next+"\n\nYour code expires in 20 minutes. Use it only on "+site()+". Never share it with anyone. If you didn’t request this, ignore this email.",token,site()+route);
   }
   public void digest(String recipient,String body)throws Exception{
-    deliver(recipient,"A note from Lily about your library","Hello, reader!\n\nI’ve gathered the latest news from your shelves. Here’s what changed since my last note.\n\n"+
-      body+"\nYour progress stays where you left it. Choose your next read whenever you’re ready.\n\nLily the Librarian · "+NAME+
-      "\nManage or stop these emails in Settings\n"+site()+"/settings#delivery");
+    boolean releases=body.contains("NEW ON YOUR SHELVES");
+    String subject=releases?(body.startsWith("FROM THE LIBRARY DESK")?"New chapters and account updates":"New chapters in your library"):"Replies and account updates";
+    deliver(recipient,subject,body.replace("FROM THE LIBRARY DESK","Account activity").replace("NEW ON YOUR SHELVES","New chapters")
+        +"\nLily’s updates · Manage or stop emails in Settings.","",site()+"/settings#delivery");
   }
-  void deliver(String recipient,String subject,String body)throws Exception{
+  static String escape(String text){
+    return org.springframework.web.util.HtmlUtils.htmlEscape(text,"UTF-8");
+  }
+  static String part(String boundary,String type,String content){
+    return "--"+boundary+"\r\nContent-Type: text/"+type+"; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
+        Base64.getMimeEncoder().encodeToString(content.getBytes(UTF_8))+"\r\n";
+  }
+  void deliver(String recipient,String subject,String body,String code,String url)throws Exception{
     if(!Access.address(recipient).equals(recipient))throw new IllegalArgumentException();
     String bearer=bearer();
+    String boundary="glyph-"+UUID.randomUUID();
+    String action=url.endsWith("#delivery")?"Manage email updates":"Open "+NAME;
+    var lines=new StringBuilder();
+    for(String line:body.lines().toList()){
+      if(line.startsWith(site()+"/"))
+        lines.append("<a style='color:#6540ad' href='").append(escape(line)).append("'>View in library →</a><br>");
+      else lines.append(escape(line)).append("<br>");
+    }
+    String html="""
+        <!doctype html><html><body style="margin:0;background:#f2f0fa;padding:20px 10px;font:16px/1.6 Arial,sans-serif;color:#272039">
+        <div style="max-width:540px;margin:auto;border-radius:16px;background:white;overflow:hidden">
+        <div style="background:#201836;padding:20px 26px;color:#dac6ff;font-size:21px"><strong>%s</strong></div>
+        <div style="padding:22px"><h1 style="font-size:22px;margin:0 0 18px">%s</h1>%s<p>%s</p>
+        <a style="display:inline-block;background:#653dc0;border-radius:9px;padding:11px 20px;color:white;text-decoration:none" href="%s">%s</a>
+        </div></div></body></html>
+        """.formatted(NAME,escape(subject),code.isEmpty()?"":"<div style='padding:16px;background:#f2edff;color:#50229b;word-break:break-all;font: bold 17px monospace'>"+escape(code)+"</div>",lines,escape(url),action);
     String message="From: "+NAME+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
-      "\r\nSubject: "+NAME+" - "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: base64\r\n\r\n"+
-      Base64.getMimeEncoder().encodeToString(body.getBytes(UTF_8));
+      "\r\nSubject: "+NAME+" - "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\""+boundary+"\"\r\n\r\n"+
+      part(boundary,"plain",subject+"\n\n"+code+"\n\n"+body+"\n"+url)+part(boundary,"html",html)+"--"+boundary+"--\r\n";
     post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
       json.writeValueAsString(Map.of("raw",Base64.getUrlEncoder().withoutPadding().encodeToString(message.getBytes(UTF_8)))),bearer);
   }

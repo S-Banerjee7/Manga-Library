@@ -1,5 +1,9 @@
 # One Render service and Enzonic MySQL
 
+## Upgrading from V16
+
+For an existing Render V16 database with BACKUP_KEY configured, startup takes and verifies a Dropbox recovery point before V17. A failed copy stops the upgrade. Allow extra startup time and check the verification log. V17 adds trusted_device and backup_schedule and requests a refresh of the Telegram menu. Keep COOKIE_SECURE=true on HTTPS. No additional worker is required. Enable the monthly schedule in Database & Backup after checking the recovery key and history.
+
 ## Glypharyn release and domain changes
 
 Use `main`, manual deploy, Free Docker and the root Dockerfile. Keep one active writer. The previous service must not compete for the same webhook or scheduled jobs. Preserve its settings privately until the new service has passed verification and retirement is approved. Render assigns a service URL. Server-side links use `RENDER_EXTERNAL_URL` by default. For a custom HTTPS origin set `PUBLIC_URL` and `TELEGRAM_PUBLIC_URL` to the same trusted origin without path or trailing slash. The frontend uses relative API and asset paths. Verify the webhook registration log, a private chat and a sign-in on the new origin. Sessions and browser-only preferences do not follow domains.

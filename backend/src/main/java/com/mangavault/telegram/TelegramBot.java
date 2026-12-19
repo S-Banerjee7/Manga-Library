@@ -23,6 +23,7 @@ public class TelegramBot {
   final com.mangavault.metadata.LilySources sources;
 
   final com.mangavault.backup.Portability files;
+  private final java.util.concurrent.Semaphore lookups=new java.util.concurrent.Semaphore(2);
   final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
 
@@ -57,6 +58,8 @@ public class TelegramBot {
       /search title — Find a title, e.g. /search Garden
       /find title — Choose a search website
       /catalog title — Search MangaBaka in chat
+      /trending — Browse updates by format
+      /foryou — Picks from your reading preferences
       /dex title — Search MangaDex in chat
       /progress title — See progress, next chapter and tracking
       /recent — Pick up where you left off
@@ -159,7 +162,7 @@ public class TelegramBot {
     window.active();
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
-    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog",
+    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
         "/progress","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
@@ -214,6 +217,30 @@ public class TelegramBot {
       }
       case "/help" -> {return message(chat,HELP+(admin(owner)?STAFF+STATUS:moderator(owner)?STATUS:""));}
       case "/start","/menu" -> { return welcome(chat,owner,""); }
+      case "/trending","/foryou","/bookinfo" -> {
+        // Multi-request provider work must not hold a reader lock or delay callback acknowledgement.
+        if(command.equals("/bookinfo")&&arg.startsWith("dex:")){
+          org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+              new org.springframework.transaction.support.TransactionSynchronization(){
+                public void afterCommit(){
+                  Thread.startVirtualThread(()->{
+                    if(!lookups.tryAcquire()){
+                      news.send(owner,chat,message(chat,"Please try again after the current lookups finish."));
+                      return;
+                    }
+                    try{
+                      var card=sources.browse(chat,owner,command,arg);
+                      news.send(owner,chat,card);
+                    }catch(RuntimeException unavailable){
+                      news.send(owner,chat,message(chat,"MangaDex is unavailable. Try again later."));
+                    }finally{lookups.release();}
+                  });
+                }
+              });
+          return Map.of();
+        }
+        return sources.browse(chat,owner,command,arg);
+      }
       case "/catalog","/dex" -> {
         if(arg.isBlank()) return message(chat,"🔎 Try "+command+" Solo Leveling.");
         return sources.lookup(chat,arg,command.equals("/dex"));

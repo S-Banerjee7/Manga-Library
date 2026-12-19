@@ -1,5 +1,9 @@
 # Verification report
 
+## December reader controls
+
+[Initial Gmail and mobile checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50487684063) passed. Additional tests in PR #12 cover failed registration delivery, multipart messages, session restoration and sign-out, scheduled job claims, bot access and reader permissions. Tests use disposable data. Provider acceptance does not prove inbox placement.
+
 ## Glypharyn and Lily · 18 December 2026
 
 The mobile navigation regression also checks that Home displays the G with the drawer closed, the SVG favicon is linked, and the public touch icon decodes to the expected PNG dimensions. When updating branding, inspect both logo variants alongside the login screen.

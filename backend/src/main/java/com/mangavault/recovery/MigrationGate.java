@@ -66,6 +66,14 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
       check="schema";
       var current=flyway.info().current();
       if(current==null && !setting("BACKUP_KEY").isEmpty())throw new SQLException();
+      if(current!=null && "16".equals(current.getVersion().getVersion()) && !setting("BACKUP_KEY").isEmpty()){
+        check="pre-upgrade recovery point";
+        var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
+        long admin=db.queryForObject("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
+        String outcome=new RecoveryService(db,env,null).run(admin,"Before V17");
+        if(!outcome.startsWith("Backup verified"))throw new SQLException();
+        LOG.info("Pre-V17 recovery point verified");
+      }
       if(current!=null && "12".equals(current.getVersion().getVersion())){
         check="migration permissions";
         if(!grants(c))throw new SQLException();

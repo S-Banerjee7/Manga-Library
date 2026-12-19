@@ -50,6 +50,7 @@ public class Discovery {
       return false;
     }
     names.add(name);
+    var valid=new ArrayList<Comic>();
     for (Comic c : result.items()) {
       if (!search
           && (c.summary() == null
@@ -57,8 +58,9 @@ public class Discovery {
               || c.cover() == null
               || c.cover().isBlank()
               || c.genres().isBlank())) continue;
-      ids.add(catalogue.storePageItem(c));
+      valid.add(c);
     }
+    ids.addAll(catalogue.storeBatch(valid));
     return result.more();
   }
 
@@ -120,6 +122,38 @@ public class Discovery {
       select c.*,r.bookmark my_bookmark,r.favorite my_favorite from catalogue c
       left join reader_marks r on r.manga=c.id and r.owner=?
       """;
+
+  // Use changes in public chapter listings, never individual reading activity.
+  public List<Map<String,Object>> trending(String format,int page){
+    if(!FORMATS.contains(format)||page<1||page>10000)throw new IllegalArgumentException("Choose a format.");
+    return db.queryForList("""
+        select c.id,c.title,c.community,c.total,c.cover,c.url,c.format,c.authors,c.genres,c.tags,c.summary,c.publication
+        from discover_pool p join catalogue c on c.id=p.manga
+        left join (select manga,count(*) gains from updates_feed
+          where detected>=timestampadd(day,-30,now()) and after_total>before_total group by manga) u on u.manga=c.id
+        where c.format=? and not exists(select 1 from discovery_bans b where b.manga=c.id)
+        order by coalesce(u.gains,0) desc,c.community desc,c.id limit 25 offset ?
+        """,format,(page-1)*24);
+  }
+  public List<Map<String,Object>> trends(String format,int page){
+    var rows=trending(format,page);
+    if(rows.isEmpty()&&page==1&&provider.enabled()){
+      expandPicks(format,1);
+      rows=trending(format,page);
+    }
+    return rows;
+  }
+  @GetMapping("/trending")
+  Shelf hot(@RequestParam String format,@RequestParam(defaultValue="1") int page){
+    long account=owner.id();
+    var rows=trends(format,page);
+    if(rows.isEmpty())return new Shelf(List.of(),List.of("Trending"),false);
+    var ids=rows.stream().limit(24).map(row->((Number)row.get("id")).longValue()).toList();
+    var args=new ArrayList<Object>();args.add(account);args.addAll(ids);
+    var cards=db.queryForList(SELECT+" where c.id in ("+slots(ids.size())+")",args.toArray());
+    cards.sort(Comparator.comparingInt(c->ids.indexOf(((Number)c.get("id")).longValue())));
+    return new Shelf(project(account,cards),List.of("Trending"),rows.size()>24);
+  }
 
   @GetMapping("/feed")
   Shelf feed(

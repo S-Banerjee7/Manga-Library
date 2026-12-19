@@ -4,7 +4,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 test("reader validation, duplicate errors and last sign-in wins", async ({page, browser}) => {
   test.skip(process.env.TEST_DISPOSABLE !== "yes", "Disposable installation only");
-  const user = "reader_" + Date.now(), password = randomUUID();
+  const user = "reader_" + Date.now(), password = "A1!"+randomUUID();
   await page.goto("/admin");
   await page.getByLabel("Username").fill("admin");
   await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
@@ -12,13 +12,13 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
   await page.getByText("Add reader", {exact:true}).click();
   const form = page.locator(".readerCreate");
   const submit = form.getByRole("button", {name:"Create reader"});
-  await form.getByLabel("Username").fill("Reader K");
+  await form.getByLabel("Username").fill("Demo Guest");
   await form.getByLabel("Initial password").fill("short");
   await submit.click();
   await expect(form.getByRole("alert")).toContainText("username");
-  await form.getByText("Use reader_k").click();
+  await form.getByText("Use demo_guest").click();
   await submit.click();
-  await expect(form.getByRole("alert")).toContainText("9 more");
+  await expect(form.getByRole("alert")).toContainText("3 more");
   await form.getByLabel("Username").fill(user);
   await form.getByLabel("Initial password").fill(password);
   await submit.click();
@@ -51,6 +51,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
+    expect((await last.request.get("/api/admin/gmail")).status()).toBe(403);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
     for (const path of ["health","history","progress","download/"+randomUUID()])

@@ -253,7 +253,7 @@ public class LilyNews {
     }
     long through=num(link,"general_through");
     for(var item:db.queryForList("select id,message from notifications where owner=? and id>? order by id limit 5",id,through)){
-      if(num(link,"general")==1 && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
+      if((num(link,"general")==1 || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
       db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
     }
     YearMonth month=YearMonth.now(ZONE).minusMonths(1);

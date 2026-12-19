@@ -96,6 +96,7 @@ function Brand() {
   );
 }
 function Login() {
+  const [remember,keep]=useState(false);
   const [screen,show]=useState("login");
   const [active, activate] = useState(false);
   const {
@@ -120,7 +121,7 @@ function Login() {
         onFocus={()=>activate(true)}
         onSubmit={handleSubmit(async (v) => {
           try {
-            await request("login", "POST", new URLSearchParams(v));
+            await request("login", "POST", new URLSearchParams({...v,remember:remember?"yes":"no"}));
             await session();
           } catch (e) {
             notify((e as Error).message);
@@ -145,6 +146,7 @@ function Login() {
             {...register("password")}
           />
         </label>
+        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Stay signed in for 7 days on this device</label>
         <Button disabled={isSubmitting}>Sign in</Button>
       </form>}
       <SignInHelp screen={screen} show={next=>{reset();show(next)}}/>
@@ -158,7 +160,7 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["delivery","Email"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
@@ -206,7 +208,7 @@ function Preferences() {
       </div>
       <p>Data saver checks for changes at most once a minute. With Manual, refresh the page to see changes. Backups and restores still run.</p>
       <div className="row wrap">
-        <Link to="/profile">Profile & password →</Link>
+
         <Link to="/collections">Manage collections →</Link>
         <button onClick={()=>{
           for(const key of ["theme","vaultSize","vaultView","vaultSort","vaultMotion","vaultText","vaultRefresh"]) localStorage.removeItem(key);

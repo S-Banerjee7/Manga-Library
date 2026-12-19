@@ -1,3 +1,4 @@
+import {passwordHint,passwordIssue} from "./password";
 import {useEffect,useState} from "react";
 import {save, useData, notify} from "./api";
 import {ShieldCheck, KeyRound, Activity, Mail} from "lucide-react";
@@ -56,16 +57,15 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
   const [displayName,d]=useState(""),[skipBinding,skip]=useState(false),[step,next]=useState(false),[busy,wait]=useState(false);
   const clock=useCode();
   async function send(){
-    if(await clock.send("access/request",{purpose,email:email.trim()},"If eligible, you’ll receive a verification code by email.")){
+    if(await clock.send("access/request",{purpose,email:email.trim()},"Check your Gmail and Spam folders. If this address is already linked, use Sign in or Forgot your password.")){
       c("");next(true);
     }
   }
   return <form className="stack authStep" onSubmit={async ev=>{
     ev.preventDefault();
     if(busy||clock.busy)return;
+    if((!reset||step)&&passwordIssue(password))return notify(passwordIssue(password));
     if(!step){
-      if(!reset&&Array.from(password.trim()).length<14)return notify("Use at least 14 characters. Spaces at the start and end don’t count.");
-      if(!reset&&new TextEncoder().encode(password).length>72)return notify("That password is too long. Try shortening it or using fewer emojis.");
       if(invite||clock.cooldown)next(true);else await send();
       return;
     }
@@ -80,7 +80,7 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
         reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
     {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();e(ev.target.value)}}/></label>}
     {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
-    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={14} value={password} onChange={ev=>p(ev.target.value)}/><small>Use at least 14 characters. Spaces at the start and end don’t count.</small></label>}
+    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={ev=>p(ev.target.value)}/><small>{passwordHint}</small></label>}
     {step&&!reset&&<>
       <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>
       <label>Display name<input required maxLength={70} value={displayName} onChange={ev=>d(ev.target.value)}/></label>
@@ -103,7 +103,12 @@ export function AccountSecurity(){
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
-    <small>@{me?.username} · Only an admin can change your username · {me?.verified_email||"No verified email"}</small>
+    <small>@{me?.username} · Only an admin can change your username</small>
+    <a href="/profile">Profile &amp; password →</a>
+    <div id="gmail" className="stack gmailBox">
+    <div className="row between wrap"><h2 className="row"><Mail/> Gmail</h2><small className="deliveryBadge">{verified?"Verified":"Not connected"}</small></div>
+    {verified?<><strong>{me?.verified_email}</strong><small>Used for password recovery and the email updates you choose.</small>
+      <Disconnect email={me!.verified_email!} after={()=>{p("");e("");c("");clock.clear();setHasCode(false)}}/></>:<small>Connect Gmail to recover your password and get updates.</small>}
     {state?.email?<details onToggle={ev=>{if(!ev.currentTarget.open)p("")}}><summary>Verify or replace your Gmail</summary><div className="stack">
       <label>Current account password<input type="password" autoComplete="current-password" value={password} onChange={ev=>p(ev.target.value)}/></label>
       <small>You can link one Gmail address per account. Adding dots or a + tag still counts as the same address. Changing it turns off optional emails until you switch them back on.</small>
@@ -116,13 +121,13 @@ export function AccountSecurity(){
       <Code clock={clock} code={code} set={c} resend={send}/>
       <button className="primary" disabled={clock.busy||clock.expired||!code.trim()||!password||!email.trim()} onClick={async()=>{if(await save("account/email",{email:email.trim(),code:code.trim(),password},"POST","Gmail verified")) {p("");c("");e("");clock.clear();setHasCode(false)}}}>Verify address</button>
       </>}
-    </div></details>:<small>Email verification is unavailable. Contact the administrator for access help.</small>}
+    </div></details>:<small>Email verification is unavailable. Contact the administrator for access help.</small>}</div>
     </section>
     <section id="delivery" className="panel stack">
-      <div className="row wrap between"><h2 className="row"><Mail/> Notes from Lily</h2>
+      <div className="row wrap between"><h2 className="row"><Mail/> Lily’s updates</h2>
         <small className="deliveryBadge">{verified?(general||chapters!=="off"?"Email updates on":"Email updates off"):"Verification needed"}</small>
       </div>
-      <p>{verified?"I’ll gather new items into a single email when the library is awake.":"Verify your Gmail in Account security to receive updates."}</p>
+      <p>{verified?"We’ll group new activity into one email. Delivery may take a little while.":"Verify your Gmail above to receive updates."}</p>
       <label className="mailControl"><span>Replies &amp; account activity<small>General notices from your inbox</small></span>
         <input type="checkbox" role="switch" checked={general} disabled={!verified||(!state?.email&&!general)}
           onChange={e=>save("account/delivery",{general:e.target.checked,chapters})}/></label>
@@ -207,5 +212,20 @@ export function AdminConsole(){
       <button onClick={()=>{refetch();providers.refetch()}}>Refresh health</button>
       <h3>Recent moderation</h3>{d.events.map((v,i)=><small key={i}>Staff #{v.actor_id} · {v.action} · Report #{v.flag_id} · {new Date(v.created).toLocaleString()}</small>)}</>}
     </div>}
+  </details>
+}
+
+export function Disconnect({email,id,after}:{email:string;id?:number;after?:()=>void}){
+  const [password,set]=useState("");
+  return <details onToggle={e=>{if(!e.currentTarget.open)set("")}}><summary className="danger">Unlink Gmail</summary>
+    <div className="stack">
+      <p>Email updates and password recovery will stop. The library and password stay unchanged.</p>
+      <label>{id?"Your administrator password":"Confirm your password"}<input type="password" autoComplete="current-password" value={password} onChange={e=>set(e.target.value)}/></label>
+      <button className="danger" disabled={!password} onClick={async()=>{
+        if(confirm("Unlink "+email+"?")&&await save(id?"admin/gmail/"+id+"/unlink":"account/email/unlink",{email,password},"POST","Gmail disconnected")){
+          set("");after?.()
+        }
+      }}>Confirm unlink</button>
+    </div>
   </details>
 }

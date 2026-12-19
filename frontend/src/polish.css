@@ -955,3 +955,23 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   .login.authPage {padding-inline:14px;align-items:center;justify-content:center}
   .toast {bottom:calc(86px + env(safe-area-inset-bottom));left:4vw;right:4vw;margin:auto}
 }
+
+.gmailBox {overflow-wrap:anywhere;scroll-margin-top:90px}
+#gmail {border-top:1px solid var(--border);padding-top:18px}
+.adminTabs {display:flex;flex-wrap:wrap}
+.auditRow {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
+.auditRow details {min-width:0;max-width:100%}
+.inboxItems {overflow-x:hidden}
+.mailRow[data-leaving] {pointer-events:none}
+@media(max-width:960px){
+  aside {display:flex;width:244px;transform:translateX(-101%);visibility:hidden}
+  .menu aside {transform:none;visibility:visible}
+}
+@media(max-width:960px) and (prefers-reduced-motion:no-preference){
+  aside {transition:transform .24s ease,visibility 0s .24s}
+  .menu aside {transition-delay:0s}
+}
+@media(min-width:961px) and (prefers-reduced-motion:no-preference){
+  aside {transition:width .22s ease;overflow-x:hidden}
+  main {transition:margin-left .22s ease}
+}
