@@ -252,3 +252,11 @@ For CSV, use title and chapter as the first two columns. A header beginning with
 - [Project scope](PROJECT_SPEC.md) · [Change history](CHANGELOG.md) · [Contributor guidance](AGENTS.md)
 
 Metadata and release references come from [MangaBaka](https://mangabaka.org/), [MangaUpdates](https://www.mangaupdates.com/) and [MangaDex](https://mangadex.org/). This build targets personal, non-commercial use. Review its [data license](https://mangabaka.org/about/data-license) and applicable rights before using the catalogue elsewhere. The source archive contains no provider catalogue, copyrighted chapter scans, personal lists, database dumps or credentials.
+
+## Assisted matching
+
+In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Pick a starting group and check up to 12 titles. Each online lookup sends a title to MangaBaka. Pause finishes the current lookup. Leave this page to discard unsaved previews.
+
+Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Open **Review separately** to inspect a doubtful result in a new tab. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
+
+Use **Undo batch** before moving on. Previews and batch undo expire after 30 minutes or earlier if the server restarts or its cache fills up. An unchanged entry also has individual undo in Match Review. If a later edit blocks batch undo, use the individual controls for the others. Reload the list after changes in another tab or an interrupted save. Reloading drops unsaved selections.

@@ -150,19 +150,23 @@ public class Catalogue {
                 c.total(),
                 c.id(),
                 c.total());
-          upsert(c);
+          write(c,true);
           consolidate(c);
         });
   }
 
-  private void upsert(Comic c) {
+  void insertNew(Comic c) { write(c,false); }
+
+  private void write(Comic c, boolean update) {
     db.update(
         """
         insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id)
-        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        """ + (update ? """
+        as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
         genres=n.genres,tags=n.tags,authors=n.authors,artists=n.artists,summary=n.summary,cover=n.cover,url=n.url,published=n.published,
         publication=n.publication,community=n.community,total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
-        """,
+        """ : ""),
         c.id(),
         c.title(),
         c.aliases(),

@@ -1,3 +1,4 @@
+import AssistedReview from "./AssistedReview";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -162,6 +163,7 @@ export default function Review() {
   };
   return (
     <div className="stack">
+      <AssistedReview />
       <div className="reviewFilter">
         <label>
           Queue

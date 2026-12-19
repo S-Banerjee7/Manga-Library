@@ -1,0 +1,447 @@
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { ScanSearch, ArrowRight, Undo2, ExternalLink } from "lucide-react";
+import { request, save, useUI } from "./api";
+import { Button } from "./components/ui/button";
+import "./assisted.css";
+
+type Item = {
+  id: number;
+  revision: number;
+  title: string;
+  chapter: string;
+  edition?: string;
+};
+type Candidate = {
+  id: number;
+  title: string;
+  format: string;
+  authors?: string;
+  year?: number;
+  total?: number;
+  url?: string;
+  evidence: string;
+  exact: boolean;
+};
+type Result = {
+  suggestions: Candidate[];
+  reason?: string;
+  token?: string;
+  error?: boolean;
+};
+type Row = Item & Result;
+const limit = 12;
+
+function Choice({ candidate: c }: { candidate: Candidate }) {
+  return (
+    <div className="assistChoice">
+      <strong>{c.title}</strong>
+      {c.url && (
+        <a
+          href={c.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={"Open " + c.title + " on MangaBaka"}
+        >
+          <ExternalLink size={15} />
+        </a>
+      )}
+      <small>
+        {[c.format, c.year, c.authors, c.total && c.total + " chapters"]
+          .filter(Boolean)
+          .join(" · ")}
+      </small>
+      {c.evidence !== c.title && (
+        <small>
+          {c.exact ? "Alternative title" : "Similar to"} · {c.evidence}
+        </small>
+      )}
+    </div>
+  );
+}
+
+export default function AssistedReview() {
+  const [queue, setQueue] = useState<Item[]>(),
+    [offset, startAt] = useState(0),
+    [rows, setRows] = useState<Row[]>([]),
+    [running, setRunning] = useState(false),
+    [paused, pause] = useState(false),
+    [message, tell] = useState(""),
+    [selected, select] = useState<number[]>([]),
+    [confirm, confirming] = useState(false),
+    [receipt, setReceipt] = useState<string>(),
+    [saved, setSaved] = useState<number[]>([]);
+  const busy = useUI((s) => s.saving);
+  const stop = useRef(false),
+    sequence = useRef(0),
+    panel = useRef<HTMLElement>(null);
+  useEffect(
+    () => () => {
+      sequence.current++;
+    },
+    [],
+  );
+  const entries = queue?.slice(offset, offset + limit) ?? [];
+  const duplicate = (r: Row) =>
+    r.token &&
+    rows.some(
+      (other) =>
+        other.id !== r.id &&
+        other.token &&
+        other.suggestions[0].id === r.suggestions[0].id,
+    );
+  const eligible = rows.filter((r) => r.token && !duplicate(r));
+  const picks = eligible.filter((r) => selected.includes(r.id));
+  const finished = !!entries.length && rows.length === entries.length;
+  function reset() {
+    setRows([]);
+    select([]);
+    confirming(false);
+    tell("");
+    pause(false);
+    setSaved([]);
+    setReceipt(undefined);
+  }
+  async function load() {
+    const seq = ++sequence.current;
+    reset();
+    setQueue(undefined);
+    startAt(0);
+    setRunning(true);
+    try {
+      const list = await request<Item[]>("match-assist/queue");
+      if (seq === sequence.current) setQueue(list);
+    } catch (e) {
+      if (seq === sequence.current) tell((e as Error).message);
+    } finally {
+      if (seq === sequence.current) setRunning(false);
+    }
+  }
+  async function scan(at: number, resume = false) {
+    if (!queue || running) return;
+    const seq = ++sequence.current;
+    stop.current = false;
+    if (!resume) reset();
+    setRunning(true);
+    pause(false);
+    startAt(at);
+    tell("");
+    panel.current?.scrollIntoView?.({ block: "start" });
+    let failures = 0;
+    const list = queue.slice(at, at + limit);
+    for (const item of list.slice(resume ? rows.length : 0)) {
+      if (stop.current || seq !== sequence.current) break;
+      try {
+        const data = await request<Result>("match-assist/preview", "POST", {
+          id: item.id,
+          revision: item.revision,
+        });
+        if (seq !== sequence.current) return;
+        setRows((prev) => [...prev, { ...item, ...data }]);
+        failures = 0;
+      } catch (e) {
+        if (seq !== sequence.current) return;
+        setRows((prev) => [
+          ...prev,
+          {
+            ...item,
+            suggestions: [],
+            error: true,
+            reason: (e as Error).message,
+          },
+        ]);
+        if (++failures >= 2) {
+          tell("Two checks failed. Try again later or reload the list.");
+          break;
+        }
+      }
+    }
+    if (seq === sequence.current) {
+      setRunning(false);
+      pause(false);
+    }
+  }
+  async function apply() {
+    const data = (await save(
+      "match-assist/apply",
+      { tokens: picks.map((p) => p.token) },
+      "POST",
+      "Matches saved",
+    )) as false | { receipt: string };
+    confirming(false);
+    if (!data) {
+      tell("Couldn’t confirm the save. Reload the list to check your matches.");
+      return;
+    }
+    setReceipt(data.receipt);
+    setSaved(picks.map((p) => p.id));
+    select([]);
+    tell("");
+    panel.current?.scrollIntoView?.({ block: "start" });
+  }
+  async function undo() {
+    if (
+      await save("match-assist/undo", { receipt }, "POST", "Matches undone")
+    ) {
+      await load();
+      tell("Matches undone. Your list has been refreshed.");
+    } else
+      tell("Couldn’t undo the batch. Check individual titles for Undo match.");
+  }
+  return (
+    <section
+      ref={panel}
+      className="panel stack small assist"
+      aria-label="Assisted matching"
+    >
+      <div className="row between wrap">
+        <h3 className="row">
+          <ScanSearch size={19} />
+          Assisted matching
+        </h3>
+        {!running && !confirm && !selected.length && (
+          <Button variant="outline" disabled={busy} onClick={load}>
+            {queue ? "Reload list" : "Review in batches"}
+          </Button>
+        )}
+      </div>
+      {!queue ? (
+        <small>
+          Compare unlinked titles with MangaBaka, including alternative names.
+          You decide what to link.
+        </small>
+      ) : !queue.length ? (
+        <p>No unlinked titles ready for review. Titles in Later stay there.</p>
+      ) : (
+        <>
+          {!rows.length && !running && (
+            <>
+              <small>
+                Unlinked titles across your whole library. Checking sends each
+                title to MangaBaka. Your names and chapters stay as saved.
+              </small>
+              <label>
+                Choose a batch
+                <select
+                  value={offset}
+                  onChange={(e) => startAt(Number(e.target.value))}
+                >
+                  {queue.map(
+                    (entry, i) =>
+                      i % limit === 0 && (
+                        <option key={i} value={i}>
+                          {i + 1}–{Math.min(queue.length, i + limit)} ·{" "}
+                          {entry.title.slice(0, 42)}
+                        </option>
+                      ),
+                  )}
+                </select>
+              </label>
+            </>
+          )}
+          <div className="row wrap between">
+            <span role="status">
+              {running ? "Checking" : rows.length ? "Checked" : "Ready"}{" "}
+              {rows.length || running
+                ? rows.length + " of " + entries.length
+                : queue.length + " titles"}
+              {rows.length > 0 && !running && !receipt
+                ? " · " + eligible.length + " eligible"
+                : ""}
+            </span>
+            {running ? (
+              <Button
+                variant="outline"
+                disabled={paused}
+                onClick={() => {
+                  stop.current = true;
+                  pause(true);
+                }}
+              >
+                {paused ? "Pausing…" : "Pause"}
+              </Button>
+            ) : !finished ? (
+              <Button
+                disabled={busy}
+                onClick={() => scan(offset, rows.length > 0)}
+              >
+                {rows.length ? "Resume" : "Check " + entries.length + " titles"}
+              </Button>
+            ) : null}
+          </div>
+          {running && <progress max={entries.length} value={rows.length} />}
+          {receipt ? (
+            <div className="row between wrap">
+              <strong>{saved.length} linked</strong>
+              <Button disabled={busy} variant="outline" onClick={undo}>
+                <Undo2 size={15} />
+                Undo batch
+              </Button>
+            </div>
+          ) : (
+            finished &&
+            eligible.length > 0 && (
+              <>
+                {confirm ? (
+                  <strong>
+                    Link these {picks.length} titles? Check the editions before
+                    saving.
+                  </strong>
+                ) : (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={picks.length === eligible.length}
+                      onChange={(e) =>
+                        select(
+                          e.target.checked ? eligible.map((r) => r.id) : [],
+                        )
+                      }
+                    />
+                    Select all eligible matches
+                  </label>
+                )}
+                <small>
+                  Only unique exact names qualify. Check the author and format.
+                  Approvals expire after 30 minutes.
+                </small>
+              </>
+            )
+          )}
+          {(confirm ? picks : rows).map((r) => {
+            const [first, ...others] = r.suggestions;
+            const reason = duplicate(r)
+              ? "Same result for two entries"
+              : r.reason;
+            return (
+              <article key={r.id} className="assistRow">
+                <div className="assistPair">
+                  <div>
+                    <strong>{r.title}</strong>
+                    <small>
+                      {[r.edition, r.chapter ? "Ch. " + r.chapter : "Unread"]
+                        .filter(Boolean)
+                        .join(" · ")}
+                    </small>
+                  </div>
+                  {first && (
+                    <>
+                      <ArrowRight size={16} aria-hidden />
+                      <Choice candidate={first} />
+                    </>
+                  )}
+                </div>
+                {others.length > 0 && !confirm && (
+                  <details>
+                    <summary>Other possibilities ({others.length})</summary>
+                    {others.map((c, i) => (
+                      <Choice key={i} candidate={c} />
+                    ))}
+                  </details>
+                )}
+                <div className="row wrap between">
+                  {saved.includes(r.id) ? (
+                    <strong>Linked</strong>
+                  ) : reason ? (
+                    <small>{reason}</small>
+                  ) : r.token && !receipt && !confirm && finished ? (
+                    <label>
+                      <input
+                        type="checkbox"
+                        checked={selected.includes(r.id)}
+                        aria-label={"Link " + r.title}
+                        onChange={(e) =>
+                          select(
+                            e.target.checked
+                              ? [...selected, r.id]
+                              : selected.filter((id) => id !== r.id),
+                          )
+                        }
+                      />
+                      {first?.title === first?.evidence
+                        ? "Exact title"
+                        : "Exact alternative"}
+                    </label>
+                  ) : null}
+                  {!confirm && (
+                    <Link
+                      target="_blank"
+                      rel="noopener"
+                      to={
+                        "/title/" +
+                        r.id +
+                        (saved.includes(r.id) ? "" : "?match=1")
+                      }
+                    >
+                      {saved.includes(r.id)
+                        ? "View title"
+                        : "Review separately"}{" "}
+                      ↗
+                    </Link>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+          {!running && (
+            <div className="row wrap between">
+              {confirm ? (
+                <>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    onClick={() => confirming(false)}
+                  >
+                    Back
+                  </Button>
+                  <Button disabled={busy || !picks.length} onClick={apply}>
+                    Confirm links
+                  </Button>
+                </>
+              ) : picks.length ? (
+                <Button
+                  disabled={busy}
+                  onClick={() => {
+                    confirming(true);
+                    panel.current?.scrollIntoView?.({ block: "start" });
+                  }}
+                >
+                  Review selection ({picks.length})
+                </Button>
+              ) : (
+                finished && (
+                  <>
+                    {!receipt && (
+                      <Button
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => scan(offset)}
+                      >
+                        Recheck batch
+                      </Button>
+                    )}
+                    {offset + limit < queue.length && (
+                      <Button
+                        disabled={busy}
+                        onClick={() => scan(offset + limit)}
+                      >
+                        Check next batch <ArrowRight size={16} />
+                      </Button>
+                    )}
+                  </>
+                )
+              )}
+            </div>
+          )}
+          {receipt && (
+            <small>
+              Undo this batch here before moving on. Unchanged links can also be
+              undone individually in Match Review.
+            </small>
+          )}
+        </>
+      )}
+      {message && <p role="alert">{message}</p>}
+    </section>
+  );
+}

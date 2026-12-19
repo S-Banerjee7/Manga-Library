@@ -202,3 +202,7 @@ The Settings browser test checks the short privacy notice, expandable provider d
 - JDK 25 Maven test run passed 35 tests locally. Docker was unavailable, so 21 container-dependent tests were skipped locally. PersonalExportTest uses synthetic data to check alphabetical TXT, blank and fractional labels, source links, separate reading and publication fields and spreadsheet escaping.
 - Frontend build and three Vitest tests passed. In Chromium against synthetic API responses at 360 and 1366 px, the login visibility control worked and the last of 30 records was reachable without clipping or horizontal overflow for progress, comments and recently updated titles.
 - For release verification use the Docker-enabled workflow for MySQL and restore tests. A synthetic restore does not validate the contents of a production archive.
+
+### Assisted matching · 20 December 2026
+
+JDK 25 passed 37 tests locally. The 22 Docker-dependent cases require the GitHub workflow, including a new MySQL 8.4 transaction test with a simulated provider. Matching tests cover intact comma-containing aliases, ambiguous adaptations, format and chapter conflicts, short and numeric names and incomplete results. The frontend build and four Vitest tests passed. Synthetic Chromium checks at 360 and 1366 px verified selection, duplicate exclusion, separate confirmation and batch undo without horizontal overflow. No personal data or live catalogue answers are used as test fixtures.

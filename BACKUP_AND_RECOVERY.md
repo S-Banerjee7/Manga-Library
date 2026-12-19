@@ -147,3 +147,16 @@ Sample a few matched and deferred editions and compare personal names, catalogue
 ### Personal files
 
 Use JSON with **Backup & Restore** for a reader's library. CSV includes the saved name, chapter, reading status, match state, catalogue name and link, publication details and personal reading URL. Treat links and notes as private. TXT sorts the current personal names alphabetically and keeps chapter labels as saved. Matching preserves that name. Renaming or replacing an entry changes future exports. Keep the original import file separately. The Import Center reads only titles and chapters from CSV or TXT.
+
+### Checking saved matches without a live catalogue
+
+After restoring into an isolated database, compare these fields with a JSON export from the same time. The original saved name is the name in the entry at backup time. An older name that was manually replaced may only exist in an older file.
+
+```sql
+SELECT e.owner, e.title AS saved_name, e.chapter, e.sync_state,
+       e.manga, c.title AS source_title, c.format, c.url AS source_url, c.mu_id
+FROM entries e LEFT JOIN catalogue c ON c.id=e.manga
+ORDER BY e.owner, e.title_key, e.id;
+```
+
+Approved links and the last individual undo record are database data. Pending previews and batch receipts live in memory and disappear after a restart. If MangaBaka is unavailable, retain the catalogue rows and existing links. Manual reading progress and stored metadata remain usable. Fresh searches, updates from that provider and covers hosted there may fail. Keep a copy of custom artwork and the original list. Never clear all links to switch providers. Verify each replacement by edition, author and a stable external ID where available.

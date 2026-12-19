@@ -73,6 +73,10 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /library | GET | q, name (titles and aliases only), coverage (exact insights category), unread, started, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
 | /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
+| /match-assist/queue | GET | Signed-in reader’s unlinked review entries, ordered by title and ID |
+| /match-assist/preview | POST | Send id and revision. Returns ranked suggestions with evidence, plus a reason for manual review or an opaque approval token. No library writes. |
+| /match-assist/apply | POST | Send tokens (1–12 unique approvals). Returns receipt. A stale or conflicting selection rolls back the entire batch. |
+| /match-assist/undo | POST | Send receipt to undo the unchanged batch atomically. Both types of credential are owner-bound and held in a bounded process cache for at most 30 minutes. |
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
 | /comments/{series} | GET, POST | GET uses page from zero, with 20 roots plus replies. POST body, spoiler boolean and optional parent thread ID. Use series 0 with entry query parameter for an owned unlinked title. |
 | /comments/{series}/{id} | PUT, DELETE | Author can edit body and spoiler flag or remove text. Admin may remove other posts. Replies remain. |
