@@ -63,7 +63,36 @@ public class RecoveryService {
   }
   @GetMapping("/progress")
   public Map<String,Object> progress(){
-    return Map.of("running",busy.get(),"stage",stage,"configured",configured(),"keep",BackupLedger.KEEP);
+    return Map.of("running",busy.get(),"stage",stage,"configured",configured(),"keep",BackupLedger.KEEP,"monthly",db.queryForObject("select enabled from backup_schedule where id=1",Boolean.class));
+  }
+  @PostMapping("/monthly")
+  void schedule(@RequestParam boolean enabled){
+    if(enabled&&!configured())throw new IllegalArgumentException("Configure backup storage first.");
+    db.update("update backup_schedule set enabled=? where id=1",enabled);
+  }
+  static YearMonth due(LocalDate today){
+    return YearMonth.from(today.getDayOfMonth()<7?today.minusMonths(1):today);
+  }
+  @org.springframework.scheduling.annotation.Scheduled(initialDelay=45000,fixedDelay=900000)
+  public void monthly(){
+    if(!configured()||busy.get())return;
+    var today=LocalDate.now(IST);
+    String month=due(today).toString();
+    if(today.getDayOfMonth()<7)return;
+    var admins=db.queryForList("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
+    if(admins.isEmpty())return;
+    // Claim atomically across overlapping instances. Retry interrupted jobs after the lease.
+    if(db.update("""
+        update backup_schedule set retry_after=timestampadd(hour,6,utc_timestamp())
+        where id=1 and enabled and (completed_month is null or completed_month<?)
+        and (retry_after is null or retry_after<=utc_timestamp())
+        """,month)!=1)return;
+    start(admins.getFirst(),"Monthly",message->{
+      boolean verified=message.startsWith("Backup verified");
+      if(verified)db.update("update backup_schedule set completed_month=?,retry_after=null where id=1",month);
+      db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
+          "Monthly backup "+month+(verified?" verified and saved to Dropbox.":" failed. Check Database & Backup. We’ll retry in six hours."));
+    });
   }
   @GetMapping("/history")
   public Map<String,Object> history(){

@@ -163,7 +163,7 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [url],
-    staleTime: url.startsWith("discover/feed?") ? 180000 : 10000,
+    staleTime: url.startsWith("discover/") && /^(feed|trending)\?/.test(url.slice(9)) ? 300000 : 10000,
     queryFn: () => request<T>(url),
     refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });
@@ -180,7 +180,7 @@ export async function save(
     const result = await request(url, method, body);
     if (message) notify(message);
     await client.invalidateQueries({
-      predicate: (q) => !String(q.queryKey[0]).startsWith("explore"),
+      predicate: (q) => !String(q.queryKey[0]).startsWith("explore") && (!/^(account\/|notices|inbox)/.test(url)||!String(q.queryKey[0]).startsWith("discover/")),
     });
     return result ?? true;
   } catch (err) {

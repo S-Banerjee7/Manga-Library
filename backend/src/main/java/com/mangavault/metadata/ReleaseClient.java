@@ -172,6 +172,12 @@ public class ReleaseClient {
     return result;
   }
 
+  String dexRating(String id){
+    var score=fetch("https://api.mangadex.org/statistics/manga/"+id,null)
+      .path("statistics").path(id).path("rating").path("average");
+    return score.isNumber()?String.format(Locale.ROOT,"%.1f/10",score.asDouble()):"Unavailable";
+  }
+
   JsonNode searchDex(String encoded) {
     return fetch("https://api.mangadex.org/manga?limit=20&title="+encoded,null);
   }

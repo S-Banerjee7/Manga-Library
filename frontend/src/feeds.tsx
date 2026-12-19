@@ -321,8 +321,9 @@ export function Feed({ format }: { format: string }) {
   const term = params.get("q") || "";
   const round = Number(params.get("mix")) || 0;
   const page = Math.max(1, Math.min(2147483647, Math.floor(Number(params.get("page")) || 1)));
+  const hot=params.get("sort")==="trending";
   const cached = params.get("cached")==="true";
-  useEffect(()=>{window.scrollTo(0,0);},[page,term,round,cached]);
+  useEffect(()=>{window.scrollTo(0,0);},[page,term,round,cached,hot]);
   function go(next:number) {
     const url = new URLSearchParams(params);
     url.set("page", String(next));
@@ -330,7 +331,7 @@ export function Feed({ format }: { format: string }) {
     change(url);
   }
   const [genre,byGenre]=useState(""),[tag,byTag]=useState(""),[order,sort]=useState("");
-  useEffect(()=>{byGenre("");byTag("");sort("")},[term,format]);
+  useEffect(()=>{byGenre("");byTag("");sort("")},[term,format,hot]);
   const path =
     "discover/feed?" +
     new URLSearchParams({
@@ -338,10 +339,12 @@ export function Feed({ format }: { format: string }) {
       q: term, page:String(page), cached:String(cached),
       shuffle: String(Math.min(1000000, Math.max(0, Math.floor(round)))),
     });
-  const { data, isError, isFetching, refetch } = useData<Response>(
-    path,
+  const {data:remote,isError,isFetching,refetch}=useData<Response>(
+    hot?"discover/trending?format="+format+"&page="+page:path,
     term ? undefined : 30 * 60 * 1000,
   );
+  const preview=useData<Response>(path.replace("cached=false","cached=true"),undefined,!remote&&!hot&&!cached&&page===1);
+  const data=remote||(!hot&&!cached&&page===1&&preview.data?.cards.length?preview.data:undefined);
   const cards=data?.cards||[];
   const visible=cards.filter(({comic:c})=>(!genre||split(c.genres).includes(genre))&&(!tag||split(c.tags).includes(tag)));
   if(order)visible.sort(({comic:a},{comic:b})=>order==="Title"?a.title.localeCompare(b.title):
@@ -389,9 +392,14 @@ export function Feed({ format }: { format: string }) {
           Shuffle
         </Button>
       </div>
+      <div className="row wrap">
+        <button aria-pressed={hot} onClick={()=>change(hot?{}:{sort:"trending"})}>↗ Trending</button>
+        {hot?<small>Recent chapter updates in the last 30 days, then community rating</small>:
+          !remote&&data&&<small>Showing saved results while we check for updates…</small>}
+      </div>
       <nav aria-label="Discover formats" className="formatTabs">
         {formats.map((k) => (
-          <NavLink key={k} to={"/discover/" + k}>
+          <NavLink key={k} to={"/discover/" + k+(hot?"?sort=trending":"")}>
             {k}
           </NavLink>
         ))}
@@ -405,7 +413,7 @@ export function Feed({ format }: { format: string }) {
               : "Discover"}
           {data && " · " + (data.sources.join(" + ") || "Previously loaded titles")}
         </small>
-        {data && <button className="switchSource" onClick={()=>change({
+        {!hot && remote && <button className="switchSource" onClick={()=>change({
           ...(term?{q:term}:{}),cached:String(!cached)
         })}>{cached?"Try online catalogue":"Browse previously loaded titles"}</button>}
         <Link to="/bookmarks">
@@ -453,7 +461,7 @@ export function Feed({ format }: { format: string }) {
         </Empty>
       )}
       {page > 1 && data?.cards.length === 0 && <button onClick={()=>go(1)}>Back to first page</button>}
-      {!!visible.length && (page>1 || data?.more) && <nav className="pageBar" aria-label="Discover pages">
+      {!!remote && !!visible.length && (page>1 || data?.more) && <nav className="pageBar" aria-label="Discover pages">
         <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
         <span aria-live="polite">Page {page}</span>
         <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>

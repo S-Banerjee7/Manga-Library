@@ -47,11 +47,14 @@ class Security {
 
   @Bean
   SecurityFilterChain chain(
-      HttpSecurity http,
+      HttpSecurity http, Accounts accounts,
+      @Value("${server.servlet.session.cookie.secure:false}") boolean secure,
       org.springframework.jdbc.core.JdbcTemplate db,
       @Value("${VAULT_LOGIN_LIMIT:0}") int limit,
       com.mangavault.common.WorkWindow window)
       throws Exception {
+    var device=new TrustedDevice(db,accounts,secure);
+    http.addFilterBefore(device,org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
     if (limit > 0)
       http.addFilterBefore(new LoginBudget(limit),
           org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);
@@ -115,10 +118,11 @@ class Security {
                             return;
                           }
                           who.version++;
+                          device.login(q,r,who);
                           r.setStatus(204);
                         })
                     .failureHandler((q, r, e) -> r.setStatus(401)))
-        .logout(l -> l.logoutUrl("/api/logout").logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
+        .logout(l -> l.logoutUrl("/api/logout").addLogoutHandler((q,r,a)->device.forget(q,r)).logoutSuccessHandler((q, r, a) -> r.setStatus(204)))
         .exceptionHandling(e -> e.authenticationEntryPoint((q, r, x) -> r.setStatus(401)))
         .requestCache(c -> c.disable())
         .build();

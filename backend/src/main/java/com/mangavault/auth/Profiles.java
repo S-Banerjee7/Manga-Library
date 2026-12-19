@@ -59,6 +59,7 @@ class Profiles {
         Pictures.clean(c.avatar),
         hash,
         id);
+    if (hash != null) db.update("delete from trusted_device where owner=?",id);
     if (hash != null) db.update("delete from access_tokens where account_id=?",id);
     if (hash != null) db.update("delete from telegram_links where owner=?",id);
   }

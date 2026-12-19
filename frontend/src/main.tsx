@@ -96,6 +96,7 @@ function Brand() {
   );
 }
 function Login() {
+  const [remember,keep]=useState(false);
   const [screen,show]=useState("login");
   const [active, activate] = useState(false);
   const {
@@ -120,7 +121,7 @@ function Login() {
         onFocus={()=>activate(true)}
         onSubmit={handleSubmit(async (v) => {
           try {
-            await request("login", "POST", new URLSearchParams(v));
+            await request("login", "POST", new URLSearchParams({...v,remember:remember?"yes":"no"}));
             await session();
           } catch (e) {
             notify((e as Error).message);
@@ -145,6 +146,7 @@ function Login() {
             {...register("password")}
           />
         </label>
+        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Stay signed in for 7 days on this device</label>
         <Button disabled={isSubmitting}>Sign in</Button>
       </form>}
       <SignInHelp screen={screen} show={next=>{reset();show(next)}}/>
