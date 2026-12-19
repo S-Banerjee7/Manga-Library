@@ -1,7 +1,8 @@
-import {Comments} from "./comments";
+import {Preview, type CardData} from "./feeds";
+import {ChartSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Mail, Activity,
@@ -18,7 +19,7 @@ import {
   VolumeX,
   Volume2,
 } from "lucide-react";
-import { useData, save, useUI } from "./api";
+import { useData, save, useUI, request, notify } from "./api";
 import { Button } from "./components/ui/button";
 import { Readers, passwordHint } from "./controls";
 import { Badges } from "./badges";
@@ -38,6 +39,7 @@ type Reader = {
 };
 type BanItem = { id: number; title: string; format: string; created: string };
 type Event = {
+  series?:number;
   id: number;
   subject: string;
   actor: string;
@@ -102,8 +104,7 @@ function ReaderActivity({ id }: { id: number }) {
         <div className="activityList">
           {data[view].map((x) => (
             <div key={x.id} className="auditRow">
-              {view==="comments" && x.series ? <Thread series={x.series} title={x.title}/> :
-                <strong>{x.title || "Unlinked discussion"}</strong>}
+              <ActivityTitle series={x.series} title={x.title}/>
               {view === "comments" ? (
                 <>
                   {x.spoiler ? (
@@ -369,6 +370,7 @@ export default function Admin() {
         </small>
       </div>
       <AdminConsole/>
+      <ChartSettings/>
       <nav className="adminTabs">
         {(
           [
@@ -423,7 +425,8 @@ export default function Admin() {
           ) : (
             log.data.map((x) => (
               <div className="auditRow" key={x.id}>
-                <strong>{x.subject}</strong>
+                {["hide from Discover","restore to Discover"].includes(x.action)
+                  ?<ActivityTitle title={x.subject} series={x.series}/>:<strong>{x.subject}</strong>}
                 <p>
                   {x.action} · @{x.actor}
                 </p>
@@ -462,7 +465,7 @@ export default function Admin() {
                 hidden.map((x) => (
                   <div key={x.id} className="auditRow row between wrap">
                     <div>
-                      <strong>{x.title}</strong>
+                      <ActivityTitle series={x.id} title={x.title}/>
                       <p>
                         {x.format} · {stamp(x.created)}
                       </p>
@@ -535,10 +538,43 @@ export default function Admin() {
   );
 }
 
-function Thread({series,title}:{series:number;title:string}){
-  const [open,set]=useState(false);
-  return <details onToggle={e=>set(e.currentTarget.open)}>
-    <summary><strong>{title}</strong> · Discussion</summary>
-    {open&&<Comments series={series}/>}
-  </details>
+function ActivityTitle({series,title}:{series?:number;title?:string}){
+  const navigate=useNavigate();
+  const [busy,wait]=useState(false);
+  const [card,show]=useState<CardData>();
+  const [unmatched,showName]=useState(false);
+  if(!title)return <strong>Title unavailable</strong>;
+  async function open(){
+    wait(true);
+    try{
+      const match=await request<{entry?:number;series?:number}>("admin/title?"+
+        (series?"series="+series:"title="+encodeURIComponent(title||"")));
+      if(match.entry){navigate("/title/"+match.entry);return}
+      if(!match.series){showName(true);return}
+      const [item]=await request<CardData[]>("discover/cards?ids="+match.series);
+      if(!item)notify("This title is no longer available.");
+      else if(item.entry)navigate("/title/"+item.entry.id);
+      else show(item);
+    }catch{notify("Couldn’t open this title. Try again.")}
+    finally{wait(false)}
+  }
+  return <><button className="activityTitle" disabled={busy} onClick={open}>{title}</button>
+    {unmatched&&<Unmatched title={title} close={()=>showName(false)}/>}
+    {card&&<Preview card={card} close={()=>show(undefined)}/>}</>
+}
+
+function Unmatched({title,close}:{title:string;close:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{dialog.current?.showModal()},[]);
+  return <dialog className="discoveryDetail" aria-label="Title details" ref={dialog} onCancel={close}>
+    <section className="stack">
+      <div className="row between"><small>Unmatched title</small><button onClick={close}>Close</button></div>
+      <h2>{title}</h2>
+      <p>There’s no exact match for this title yet. Choose a format to search Discover.</p>
+      <div className="row wrap">{["manga","manhwa","manhua","novel"].map(format=>
+        <Link className="chip" key={format} to={"/discover/"+format+"?q="+encodeURIComponent(title)}>
+          {format[0].toUpperCase()+format.slice(1)}
+        </Link>)}</div>
+    </section>
+  </dialog>
 }

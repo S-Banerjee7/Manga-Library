@@ -1,5 +1,11 @@
 # Changelog
 
+## V18 · 19 December 2026
+
+- Open library entries or title previews directly from admin activity.
+- Switch between Global and Local in Discover and Telegram. Staff can manage provider priority.
+- Choose a personal accent colour in Settings.
+
 ## Reader experience · December 2026
 
 - Added Gmail connection controls, multipart mail and clearer registration feedback.

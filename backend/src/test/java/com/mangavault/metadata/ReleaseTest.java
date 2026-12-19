@@ -6,6 +6,25 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class ReleaseTest {
+  @Test void weeklyChartsKeepProviderOrderAndRejectArbitrarySources()throws Exception{
+    var json=new tools.jackson.databind.ObjectMapper();
+    String series="""
+        {"id":1,"state":"active","type":"manga","content_rating":"safe",
+        "titles":[{"language":"ja","title":"A"},{"language":"en","title":"Garden","is_primary":true}],
+        "tags":[{"name":"Adventure","is_genre":true}],"published":{"start_date":"2018-04-09"},
+        "source":{"manga_updates":{"id":"a"}}}
+        """;
+    var a=MangaBaka.risingComic(json.readTree(series));
+    var b=MangaBaka.risingComic(json.readTree(series.replace("\"id\":1","\"id\":2").replace("\"id\":\"a\"","\"id\":\"b\"")));
+    assertEquals("Garden",a.title());
+    assertEquals(2018,a.year().intValue());
+    assertNull(MangaBaka.risingComic(json.readTree(series.replace("safe","pornographic"))));
+    assertEquals(List.of(a,b),GlobalCharts.combine(List.of(List.of(a),List.of(b,a))));
+    assertFalse(GlobalCharts.valid(List.of("mb","mb")));
+    assertFalse(GlobalCharts.valid(List.of("https://example.org")));
+    assertTrue(GlobalCharts.valid(List.of("mu","mb")));
+  }
+
   @Test
   void webtoonArchiveRespectsSeriesAndRealViewerIds() {
     var page = SeriesPages.listing(org.jsoup.Jsoup.parse("""

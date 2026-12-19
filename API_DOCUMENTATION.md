@@ -4,7 +4,11 @@
 
 Authenticated POST /api/account/email/unlink requires the current password and linked email. Admin GET /api/admin/gmail lists connections. POST /api/admin/gmail/{id}/unlink accepts the acting administrator password and current reader email. Both clear pending codes and optional delivery. Admin POST /api/admin/database/monthly?enabled=true or false sets the schedule. Use CSRF tokens for changes.
 
-POST /api/login accepts remember=yes on a trusted browser. GET /api/session can resume the matching login for seven days. GET /api/discover/trending takes format and a one-based page, returning the Discover feed shape.
+POST /api/login accepts remember=yes on a trusted browser. GET /api/session can resume the matching login for seven days. GET /api/discover/trending takes format, mode (global by default or local) and a one-based page, returning the Discover feed shape.
+
+- GET and POST /api/discover/chart-sources require ADMIN or MODERATOR. POST accepts ordered arrays sources and previous of unique codes mu and mb. Empty disables online charts.
+- GET and POST /api/account/appearance read or update the signed-in account's accent (violet, ocean, mint, rose, amber, sky).
+- GET /api/admin/title resolves a series or an unambiguous title. The normal card request returns the acting account’s entry, if present.
 
 ## Glypharyn and Lily additions
 

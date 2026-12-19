@@ -64,7 +64,9 @@ class TelegramApi {
         || text.isEmpty() || text.length()>4096) return ResponseEntity.ok().build();
     Map<String,Object> reply;
     try {
-      reply = bot.handle(gateway.botId,number,chat,text);
+      reply = tap&&text.startsWith("/trending ")
+          ?bot.handle(gateway.botId,number,chat,text,message.path("message_id").asLong(0))
+          :bot.handle(gateway.botId,number,chat,text);
     } catch (EmptyResultDataAccessException | IllegalStateException ex) {
       reply = TelegramBot.message(chat,"That entry changed or is unavailable. Check /progress again.");
     } catch (DuplicateKeyException ex) {
@@ -76,7 +78,7 @@ class TelegramApi {
       gateway.acknowledge(callback.path("id").asString(""));
       long messageId=message.path("message_id").asLong(0);
       if(messageId>0 && reply.containsKey("reply_markup") &&
-          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6}|trending(?: [a-z]+(?: [0-9]+)?)?|foryou [0-9]+)")){
+          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6}|trending(?: [a-z]+(?: [0-9]+)?(?: local)?)?|foryou [0-9]+)")){
         reply.put("method","editMessageText");
         reply.put("message_id",messageId);
       }

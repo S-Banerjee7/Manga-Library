@@ -13,6 +13,10 @@ Project Glypharyn and Project Lily share server-side lookups. Set `METADATA_ENAB
 
 Each network client has a bounded destination list. Personal source templates create browser links only. Never bypass provider blocks, login, payment or rate restrictions. No permission to rehost full chapters, translations or covers follows from a public URL. Obtain a separate licence or remove the corresponding data and functionality before a commercial launch. Consult providers about retention, attribution, opt-outs and deletion requests.
 
+## Global charts
+
+The [MangaBaka API](https://mangabaka.org/developers/api) rising rail uses a seven-day window across all formats, capped at 20 series before filtering. [MangaUpdates](https://api.mangaupdates.com/) supplies up to 25 weekly positions per format. Public results are cached for 45 minutes and merged pages for 15 minutes. A format can be missing from the rising rail. The website and Telegram label the sources and keep local rankings separate. Existing metadata and source switches still take precedence over staff choices. No custom URLs, reader search terms or private library data are sent to ranking endpoints.
+
 ## Other integrations
 
 - [Telegram Bot API](https://core.telegram.org/bots/api) handles private chats, callbacks, commands and confirmed personal exports. Telegram receives chat data. The database recovery file stays outside Telegram.

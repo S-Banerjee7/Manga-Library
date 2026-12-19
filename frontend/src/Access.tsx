@@ -1,3 +1,4 @@
+import {ChartSettings} from "./Appearance";
 import {passwordHint,passwordIssue} from "./password";
 import {useEffect,useState} from "react";
 import {save, useData, notify} from "./api";
@@ -158,6 +159,7 @@ export function AccountSecurity(){
 export function StaffPanel(){
   const {data}=useData<{bits:number;rows:{id:number;username:string;body:string}[]}>("staff");
   return <section className="panel stack"><h2 className="row"><ShieldCheck/> Moderator panel</h2>
+    <ChartSettings/>
     <small>Reported comments · Oldest first</small>
     {data?.rows.length===0&&<p>No reports waiting.</p>}
     {data?.rows.map(r=><article className="stack" key={r.id}>

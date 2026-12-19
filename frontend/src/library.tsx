@@ -186,7 +186,7 @@ export function Totals({ s }: { s: Stats }) {
     <div className="totals">
       {(
         [
-          ["Total titles", s.total, BookOpen, "#c682ff"],
+          ["Total titles", s.total, BookOpen, "var(--tint,#c682ff)"],
           ["Reading", s.reading, Bookmark, "#6bbcfa"],
           ["Completed", s.completed, CheckCircle2, "#58dda6"],
           ["Avg. rating", s.average ?? "—", Star, "#ffc452"],

@@ -55,6 +55,29 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
     "true",
   );
   expect((await (await page.request.get("/api/library")).json()).total).toBe(0);
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/settings");
+  await button("Mint").click();
+  await expect(button("Mint")).toBeEnabled();
+  await page.reload();
+  await expect(button("Mint")).toHaveAttribute("aria-pressed","true");
+  await expect(page.locator("html")).toHaveAttribute("data-accent","mint");
+  await button("Violet").click();
+  await expect(button("Violet")).toBeEnabled();
+  await page.goto("/discover/manhwa?sort=trending");
+  await expect(button("Global")).toHaveAttribute("aria-pressed","true");
+  await button("Local").click();
+  await expect(button("Local")).toHaveAttribute("aria-pressed","true");
+  await expect(page.getByText(/30 days of chapter updates/)).toBeVisible();
+  await page.route("**/api/admin/readers",r=>r.fulfill({json:[{id:91234,role:"READER",username:"sampletest",badges:""}]}));
+  const activity={id:11,series:9900990001,title,body:"A post",status:"Reading"};
+  await page.route("**/api/admin/readers/91234",r=>r.fulfill({json:{comments:[activity],progress:[activity],library:[activity]}}));
+  await page.goto("/admin?reader=91234");
+  await page.getByLabel("Activity type").selectOption("comments");
+  await button(title).click();
+  await expect(page.getByRole("dialog")).toContainText("A test expedition.");
+  await button("Close preview").click();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
   await page.goto("/favorites");
   await card.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByRole("status")).toHaveText("Added to library");
@@ -72,7 +95,10 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
     "aria-pressed",
     "true",
   );
-  await card.getByText("In library").click();
+  await page.goto("/admin?reader=91234");
+  await page.getByLabel("Activity type").selectOption("progress");
+  await button(title).click();
+  await expect(page).toHaveURL(/\/title\/\d+/);
   await expect(page.getByLabel(/Current chapter for/)).toHaveValue("");
   await expect(page.getByLabel(/Current chapter for/)).toHaveAttribute("placeholder","Unread");
   await page.getByLabel(/Current chapter for/).fill("41.5");

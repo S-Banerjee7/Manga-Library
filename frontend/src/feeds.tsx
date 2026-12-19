@@ -115,7 +115,7 @@ function Actions({
     </div>
   );
 }
-function Preview({ card, close }: { card: CardData; close: () => void }) {
+export function Preview({ card, close }: { card: CardData; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const c = card.comic,
     meta = card.entry || c;
@@ -322,8 +322,9 @@ export function Feed({ format }: { format: string }) {
   const round = Number(params.get("mix")) || 0;
   const page = Math.max(1, Math.min(2147483647, Math.floor(Number(params.get("page")) || 1)));
   const hot=params.get("sort")==="trending";
+  const mode=params.get("mode")==="local"?"local":"global";
   const cached = params.get("cached")==="true";
-  useEffect(()=>{window.scrollTo(0,0);},[page,term,round,cached,hot]);
+  useEffect(()=>{window.scrollTo(0,0);},[page,term,round,cached,hot,mode]);
   function go(next:number) {
     const url = new URLSearchParams(params);
     url.set("page", String(next));
@@ -331,7 +332,7 @@ export function Feed({ format }: { format: string }) {
     change(url);
   }
   const [genre,byGenre]=useState(""),[tag,byTag]=useState(""),[order,sort]=useState("");
-  useEffect(()=>{byGenre("");byTag("");sort("")},[term,format,hot]);
+  useEffect(()=>{byGenre("");byTag("");sort("")},[term,format,hot,mode]);
   const path =
     "discover/feed?" +
     new URLSearchParams({
@@ -340,7 +341,7 @@ export function Feed({ format }: { format: string }) {
       shuffle: String(Math.min(1000000, Math.max(0, Math.floor(round)))),
     });
   const {data:remote,isError,isFetching,refetch}=useData<Response>(
-    hot?"discover/trending?format="+format+"&page="+page:path,
+    hot?"discover/trending?format="+format+"&page="+page+"&mode="+mode:path,
     term ? undefined : 30 * 60 * 1000,
   );
   const preview=useData<Response>(path.replace("cached=false","cached=true"),undefined,!remote&&!hot&&!cached&&page===1);
@@ -394,12 +395,15 @@ export function Feed({ format }: { format: string }) {
       </div>
       <div className="row wrap">
         <button aria-pressed={hot} onClick={()=>change(hot?{}:{sort:"trending"})}>↗ Trending</button>
-        {hot?<small>Recent chapter updates in the last 30 days, then community rating</small>:
+        {hot?<div role="group" className="chartMode" aria-label="Trending mode">
+          {["global","local"].map(key=><button key={key} aria-pressed={mode===key}
+            onClick={()=>change({sort:"trending",mode:key})}>{key==="global"?"Global":"Local"}</button>)}
+        </div>:
           !remote&&data&&<small>Showing saved results while we check for updates…</small>}
       </div>
       <nav aria-label="Discover formats" className="formatTabs">
         {formats.map((k) => (
-          <NavLink key={k} to={"/discover/" + k+(hot?"?sort=trending":"")}>
+          <NavLink key={k} to={"/discover/" + k+(hot?"?sort=trending&mode="+mode:"")}>
             {k}
           </NavLink>
         ))}
@@ -452,7 +456,8 @@ export function Feed({ format }: { format: string }) {
       ) : (
         <Empty>
           <p>
-            {page>1 ? "End of available results."
+            {hot&&page===1 ? (mode==="global"?"No global results. Try Local or another format.":"No local results for this format yet.")
+             : page>1 ? "End of available results."
              : term
               ? "No matching series. Try another title."
               : "No titles here yet. Try a different format or check again later."}

@@ -19,12 +19,17 @@ public class LilySources {
   final org.springframework.jdbc.core.JdbcTemplate db;
 
   static Map<String,String> tap(String text,String cmd){return Map.of("text",text,"callback_data",cmd);}
+  public boolean onlineChart(String command,String arg){
+    return command.equals("/trending")&&provider.enabled()&&arg.matches("(manga|manhwa|manhua|novel)( [0-9]{1,3})?");
+  }
   public Map<String,Object> browse(long chat,long owner,String command,String arg){
     var rows=new ArrayList<List<Map<String,String>>>();
-    if(command.equals("/trending")&&arg.isBlank()){
+    boolean local=arg.equals("local")||arg.endsWith(" local");
+    if(command.equals("/trending")&&(arg.isBlank()||arg.equals("local"))){
       for(String format:List.of("manga","manhwa","manhua","novel"))
-        rows.add(List.of(tap(format.substring(0,1).toUpperCase(Locale.ROOT)+format.substring(1),"/trending "+format)));
-      return TelegramBot.buttons(chat,"🔥 Trending · Which shelf?\nSorted by chapter updates over 30 days, then reader ratings.",rows);
+        rows.add(List.of(tap(format.substring(0,1).toUpperCase(Locale.ROOT)+format.substring(1),"/trending "+format+(local?" local":""))));
+      rows.add(List.of(tap(local?"Switch to Global":"Switch to Local",local?"/trending":"/trending local")));
+      return TelegramBot.buttons(chat,"🔥 Trending · "+(local?"Local":"Global")+"\nChoose a format.",rows);
     }
     if(command.equals("/bookinfo"))return details(chat,arg);
     boolean picks=command.equals("/foryou");
@@ -33,19 +38,24 @@ public class LilySources {
     String number=picks?arg:fields.length>1?fields[1]:"";
     int page=number.matches("[0-9]{1,3}")?Integer.parseInt(number):0;
     int offset=picks?page*8:(page%3)*8;
-    var items=picks?ranking.recommend(owner):discovery.trending(format,1+page/3);
+    var chart=picks?null:discovery.chartPage(format,1+page/3,local);
+    var items=picks?ranking.recommend(owner):chart.rows();
     for(var item:items.stream().skip(offset).limit(8).toList()){
       String title=item.get("title").toString();
       rows.add(List.of(tap(title.substring(0,Math.min(54,title.length())),"/bookinfo "+item.get("id"))));
     }
     var nav=new ArrayList<Map<String,String>>();
     String prefix=picks?"/foryou ":"/trending "+format+" ";
-    if(page>0)nav.add(tap("← Previous",prefix+(page-1)));
-    if(items.size()>offset+8&&page<999)nav.add(tap("Next →",prefix+(page+1)));
+    String suffix=local&&!picks?" local":"";
+    if(page>0)nav.add(tap("← Previous",prefix+(page-1)+suffix));
+    if(items.size()>offset+8&&page<999)nav.add(tap("Next →",prefix+(page+1)+suffix));
     if(!nav.isEmpty())rows.add(nav);
-    if(!picks)rows.add(List.of(tap("Change format","/trending")));
-    return TelegramBot.buttons(chat,(picks?"✨ For You":"🔥 Trending · "+format)+" · Page "+(page+1)+
-        (offset>=items.size()?"\nNo picks here yet. Explore Discover to add more choices.":"\nChoose a title for details."),rows);
+    if(!picks)rows.add(List.of(tap("Format","/trending"+suffix),
+        tap(local?"Switch to Global":"Switch to Local","/trending "+format+(local?"":" local"))));
+    String title=picks?"✨ For You":"🔥 Trending · "+(local?"Local":"Global")+" · "+format;
+    return TelegramBot.buttons(chat,title+" · Page "+(page+1)+
+        (picks?"":"\n"+String.join(" + ",chart.labels()))+
+        (offset>=items.size()?"\nNo picks here yet.":"\nChoose a title for details."),rows);
   }
 
   Map<String,Object> details(long chat,String key){

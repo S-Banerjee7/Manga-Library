@@ -204,10 +204,10 @@ export default function Analytics() {
                     <linearGradient id="activity" x1="0" y1="0" x2="0" y2="1">
                       <stop
                         offset="0%"
-                        stopColor="#a273ff"
+                        stopColor="var(--tintMid,#a273ff)"
                         stopOpacity={0.55}
                       />
-                      <stop offset="100%" stopColor="#a273ff" stopOpacity={0} />
+                      <stop offset="100%" stopColor="var(--tintMid,#a273ff)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <CartesianGrid
@@ -240,7 +240,7 @@ export default function Analytics() {
                   <Area
                     dataKey="value"
                     name="Updates"
-                    stroke="#a273ff"
+                    stroke="var(--tintMid,#a273ff)"
                     strokeWidth={2.5}
                     fill="url(#activity)"
                     isAnimationActive={false}
