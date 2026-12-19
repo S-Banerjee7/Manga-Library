@@ -16,7 +16,7 @@ test("reader moderation, staff badges, Discover bans and lettered releases", asy
   const login = async (p: Page, path: string, name: string, pw: string) => {
     await p.goto(path);
     await p.getByLabel("Username").fill(name);
-    await p.getByLabel("Password").fill(pw);
+    await p.getByLabel("Password", { exact: true }).fill(pw);
     await button(p, "Sign in").click();
   };
   const widths = async (p: Page) => {
@@ -73,7 +73,7 @@ test("reader moderation, staff badges, Discover bans and lettered releases", asy
   await page.locator(".account").getByText("Admin panel").click();
   await page.getByText("Add reader", { exact: true }).click();
   await page.getByLabel("Username").fill(user);
-  await page.getByLabel("Initial password").fill(password);
+  await page.getByLabel("Initial password", { exact: true }).fill(password);
   await button(page, "Create reader").click();
   await page.locator(".readerCard").first().click();
   await page.getByLabel("Custom badges").fill("Early reader, Collector");

@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField";
 import { Published, publishedOrder } from "./Published";
 import { Badges } from "./badges";
 import { useState, useEffect, useRef, type RefObject } from "react";
@@ -147,11 +148,9 @@ export function Readers() {
           {name.includes(" ") && /^[a-z0-9][a-z0-9._-]{2,39}$/.test(suggestion) &&
             <button type="button" disabled={busy} onClick={() => {setUser(suggestion); setError("");}}>Use {suggestion}</button>}
         </small>
-        <label>Initial password
-          <input name="password" value={password} required disabled={busy}
-            type="password" autoComplete="new-password" aria-describedby="reader-pw-help"
-            onChange={e => setPassword(e.target.value)} />
-        </label>
+        <PasswordField label="Initial password" name="password" value={password} required disabled={busy}
+             autoComplete="new-password" aria-describedby="reader-pw-help"
+            onChange={e => setPassword(e.target.value)}/>
         <small id="reader-pw-help" aria-live="polite">
           {passwordHint} {password && " · "+length+" characters"+(passwordIssue(password)?"":" ✓")}
         </small>
@@ -214,24 +213,12 @@ export function Profile() {
         <details>
           <summary>Change password</summary>
           <div className="stack">
-            <label>
-              Current password
-              <input
-                name="current"
-                type="password"
-                autoComplete="current-password"
-              />
-            </label>
-            <label>
-              New password
-              <input
-                name="password"
-                type="password"
+            <PasswordField label="Current password" name="current"
+                autoComplete="current-password"/>
+            <PasswordField label="New password" name="password"
                 minLength={8}
                 placeholder="At least 8 characters"
-                autoComplete="new-password"
-              />
-            </label>
+                autoComplete="new-password"/>
             <small>{passwordHint}</small>
           </div>
         </details>

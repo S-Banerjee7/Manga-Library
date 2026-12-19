@@ -20,6 +20,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @RequestMapping("/api/admin/database")
 @RequiredArgsConstructor
 public class RecoveryService {
+  static String megabytes(long bytes) {
+    return bytes > 0 && bytes < 10_000 ? "<0.01 MB" : String.format(Locale.ROOT, "%.2f MB", bytes / 1_000_000d);
+  }
   final JdbcTemplate db;
   final Environment env;
   final Owner owner;
@@ -191,7 +194,7 @@ public class RecoveryService {
     } catch(Exception failure){
       if(data==null)throw failure;
       if(point.status.equals("verified") && data.committed) {
-        return "Backup verified · "+point.size+" bytes · "+point.duration+" ms · "+
+        return "Backup verified · "+megabytes(point.size)+" · "+point.duration+" ms · "+
             Instant.ofEpochMilli(point.created).atZone(IST)+" · Check the database connection.";
       }
       point.status="failed";
@@ -201,7 +204,7 @@ public class RecoveryService {
       try{data.persist();}catch(Exception unavailable){point.reason+=" History write unavailable.";}
     } finally {Files.deleteIfExists(temp);}
     return "Backup "+point.status+" · "+Instant.ofEpochMilli(point.created).atZone(IST).toLocalDateTime().withNano(0)+
-        " IST · "+point.duration+" ms · "+point.size+" bytes. "+point.reason;
+        " IST · "+point.duration+" ms · "+megabytes(point.size)+". "+point.reason;
   }
   public String staffStatus(String command){
     if(command.equals("/dbstatus"))return "🟢 Database connected. The library is responding.";
@@ -216,7 +219,7 @@ public class RecoveryService {
     if(command.equals("/dbstatus")){
       var h=health();
       return Boolean.TRUE.equals(h.get("online"))?"MySQL · "+h.get("latency")+" ms · schema v"+h.get("migration")+
-        "\n"+h.get("accounts")+" accounts · "+h.get("entries")+" titles\nEstimated storage · "+h.get("bytes")+" bytes":"Database health unavailable.";
+        "\n"+h.get("accounts")+" accounts · "+h.get("entries")+" entries across all libraries\nEstimated storage · "+megabytes(((Number)h.get("bytes")).longValue()):"Database health unavailable.";
     }
     if(busy.get())return "🗄 "+stage;
     if(!configured())return "Independent storage is not configured yet.";
@@ -226,7 +229,7 @@ public class RecoveryService {
       StringBuilder result=new StringBuilder("🗄 ").append(stage).append("\n").append(points.size()).append(" available · ")
         .append(data.history.size()).append(" attempts · ").append(data.history.stream().filter(p->p.status.equals("failed")).count()).append(" failed");
       for(var p:command.equals("/backups")?points:data.history.stream().limit(1).toList())
-        result.append("\n").append(Instant.ofEpochMilli(p.created).atZone(IST).toLocalDateTime().withNano(0)).append(" IST · ").append(p.status).append(" · ").append(p.size).append(" bytes");
+        result.append("\n").append(Instant.ofEpochMilli(p.created).atZone(IST).toLocalDateTime().withNano(0)).append(" IST · ").append(p.status).append(" · ").append(megabytes(p.size));
       return result.toString();
     }catch(Exception e){return stage+"\nRecovery history unavailable.";}
   }

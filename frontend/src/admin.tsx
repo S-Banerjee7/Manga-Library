@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField";
 import {Preview, type CardData} from "./feeds";
 import {ChartSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
@@ -101,7 +102,7 @@ function ReaderActivity({ id }: { id: number }) {
       ) : data[view].length === 0 ? (
         <p>No activity in this section.</p>
       ) : (
-        <div className="activityList">
+        <div className="activityList readerActivity">
           {data[view].map((x) => (
             <div key={x.id} className="auditRow">
               <ActivityTitle series={x.series} title={x.title}/>
@@ -295,16 +296,10 @@ function Manage({ r }: { r: Reader }) {
                     form.reset();
                 }}
               >
-                <label>
-                  New reader password
-                  <input
-                    type="password"
-                    name="password"
+                <PasswordField label="New reader password" name="password"
                     autoComplete="new-password"
                     required
-                    minLength={8}
-                  />
-                </label>
+                    minLength={8}/>
                 <small>{passwordHint}</small>
                 <Button disabled={busy}>Reset and sign out</Button>
               </form>

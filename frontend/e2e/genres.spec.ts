@@ -6,7 +6,7 @@ test("personal genres, tags, filters, rename, removal and source reset", async (
   await page.goto("/genres");
   await expect(page.getByLabel("Username")).toHaveValue("");
   await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password").fill(process.env.ADMIN_PASSWORD!);
+  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
   const button = (name: string) =>
     page.getByRole("button", { name, exact: true });
   await button("Sign in").click();

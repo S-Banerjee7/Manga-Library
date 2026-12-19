@@ -1,3 +1,4 @@
+import { PasswordField } from "./PasswordField";
 import {ChartSettings} from "./Appearance";
 import {passwordHint,passwordIssue} from "./password";
 import {useEffect,useState} from "react";
@@ -81,7 +82,7 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
         reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
     {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();e(ev.target.value)}}/></label>}
     {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
-    {((!step&&!reset)||(step&&reset))&&<label>{reset?"New password":"Password"}<input type="password" autoComplete="new-password" required minLength={8} value={password} onChange={ev=>p(ev.target.value)}/><small>{passwordHint}</small></label>}
+    {((!step&&!reset)||(step&&reset))&&<><PasswordField label={reset?"New password":"Password"} autoComplete="new-password" required minLength={8} value={password} onChange={ev=>p(ev.target.value)}/><small>{passwordHint}</small></>}
     {step&&!reset&&<>
       <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>
       <label>Display name<input required maxLength={70} value={displayName} onChange={ev=>d(ev.target.value)}/></label>
@@ -111,7 +112,7 @@ export function AccountSecurity(){
     {verified?<><strong>{me?.verified_email}</strong><small>Used for password recovery and the email updates you choose.</small>
       <Disconnect email={me!.verified_email!} after={()=>{p("");e("");c("");clock.clear();setHasCode(false)}}/></>:<small>Connect Gmail to recover your password and get updates.</small>}
     {state?.email?<details onToggle={ev=>{if(!ev.currentTarget.open)p("")}}><summary>Verify or replace your Gmail</summary><div className="stack">
-      <label>Current account password<input type="password" autoComplete="current-password" value={password} onChange={ev=>p(ev.target.value)}/></label>
+      <PasswordField label="Current account password" autoComplete="current-password" value={password} onChange={ev=>p(ev.target.value)}/>
       <small>You can link one Gmail address per account. Adding dots or a + tag still counts as the same address. Changing it turns off optional emails until you switch them back on.</small>
       <label>New Gmail address<input type="email" autoComplete="email" autoCapitalize="none" spellCheck={false}
         disabled={clock.busy} value={email} onChange={ev=>{e(ev.target.value);c("");clock.clear();setHasCode(false)}}/></label>
@@ -205,7 +206,7 @@ export function AdminConsole(){
       <h3>Access levels</h3><small>Plan labels are reserved for future features. Billing and ads are off.</small>
       {d?.people.filter(p=>p.role!=="ADMIN").map(p=><Grant key={[p.id,p.username,p.role,p.tier,p.permissions].join("-")} person={p}/>)}
       <h3 className="row"><Activity/> Service since restart</h3>
-      {d&&<><p>{d.heap} / {d.maxHeap} MiB heap · {d.requests} API calls · {d.errors} server errors · {d.meanMs} ms average</p>
+      {d&&<><p>{d.heap} / {d.maxHeap} MB heap · {d.requests} API calls · {d.errors} server errors · {d.meanMs} ms average</p>
       <small>{d.jobs} import jobs on file · {d.mailFailures} mail errors since restart</small>
       {d.batches.map(b=><small key={b.state}>{b.state} · {b.total} jobs · {b.failures} failed rows</small>)}
       <h3>External fetch attempts</h3>
@@ -222,7 +223,7 @@ export function Disconnect({email,id,after}:{email:string;id?:number;after?:()=>
   return <details onToggle={e=>{if(!e.currentTarget.open)set("")}}><summary className="danger">Unlink Gmail</summary>
     <div className="stack">
       <p>Email updates and password recovery will stop. The library and password stay unchanged.</p>
-      <label>{id?"Your administrator password":"Confirm your password"}<input type="password" autoComplete="current-password" value={password} onChange={e=>set(e.target.value)}/></label>
+      <PasswordField label={id?"Your administrator password":"Confirm your password"} autoComplete="current-password" value={password} onChange={e=>set(e.target.value)}/>
       <button className="danger" disabled={!password} onClick={async()=>{
         if(confirm("Unlink "+email+"?")&&await save(id?"admin/gmail/"+id+"/unlink":"account/email/unlink",{email,password},"POST","Gmail disconnected")){
           set("");after?.()

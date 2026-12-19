@@ -71,8 +71,10 @@ public class Portability {
                 db.queryForList("select name from collection_names where owner=?", String.class, owner)));
       }
       case "txt" -> {
+        rows = new ArrayList<>(rows);
+        rows.sort(Comparator.comparing(row -> Objects.toString(row.get("title"), ""), String.CASE_INSENSITIVE_ORDER));
         for (var r : rows)
-          out.write((r.get("title") + " " + r.get("chapter")).stripTrailing() + "\n");
+          out.write((r.get("title") + " " + Objects.toString(r.get("chapter"), "")).stripTrailing() + "\n");
       }
       case "csv" -> {
         var columns =
@@ -86,7 +88,16 @@ public class Portability {
                 "shelves",
                 "manga",
                 "genres",
-                "tags");
+                "tags",
+                "sync_state",
+                "source_title",
+                "source_url",
+                "source_format",
+                "source_publication",
+                "source_total",
+                "mu_id",
+                "reading_url",
+                "publication_override");
         try (var csv = new CSVPrinter(out, CSVFormat.DEFAULT)) {
           csv.printRecord(columns);
           for (var r : rows)

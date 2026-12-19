@@ -571,11 +571,6 @@
 .readerCard .rank svg {
   color: inherit;
 }
-.activityList {
-  max-height: 65vh;
-  overflow: auto;
-  overscroll-behavior: contain;
-}
 .auditRow {
   padding: 12px 2px;
   border-top: 1px solid var(--border);
@@ -1019,3 +1014,23 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
 .chartMode {display:inline-flex;gap:2px;padding:3px;border-radius:22px;background:var(--card);border:1px solid var(--border)}
 .chartMode button {border-radius:18px;padding:7px 14px;color:var(--sub);min-height:36px}
 .chartMode button[aria-pressed=true] {color:var(--accent);background:var(--active)}
+
+/* Reader activity belongs to the page scroll, including long comment threads. */
+.activityList.readerActivity { overflow:visible; max-height:none }
+.readerActivity .auditRow {min-width:0;overflow-wrap:anywhere}
+.secretField {min-width:0;width:100%}
+.secretField > div {position:relative;margin-top:7px}
+.secretField input {width:100%;padding-inline-end:48px}
+.secretField button[type="button"] {
+  position:absolute;right:0;top:50%;transform:translateY(-50%);display:grid;
+  place-items:center;width:44px;height:100%;padding:0;color:var(--sub);background:none;
+}
+.secretField button:is(:hover,:focus-visible) {color:var(--accent)}
+.secretField input::-ms-reveal {display:none}
+.seriesState {
+  display:inline-flex;align-items:center;gap:6px;border-radius:999px;
+  font-size:.84rem;font-weight:600;line-height:1.4;padding:4px 10px;
+  background:color-mix(in srgb,currentColor 10%,transparent);
+  border:1px solid color-mix(in srgb,currentColor 24%,transparent);
+}
+.seriesState svg {width:15px;height:15px}

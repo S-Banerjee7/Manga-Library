@@ -117,7 +117,7 @@ public final class VaultArchive {
     var file=Path.of(args[0]);
     MessageDigest hash=MessageDigest.getInstance("SHA-256");
     try(var in=new DigestInputStream(Files.newInputStream(file),hash)){
-      System.out.println("Verified "+decode(in,OutputStream.nullOutputStream(),k)+" bytes");
+      System.out.println("Verified "+java.math.BigDecimal.valueOf(decode(in,OutputStream.nullOutputStream(),k),6).toPlainString()+" MB");
       System.out.println("Archive SHA-256 "+HexFormat.of().formatHex(hash.digest()));
     }
     if(args.length==2){

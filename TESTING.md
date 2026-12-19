@@ -196,3 +196,9 @@ AccessTest sends authenticated Settings JSON through Spring MVC with CSRF and a 
 GmailSenderTest intercepts both verification and digest requests offline and decodes their Gmail API messages to check the sender name and configured address.
 
 The Settings browser test checks the short privacy notice, expandable provider details, policy link and mobile width at 360 pixels. The import and chapter tests use the reader-facing labels for confirming a title and setting a chapter link.
+
+### Library exports and reader activity
+
+- JDK 25 Maven test run passed 35 tests locally. Docker was unavailable, so 21 container-dependent tests were skipped locally. PersonalExportTest uses synthetic data to check alphabetical TXT, blank and fractional labels, source links, separate reading and publication fields and spreadsheet escaping.
+- Frontend build and three Vitest tests passed. In Chromium against synthetic API responses at 360 and 1366 px, the login visibility control worked and the last of 30 records was reachable without clipping or horizontal overflow for progress, comments and recently updated titles.
+- For release verification use the Docker-enabled workflow for MySQL and restore tests. A synthetic restore does not validate the contents of a production archive.

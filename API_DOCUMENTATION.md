@@ -101,7 +101,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /recommendations/more | POST | Send format (empty for all), zero-based page and seen (up to 6,000 displayed catalogue IDs). Returns items (up to 30) and more. The next public page can have zero eligible items. Reset page and seen on refresh or format change. |
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
-| /export/{format} | GET | Download json, csv or txt |
+| /export/{format} | GET | JSON personal backup, CSV with match state and source links, or alphabetical TXT with personal names and current chapter labels |
 | /restore | POST | Legacy synchronous restore for administrators. Personal JSON v1–4 into an empty library. |
 | /admin/restoration | POST | Start a personal JSON job with mode=restore, merge or replace. Replacement requires confirm=REPLACE. One running job per server. |
 | /admin/restoration | GET | Current administrator’s last job on this process. Returns id, stage, percent, added and message. |
