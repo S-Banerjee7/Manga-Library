@@ -28,6 +28,7 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   await page.getByLabel("Search library").fill(title);
   await page.getByLabel("Search library").press("Enter");
   await page.getByRole("heading", { name: title }).click();
+  await expect(page.getByLabel("Reading status")).toBeVisible();
   await button("Rate 4.5").click();
   await expect(button("Clear rating")).toHaveText("4.5");
   await page.getByLabel("Reading status").selectOption("Reading");

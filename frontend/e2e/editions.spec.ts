@@ -66,11 +66,11 @@ test("correct an edition on mobile, undo, discuss and inspect activity", async (
   await expect(page.locator(".releaseRow")).toContainText("73-75");
   await button("Review match").click();
   await page
-    .getByLabel("Catalogue query")
+    .getByLabel("Search for a title")
     .fill("https://mangabaka.org/novel/91870");
   await Promise.all([
     page.waitForResponse((r) => r.url().includes("explore?q=https") && r.ok()),
-    page.getByLabel("Catalogue query").press("Enter"),
+    page.getByLabel("Search for a title").press("Enter"),
   ]);
   await button("Use match").click();
   await expect(page.getByRole("status")).toHaveText("Match saved");
