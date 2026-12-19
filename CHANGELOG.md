@@ -1,5 +1,12 @@
 # Changelog
 
+## Reader experience · December 2026
+
+- Added Gmail connection controls, multipart mail and clearer registration feedback.
+- Added optional seven-day device sign-in, reader password checks and animated inbox dismissal.
+- Added Trending, Lily’s /foryou and /trending commands, MangaDex details and admin discussion links.
+- Added an optional monthly recovery schedule and Google site ownership file.
+
 ## 18 December 2026
 
 ### Project Glypharyn

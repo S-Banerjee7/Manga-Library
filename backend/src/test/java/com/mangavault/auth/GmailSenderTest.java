@@ -21,12 +21,16 @@ class GmailSenderTest {
       @Override String post(String url, String body, String access) throws Exception {
         var raw = json.readTree(body).path("raw").asString("");
         var message = new String(Base64.getUrlDecoder().decode(raw), UTF_8);
+        org.junit.jupiter.api.Assertions.assertTrue(message.contains("multipart/alternative"));
+        org.junit.jupiter.api.Assertions.assertTrue(message.contains("text/html"));
+        org.junit.jupiter.api.Assertions.assertTrue(message.contains("text/plain"));
+        org.junit.jupiter.api.Assertions.assertTrue(message.contains(headers.isEmpty()?"Verify your Gmail":"New chapters"));
         headers.add(message.lines().findFirst().orElseThrow());
         return "{}";
       }
     };
     mail.send("reader@gmail.com", "bind", "example");
-    mail.digest("reader@gmail.com", "Chapter update");
+    mail.digest("reader@gmail.com", "NEW ON YOUR SHELVES\nChapter update");
     String expected = "From: Glypharyn <sender@gmail.com>";
     assertEquals(List.of(expected, expected), headers);
   }

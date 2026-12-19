@@ -1,5 +1,9 @@
 # Architecture
 
+## Device sign-in and discovery
+
+Trusted sign-in uses an optional HttpOnly SameSite Strict cookie. Only a digest, account ID, login version and seven-day expiry persist. Login version checks enforce the latest login and moderation changes. Catalogue writes group up to eight titles per transaction. Discover shows cached first-page matches during remote requests. Trending uses increasing chapter listings recorded over 30 days in the shared Discover pool, then community rating. It is not a global traffic chart. Lily uses the same pool and recommendation provider. MangaDex details use public series, English releases and statistics when available.
+
 ## Project boundaries
 
 ```mermaid

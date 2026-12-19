@@ -32,7 +32,7 @@ final class TrustedDevice extends OncePerRequestFilter {
   void forget(HttpServletRequest q,HttpServletResponse r){
     String digest=read(q);
     if(digest!=null)db.update("delete from trusted_device where digest=?",digest);
-    cookie(r,"");
+    if(!"yes".equals(q.getParameter("remember"))||!"/api/login".equals(q.getServletPath()))cookie(r,"");
   }
   void login(HttpServletRequest q,HttpServletResponse r,ReaderIdentity who){
     forget(q,r);

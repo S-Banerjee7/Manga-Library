@@ -51,6 +51,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
+    expect((await last.request.get("/api/admin/gmail")).status()).toBe(403);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
     for (const path of ["health","history","progress","download/"+randomUUID()])

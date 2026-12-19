@@ -1,5 +1,11 @@
 # REST API
 
+## Reader controls and discovery
+
+Authenticated POST /api/account/email/unlink requires the current password and linked email. Admin GET /api/admin/gmail lists connections. POST /api/admin/gmail/{id}/unlink accepts the acting administrator password and current reader email. Both clear pending codes and optional delivery. Admin POST /api/admin/database/monthly?enabled=true or false sets the schedule. Use CSRF tokens for changes.
+
+POST /api/login accepts remember=yes on a trusted browser. GET /api/session can resume the matching login for seven days. GET /api/discover/trending takes format and a one-based page, returning the Discover feed shape.
+
 ## Glypharyn and Lily additions
 
 Paths below are relative to `/api`. Mutations require the session CSRF header except the private Telegram webhook, which uses its own secret. A reader cannot change username or role through profile updates.

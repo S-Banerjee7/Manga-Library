@@ -208,7 +208,7 @@ function Preferences() {
       </div>
       <p>Data saver checks for changes at most once a minute. With Manual, refresh the page to see changes. Backups and restores still run.</p>
       <div className="row wrap">
-        <Link to="/profile">Profile & password →</Link>
+
         <Link to="/collections">Manage collections →</Link>
         <button onClick={()=>{
           for(const key of ["theme","vaultSize","vaultView","vaultSort","vaultMotion","vaultText","vaultRefresh"]) localStorage.removeItem(key);

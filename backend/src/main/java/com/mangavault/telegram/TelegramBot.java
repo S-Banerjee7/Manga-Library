@@ -23,6 +23,7 @@ public class TelegramBot {
   final com.mangavault.metadata.LilySources sources;
 
   final com.mangavault.backup.Portability files;
+  private final java.util.concurrent.Semaphore lookups=new java.util.concurrent.Semaphore(2);
   final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
 
@@ -217,6 +218,27 @@ public class TelegramBot {
       case "/help" -> {return message(chat,HELP+(admin(owner)?STAFF+STATUS:moderator(owner)?STATUS:""));}
       case "/start","/menu" -> { return welcome(chat,owner,""); }
       case "/trending","/foryou","/bookinfo" -> {
+        // Multi-request provider work must not hold a reader lock or delay callback acknowledgement.
+        if(command.equals("/bookinfo")&&arg.startsWith("dex:")){
+          org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+              new org.springframework.transaction.support.TransactionSynchronization(){
+                public void afterCommit(){
+                  Thread.startVirtualThread(()->{
+                    if(!lookups.tryAcquire()){
+                      news.send(owner,chat,message(chat,"Please try again after the current lookups finish."));
+                      return;
+                    }
+                    try{
+                      var card=sources.browse(chat,owner,command,arg);
+                      news.send(owner,chat,card);
+                    }catch(RuntimeException unavailable){
+                      news.send(owner,chat,message(chat,"MangaDex is unavailable. Try again later."));
+                    }finally{lookups.release();}
+                  });
+                }
+              });
+          return Map.of();
+        }
         return sources.browse(chat,owner,command,arg);
       }
       case "/catalog","/dex" -> {

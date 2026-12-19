@@ -50,6 +50,7 @@ public class Discovery {
       return false;
     }
     names.add(name);
+    var valid=new ArrayList<Comic>();
     for (Comic c : result.items()) {
       if (!search
           && (c.summary() == null
@@ -57,8 +58,9 @@ public class Discovery {
               || c.cover() == null
               || c.cover().isBlank()
               || c.genres().isBlank())) continue;
-      ids.add(catalogue.storePageItem(c));
+      valid.add(c);
     }
+    ids.addAll(catalogue.storeBatch(valid));
     return result.more();
   }
 

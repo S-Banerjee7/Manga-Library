@@ -70,14 +70,14 @@ public class RecoveryService {
     if(enabled&&!configured())throw new IllegalArgumentException("Configure backup storage first.");
     db.update("update backup_schedule set enabled=? where id=1",enabled);
   }
-  static YearMonth due(LocalDate today){
-    return YearMonth.from(today.getDayOfMonth()<7?today.minusMonths(1):today);
-  }
+
   @org.springframework.scheduling.annotation.Scheduled(initialDelay=45000,fixedDelay=900000)
   public void monthly(){
     if(!configured()||busy.get())return;
-    var today=LocalDate.now(IST);
-    String month=due(today).toString();
+    runDue(LocalDate.now(IST));
+  }
+  void runDue(LocalDate today){
+    String month=YearMonth.from(today).toString();
     if(today.getDayOfMonth()<7)return;
     var admins=db.queryForList("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
     if(admins.isEmpty())return;
@@ -149,11 +149,11 @@ public class RecoveryService {
     point.origin=origin;
     point.actor=db.queryForObject("select username from accounts where id=? and role='ADMIN' and not banned",String.class,id);
     stage="Opening independent history";
-    var data=ledger();
     String url=setting("spring.datasource.url");
     String user=setting("BACKUP_DB_USER");
     String pass=env.getProperty(user.isEmpty()?"spring.datasource.password":"BACKUP_DB_PASSWORD","");
     if(user.isEmpty())user=setting("spring.datasource.username");
+    BackupLedger data=null;
     Path temp=Files.createTempFile("recovery-",".mva");
     try {
       stage="Checking database TLS and access";
@@ -167,6 +167,7 @@ public class RecoveryService {
         try(var lock=s.executeQuery("select get_lock(concat('mv:',left(sha2(database(),256),48)),0)")){
           if(!lock.next()||lock.getInt(1)!=1)return "Another backup holds the database lock.";
         }
+        data=ledger();
         for(var old:data.history)if(old.status.equals("running")){
           old.status="failed";old.reason="Interrupted before verification was recorded";
         }
@@ -188,6 +189,7 @@ public class RecoveryService {
         data.publish(point,temp,label->stage=label);
       }
     } catch(Exception failure){
+      if(data==null)throw failure;
       if(point.status.equals("verified") && data.committed) {
         return "Backup verified · "+point.size+" bytes · "+point.duration+" ms · "+
             Instant.ofEpochMilli(point.created).atZone(IST)+" · Check the database connection.";

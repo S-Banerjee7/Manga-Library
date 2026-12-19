@@ -1,5 +1,11 @@
 # Database backup and disaster recovery
 
+## Monthly recovery points
+
+In Database & Backup, enable monthly backups for the 7th in Asia/Kolkata. This is off by default. The app checks shortly after startup and every 15 minutes while running. It catches up from the 7th through the end of that month, including when first enabled. A whole month offline means a missed copy. The database claim delays retries for six hours. Disabling prevents future jobs and lets any active job finish. Manual and scheduled copies share the same five verified slots. Check history for failures and retention warnings. Results go to the admin inbox and active admin chats even if general Telegram alerts are off.
+
+Keep recovery environments isolated. Before reconnecting a restored installation to the network, clear trusted_device and access_tokens, disable backup_schedule and leave Telegram and Dropbox secrets unset until the old writer has stopped. Review reader and chat links before enabling delivery.
+
 ## Glypharyn upgrade
 
 Legacy encrypted archives and the existing independent ledger remain compatible. [Enzonic lists 3 GB per database](https://databases.enzonic.com/). Use `DB_QUOTA_BYTES=3000000000` for a conservative estimate unless the dashboard specifies a different byte value. InnoDB estimates can differ from billed storage.
@@ -14,7 +20,7 @@ Lily `/export` is separate. Only a confirmed personal library file goes to a pri
 
 The administrator can take a manual snapshot of the entire Glypharyn MySQL schema. Reader JSON exports still work separately. Keep an encrypted offline copy, its SHA-256 digest, the matching release or commit, the decoder source and this guide. Save the recovery key in a separate password manager with an offline recovery plan. Anyone who obtains the key and the archive can read every reader's data. Losing the key makes recovery impossible.
 
-There is no schedule, keep-alive, cloud restore button or automatic write into a recovery target. Changes after the latest snapshot are outside that recovery point. Before upgrades, take and test an independent copy with the tools already available to you. For the first installation of this feature, use the provider's export or a verified MySQL dump before applying Flyway V13.
+There is no keep-alive, cloud restore button or automatic write into a recovery target. Changes after the latest snapshot are outside that recovery point. Before upgrades, take and test an independent copy with the tools already available to you. For the first installation of this feature, use the provider's export or a verified MySQL dump before applying Flyway V13.
 
 ## Why a private Dropbox app folder
 

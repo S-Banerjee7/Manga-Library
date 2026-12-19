@@ -84,6 +84,31 @@ class RestoreTest {
       assertTrue(MigrationGate.grants(c));
       Flyway.configure().dataSource(source.getJdbcUrl(),source.getUsername(),source.getPassword()).load().migrate();
       assertEquals(inventory,MigrationGate.counts(c));
+      var jdbc=new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
+          source.getJdbcUrl(),source.getUsername(),source.getPassword()));
+      int[] runs={0};
+      var scheduler=new RecoveryService(jdbc,null,null){
+        @Override public boolean configured(){return true;}
+        @Override public boolean start(long owner,String origin,java.util.function.Consumer<String> done){
+          runs[0]++; done.accept("Backup verified");return true;
+        }
+      };
+      var seventh=java.time.LocalDate.of(2026,12,7);
+      jdbc.update("insert into accounts(username,password_hash,role) values('scheduleadmin','fixture','ADMIN')");
+      scheduler.runDue(seventh);
+      assertEquals(0,runs[0]);
+      scheduler.schedule(true);
+      scheduler.runDue(seventh.minusDays(1));
+      assertEquals(0,runs[0]);
+      scheduler.runDue(seventh);
+      jdbc.update("update backup_schedule set retry_after=null");
+      scheduler.runDue(seventh.plusDays(1));
+      assertEquals(1,runs[0]);
+      scheduler.runDue(seventh.plusMonths(1).plusDays(2));
+      assertEquals(2,runs[0]);
+      scheduler.schedule(false);
+      assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Monthly backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      jdbc.update("delete from accounts where username='scheduleadmin'");
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
       try(var writer=VaultArchive.encode(encrypted,key)){
         MysqlSnapshot.write(c,writer,stage->{

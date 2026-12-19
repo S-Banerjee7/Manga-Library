@@ -33,7 +33,7 @@ public class LilySources {
     String number=picks?arg:fields.length>1?fields[1]:"";
     int page=number.matches("[0-9]{1,3}")?Integer.parseInt(number):0;
     int offset=picks?page*8:(page%3)*8;
-    var items=picks?ranking.recommend(owner):discovery.trends(format,1+page/3);
+    var items=picks?ranking.recommend(owner):discovery.trending(format,1+page/3);
     for(var item:items.stream().skip(offset).limit(8).toList()){
       String title=item.get("title").toString();
       rows.add(List.of(tap(title.substring(0,Math.min(54,title.length())),"/bookinfo "+item.get("id"))));

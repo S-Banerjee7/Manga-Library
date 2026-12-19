@@ -959,7 +959,7 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .gmailBox {overflow-wrap:anywhere;scroll-margin-top:90px}
 #gmail {border-top:1px solid var(--border);padding-top:18px}
 .adminTabs {display:flex;flex-wrap:wrap}
-.auditRow {gap:12px;overflow-wrap:anywhere}
+.auditRow {display:grid;grid-template-columns:minmax(0,1fr);gap:12px;overflow-wrap:anywhere}
 .auditRow details {min-width:0;max-width:100%}
 .inboxItems {overflow-x:hidden}
 .mailRow[data-leaving] {pointer-events:none}
