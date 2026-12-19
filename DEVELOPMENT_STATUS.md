@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## V18 · Global charts and personal appearance
+
+[PR #13](https://github.com/S-Banerjee7/Manga-Library/pull/13) passed the [integrated checks](TESTING.md). Discover and Telegram share a Global and Local selector. Administrators and moderators can manage the two supported charts. Reader accent choices follow the account. Admin activity opens the viewer’s saved entry or a series preview. See [GUIDE.md](GUIDE.md) and [PROVIDERS.md](PROVIDERS.md) for details.
+
 ## V17 release checks
 
 The first [reader controls build](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50487684063) passed. [PR #12](https://github.com/S-Banerjee7/Manga-Library/pull/12) passed its integrated checks and shipped on 19 December 2026. See [verification results](TESTING.md) for test scope and remaining live checks. See GUIDE.md for user flows and RENDER.md for upgrade checks. The monthly schedule and trusted device option default to off.

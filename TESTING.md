@@ -1,5 +1,13 @@
 # Verification report
 
+## V18 · 19 December 2026
+
+[PR #13 verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50494172007) passed 55 backend tests, one frontend unit test and 10 browser scenarios. Two browser scenarios were skipped. The production npm audit found no known vulnerabilities.
+
+The disposable tests cover source selection permissions, concurrent settings edits, chart merging, Telegram mode controls, accent isolation and persistence. At 360 px the browser test uses a simulated activity list with real library and catalogue endpoints. It opens a preview, adds the title and verifies that a later click opens the reader's own entry. Live chart responses and Telegram delivery are outside this run.
+
+Deployment verified the encrypted recovery point before applying V18 to V17. Startup completed, the Telegram webhook registered and Gmail authorization refreshed successfully.
+
 ## V17 · 19 December 2026
 
 [Final verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50488533942) passed 53 backend tests, one frontend unit test and ten browser scenarios. Two browser scenarios were skipped. The production npm audit found no known vulnerabilities. Sixty simulated library reads had a median of 27 ms and p95 of 165 ms. These measurements exclude live catalogue provider latency.
