@@ -1,9 +1,10 @@
-import { AdminConsole } from "./Access";
+import {Comments} from "./comments";
+import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
-  Activity,
+  Mail, Activity,
   Ban,
   ChevronRight,
   ShieldCheck,
@@ -44,6 +45,7 @@ type Event = {
   created: string;
 };
 type Row = {
+  series?: number;
   id: number;
   title: string;
   chapter: string;
@@ -100,7 +102,8 @@ function ReaderActivity({ id }: { id: number }) {
         <div className="activityList">
           {data[view].map((x) => (
             <div key={x.id} className="auditRow">
-              <strong>{x.title || "Unlinked discussion"}</strong>
+              {view==="comments" && x.series ? <Thread series={x.series} title={x.title}/> :
+                <strong>{x.title || "Unlinked discussion"}</strong>}
               {view === "comments" ? (
                 <>
                   {x.spoiler ? (
@@ -298,7 +301,7 @@ function Manage({ r }: { r: Reader }) {
                     name="password"
                     autoComplete="new-password"
                     required
-                    minLength={14}
+                    minLength={8}
                   />
                 </label>
                 <small>{passwordHint}</small>
@@ -337,6 +340,7 @@ export default function Admin() {
     isError,
     refetch,
   } = useData<Reader[]>("admin/readers", 30000);
+  const connections=useData<{id:number;username:string;verified_email?:string;role:string;email_retry?:string}[]>("admin/gmail",30000,tab==="gmail");
   const bans = useData<BanItem[]>("admin/bans", undefined, tab === "bans");
   const log = useData<Event[]>("admin/log", undefined, tab === "log");
   if (!people)
@@ -371,6 +375,7 @@ export default function Admin() {
             ["readers", "Readers", UsersRound],
             ["bans", "Banned titles", Ban],
             ["telegram", "Telegram", MessagesSquare],
+            ["gmail","Gmail",Mail],
             ["log", "Activity log", Activity],
           ] as const
         ).map(([key, name, Icon]) => (
@@ -398,7 +403,15 @@ export default function Admin() {
           {rows.map(r=><Link className="panel row between" key={r.id} to={"/admin?tab=telegram&reader="+r.id}>
             @{r.username} <small>Manage Telegram →</small></Link>)}
         </div>
-      ) : tab === "log" ? (
+      ) : tab==="gmail" ? <section className="stack">
+          <h2>Gmail connections</h2>
+          {connections.isError?<button onClick={()=>connections.refetch()}>Retry Gmail list</button>:connections.data?.map(r=>
+            <article key={r.id} className="panel stack gmailBox">
+              <strong>@{r.username}</strong><span>{r.verified_email||"Not connected"}</span>
+              {r.email_retry&&<small>Delivery delayed · retry pending</small>}
+              {r.role==="ADMIN"?<Link to="/settings#gmail">Manage in Settings →</Link>:r.verified_email&&<Disconnect key={r.verified_email} id={r.id} email={r.verified_email}/>}
+            </article>)}
+        </section> : tab === "log" ? (
         <section className="panel stack">
           <h2>Recent admin actions</h2>
           {log.isError ? (
@@ -520,4 +533,12 @@ export default function Admin() {
       )}
     </div>
   );
+}
+
+function Thread({series,title}:{series:number;title:string}){
+  const [open,set]=useState(false);
+  return <details onToggle={e=>set(e.currentTarget.open)}>
+    <summary><strong>{title}</strong> · Discussion</summary>
+    {open&&<Comments series={series}/>}
+  </details>
 }

@@ -158,7 +158,7 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["delivery","Email"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>

@@ -108,8 +108,8 @@ class AccessTest {
     String email="reader@gmail.com";
     assertEquals(email,Access.address("R.e.Ader+news@googlemail.com"));
     assertThrows(IllegalArgumentException.class,()->Access.address("x@example.invalid"));
-    String secret=UUID.randomUUID().toString();
-    String token=secret.replace("-","");
+    String secret="A1!"+UUID.randomUUID().toString();
+    String token=secret.substring(3).replace("-","");
     var form=new Access.Form(null,"invite",token,"example",secret);
     assertEquals("closed",access.mode());
     for(String kind:List.of("invite","register")){

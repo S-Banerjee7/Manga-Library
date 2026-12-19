@@ -61,7 +61,7 @@ class Moderation {
         "comments",
             db.queryForList(
                 """
-                select p.id,p.body,p.created,p.spoiler,c.title from comments p
+                select p.id,p.body,p.created,p.spoiler,c.id series,c.title from comments p
                 left join catalogue c on p.topic=concat('series:',c.id)
                 where p.author=? and p.removed=false order by p.id desc limit 30
                 """,

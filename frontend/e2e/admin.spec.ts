@@ -10,7 +10,7 @@ test("reader moderation, staff badges, Discover bans and lettered releases", asy
     "Requires its own empty test installation",
   );
   const user = "reader" + Date.now(),
-    password = randomUUID();
+    password = "A1!"+randomUUID();
   const button = (p: Page, name: string) =>
     p.getByRole("button", { name, exact: true });
   const login = async (p: Page, path: string, name: string, pw: string) => {
