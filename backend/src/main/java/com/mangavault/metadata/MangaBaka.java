@@ -30,7 +30,7 @@ class MangaBaka implements MetadataProvider {
     return hits;
   }
   final RestClient rest;
-  final Cache<String, List<Comic>> cache =
+  final Cache<String, Results> cache =
       Caffeine.newBuilder().expireAfterWrite(Duration.ofHours(6)).maximumSize(300).build();
   final RateLimiter limiter;
   final boolean active;
@@ -114,7 +114,38 @@ class MangaBaka implements MetadataProvider {
     return comic(fetch("/{id}", String.valueOf(id)));
   }
 
+  record Hit(Comic comic, List<String> names) {}
+  record Results(List<Hit> hits, boolean truncated) {}
+
+  static Results results(JsonNode array, int limit) {
+    if (!array.isArray()) throw new IllegalStateException();
+    var hits = new ArrayList<Hit>();
+    boolean incomplete = array.size() >= limit;
+    for (var n : array) if (valid(n)) {
+      var c = comic(n);
+      if (c.id() <= 0 || c.title().isBlank() || c.title().length() > 500) {
+        incomplete = true;
+        continue;
+      }
+      // Keep complete alternative titles. Commas can be part of a single name.
+      var names = new LinkedHashSet<String>();
+      names.add(c.title());
+      for (var alias : n.path("titles")) {
+        String title = alias.path("title").asString("").strip();
+        if (!title.isBlank() && title.length() <= 500) names.add(title);
+      }
+      hits.add(new Hit(c, List.copyOf(names)));
+    }
+    return new Results(List.copyOf(hits), incomplete);
+  }
+
   public List<Comic> search(String q) {
+    return candidates(q).hits().stream().map(Hit::comic).collect(Collectors.toCollection(ArrayList::new));
+  }
+
+  Results candidates(String q) {
+    requireSource("MB");
+    if (!active) throw new IllegalStateException();
     return cache.get(
         q,
         k -> {
@@ -124,10 +155,7 @@ class MangaBaka implements MetadataProvider {
                       ? "/search?sort_by=popularity_asc&limit=30"
                       : "/search?q={q}&limit=20",
                   k);
-          if (!array.isArray()) throw new IllegalStateException();
-          var results = new ArrayList<Comic>();
-          for (var n : array) if (valid(n)) results.add(comic(n));
-          return results;
+          return results(array, k.isBlank() ? 30 : 20);
         });
   }
 

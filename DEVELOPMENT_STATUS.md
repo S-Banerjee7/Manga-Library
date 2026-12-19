@@ -104,3 +104,7 @@ Reader screens now explain actions, privacy choices and common errors in everyda
 ### Reader activity and portable exports
 
 Reader activity uses page scrolling. Password fields have individual visibility controls and title details show publication badges. Match review exposes alternate names and optional external searches. TXT uses sorted personal names and current labels. CSV adds catalogue and reading links. The personal JSON format and database schema remain unchanged. Dashboard and bot storage use decimal MB. See BACKUP_AND_RECOVERY.md for V18 restore checks.
+
+## Assisted matching · 20 December 2026
+
+Match Review can check unlinked entries in groups of 12 using the existing rate-limited MangaBaka client. Manual review stays available. Server-side approvals require an exact name and an explicit selection. Apply and undo use transactions and revision guards. No new database migration, scheduled task, external subscription or configuration is needed. The existing V18 recovery procedure covers saved matches. See [reader steps](GUIDE.md#assisted-matching) and [verification](TESTING.md).

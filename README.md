@@ -6,7 +6,7 @@
 ## Your library
 
 - **Pick up where you stopped.** Save chapter numbers, including extras and decimals. Open a matching reader link when available.
-- **Bring your list.** Import titles, review uncertain matches and organize your shelves with collections, ratings and tags.
+- **Bring your list.** Import titles, review alternative names in batches and organize your shelves with collections, ratings and tags.
 - **Find your next read.** Browse global charts, switch to local chapter activity, or get personal suggestions in For You.
 - **Follow new chapters.** Choose inbox and email alerts, or connect a private Telegram chat to update your progress.
 - **Keep a copy.** Export your library as JSON for recovery or use CSV and text for a readable list.
