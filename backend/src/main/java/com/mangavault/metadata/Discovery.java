@@ -26,6 +26,7 @@ public class Discovery {
   final ReleaseClient updates;
   final Catalogue catalogue;
   final Library library;
+  final GlobalCharts charts;
   static final Set<String> FORMATS = Set.of("manga", "manhwa", "manhua", "novel");
 
   record Card(
@@ -143,18 +144,30 @@ public class Discovery {
     }
     return rows;
   }
+  record ChartPage(List<Map<String,Object>> rows,List<String> labels){}
+  ChartPage chartPage(String format,int page,boolean local){
+    if(page<1||page>10000||!FORMATS.contains(format))throw new IllegalArgumentException("Choose a chart.");
+    if(local)return new ChartPage(trending(format,page),List.of("Local · 30 days of chapter updates"));
+    var chart=charts.chart(format);
+    if(chart.ids().isEmpty())return new ChartPage(List.of(),chart.labels());
+    var result=db.queryForList("select c.id,c.title from catalogue c where c.id in ("+slots(chart.ids().size())+
+        ") and not exists(select 1 from discovery_bans b where b.manga=c.id)",chart.ids().toArray());
+    result.sort(Comparator.comparingInt(c->chart.ids().indexOf(((Number)c.get("id")).longValue())));
+    return new ChartPage(result.stream().skip((page-1)*24L).limit(25).toList(),chart.labels());
+  }
   @GetMapping("/trending")
-  Shelf hot(@RequestParam String format,@RequestParam(defaultValue="1") int page){
-    long account=owner.id();
-    var rows=trends(format,page);
-    if(rows.isEmpty())return new Shelf(List.of(),List.of("Trending"),false);
+  Shelf hot(@RequestParam String format,@RequestParam(defaultValue="1") int page,
+      @RequestParam(defaultValue="global") String mode){
+    if(!Set.of("global","local").contains(mode))throw new IllegalArgumentException("Choose Global or Local.");
+    var chart=chartPage(format,page,mode.equals("local"));
+    var rows=chart.rows();
+    if(rows.isEmpty())return new Shelf(List.of(),chart.labels(),false);
     var ids=rows.stream().limit(24).map(row->((Number)row.get("id")).longValue()).toList();
-    var args=new ArrayList<Object>();args.add(account);args.addAll(ids);
+    var args=new ArrayList<Object>();args.add(owner.id());args.addAll(ids);
     var cards=db.queryForList(SELECT+" where c.id in ("+slots(ids.size())+")",args.toArray());
     cards.sort(Comparator.comparingInt(c->ids.indexOf(((Number)c.get("id")).longValue())));
-    return new Shelf(project(account,cards),List.of("Trending"),rows.size()>24);
+    return new Shelf(project(owner.id(),cards),chart.labels(),rows.size()>24);
   }
-
   @GetMapping("/feed")
   Shelf feed(
       @RequestParam String format,

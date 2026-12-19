@@ -38,7 +38,7 @@ class Moderation {
   @GetMapping("/log")
   Object log() {
     return db.queryForList(
-        "select m.id,m.action,m.subject,m.created,a.username actor from moderation_log m join"
+        "select m.id,m.action,m.subject,m.series,m.created,a.username actor from moderation_log m join"
             + " accounts a on a.id=m.actor order by m.id desc limit 80");
   }
 
@@ -49,13 +49,13 @@ class Moderation {
         "progress",
             db.queryForList(
                 """
-                select h.id,e.title,h.previous,h.current_label chapter,h.happened,h.undone from history h
+                select h.id,e.title,e.manga series,h.previous,h.current_label chapter,h.happened,h.undone from history h
                 join entries e on h.entry_id=e.id where e.owner=? order by h.id desc limit 30
                 """,
                 id),
         "library",
             db.queryForList(
-                "select id,title,chapter,status,modified from entries where owner=? order by"
+                "select id,title,manga series,chapter,status,modified from entries where owner=? order by"
                     + " modified desc limit 30",
                 id),
         "comments",
@@ -146,6 +146,21 @@ class Moderation {
     log(id, "remove comment", name);
   }
 
+  private void titleAction(long key,String action,String title){
+    db.update("insert into moderation_log(actor,action,subject,series) values(?,?,?,?)",owner.id(),action,title,key);
+  }
+
+  // Only resolve to the acting account's entry. Never send the other reader's private title to a provider.
+  @GetMapping("/title")
+  Object resolve(@RequestParam(required=false) Long series,@RequestParam(required=false) String title){
+    if(series!=null)return Map.of("series",catalogue.canonical(series));
+    if(title==null||title.isBlank()||title.length()>500)throw new IllegalArgumentException();
+    var mine=db.queryForList("select id from entries where owner=? and title=? limit 2",Long.class,owner.id(),title);
+    if(mine.size()==1)return Map.of("entry",mine.getFirst());
+    var found=db.queryForList("select id from catalogue where title=? limit 2",Long.class,title);
+    return found.size()==1?Map.of("series",found.getFirst()):Map.of();
+  }
+
   @GetMapping("/bans")
   Object bans() {
     return db.queryForList(
@@ -160,7 +175,7 @@ class Moderation {
         db.queryForObject("select title from catalogue where id=? for update", String.class, key);
     db.update(
         "insert into discovery_bans(manga) values(?) on duplicate key update manga=manga", key);
-    log(null, "hide from Discover", title);
+    titleAction(key, "hide from Discover", title);
   }
 
   @DeleteMapping("/bans/{id}")
@@ -170,7 +185,7 @@ class Moderation {
         db.queryForObject("select title from catalogue where id=? for update", String.class, key);
     if (db.update("delete from discovery_bans where manga=?", key) != 1)
       throw new NoSuchElementException();
-    log(null, "restore to Discover", title);
+    titleAction(key, "restore to Discover", title);
   }
 
   @DeleteMapping("/readers/{id}")

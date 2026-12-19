@@ -58,7 +58,7 @@ public class TelegramBot {
       /search title — Find a title, e.g. /search Garden
       /find title — Choose a search website
       /catalog title — Search MangaBaka in chat
-      /trending — Browse updates by format
+      /trending — Global or local charts by format
       /foryou — Picks from your reading preferences
       /dex title — Search MangaDex in chat
       /progress title — See progress, next chapter and tracking
@@ -127,6 +127,10 @@ public class TelegramBot {
   // The receipt and the command share a transaction, including history and undo.
   @Transactional
   public Map<String,Object> handle(long bot,long update,long chat,String raw) {
+    return handle(bot,update,chat,raw,0);
+  }
+  @Transactional
+  public Map<String,Object> handle(long bot,long update,long chat,String raw,long messageId) {
     if (db.update("insert ignore into telegram_updates(bot_id,update_id) values(?,?)",bot,update)==0)
       return Map.of();
     db.update("delete from telegram_updates where received<timestampadd(day,-3,now()) limit 20");
@@ -219,7 +223,8 @@ public class TelegramBot {
       case "/start","/menu" -> { return welcome(chat,owner,""); }
       case "/trending","/foryou","/bookinfo" -> {
         // Multi-request provider work must not hold a reader lock or delay callback acknowledgement.
-        if(command.equals("/bookinfo")&&arg.startsWith("dex:")){
+        boolean chart=sources.onlineChart(command,arg);
+        if(chart||(command.equals("/bookinfo")&&arg.startsWith("dex:"))){
           org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
               new org.springframework.transaction.support.TransactionSynchronization(){
                 public void afterCommit(){
@@ -230,9 +235,13 @@ public class TelegramBot {
                     }
                     try{
                       var card=sources.browse(chat,owner,command,arg);
+                      if(chart&&messageId>0){
+                        card.put("method","editMessageText");
+                        card.put("message_id",messageId);
+                      }
                       news.send(owner,chat,card);
                     }catch(RuntimeException unavailable){
-                      news.send(owner,chat,message(chat,"MangaDex is unavailable. Try again later."));
+                      news.send(owner,chat,message(chat,chart?"Global charts are unavailable. Try Local.":"MangaDex is unavailable. Try again later."));
                     }finally{lookups.release();}
                   });
                 }

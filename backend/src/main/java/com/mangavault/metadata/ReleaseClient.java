@@ -148,13 +148,17 @@ public class ReleaseClient {
   }
 
   MetadataProvider.BrowsePage browse(String format, int page, String query) {
+    return browse(format,page,query,"rating");
+  }
+
+  MetadataProvider.BrowsePage browse(String format,int page,String query,String order) {
     String type = Character.toUpperCase(format.charAt(0)) + format.substring(1);
     var args = new HashMap<String, Object>();
     args.put("type", List.of(type));
     args.put("page", page);
     args.put("perpage", 25);
     if (!query.isBlank()) args.put("search", query);
-    else args.put("orderby", "rating");
+    else args.put("orderby", order);
     var results = fetch(MU + "series/search", args).path("results");
     if (!results.isArray()) throw new IllegalArgumentException("Unavailable catalogue");
     var out = new ArrayList<MetadataProvider.Comic>();

@@ -67,6 +67,48 @@ class MangaBaka implements MetadataProvider {
     return rest.get().uri(path, q).retrieve().body(JsonNode.class).path("data");
   }
 
+  // V2 returns a cross-format rail. Fetch it once, then filter by shelf locally.
+  synchronized List<Comic> rising(){
+    requireSource("MB");
+    if(!active||!limiter.acquirePermission())throw new IllegalStateException();
+    recordFetch("MangaBaka");
+    var data=rest.get().uri(java.net.URI.create(
+        "https://api.mangabaka.org/v2/series/discover/rising?window_days=7&limit=20&schema=full&content_rating=safe&content_rating=suggestive"))
+        .retrieve().body(JsonNode.class).path("data");
+    if(!data.isArray())throw new IllegalStateException();
+    var rows=new ArrayList<Comic>();
+    for(var n:data)if(valid(n)){
+      var item=risingComic(n);
+      if(item!=null)rows.add(item);
+    }
+    return List.copyOf(rows);
+  }
+
+  static Comic risingComic(JsonNode n){
+    if(!valid(n)||n.path("id").asLong(0)<1)return null;
+    String title=n.path("title").asString("").strip();
+    int best=title.isEmpty()?-1:10;
+    for(var t:n.path("titles")){
+      String name=t.path("title").asString("").strip();
+      String language=t.path("language").asString("");
+      int score=(language.equals("en")?4:language.contains("latn")?2:0)+(t.path("is_primary").asBoolean(false)?1:0);
+      if(!name.isEmpty()&&name.length()<=500&&score>best){title=name;best=score;}
+    }
+    if(title.isEmpty()||title.length()>500)return null;
+    var genres=new ArrayList<String>();var tags=new ArrayList<String>();
+    for(var tag:n.path("tags")){
+      var label=tag.path("name").asString(tag.path("title").asString(""));
+      if(!label.isBlank())(tag.path("is_genre").asBoolean(false)?genres:tags).add(label);
+    }
+    var labels=Taxonomy.from(String.join(", ",genres),String.join(", ",tags));
+    var c=comic(n);
+    String date=n.path("published").path("start_date").asString("");
+    Integer year=c.year();
+    if(date.matches("[0-9]{4}-.*"))year=Integer.valueOf(date.substring(0,4));
+    return new Comic(c.id(),title,c.aliases(),c.format(),labels.genre(),labels.tags(),c.authors(),c.artists(),
+        c.summary(),c.cover(),c.url(),year,c.publication(),c.community(),c.total(),c.muId());
+  }
+
   public Comic get(long id) {
     return comic(fetch("/{id}", String.valueOf(id)));
   }
@@ -153,7 +195,7 @@ class MangaBaka implements MetadataProvider {
     String mu = n.path("source").path("manga_updates").path("id").asString("");
     return new Comic(
         n.path("id").asLong(),
-        n.path("title").asString(),
+        n.path("title").asString(""),
         join(n, "titles"),
         n.path("type").asString(),
         labels.genre(),

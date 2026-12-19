@@ -75,7 +75,7 @@ class TelegramGateway {
     try {
       var body=new HashMap<>(message);
       body.remove("method");
-      call("sendMessage",body);
+      call("editMessageText".equals(message.get("method"))?"editMessageText":"sendMessage",body);
       return true;
     } catch(RuntimeException ex) { return false; }
   }

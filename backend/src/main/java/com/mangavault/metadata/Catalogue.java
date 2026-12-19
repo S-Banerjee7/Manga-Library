@@ -100,6 +100,15 @@ public class Catalogue {
           .expireAfterWrite(java.time.Duration.ofMinutes(20)).build();
   // Commit in small groups to avoid a separate network round-trip per transaction per title.
   // Publish cache entries only once their group has committed.
+  // Preserve richer metadata already stored for a title when adding a chart result.
+  synchronized List<Long> chartIds(List<Comic> entries){
+    if(entries.isEmpty())return List.of();
+    var known=new HashSet<>(db.queryForList("select id from catalogue where id in ("+
+        Discovery.slots(entries.size())+")",Long.class,entries.stream().map(Comic::id).toArray()));
+    storeBatch(entries.stream().filter(c->!known.contains(c.id())).toList());
+    return entries.stream().map(c->canonical(c.id())).toList();
+  }
+
   synchronized List<Long> storeBatch(List<Comic> comics){
     if(org.springframework.transaction.support.TransactionSynchronizationManager.isActualTransactionActive())
       return comics.stream().map(this::storeForDiscovery).toList();

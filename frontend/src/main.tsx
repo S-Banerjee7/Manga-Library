@@ -1,3 +1,4 @@
+import {useAccent, AccentPicker} from "./Appearance";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
@@ -183,6 +184,7 @@ function Preferences() {
           <option value="light">Light</option>
         </select>
       </label>
+      <AccentPicker/>
       <h2>Reading preferences</h2>
       <p>These choices apply in this browser. Reopen My Library to see your changes.</p>
       <div className="prefGrid">
@@ -248,6 +250,7 @@ function Traffic(){
   return phase?<div role="progressbar" aria-label="Loading" className={"traffic "+phase}/>:null;
 }
 function Shell() {
+  useAccent();
   const { data: me } = useData<{ role: string }>("me", 60000);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);

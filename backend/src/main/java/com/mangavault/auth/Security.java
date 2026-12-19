@@ -92,6 +92,7 @@ class Security {
                     .permitAll()
                     .requestMatchers("/api/access/options","/api/access/request","/api/access/complete","/api/telegram/webhook", "/api/session", "/api/login", "/actuator/health", "/error")
                     .permitAll()
+                    .requestMatchers("/api/discover/chart-sources").hasAnyRole("ADMIN","MODERATOR")
                     .requestMatchers(
                         "/api/admin/**",
                         "/api/catalogue/dump",

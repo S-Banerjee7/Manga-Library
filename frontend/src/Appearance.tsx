@@ -1,0 +1,76 @@
+import { useLayoutEffect, useState } from "react";
+import { Check, ChevronUp } from "lucide-react";
+import { client, notify, request, useData } from "./api";
+
+const palette = [
+  ["violet","Violet","#a273ff"],["ocean","Ocean","#6999ff"],["mint","Mint","#45d4b1"],
+  ["rose","Rose","#fb78a1"],["amber","Amber","#f2b657"],["sky","Sky","#52c9f5"]
+];
+const key="account/appearance";
+type Choice={accent:string};
+
+export function useAccent(){
+  const {data}=useData<Choice>(key,60000);
+  useLayoutEffect(()=>{
+    const root=document.documentElement;
+    root.dataset.accent=data?.accent||"violet";
+    return ()=>{delete root.dataset.accent};
+  },[data?.accent]);
+}
+export function AccentPicker(){
+  const {data,isError,refetch}=useData<Choice>(key);
+  const [busy,setBusy]=useState(false);
+  async function apply(accent:string){
+    if(busy||!data||data.accent===accent)return;
+    setBusy(true);
+    await client.cancelQueries({queryKey:[key]});
+    client.setQueryData([key],{accent});
+    try{await request(key,"POST",{accent})}
+    catch{client.setQueryData([key],data);notify("Couldn’t save your colour. Try again.")}
+    finally{setBusy(false)}
+  }
+  return <div className="colourPicker" role="group" aria-label="Accent colour">
+    <div>Accent colour <small>· {palette.find(([id])=>id===data?.accent)?.[1]}</small></div>
+    <div className="row wrap">{palette.map(([id,label,color])=>
+      <button key={id} type="button" title={label} aria-label={label} aria-pressed={data?.accent===id}
+        disabled={busy||!data} onClick={()=>apply(id)}>
+        <span style={{background:color}}>{data?.accent===id&&<Check size={17}/>}</span>
+      </button>)}</div>
+    {isError?<button onClick={()=>refetch()}>Retry colours</button>:<small>Saved to your account · Violet is the default</small>}
+  </div>
+}
+
+const labels:Record<string,string>={mu:"MangaUpdates · Weekly",mb:"MangaBaka · Rising"};
+type Config={sources:string[];available:string[]};
+const path="discover/chart-sources";
+export function ChartSettings(){
+  const [open,expand]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const {data,isError,refetch}=useData<Config>(path,undefined,open);
+  async function update(sources:string[]){
+    if(!data||busy)return;
+    setBusy(true);
+    try{
+      const next=await request<Config>(path,"POST",{sources,previous:data.sources});
+      client.setQueryData([path],next);
+      await client.invalidateQueries({predicate:q=>String(q.queryKey[0]).startsWith("discover/trending?")});
+      notify("Global sources updated");
+    }catch(e){notify((e as Error).message);void refetch()}
+    finally{setBusy(false)}
+  }
+  return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
+    <summary>Global trending sources</summary>
+    <p>For all readers on the website and Telegram. The first source leads when combined.</p>
+    {isError?<button onClick={()=>refetch()}>Retry sources</button>:!data?<small>Loading…</small>:
+      [...data.sources,...Object.keys(labels).filter(id=>!data.sources.includes(id))].map(id=>{
+        const active=data.sources.includes(id);
+        return <div className="row between wrap" key={id}>
+          <label className="row"><input type="checkbox" checked={active} disabled={busy||(!active&&!data.available.includes(id))}
+            onChange={()=>update(active?data.sources.filter(s=>s!==id):[...data.sources,id])}/>
+            {labels[id]}{!data.available.includes(id)&&" (offline)"}</label>
+          {data.sources.indexOf(id)>0&&<button disabled={busy} onClick={()=>update([id,...data.sources.filter(s=>s!==id)])}><ChevronUp size={16}/>First</button>}
+        </div>
+      })}
+    {data&&!data.sources.length&&<small>Global charts are off. Local is still available.</small>}
+  </details>
+}

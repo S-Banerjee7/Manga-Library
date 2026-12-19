@@ -209,7 +209,7 @@
   color: var(--accent);
 }
 .insights .overview {
-  background: linear-gradient(115deg, #8045ed21, transparent 68%), var(--card);
+  background: linear-gradient(115deg, var(--wash21,#8045ed21), transparent 68%), var(--card);
 }
 .metricCards {
   display: grid;
@@ -245,7 +245,7 @@
   display: block;
   height: 100%;
   border-radius: 6px;
-  background: linear-gradient(90deg, #8351ed, #bd93ff);
+  background: linear-gradient(90deg, var(--tintStrong,#8351ed), var(--tint,#bd93ff));
 }
 .insightGrid {
   display: grid;
@@ -763,7 +763,7 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .dashboard { position:relative }
 .dashboard .hero h2 { padding-right:44px }
 .inboxToggle { position:absolute; top:14px; right:14px; z-index:1; color:#fff; background:#19132fbb; border:1px solid #ffffff38; border-radius:50%; width:42px; height:42px; display:grid; place-items:center }
-.inboxToggle i,.inboxItems i { display:inline-block; width:8px; height:8px; background:#a77bff; border-radius:50%; margin-right:7px }
+.inboxToggle i,.inboxItems i { display:inline-block; width:8px; height:8px; background:var(--tintMid,#a77bff); border-radius:50%; margin-right:7px }
 .inboxToggle i {position:absolute; top:7px; right:1px; background:#70ecd0; box-shadow:0 0 0 2px #19132f}
 .releaseInbox {width:min(94vw,490px); max-height:88dvh; padding:0; border:1px solid var(--border); border-radius:18px; color:var(--fg); background:var(--card)}
 .releaseInbox section {padding:20px}
@@ -857,10 +857,10 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   .dbBody {animation:vault-in .2s ease-out}
 }
 
-.traffic {position:fixed;inset:0 0 auto;pointer-events:none;overflow:hidden;z-index:999;height:3px;background:#a178ff25}
-.traffic::before {content:"";display:block;height:100%;width:48%;background:linear-gradient(90deg,transparent,#8e5cff,#dfbfff,#9570ff);box-shadow:0 0 8px #ba8aff;animation:glide 1.45s ease-in-out infinite}
+.traffic {position:fixed;inset:0 0 auto;pointer-events:none;overflow:hidden;z-index:999;height:3px;background:var(--wash25,#a178ff25)}
+.traffic::before {content:"";display:block;height:100%;width:48%;background:linear-gradient(90deg,transparent,var(--tintMid,#8e5cff),var(--tint,#dfbfff),var(--tintMid,#9570ff));box-shadow:0 0 8px var(--tintMid,#ba8aff);animation:glide 1.45s ease-in-out infinite}
 .traffic.done {animation:finish .27s forwards}
-.traffic.done::before {animation:none;width:100%;background:#c6a5ff}
+.traffic.done::before {animation:none;width:100%;background:var(--tint,#c6a5ff)}
 @keyframes glide {from{transform:translateX(-105%)}to{transform:translateX(210%)}}
 @keyframes finish {from{opacity:1}to{opacity:0}}
 .scoreTag {width:fit-content;padding:3px 7px;color:#64cfcb;background:#289b9b20;border-radius:8px;font-size:.76rem;font-weight:620}
@@ -893,13 +893,13 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .settingsDesk > * {min-width:0;scroll-margin-top:96px;overflow-wrap:anywhere}
 .settingsNav button,.deliveryBadge {font-size:.85rem;padding:.42rem .85rem;border-radius:2rem;background:color-mix(in srgb,var(--accent) 10%,transparent);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 24%,transparent)}
 .settingsNav button:hover {border-color:var(--accent)}
-.settingsDesk #delivery {background:linear-gradient(122deg,#9363eb13,transparent 75%)}
+.settingsDesk #delivery {background:linear-gradient(122deg,var(--wash13,#9363eb13),transparent 75%)}
 .settingsDesk .mailControl {display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer}
 .settingsDesk .mailControl small {display:block;margin-top:5px}
 .settingsDesk input[type=checkbox]{width:18px;height:18px;flex:none}
 .settingsDesk input[role=switch] {appearance:none;cursor:pointer;background:#79798c69;width:42px;height:24px;border-radius:18px;padding:3px;border:0}
 .settingsDesk input[role=switch]::after{content:"";display:block;width:18px;height:18px;border-radius:50%;background:white;transition:transform .18s}
-.settingsDesk input[role=switch]:checked {background:#8553d9}
+.settingsDesk input[role=switch]:checked {background:var(--tintStrong,#8553d9)}
 .settingsDesk input[role=switch]:checked::after {transform:translateX(18px)}
 .settingsDesk input[role=switch]:disabled {opacity:.5;cursor:default}
 .settingsDesk .settingsDanger {order:5;border-color:#e1717c50}
@@ -930,18 +930,18 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .authStep small {display:block;margin:5px 0}
 .authStep .stepLabel {font-size:.72rem;color:var(--accent);letter-spacing:.1em;font-weight:650}
 .authStep input,.codeBlock input {font-size:16px}
-.authStep input:focus,.codeBlock input:focus {border-color:var(--accent);box-shadow:0 0 0 3px #a572ff22}
+.authStep input:focus,.codeBlock input:focus {border-color:var(--accent);box-shadow:0 0 0 3px var(--wash22,#a572ff22)}
 .authCard .primary,.authCard .join {min-height:46px}
 .accessActions {display:grid;gap:14px;text-align:center}
 .accessActions button,.codeBlock button {color:var(--accent)}
-.accessActions .join {border:1px solid var(--border);border-radius:12px;background:#9969ff0e}
+.accessActions .join {border:1px solid var(--border);border-radius:12px;background:var(--wash0e,#9969ff0e)}
 .codeBlock small {font-variant-numeric:tabular-nums}
 .codeBlock button {min-height:40px}
 .infoLinks {display:flex;gap:18px;justify-content:center;border-top:1px solid var(--border);padding-top:15px}
 .infoLinks a {font-size:.83rem;color:var(--sub)}
 .infoLinks a:hover {color:var(--accent)}
-.toast {display:flex;align-items:center;gap:12px;--signal:#c8a5ff;z-index:1000;max-width:min(92vw,440px);
-  background:linear-gradient(110deg,#302340,#191823);border:1px solid #c69bff60;color:#faf7ff;
+.toast {display:flex;align-items:center;gap:12px;--signal:var(--tint,#c8a5ff);z-index:1000;max-width:min(92vw,440px);
+  background:linear-gradient(110deg,var(--tintDeep,#302340),#191823);border:1px solid var(--wash60,#c69bff60);color:#faf7ff;
   box-shadow:0 12px 46px #03000b75;border-radius:16px;line-height:1.45;font-size:.94rem;overflow-wrap:anywhere}
 .toast[data-warning=true] {--signal:#ffab89;background:linear-gradient(110deg,#412336,#201923);border-color:#ffab8960}
 .toast::before {content:"";width:9px;height:9px;background:var(--signal);box-shadow:0 0 0 5px #ffffff0d,0 0 16px var(--signal);border-radius:50%;flex:none}
@@ -975,3 +975,47 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
   aside {transition:width .22s ease;overflow-x:hidden}
   main {transition:margin-left .22s ease}
 }
+
+:root[data-accent=ocean] {--hue:220}
+:root[data-accent=mint] {--hue:164}
+:root[data-accent=rose] {--hue:340}
+:root[data-accent=amber] {--hue:37}
+:root[data-accent=sky] {--hue:196}
+:root[data-accent]:not([data-accent=violet]) {
+  --accent:hsl(var(--hue) 89% 76%);
+  --btn:hsl(var(--hue) 69% 39%);
+  --active:color-mix(in srgb,var(--accent) 18%,var(--card));
+  --tint:var(--accent);
+  --tintMid:hsl(var(--hue) 70% 45%);
+  --tintStrong:hsl(var(--hue) 77% 32%);
+  --tintDeep:hsl(var(--hue) 34% 17%);
+  --tintSoft:hsl(var(--hue) 68% 83%);
+  --wash21:color-mix(in srgb,var(--accent) 13%,transparent);
+  --wash25:color-mix(in srgb,var(--accent) 15%,transparent);
+  --wash13:color-mix(in srgb,var(--accent) 7%,transparent);
+  --wash22:color-mix(in srgb,var(--accent) 13%,transparent);
+  --wash0e:color-mix(in srgb,var(--accent) 5%,transparent);
+  --wash60:color-mix(in srgb,var(--accent) 38%,transparent);
+  --wash64:color-mix(in srgb,var(--accent) 39%,transparent);
+  --wash30:color-mix(in srgb,var(--accent) 19%,transparent);
+  --wash16:color-mix(in srgb,var(--accent) 9%,transparent);
+  --wash0b:color-mix(in srgb,var(--accent) 4%,transparent);
+}
+:root[data-theme=light][data-accent]:not([data-accent=violet]) {--accent:hsl(var(--hue) 85% 28%);--tintSoft:var(--accent)}
+.colourPicker .row {gap:3px;margin:8px 0}
+.colourPicker button[aria-pressed] {display:grid;place-items:center;width:44px;height:44px;border:2px solid transparent;border-radius:50%;padding:4px}
+.colourPicker button[aria-pressed=true] {border-color:var(--accent)}
+.colourPicker button span {width:30px;height:30px;display:grid;place-items:center;border-radius:50%;color:#111}
+.charts summary {font-weight:600}
+.charts label.row {flex-direction:row;align-items:center;min-height:44px;cursor:pointer}
+.charts input[type=checkbox] {width:18px;height:18px;accent-color:var(--btn)}
+.auditRow button.activityTitle,button.activityTitle {
+  padding:0;text-align:left;justify-self:start;justify-content:flex-start;font-weight:650;
+  color:var(--fg);text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 50%,transparent);
+  text-underline-offset:4px;overflow-wrap:anywhere;white-space:normal;max-width:100%;min-height:36px
+}
+button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
+.activityList .auditRow {padding:12px 15px;gap:6px}
+.chartMode {display:inline-flex;gap:2px;padding:3px;border-radius:22px;background:var(--card);border:1px solid var(--border)}
+.chartMode button {border-radius:18px;padding:7px 14px;color:var(--sub);min-height:36px}
+.chartMode button[aria-pressed=true] {color:var(--accent);background:var(--active)}
