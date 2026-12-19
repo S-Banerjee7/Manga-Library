@@ -28,9 +28,10 @@ class Profiles {
 
   static void check(String password) {
     if (password == null
-        || password.strip().codePoints().count() < 14
-        || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
-      throw new IllegalArgumentException("Password needs 14 or more characters excluding outer spaces, up to 72 UTF-8 bytes.");
+        || password.strip().codePoints().count() < 14)
+      throw new IllegalArgumentException("Use at least 14 characters. Spaces at the start and end don’t count.");
+    if (password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length > 72)
+      throw new IllegalArgumentException("That password is too long. Try shortening it or using fewer emojis.");
   }
 
   @PutMapping("/api/me")

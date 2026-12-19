@@ -53,12 +53,12 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       <small>{count} / 2 linked · {d.blocked?"Blocked":d.state==="ready"?"Online":d.state.replace("_"," ")}</small>
     </div>
     {!reader && <p>Connect a private chat to check progress, send reading notes and get chapter alerts.
-      Telegram receives your messages and replies. Administrators can review command types and connection activity.</p>}
+      Telegram receives your messages and replies. Admins can see which commands you use and when you connect.</p>}
     {reader && <div className="row wrap">
       <Button variant="outline" disabled={disabled} onClick={()=>{
         if(d.blocked || confirm("Block bot access and disconnect both chats for @"+name+"?")) void change(d.blocked?"allow":"block");
       }}>{d.blocked?"Allow linking":"Block & disconnect"}</Button>
-      <button disabled={disabled} onClick={()=>change("cancel")}>Invalidate pending link</button>
+      <button disabled={disabled} onClick={()=>change("cancel")}>Cancel unused link</button>
     </div>}
     {d.links.map(chat=><article className="lilyChat stack small" key={chat.slot}>
       <div className="row between wrap">
@@ -81,7 +81,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       if(confirm("Disconnect both chats and cancel pending links?")) void change("revoke");
     }}>Disconnect all chats</button>}
     {!reader && !d.blocked && (d.state!=="ready" ?
-      <p>{d.state==="disabled"?"Telegram is disabled on this server.":"Check the server configuration if Lily stays offline."} <button onClick={()=>refetch()}>Check again</button></p>
+      <p>{d.state==="disabled"?"Telegram connections are turned off.":"Lily is offline. Try again later or ask an administrator for help."} <button onClick={()=>refetch()}>Check again</button></p>
       : pair ? <div className="lilyChat stack small">
         <strong>Finish pairing with @{d.bot}</strong>
         <p>Tap Start in the new chat within five minutes. Keep the link private.</p>
@@ -99,7 +99,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>)}
     <div className="stack small">
       <strong className="row"><Bell/> Release notifications</strong>
-      <p>Combine saved lists or select the whole library on its own. Leave all off to mute release alerts. Both chats share these preferences.</p>
+      <p>Choose one or more lists, or pick your whole library. Turn everything off to mute chapter alerts in both chats.</p>
       <div className="lilyOptions">
         {options.map(([flag,label])=><label key={flag}>
           <input type="checkbox" checked={!!(d.alerts&flag)} disabled={disabled} onChange={()=>{
@@ -110,13 +110,13 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>
       <label className="recapChoice"><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
         change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/><span>Monthly reading recap · India time</span></label>
-      <small>Alerts use new source listings. The first check sets a baseline. Delivery resumes when the server wakes.</small>
+      <small>Lily will alert you about chapters added after the first check. Alerts may arrive late if Glypharyn is offline.</small>
     </div>
     <details open={!!(d.alerts&4)}>
       <summary><BookMarked/> Tracking · {d.tracking.length} custom titles</summary>
       <div className="stack small">
         {!reader && <label>Find a library title
-          <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Title or alias"/>
+          <input type="search" value={query} onChange={e=>search(e.target.value)} placeholder="Title or alternate name"/>
         </label>}
         {!reader && term && choices.data?.rows.map(x=><div className="row between" key={x.id}>
           <span>{x.canonical||x.title} · {x.format}</span>
@@ -134,13 +134,13 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>
     </details>
     <details><summary><History/> Recent activity</summary>
-      <small>Last 30 actions within 30 days. Message text and files are excluded.</small>
+      <small>See up to 30 actions from the past month. Messages and files aren’t shown.</small>
       <div className="lilyLog">{d.events.map((event,i)=>
         <div key={i} className="row wrap between"><span>{event.slot?"Chat "+event.slot+" · ":""}{event.action}</span><small>{date(event.created)}</small></div>)}</div>
       <button onClick={()=>refetch()}>Refresh activity</button>
     </details>
     {!reader && <details><summary>How to update a chapter</summary>
-      <p>Send a title followed by a number, such as <code>Garden 12</code>, or forward a post with a chapter caption or PDF filename. Check the edition, then tap Save chapter. Use /undo followed by the title to reverse a mistake. Lily never opens your files.</p>
+      <p>Send a title and chapter number, like <code>Garden 12</code>. You can also forward a post with the chapter in the caption or PDF name. Lily never opens your files.</p><p>Check the title and tap Save chapter. To undo a change, send <code>/undo</code> followed by the title.</p>
     </details>}
   </section>;
 }

@@ -99,7 +99,7 @@ export function Account() {
   );
 }
 
-export const passwordHint = "At least 14 characters, up to 72 UTF-8 bytes. Outer spaces don’t count toward 14.";
+export const passwordHint = "Use at least 14 characters. Spaces at the start and end don’t count.";
 
 export function Readers() {
   const [user, setUser] = useState("");
@@ -294,7 +294,7 @@ export function Finder({
         if (query.has("minPublished") || query.has("maxPublished")) {
           if (query.has("minPublished") && query.has("maxPublished") &&
               Number(query.get("minPublished")) > Number(query.get("maxPublished"))) {
-            notify("Minimum published chapter exceeds maximum.");
+            notify("Choose a minimum chapter count that’s no higher than the maximum.");
             return;
           }
           query.set("sort", publishedOrder);
@@ -309,7 +309,7 @@ export function Finder({
       </button>
       <input
         ref={field}
-        placeholder={open ? "Title or alias…" : "Search your library…"}
+        placeholder={open ? "Title or alternate name…" : "Search your library…"}
         aria-label="Search library"
       />
       <kbd>Ctrl K</kbd>
@@ -323,7 +323,7 @@ export function Finder({
       </button>
       {open && (
         <div className="popover stack">
-          <h3>Search by title and labels</h3>
+          <h3>Filter by genre, tag and chapters</h3>
           {(["genres", "tags"] as const).map((k) => (
             <label key={k}>
               {k === "genres" ? "Genre" : "Tag"}

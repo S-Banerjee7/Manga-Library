@@ -178,3 +178,5 @@ The [access follow-up](https://github.com/S-Banerjee7/Manga-Library/actions/runs
 AccessTest sends authenticated Settings JSON through Spring MVC with CSRF and a simulated mail provider, then verifies redemption and rejects reuse. DatabaseTest checks anonymous, invalid, paused, blocked, banned and linked chats. The browser suite checks Gmail field visibility, expiry and wordmark proportions on phones and desktop. Live mailbox delivery requires a separate verification request by the reader.
 
 GmailSenderTest intercepts both verification and digest requests offline and decodes their Gmail API messages to check the sender name and configured address.
+
+The Settings browser test checks the short privacy notice, expandable provider details, policy link and mobile width at 360 pixels. The import and chapter tests use the reader-facing labels for confirming a title and setting a chapter link.

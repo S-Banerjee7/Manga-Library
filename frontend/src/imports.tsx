@@ -78,7 +78,7 @@ export function ImportCenter() {
       choose(ext);
       set([]);
     } catch {
-      notify("Save the file as UTF-8 and try again.");
+      notify("We couldn’t read this file. Try pasting your list instead.");
     }
   }
   const preview = async () => {
@@ -109,10 +109,13 @@ export function ImportCenter() {
         <section className="panel stack">
           <h2>Bring your reading list</h2>
           <p>
-            One title per line, followed by your current chapter. CSV uses title
-            and chapter as its first columns. JSON accepts an array of title and
-            chapter objects.
+            Put one title and chapter number on each line, like <strong>Solo Leveling 121</strong>. You can check your list before saving.
           </p>
+          <details>
+            <summary>How do I format a file?</summary>
+            <p>For TXT, use the same layout as above. For CSV, put titles in the first column and chapters in the second.</p>
+            <p>For JSON, use a list like <code style={{overflowWrap:"anywhere"}}>{'[{"title":"Solo Leveling","chapter":"121"}]'}</code>.</p>
+          </details>
           <input
             ref={file}
             hidden
@@ -169,12 +172,13 @@ export function ImportCenter() {
           </div>
           <p>
             {rows.filter((r) => r.duplicate).length} duplicates · {pending} need
-            confirmation. A unique catalogue alias uses the existing library name. Check the original line above each title. Ambiguous editions need your review. Artwork and match review follow import. Ratings stay
-            unchanged.
+            confirmation.
+          </p>
+          <p>Check the title and chapter against the original line above each entry. If another name matches just one title in your library, we keep your saved name. Your ratings won’t change.
           </p>
           <div className="row wrap between">
             <label>
-              Duplicate policy
+              If a title is already in your library
               <select
                 value={policy}
                 onChange={(e) => configure(e.target.value)}
@@ -211,7 +215,7 @@ export function ImportCenter() {
                   value={r.decision}
                   onChange={(e) => change(i, { decision: e.target.value })}
                 >
-                  <option value="auto">Use policy</option>
+                  <option value="auto">Use the choice above</option>
                   <option value="skip">Skip row</option>
                   <option value="keep">Keep existing</option>
                   <option value="replace">Use imported</option>
@@ -226,7 +230,7 @@ export function ImportCenter() {
                     className="warning"
                     onClick={() => change(i, { review: false })}
                   >
-                    Confirm split
+                    Confirm title and chapter
                   </button>
                 )}
               </div>
@@ -304,13 +308,13 @@ export function ImportCenter() {
               download={"import-" + j.id + ".json"}
               href={"/api/imports/" + j.id}
             >
-              Download log
+              Download import details
             </a>
           </div>
           <progress value={j.processed} max={j.total} />
           <p>
-            {j.applied} applied · {j.skipped} skipped · {j.failed} conflicts ·{" "}
-            {j.total - j.processed} remaining · {j.preserved} protected
+            {j.applied} applied · {j.skipped} skipped · {j.failed} need attention ·{" "}
+            {j.total - j.processed} remaining · {j.preserved} later edits kept
           </p>
           <div className="row wrap">
             {(j.state === "running"
@@ -332,14 +336,14 @@ export function ImportCenter() {
                     !["rollback", "cancel"].includes(action) ||
                     confirm(
                       action === "rollback"
-                        ? "Reverse unchanged entries from this import? Later edits are protected."
-                        : "Stop processing remaining rows?",
+                        ? "Undo this import? Titles you edited afterward will stay as they are."
+                        : "Stop importing the rest of this list?",
                     )
                   )
                     save("imports/" + j.id + "/" + action, {});
                 }}
               >
-                {action}
+                {action === "rollback" ? "Undo import" : action[0].toUpperCase()+action.slice(1)}
               </Button>
             ))}
           </div>

@@ -46,7 +46,7 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await expect(page.locator(".releaseRow a")).toHaveCount(0);
   await click("Edit source & details");
   await dialog.getByText("Chapter reader link (optional)").click();
-  await dialog.getByLabel("Reader URL pattern").fill("https://example.org/forest/chapter-{chapter}");
+  await dialog.getByLabel("Chapter link format").fill("https://example.org/forest/chapter-{chapter}");
   await expect(dialog.getByText(/Chapter 50 preview/)).toContainText("forest/chapter-50");
   await dialog.getByLabel("Released chapters").fill("");
   await dialog.getByLabel("Number chapters from 1 through").fill("30");

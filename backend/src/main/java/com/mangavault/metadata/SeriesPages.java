@@ -61,9 +61,9 @@ class SeriesPages {
   SeriesPages(MetadataProvider provider) { this.provider = provider; }
 
   Series read(String input) {
-    if (!provider.enabled()) throw new IllegalArgumentException("External lookups are disabled.");
+    if (!provider.enabled()) throw new IllegalArgumentException("Online search is turned off. You can still enter details by hand.");
     Target t = target(URI.create(ReleaseClient.url(input)));
-    if (t == null) throw new IllegalArgumentException("Choose a supported series URL.");
+    if (t == null) throw new IllegalArgumentException("Paste a series link from one of the sites listed here.");
     MangaBaka.requireSource(t.kind());
     return cache.get(t.key(), unused -> fetch(t));
   }
@@ -141,7 +141,7 @@ class SeriesPages {
     } catch (Exception ex) {
       if (t.kind().equals("nu"))
         throw new IllegalArgumentException("NovelUpdates did not return a readable series page. Try the alternate novel source or paste the public listing below.");
-      throw new IllegalArgumentException("No readable feed for this series. Check the URL or paste a public listing.");
+      throw new IllegalArgumentException("We couldn’t find chapters for this series. Check the link or paste the chapter list.");
     }
   }
 
@@ -218,7 +218,7 @@ class SeriesPages {
 
   static Series mad(Document doc) {
     var channel = doc.selectFirst("channel");
-    if (channel == null) throw new IllegalArgumentException("Missing novel feed");
+    if (channel == null) throw new IllegalArgumentException("We couldn’t find the novel’s chapter list.");
     var title = channel.selectFirst("title").text().replaceFirst("(?i)\\s*[-|–—]\\s*MADNovels.*$", "");
     var data = details(title, Jsoup.parse(channel.select("channel > description").text()).text());
     var chapters = new ArrayList<Release>();

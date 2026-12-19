@@ -88,7 +88,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
         <Button variant="outline" disabled={busy} onClick={()=>toggle(false)}>View collection</Button>
       </div>
       <div className="row wrap shelfActions">
-        <input type="search" placeholder="Find titles or aliases…" aria-label="Find collection titles"
+        <input type="search" placeholder="Find a title or alternate name…" aria-label="Find collection titles"
           value={query} onChange={e=>{search(e.target.value);turn(0);select([]);}} />
         <select aria-label="Show titles" value={members?"members":"all"}
           onChange={e=>{showMembers(e.target.value==="members");turn(0);select([]);}}>

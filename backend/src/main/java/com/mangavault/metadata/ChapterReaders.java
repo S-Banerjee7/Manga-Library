@@ -31,7 +31,7 @@ public class ChapterReaders {
     if (!value.startsWith("https://" + uri.getRawAuthority() + "/")
         || value.indexOf(SLOT) < 0 || value.indexOf(SLOT) != value.lastIndexOf(SLOT)
         || uri.getRawFragment()!=null || value.length()>1350)
-      throw new IllegalArgumentException("Use one {chapter} in the path or query of a public HTTPS reader URL.");
+      throw new IllegalArgumentException("Copy a public chapter link starting with https:// and replace the chapter number with {chapter} once.");
     return value;
   }
 
