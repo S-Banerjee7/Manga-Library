@@ -97,6 +97,7 @@ class MangaBaka implements MetadataProvider {
     if(title.isEmpty()||title.length()>500)return null;
     var genres=new ArrayList<String>();var tags=new ArrayList<String>();
     for(var tag:n.path("tags")){
+      if(tag.path("is_spoiler").asBoolean(false)||tag.path("is_explicit").asBoolean(false))continue;
       var label=tag.path("name").asString(tag.path("title").asString(""));
       if(!label.isBlank())(tag.path("is_genre").asBoolean(false)?genres:tags).add(label);
     }

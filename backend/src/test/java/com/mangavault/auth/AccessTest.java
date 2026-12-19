@@ -39,6 +39,7 @@ class AccessTest {
     assertTrue(bot.handle(2,101,chat,"/trending").toString().contains("/trending novel"));
     assertTrue(bot.handle(2,102,chat,"/foryou").toString().contains("For You"));
     assertTrue(bot.handle(2,103,chat,"/trending manga").toString().contains("Trending"));
+    assertTrue(bot.handle(2,105,chat,"/trending manga local").toString().contains("Switch to Global"));
     assertFalse(bot.handle(2,104,chat+1,"/trending").toString().contains("Trending"));
     long seq=2;
     for(var command:List.of("/backups","/backupstatus","/dbstatus")){
@@ -92,6 +93,37 @@ class AccessTest {
     mvc.perform(post(unlink).session(session).servletPath(unlink).with(csrf()).contentType("application/json").content(request))
         .andExpect(status().isOk());
     assertTrue(accounts.findByVerifiedEmail("testinbox@gmail.com").isEmpty());
+  }
+  @Test void chartPermissionsAndPersonalColours()throws Exception{
+    String url="/api/discover/chart-sources";
+    String body="""
+        {"sources":["mb"],"previous":["mu","mb"]}
+        """;
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("reader").roles("READER");
+    var moderator=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("mod").roles("MODERATOR");
+    mvc.perform(post(url).servletPath(url).with(reader).with(csrf()).contentType("application/json").content(body))
+        .andExpect(status().isForbidden());
+    try{
+      mvc.perform(post(url).servletPath(url).with(moderator).with(csrf()).contentType("application/json").content(body))
+          .andExpect(status().isOk());
+      assertEquals("mb",jdbc.queryForObject("select sources from chart_settings",String.class));
+      mvc.perform(post(url).servletPath(url).with(moderator).with(csrf()).contentType("application/json").content(body))
+          .andExpect(status().isBadRequest());
+    }finally{jdbc.update("update chart_settings set sources='mu,mb'");}
+    jdbc.update("insert into accounts(username,password_hash,role) values('coloursample','fixture','READER')");
+    try{
+      String path="/api/account/appearance";
+      var sample=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("coloursample").roles("READER");
+      String colour="""
+          {"accent":"mint"}
+          """;
+      mvc.perform(post(path).servletPath(path).with(sample).with(csrf()).contentType("application/json").content(colour))
+          .andExpect(status().isOk());
+      assertEquals("mint",jdbc.queryForObject("select accent from accounts where username='coloursample'",String.class));
+      assertEquals("violet",jdbc.queryForObject("select accent from accounts where username='admin'",String.class));
+      mvc.perform(post(path).servletPath(path).with(sample).with(csrf()).contentType("application/json").content(colour.replace("mint","unknown")))
+          .andExpect(status().isBadRequest());
+    }finally{jdbc.update("delete from accounts where username='coloursample'");}
   }
   @Test void registrationChecksDeliveryBeforeReturning()throws Exception{
     org.mockito.Mockito.when(mail.ready()).thenReturn(true);

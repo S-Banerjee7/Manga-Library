@@ -1,8 +1,8 @@
 # One Render service and Enzonic MySQL
 
-## Upgrading from V16
+## Upgrading from V16 or V17
 
-For an existing Render V16 database with BACKUP_KEY configured, startup takes and verifies a Dropbox recovery point before V17. A failed copy stops the upgrade. Allow extra startup time and check the verification log. V17 adds trusted_device and backup_schedule and requests a refresh of the Telegram menu. Keep COOKIE_SECURE=true on HTTPS. No additional worker is required. Enable the monthly schedule in Database & Backup after checking the recovery key and history.
+For an existing Render V16 or V17 database with BACKUP_KEY configured, startup takes and verifies a Dropbox recovery point before upgrading to V18. V18 adds account accents, the shared chart selection and a series reference for title moderation. No new environment variables or services are required. A failed copy stops the upgrade. Allow extra startup time and check the verification log. V17 adds trusted_device and backup_schedule and requests a refresh of the Telegram menu. Keep COOKIE_SECURE=true on HTTPS. No additional worker is required. Enable the monthly schedule in Database & Backup after checking the recovery key and history.
 
 ## Glypharyn release and domain changes
 

@@ -2,7 +2,7 @@ import {Preview, type CardData} from "./feeds";
 import {ChartSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Mail, Activity,
@@ -542,6 +542,7 @@ function ActivityTitle({series,title}:{series?:number;title?:string}){
   const navigate=useNavigate();
   const [busy,wait]=useState(false);
   const [card,show]=useState<CardData>();
+  const [unmatched,showName]=useState(false);
   if(!title)return <strong>Title unavailable</strong>;
   async function open(){
     wait(true);
@@ -549,7 +550,7 @@ function ActivityTitle({series,title}:{series?:number;title?:string}){
       const match=await request<{entry?:number;series?:number}>("admin/title?"+
         (series?"series="+series:"title="+encodeURIComponent(title||"")));
       if(match.entry){navigate("/title/"+match.entry);return}
-      if(!match.series){notify("This title has no unique catalogue match yet.");return}
+      if(!match.series){showName(true);return}
       const [item]=await request<CardData[]>("discover/cards?ids="+match.series);
       if(!item)notify("This title is no longer available.");
       else if(item.entry)navigate("/title/"+item.entry.id);
@@ -558,5 +559,22 @@ function ActivityTitle({series,title}:{series?:number;title?:string}){
     finally{wait(false)}
   }
   return <><button className="activityTitle" disabled={busy} onClick={open}>{title}</button>
+    {unmatched&&<Unmatched title={title} close={()=>showName(false)}/>}
     {card&&<Preview card={card} close={()=>show(undefined)}/>}</>
+}
+
+function Unmatched({title,close}:{title:string;close:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{dialog.current?.showModal()},[]);
+  return <dialog className="discoveryDetail" aria-label="Title details" ref={dialog} onCancel={close}>
+    <section className="stack">
+      <div className="row between"><small>Unmatched title</small><button onClick={close}>Close</button></div>
+      <h2>{title}</h2>
+      <p>There’s no exact match for this title yet. Choose a format to search Discover.</p>
+      <div className="row wrap">{["manga","manhwa","manhua","novel"].map(format=>
+        <Link className="chip" key={format} to={"/discover/"+format+"?q="+encodeURIComponent(title)}>
+          {format[0].toUpperCase()+format.slice(1)}
+        </Link>)}</div>
+    </section>
+  </dialog>
 }

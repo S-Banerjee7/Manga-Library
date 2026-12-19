@@ -159,7 +159,9 @@ public class Discovery {
   Shelf hot(@RequestParam String format,@RequestParam(defaultValue="1") int page,
       @RequestParam(defaultValue="global") String mode){
     if(!Set.of("global","local").contains(mode))throw new IllegalArgumentException("Choose Global or Local.");
-    var chart=chartPage(format,page,mode.equals("local"));
+    var chart=mode.equals("local")
+        ?new ChartPage(trends(format,page),List.of("Local · 30 days of chapter updates"))
+        :chartPage(format,page,false);
     var rows=chart.rows();
     if(rows.isEmpty())return new Shelf(List.of(),chart.labels(),false);
     var ids=rows.stream().limit(24).map(row->((Number)row.get("id")).longValue()).toList();

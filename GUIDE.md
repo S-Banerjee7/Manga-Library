@@ -13,6 +13,16 @@ A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn i
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Provider review](PROVIDERS.md) · [Verification](TESTING.md)
 
+### Personalize your library
+
+Choose **Settings → Appearance → Accent colour**. Violet is the default. Your choice follows your account across devices. Light, dark and pure black themes are still selected separately in each browser.
+
+**Discover → Trending** opens Global. It combines MangaUpdates weekly rankings and MangaBaka Rising. Local shows recent chapter activity in the shared catalogue. The same choices appear in Telegram under **/trending**. Your library affects the saved badges and progress you see, never your position in the global list.
+
+Administrators and moderators can expand **Global trending sources** in their panels. Check a source to add it, uncheck to remove it, or choose First to change which chart leads. Turning both off leaves Local available. The list is limited to supported providers.
+
+In reader activity, tap a title to open your own library entry or see a preview with comments below the synopsis. If a manually entered title has no clear match, choose its format to search Discover.
+
 ### Access and notifications
 
 The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Sign in with username and password. Only administrators can rename readers. Public registration requires verified Gmail. An invited reader may skip linking the invitation mailbox. Admin-created accounts can link Gmail later. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.

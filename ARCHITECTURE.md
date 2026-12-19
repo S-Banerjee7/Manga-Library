@@ -2,7 +2,7 @@
 
 ## Device sign-in and discovery
 
-Trusted sign-in uses an optional HttpOnly SameSite Strict cookie. Only a digest, account ID, login version and seven-day expiry persist. Login version checks enforce the latest login and moderation changes. Catalogue writes group up to eight titles per transaction. Discover shows cached first-page matches during remote requests. Trending uses increasing chapter listings recorded over 30 days in the shared Discover pool, then community rating. It is not a global traffic chart. Lily uses the same pool and recommendation provider. MangaDex details use public series, English releases and statistics when available.
+Trusted sign-in uses an optional HttpOnly SameSite Strict cookie. Only a digest, account ID, login version and seven-day expiry persist. Login version checks enforce the latest login and moderation changes. Catalogue writes group up to eight titles per transaction. Discover shows cached first-page matches during remote requests. Global Trending alternates public provider charts in staff-defined order and deduplicates shared MangaUpdates identifiers. Cache keys contain only providers and formats. Bans apply before pagination, then the viewer’s own library is joined. Local ranks increases recorded over 30 days in the shared Discover pool, then community rating. Lily uses the same ranking and recommendation providers. MangaDex details use public series, English releases and statistics when available.
 
 ## Project boundaries
 

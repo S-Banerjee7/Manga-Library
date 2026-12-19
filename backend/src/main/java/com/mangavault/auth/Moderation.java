@@ -61,8 +61,10 @@ class Moderation {
         "comments",
             db.queryForList(
                 """
-                select p.id,p.body,p.created,p.spoiler,c.id series,c.title from comments p
+                select p.id,p.body,p.created,p.spoiler,c.id series,coalesce(c.title,e.title) title from comments p
                 left join catalogue c on p.topic=concat('series:',c.id)
+                left join entries e on e.owner=p.author and e.manga is null and p.topic like 'name:%'
+                  and p.topic=concat('name:',sha2(concat(coalesce(e.edition,'null'),'|',e.title_key),256))
                 where p.author=? and p.removed=false order by p.id desc limit 30
                 """,
                 id));
