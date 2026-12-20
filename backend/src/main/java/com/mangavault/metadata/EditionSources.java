@@ -19,6 +19,24 @@ public final class EditionSources {
         """,Kitsu.BASE,Kitsu.BASE,Kitsu.BASE,id);
   }
 
+  static Map<Long,String> labels(JdbcTemplate db,Collection<?> ids) {
+    Map<Long,String> labels=new HashMap<>();
+    if(ids.isEmpty()) return labels;
+    // Prefer the primary edition provider over a secondary release mapping.
+    db.query("select manga,provider from edition_sources where manga in ("+
+        String.join(",",Collections.nCopies(ids.size(),"?"))+") order by provider='mu',provider",
+        rs->{
+          String name=switch(rs.getString(2)){
+            case "mb" -> "MangaBaka";
+            case "mu" -> "MangaUpdates";
+            case "kitsu" -> "Kitsu";
+            default -> null;
+          };
+          if(name!=null) labels.putIfAbsent(rs.getLong(1),name);
+        },ids.toArray());
+    return labels;
+  }
+
   static Map<String,String> keys(JdbcTemplate db,long id){
     Map<String,String> keys=new HashMap<>();
     db.query("select provider,remote_key from edition_sources where manga=?",

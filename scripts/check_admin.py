@@ -15,7 +15,7 @@ assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_
 s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 # Requires an empty disposable database with metadata disabled.
 assert api("library")["total"]==0 and len(api("admin/readers"))==1
-assert api("admin/database/health")["migration"]=="19"
+assert api("admin/database/health")["migration"]=="20"
 assert api("admin/gmail/health")["configured"] is False
 robots=requests.get(url[:-4]+"robots.txt",timeout=10)
 assert robots.status_code==200

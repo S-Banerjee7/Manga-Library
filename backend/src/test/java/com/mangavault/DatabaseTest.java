@@ -333,4 +333,69 @@ class DatabaseTest {
     }
     assertEquals(List.of("13"),jdbc.queryForList("select label from lily_inbox where entry_id=?",String.class,id));
   }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void readingControlsAreSharedAndNeverRewriteChapters() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('status-reader','fixture','USER')");
+    long user=jdbc.queryForObject("select id from accounts where username='status-reader'",Long.class);
+    telegram.handle(1,8801,889,"/start "+telegram.issue(user));
+    long id=library.add(user,new Library.Add("Winter Beacon","012.5a",null));
+    var managed=Map.of("manageable","true","size","1");
+    jdbc.update("update entries set feed_override='mu:beacon' where id=?",id);
+    jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values('mu:beacon','13','13',true)");
+    news.collect();
+    library.quick(user,id,new Library.Quick(0,null,null,true,false),"Website");
+    assertEquals(1,library.localBookmarks(user).size());
+    library.quick(user,id,new Library.Quick(0,"Completed",null,null,false),"Website");
+    assertEquals(0,library.list(user,managed).total());
+    assertTrue(telegram.handle(1,8802,889,"/status Winter Beacon").toString().contains("On Hold"));
+    telegram.handle(1,8803,889,"/status #"+id+" 1 4");
+    assertEquals(1,library.list(user,managed).total());
+    assertEquals("On Hold",library.history(user,id).getFirst().get("current_label"));
+    jdbc.update("update release_feeds set listed_label='14' where feed_key='mu:beacon'");
+    news.collect();
+    assertTrue(telegram.handle(1,8804,889,"/status #"+id+" 2 5").toString().contains("Drop title"));
+    assertEquals("On Hold",library.one(user,id).get("status"));
+    String token=jdbc.queryForObject("select pending_code from telegram_links where chat_id=889",String.class);
+    telegram.handle(1,8805,889,"/status confirm "+token);
+    assertEquals(0,library.list(user,managed).total());
+    assertEquals(1,library.list(user,Map.of()).total());
+    assertEquals("012.5a",library.history(user,id).getFirst().get("previous"));
+    assertEquals("Dropped",library.history(user,id).getFirst().get("current_label"));
+    assertTrue(telegram.handle(1,8806,889,"/read #"+id+" 25").toString().contains("Dropped"));
+    jdbc.update("update release_feeds set listed_label='15' where feed_key='mu:beacon'");
+    news.collect();
+    assertEquals(List.of("14"),jdbc.queryForList("select label from lily_inbox where entry_id=? and dismissed",String.class,id));
+    library.quick(user,id,new Library.Quick(3,"Reading",null,null,false),"Website");
+    assertEquals("012.5a",library.one(user,id).get("chapter"));
+    assertEquals("Resumed",library.history(user,id).getFirst().get("current_label"));
+    assertEquals("Dropped",library.history(user,id).getFirst().get("previous"));
+    jdbc.update("update release_feeds set listed_label='16' where feed_key='mu:beacon'");
+    news.collect();
+    assertEquals(List.of("16"),jdbc.queryForList("select label from lily_inbox where entry_id=? and not dismissed",String.class,id));
+    jdbc.update("update entries set status_since=null,last_read=timestampadd(month,-4,now()) where id=?",id);
+    library.holdInactive();
+    library.holdInactive();
+    assertEquals("On Hold",library.one(user,id).get("status"));
+    library.move(user,new Library.Step(id,5,"set","17",null));
+    assertEquals("Reading",library.one(user,id).get("status"));
+    assertEquals(5,library.history(user,id).size());
+    assertEquals("17",library.one(user,id).get("chapter"));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void droppedWritesAndStaleActionsAreRejected(){
+    long user=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.add(user,new Library.Add("Quiet Gate","0",null));
+    assertThrows(IllegalArgumentException.class,()->library.quick(user,id,new Library.Quick(0,"Dropped",null,null,false),"Website"));
+    library.quick(user,id,new Library.Quick(0,"Dropped",null,null,true),"Website");
+    assertThrows(IllegalStateException.class,()->library.quick(user,id,new Library.Quick(0,"Reading",null,null,false),"Website"));
+    for(String action:List.of("set","add","reset","undo"))
+      assertThrows(IllegalArgumentException.class,()->library.bulk(user,List.of(new Library.Step(id,1,action,"1",1))));
+    assertThrows(IllegalArgumentException.class,()->library.chapter(user,id,null,new Library.Chapter("1",true,1)));
+    assertEquals("0",library.one(user,id).get("chapter"));
+    assertEquals(1,library.history(user,id).size());
+  }
 }

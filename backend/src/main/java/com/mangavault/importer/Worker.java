@@ -49,7 +49,7 @@ class Worker {
             if (!policy.equals("omit")) {
               var existing =
                   db.queryForList(
-                      "select id,chapter,revision from entries where owner=? and title_key=? for"
+                      "select id,chapter,revision,status from entries where owner=? and title_key=? for"
                           + " update",
                       owner,
                       key(title));
@@ -62,7 +62,8 @@ class Worker {
                 old = (String) e.get("chapter");
                 target = (Long) e.get("id");
                 boolean higher = policy.equals("higher") && !label.equals(old);
-                if (policy.equals("ask")
+                if ("Dropped".equals(e.get("status"))) result="skipped";
+                else if (policy.equals("ask")
                     || higher
                         && !old.isBlank()
                         && (number(old) == null

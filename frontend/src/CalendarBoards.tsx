@@ -2,7 +2,7 @@ import {readerZone} from "./clock";
 import {useState} from "react";
 import {Link} from "react-router-dom";
 import {TrendingUp,TrendingDown,Minus,CalendarDays,CalendarRange,CalendarCheck} from "lucide-react";
-import {useData,save,useUI} from "./api";
+import {useData,client,request,notify} from "./api";
 
 type Board={name:string;start:string;prior:string;current:number;previous:number};
 const format=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:6});
@@ -40,7 +40,24 @@ export function CalendarBoards({releases=false}:{releases?:boolean}){
 const topics=[[64,"Comment replies"],[1,"Ongoing or resumed"],[2,"On hiatus"],[4,"Cancelled"],[8,"Finished publishing"],[16,"Upcoming"],[32,"Year in review"]] as const;
 export function NotificationTopics({email}:{email:boolean}){
   const {data,isError,refetch}=useData<{mail_topics:number;chat_topics:number}>("account/topics");
-  const busy=useUI(s=>s.saving);
+  const [pending,setPending]=useState<Record<string,boolean>>({});
+  async function change(channel:"mail"|"chat",bit:number,enabled:boolean){
+    const key=channel+bit;
+    const field=channel==="mail"?"mail_topics":"chat_topics";
+    setPending(p=>({...p,[key]:enabled}));
+    try{
+      await request("account/topics","POST",{channel,bit,enabled});
+      await client.cancelQueries({queryKey:["account/topics"]});
+      client.setQueryData(["account/topics"],(old:typeof data)=>old&&{
+        ...old,[field]:enabled?old[field]|bit:old[field]&~bit
+      });
+    }catch(err){
+      notify((err as Error).message);
+      void refetch();
+    }finally{
+      setPending(p=>{const next={...p};delete next[key];return next;});
+    }
+  }
   if(isError)return <button onClick={()=>refetch()}>Retry preferences</button>;
   if(!data)return <div className="skeleton"/>;
   return <section className="topicChoices">
@@ -51,10 +68,10 @@ export function NotificationTopics({email}:{email:boolean}){
       {topics.map(([bit,label])=><div className="topicLine" key={bit}>
         <span>{label}</span>
         {(["mail","chat"] as const).map(channel=>
-          <input type="checkbox" role="switch" aria-label={label+" via "+(channel==="mail"?"Gmail":"Telegram")} key={channel}
-            checked={!!(data[channel==="mail"?"mail_topics":"chat_topics"]&bit)}
-            disabled={busy||(channel==="mail"&&!email&&!(data.mail_topics&bit))}
-            onChange={e=>save("account/topics",{bit,channel,enabled:e.target.checked})}/>)}
+          <label key={channel}><input type="checkbox" role="switch" aria-label={label+" via "+(channel==="mail"?"Gmail":"Telegram")} aria-busy={channel+bit in pending}
+            checked={pending[channel+bit]??!!(data[channel==="mail"?"mail_topics":"chat_topics"]&bit)}
+            disabled={channel+bit in pending||(channel==="mail"&&!email&&!(data.mail_topics&bit))}
+            onChange={e=>change(channel,bit,e.target.checked)}/></label>)}
       </div>)}
     </div>
     <small>Choose chapter lists under Gmail and Telegram. Chat preferences apply to both linked chats. Paused chats stay silent.</small>

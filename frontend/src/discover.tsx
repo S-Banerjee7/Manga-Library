@@ -9,7 +9,7 @@ import { Plus, RefreshCw, ThumbsUp, ThumbsDown, EyeOff, Download } from "lucide-
 import { type Entry, type Comic, request, useData, useUI, save, update, notify } from "./api";
 import { Button } from "./components/ui/button";
 import { Cover, Empty } from "./library";
-type Search = { online: boolean; hits: { comic: Comic; confidence: number }[] };
+type Search = { online: boolean; hits: { comic: Comic; provider?:string; confidence: number }[] };
 export function Discover({
   picks = false,
   target,
@@ -104,7 +104,7 @@ export function Discover({
         </Empty>
       ) : (
         <div className={target ? "matchResults" : "gridbooks"}>
-          {hits.map(({ comic: c, confidence }) => {
+          {hits.map(({ comic: c, provider, confidence }) => {
             const card = cards?.find((x) => x.comic.id === c.id);
             return (
               <div className="stack small" key={c.id}>
@@ -119,7 +119,7 @@ export function Discover({
                       <h3>{c.title}</h3>
                     </a>
                     <p>
-                      {c.format} {confidence ? " · " + confidence + "/100" : ""}
+                      <span className="editionBadge">{provider||"Source unknown"}</span> {c.format} {confidence ? " · " + confidence + "/100" : ""}
                     </p>
                     <p>{c.reason || c.authors || c.genres}</p>
                     {c.aliases && <details>

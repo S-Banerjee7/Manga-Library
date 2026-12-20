@@ -1,3 +1,4 @@
+import { ReadingActions, StatusTag } from "./ReadingActions";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Comments } from "./comments";
 import { Latest } from "./releases";
@@ -7,7 +8,6 @@ import {
   CirclePlay, CircleCheck, CirclePause, CircleX, Clock, Bookmark,
   Ban,
   Check,
-  Heart,
   Plus,
   Shuffle,
   Search,
@@ -35,51 +35,6 @@ const split = (text?: string) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-function Mark({
-  card,
-  kind,
-}: {
-  card: CardData;
-  kind: "bookmark" | "favorite";
-}) {
-  const Icon = kind === "favorite" ? Heart : Bookmark;
-  const active = card[kind];
-  const action = active
-    ? "Remove " + kind
-    : kind === "bookmark"
-      ? "Bookmark"
-      : "Favorite";
-  return (
-    <button
-      className={"mark " + kind}
-      title={action}
-      aria-label={action + " · " + display(card)}
-      aria-pressed={active}
-      onClick={() =>
-        save(
-          "discover/" + card.comic.id + "/mark",
-          { kind, value: !active, revision: card.entry?.revision },
-          "PUT",
-          active
-            ? "Removed from " + kind + "s"
-            : kind === "bookmark"
-              ? "Bookmarked"
-              : "Added to favorites",
-        )
-      }
-    >
-      <Icon fill={active ? "currentColor" : "none"} />
-    </button>
-  );
-}
-export function TitleBookmark({ entry }: { entry: Entry }) {
-  const { data } = useData<CardData[]>(
-    "discover/cards?ids=" + entry.manga,
-    undefined,
-    !!entry.manga,
-  );
-  return data?.[0] ? <Mark card={data[0]} kind="bookmark" /> : null;
-}
 function Actions({
   card,
   detail = false,
@@ -111,8 +66,7 @@ function Actions({
           {detail ? "Add to library" : "Add"}
         </button>
       )}
-      <Mark card={card} kind="bookmark" />
-      <Mark card={card} kind="favorite" />
+      <ReadingActions card={card}/>
     </div>
   );
 }
@@ -188,6 +142,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
             )}
           </div>
         </div>
+        {card.entry&&<StatusTag e={card.entry}/>}
         <Actions card={card} detail />
         {message && <small>{message}</small>}
         <h3>Synopsis</h3>
@@ -308,6 +263,7 @@ export function DiscoveryTile({
         {meta.genres && " · "}
         {publications[meta.publication || ""] || meta.publication || c.format}
       </small>
+      {e&&<StatusTag e={e}/>}
       <Actions card={card} />
       {reason && <p>{reason}</p>}
       {show && <Preview card={card} close={() => open(false)} />}

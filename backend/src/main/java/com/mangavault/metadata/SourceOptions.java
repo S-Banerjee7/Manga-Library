@@ -53,15 +53,28 @@ class SourceOptions {
 
   // Secondary results stay separate unless a provider explicitly cross-references the same format.
   List<MetadataProvider.Comic> supplement(String q,List<MetadataProvider.Comic> primary){
+    return supplement(q,primary,new HashMap<>());
+  }
+
+  List<MetadataProvider.Comic> supplement(String q,List<MetadataProvider.Comic> primary,Map<Long,String> providers){
+    for(var c:primary) providers.put(c.id(),"MangaBaka");
     var options=settings();
     List<MetadataProvider.Comic> all=new ArrayList<>(primary);
     if(!q.isBlank()&&(options.combine||primary.isEmpty())&&MangaBaka.allowed("MU")){
       try{
         for(var c:mu.find(q))
-          if(primary.stream().noneMatch(p->Objects.equals(p.muId(),c.muId())&&p.format().equals(c.format())))all.add(c);
+          if(primary.stream().noneMatch(p->Objects.equals(p.muId(),c.muId())&&p.format().equals(c.format()))){
+            all.add(c);
+            providers.put(c.id(),"MangaUpdates");
+          }
       }catch(RuntimeException ignored){}
     }
-    if(options.kitsu&&!q.isBlank())try{all.addAll(kitsu.search(q));}catch(RuntimeException ignored){}
+    if(options.kitsu&&!q.isBlank())try{
+      for(var c:kitsu.search(q)){
+        all.add(c);
+        providers.put(c.id(),"Kitsu");
+      }
+    }catch(RuntimeException ignored){}
     return all;
   }
 }

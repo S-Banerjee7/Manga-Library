@@ -130,6 +130,8 @@ public class Discussion {
         (select min(e.id) from entries e where e.owner=c.author and
         (concat('series:',e.manga)=c.topic or (e.manga is null and concat('name:',sha2(concat(e.edition,'|',e.title_key),256))=c.topic)))
       from comments c join accounts a on a.id=? where c.id=? and c.author<>?
+        and not exists(select 1 from entries d where d.owner=c.author and d.status='Dropped' and
+          (concat('series:',d.manga)=c.topic or (d.manga is null and concat('name:',sha2(concat(d.edition,'|',d.title_key),256))=c.topic)))
       """,uid,message.parent,uid);
     return sent;
   }

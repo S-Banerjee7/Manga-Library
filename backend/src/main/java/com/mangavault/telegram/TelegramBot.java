@@ -63,6 +63,7 @@ public class TelegramBot {
       /trending — Global or local charts by format
       /foryou — Picks from your reading preferences
       /dex title — Search MangaDex in chat
+      /status title — Choose a reading status or browse with /status
       /progress title — See progress, next chapter and tracking
       /recent — Pick up where you left off
       /latest — Check alerts or use /latest Garden
@@ -172,7 +173,7 @@ public class TelegramBot {
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
     String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
-        "/progress","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
+        "/progress","/status","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
     if(command.equals("/cancel")||command.equals("/export"))
@@ -211,6 +212,7 @@ public class TelegramBot {
       return message(chat,"📖 Try "+command+" Garden or "+command+" Solo Leveling."+
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
+      case "/status" -> {return status(owner,chat,arg);}
       case "/library","/tracking" -> {return menu.browse(owner,chat,command,arg);}
       case "/track" -> {return menu.track(owner,chat,arg);}
       case "/alert" -> {return menu.alerts(owner,chat,arg);}
@@ -308,6 +310,8 @@ public class TelegramBot {
         long id=number(draft,"pending_id");
         var before=library.one(owner,id);
         String pending=(String)draft.get("pending_label");
+        if(pending.equals("!drop")) throw new IllegalStateException();
+        if("Dropped".equals(before.get("status"))) return frozen(chat,before);
         boolean undo=pending.equals("!undo");
         library.move(owner,new Library.Step(id,number(draft,"pending_rev"),undo?"undo":"set",undo?"":pending,null),"Telegram");
         clearNote(chat);
@@ -404,6 +408,7 @@ public class TelegramBot {
   }
 
   Map<String,Object> preview(long chat, Map<String,Object> row,String label,boolean explicit) {
+    if("Dropped".equals(row.get("status"))) return frozen(chat,row);
     String token=nonce();
     if(!label.matches("[0-9]{1,18}(?:\\.[0-9]{1,12})?[A-Za-z]?")) return message(chat,"Try a chapter like 50 or 50.5.");
     clearRemoval(chat);
@@ -478,6 +483,7 @@ public class TelegramBot {
     switch (command) {
       case "/read" -> { return preview(chat,entry,label,explicit); }
       case "/undo" -> {
+        if("Dropped".equals(entry.get("status"))) return frozen(chat,entry);
         String previous=db.queryForObject("select previous from history where entry_id=? and undone=0 and source='manual' order by id desc limit 1",String.class,id);
         String code=nonce();
         clearRemoval(chat);
@@ -549,12 +555,76 @@ public class TelegramBot {
     return buttons(chat,"Choose a title to see progress. Use its number for updates, e.g. /read #42 50."+suffix,rows);
   }
 
+  private Map<String,Object> frozen(long chat,Map<String,Object> entry) {
+    return buttons(chat,"Dropped · Change status before updating chapters.",
+        List.of(List.of(tap("Change status","/status #"+entry.get("id")))));
+  }
+
+  private Map<String,Object> status(long owner,long chat,String arg) {
+    if(arg.matches("confirm [a-f0-9]{32}")) {
+      var pending=db.queryForMap("""
+          select pending_id,pending_rev from telegram_links where chat_id=? and pending_code=?
+          and pending_label='!drop' and pending_until>now() for update
+          """,chat,arg.substring(8));
+      var e=library.quick(owner,number(pending,"pending_id"),
+          new Library.Quick(number(pending,"pending_rev"),"Dropped",null,null,true),"Telegram");
+      clearNote(chat);
+      return detail(chat,e,"Dropped · Saved in reading history.\n");
+    }
+    if(!arg.matches("#[0-9]+( [0-9]+ [0-6])?")) {
+      boolean browse=arg.isBlank()||arg.matches("page:[0-9]{1,6}");
+      int page=browse&&!arg.isBlank()?Integer.parseInt(arg.substring(5)):0;
+      var found=library.list(owner,Map.of("name",browse?"":arg,"size","8","page",""+page,"sort","Title"));
+      if(found.total()==0)return message(chat,"No matching library title. Try /status with a shorter name.");
+      if(found.total()==1 && !found.rows().isEmpty()) arg="#"+found.rows().getFirst().get("id");
+      else {
+        var rows=new ArrayList<List<Map<String,String>>>();
+        for(var entry:found.rows())
+          rows.add(List.of(tap(LilyMenu.shortTitle(entry.get("title"))+" · "+Objects.toString(entry.get("format"),"#"+entry.get("id")),
+              "/status #"+entry.get("id"))));
+        if(page>0)rows.add(List.of(tap("Previous","/status page:"+(page-1))));
+        if(browse&&(page+1)*8<found.total())rows.add(List.of(tap("Next","/status page:"+(page+1))));
+        return buttons(chat,"Choose a title, or send /status followed by a more specific name.",rows);
+      }
+    }
+    String[] parts=arg.substring(1).split(" ");
+    long id=Long.parseLong(parts[0]);
+    var e=library.one(owner,id);
+    long revision=number(e,"revision");
+    if(parts.length==3) {
+      if(revision!=Long.parseLong(parts[1]))throw new IllegalStateException();
+      String next=Library.STATUSES.get(Integer.parseInt(parts[2]));
+      if(next.equals(e.get("status")))return detail(chat,e,"Already "+next+".\n");
+      if(next.equals("Dropped")) {
+        String code=nonce();
+        clearRemoval(chat);
+        db.update("""
+            update telegram_links set pending_title=null,pending_label='!drop',pending_id=?,pending_rev=?,
+            pending_code=?,pending_until=timestampadd(minute,5,now()) where chat_id=?
+            """,id,revision,code,chat);
+        return buttons(chat,"Drop "+name(e)+"? This stays in your library and records Dropped in history. "
+            +"Progress and alerts pause until you change status.",
+            List.of(List.of(tap("Drop title","/status confirm "+code),tap("Cancel","/cancel"))));
+      }
+      return detail(chat,library.quick(owner,id,new Library.Quick(revision,next,null,null,false),"Telegram"),"Saved · "+next+"\n");
+    }
+    var rows=new ArrayList<List<Map<String,String>>>();
+    var icons=List.of("◇","📖","✅","🕓","⏸","🚫","🔁");
+    for(int i:List.of(1,2,3,4,6,5)){
+      if(rows.isEmpty()||rows.getLast().size()==2)rows.add(new ArrayList<>());
+      rows.getLast().add(tap(icons.get(i)+" "+Library.STATUSES.get(i),"/status #"+id+" "+revision+" "+i));
+    }
+    return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
+  }
+
   private Map<String,Object> detail(long chat,Map<String,Object> e,String prefix) {
     String key = "#"+e.get("id");
     var rows = new ArrayList<List<Map<String,String>>>();
     var actions = new ArrayList<Map<String,String>>();
     String current = Objects.toString(e.get("chapter"),"");
-    if (current.isEmpty() || Parser.number(current)!=null)
+    boolean dropped="Dropped".equals(e.get("status"));
+    actions.add(tap("Status · "+e.get("status"),"/status "+key));
+    if (!dropped && (current.isEmpty() || Parser.number(current)!=null))
       actions.add(tap("+1 chapter","/plus "+e.get("id")+" "+e.get("revision")));
     actions.add(tap("Refresh","/progress "+key));
     rows.add(actions);
@@ -572,6 +642,6 @@ public class TelegramBot {
     rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id"))));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
-    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+"\n\nUpdate with /read "+key+" followed by a chapter.",rows);
+    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);
   }
 }

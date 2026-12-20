@@ -2,7 +2,7 @@ import {hourHere} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
-import { TitleBookmark } from "./feeds";
+import { ReadingActions, StatusTag, useReading, usePending, confirmDrop } from "./ReadingActions";
 import { Releases, status, publications, PublicationBadge } from "./releases";
 import { SlidersHorizontal, Table2 } from "lucide-react";
 import { LabelEditor, type Index } from "./genres";
@@ -18,7 +18,6 @@ import {
   Bookmark,
   CheckCircle2,
   Star,
-  Heart,
   Upload,
   ArrowRight,
   Undo2,
@@ -127,28 +126,8 @@ export function Stars({
     </div>
   );
 }
-function Finished({e}:{e:Entry}){
-  const done=e.status==="Completed";
-  const label=done?"Resume reading":"Mark completed";
-  return <button type="button" className="finishTitle" aria-pressed={done} title={label}
-    aria-label={label+" · "+e.title} onClick={()=>update(e,{status:done?"Reading":"Completed"})}>
-    <CheckCircle2 size={19}/></button>
-}
-function Favorite({ e }: { e: Entry }) {
-  return (
-    <button
-      type="button"
-      title={e.favorite ? "Remove favorite" : "Favorite"}
-      onClick={() => update(e, { favorite: !e.favorite })}
-    >
-      <Heart
-        color={e.favorite ? "#ff6096" : undefined}
-        fill={e.favorite ? "#ff6096" : "none"}
-      />
-    </button>
-  );
-}
 export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
+  const reading=useReading(e), pending=usePending(e);
   return (
     <article className="book">
       <Link className="coverLink" to={"/title/" + e.id}>
@@ -168,8 +147,9 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
         <p className="chapterMini">
           {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact />
         </p>
-        <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
+        <StatusTag e={e}/>
       </div>
+      <ReadingActions entry={e}/>
       <small className="pub">
         {e.format && <span className="editionBadge">{e.format}</span>}
         {status(e)}{" "}
@@ -184,8 +164,8 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
         )}
       </small>
       {track ? <div className="row between shelfStep">
-        <small>{e.status}</small>
-        <button aria-label={"Read one more chapter of "+e.title}
+        <small>{reading.status==="Dropped"?"Progress locked":"Progress"}</small>
+        <button disabled={pending||reading.status==="Dropped"} aria-label={"Read one more chapter of "+e.title}
           onClick={()=>save("progress",[step(e,"add",1)],"POST","Progress updated")}>+1</button>
       </div> : <Stars value={e.rating} rate={(rating) => update(e, { rating })} />}
     </article>
@@ -201,15 +181,17 @@ export function Totals({ s }: { s: Stats }) {
           ["Completed", s.completed, CheckCircle2, "#58dda6"],
           ["Avg. rating", s.average ?? "—", Star, "#ffc452"],
         ] as const
-      ).map(([name, value, Icon, color]) => (
-        <div key={name}>
+      ).map(([name, value, Icon, color]) => {
+        const body=<>
           <Icon color={color} />
           <div>
-            <small>{name==="Completed"?<Link to="/library?status=Completed">Completed</Link>:name}</small>
+            <small>{name}</small>
             <strong>{value}</strong>
           </div>
-        </div>
-      ))}
+        </>;
+        return name==="Avg. rating"?<div key={name}>{body}</div>:
+          <Link key={name} aria-label={name+" · "+value} to={name==="Total titles"?"/library":"/library?status="+name}>{body}</Link>
+      })}
     </div>
   );
 }
@@ -227,7 +209,7 @@ export function Dashboard() {
   const { data: s } = useData<Stats>("analytics", 8000),
     { data } = useData<Page>("library?size=6", 8000);
   const { data: recent } = useData<Page>(
-    "library?size=6&sort=Last+read&recent=true",
+    "library?size=6&sort=Last+read&recent=true&manageable=true",
     15000,
   );
   return (
@@ -298,7 +280,8 @@ const step = (e: Entry, action: string, amount?: number, label?: string) => ({
   label,
 });
 function Progress({ e }: { e: Entry }) {
-  const busy=useUI(s=>s.saving);
+  const pending=usePending(e);
+  const busy=useUI(s=>s.saving)||pending||e.status==="Dropped";
   const [label, set] = useState(e.chapter);
   useEffect(() => set(e.chapter), [e.chapter]);
   const move = (action: string, amount?: number) =>
@@ -309,7 +292,8 @@ function Progress({ e }: { e: Entry }) {
       "Progress updated",
     );
   return (
-    <div className="stack small">
+    <fieldset className="progressTools stack small" disabled={e.status==="Dropped"||pending}>
+      {e.status==="Dropped"&&<small className="freezeNote">Progress and alerts are paused. Change Dropped to Reading to continue.</small>}
       <div className="row wrap controls">
         <button disabled={busy || !e.chapter} onClick={() => move("add", -1)}>−1</button>
         <input
@@ -357,12 +341,13 @@ function Progress({ e }: { e: Entry }) {
           </button>
         )}
       </div>
-    </div>
+    </fieldset>
   );
 }
 type Chapter = { id: number; label: string; is_read: boolean; sort_no: number };
 function Records({ e }: { e: Entry }) {
-  const busy=useUI(s=>s.saving);
+  const pending=usePending(e);
+  const busy=useUI(s=>s.saving)||pending||e.status==="Dropped";
   const path = "library/" + e.id + "/chapters";
   const { data = [] } = useData<Chapter[]>(path);
   const [edit, set] = useState<Chapter | null>(null);
@@ -497,6 +482,7 @@ export function Library({ mode }: { mode: string }) {
     "library?" +
     new URLSearchParams({
       ...filters,
+      manageable: String(chapters),
       page: String(page),
       size: String(size),
       favorite: mode === "favorites" ? "true" : filters.favorite || "",
@@ -504,6 +490,9 @@ export function Library({ mode }: { mode: string }) {
     });
   const { data, isError, error } = useData<Page>(url, 12000);
   useEffect(() => select([]), [url]);
+  useEffect(()=>{
+    if(data && page>0 && page*size>=data.total) num(Math.max(0,Math.ceil(data.total/size)-1));
+  },[page,data,size]);
   const filter = (key: string, label: string, values: string[]) => (
     <select
       aria-label={label}
@@ -609,7 +598,7 @@ export function Library({ mode }: { mode: string }) {
             "All tags",
             (labels?.tags || []).map((t) => t.name).sort(),
           )}
-          {filter("status", "All statuses", statuses)}
+          {filter("status", "All statuses", chapters?statuses.filter(s=>s!=="Completed"&&s!=="Dropped"):statuses)}
           {filter("format", "All formats", [
             "manga",
             "manhwa",
@@ -749,7 +738,7 @@ export function Library({ mode }: { mode: string }) {
               ? "No library favorites yet."
               : "No titles found."}
         </Empty>
-      ) : table ? (
+      ) : table && !chapters ? (
         <div className="overflow-x-auto">
           <table>
             <thead>
@@ -780,7 +769,7 @@ export function Library({ mode }: { mode: string }) {
                   </td>
                   <td>{status(e)}</td>
                   <td>{e.total ?? "—"}</td>
-                  <td>{e.status}</td>
+                  <td><StatusTag e={e}/>{e.status==="Unclassified"&&e.status}<ReadingActions entry={e}/></td>
                   <td>{e.rating ?? "—"}</td>
                   <td>{date(e.last_read)}</td>
                 </tr>
@@ -814,7 +803,7 @@ export function Library({ mode }: { mode: string }) {
               </Link>
               <p>
                 {e.format && e.format + " · "}
-                {e.status} · {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact /> ·{" "}
+                <StatusTag e={e}/> {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact /> ·{" "}
                 {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
@@ -835,7 +824,7 @@ export function Library({ mode }: { mode: string }) {
                 <Link to={"/title/" + e.id + "?match=1"}>Review match →</Link>
               )}
             </div>
-            <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
+            <ReadingActions entry={e}/>
           </article>
         ))
       ) : (
@@ -865,7 +854,6 @@ export function Library({ mode }: { mode: string }) {
 export function Details() {
   const { id } = useParams(),
     [params] = useSearchParams(),
-    nav = useNavigate(),
     [match, set] = useState(params.has("match"));
   const { data: e, isError } = useData<Entry>("library/" + id, 9000);
   useEffect(() => {
@@ -878,6 +866,10 @@ export function Details() {
     ) : (
       <div className="skeleton" />
     );
+  return <TitleDetails key={e.id} entry={e} match={match} set={set}/>;
+}
+function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:boolean)=>void}){
+  const e=useReading(entry),pending=usePending(entry),id=e.id,nav=useNavigate();
   return (
     <div className="stack">
       <div className="row wrap between detailBar">
@@ -912,12 +904,10 @@ export function Details() {
         <div className="stack">
           <div className="row between detailName">
             <h1>{e.canonical || e.title}</h1>
-            <div className="row">
-              <TitleBookmark entry={e} />
-              <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
-            </div>
+            <ReadingActions entry={e}/>
           </div>
           <div className="row wrap">
+            <StatusTag e={e}/>
             <PublicationBadge entry={e} />
             <p>{[
               e.format,
@@ -960,7 +950,7 @@ export function Details() {
             </details>
           )}
           <Progress e={e} />
-          <Records e={e} />
+          <fieldset className="progressTools" disabled={pending||e.status==="Dropped"}><Records e={e}/></fieldset>
           <div className="row wrap">
             <button
               onClick={() =>
@@ -1010,7 +1000,12 @@ export function Details() {
         className="panel stack"
         onSubmit={(ev) => {
           ev.preventDefault();
-          update(e, Object.fromEntries(new FormData(ev.currentTarget)));
+          const patch=Object.fromEntries(new FormData(ev.currentTarget));
+          if(patch.status==="Dropped"&&e.status!=="Dropped"&&!confirmDrop(e)){
+            (ev.currentTarget.elements.namedItem("status") as HTMLSelectElement).value=e.status;
+            return;
+          }
+          if(!pending)update(e,patch);
         }}
       >
         <h2>Personal details</h2>
@@ -1044,7 +1039,7 @@ export function Details() {
           Added {date(e.added)} · Modified {date(e.modified)}
         </p>
         <div className="row between">
-          <Button>Save details</Button>
+          <Button disabled={pending}>Save details</Button>
           <button
             type="button"
             className="danger"

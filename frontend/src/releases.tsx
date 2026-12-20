@@ -621,7 +621,7 @@ export function Releases({ e }: { e: Entry }) {
                   </span>
                   <small>{r.date}</small>
                   <button
-                    disabled={current}
+                    disabled={current||e.status==="Dropped"} title={e.status==="Dropped"?"Change status to unlock progress":undefined}
                     onClick={() =>
                       save(
                         "progress",

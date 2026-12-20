@@ -40,14 +40,14 @@ public class MatchAssist {
   }
   public record Check(long id, long revision) {}
   public record Suggestion(long id, String title, String format, String authors, Integer year,
-                           Integer total, String url, String evidence, boolean exact, UUID choice) {}
+                           Integer total, String url, String evidence, boolean exact, UUID choice, String provider) {}
   public record Preview(List<Suggestion> suggestions, String reason, UUID token) {}
   public record Batch(List<UUID> tokens) {}
   record Approval(long owner, Item item, Comic target) {}
   record Ranked(Comic comic, String name, double score) {
-    Suggestion display(UUID choice) {
+    Suggestion display(UUID choice,String provider) {
       return new Suggestion(comic.id(), comic.title(), comic.format(), comic.authors(),
-          comic.year(), comic.total(), comic.url(), name, score == 1, choice);
+          comic.year(), comic.total(), comic.url(), name, score == 1, choice, provider);
     }
   }
 
@@ -178,14 +178,24 @@ public class MatchAssist {
         if(hits.hits().isEmpty()&&!alt.equals(item.query()))hits=provider.candidates(alt);
       }catch(RuntimeException e){unavailable=true;}
     }
+    var providers=new HashMap<Long,String>();
+    for(var h:hits.hits())providers.put(h.comic().id(),"MangaBaka");
     var ranked=rank(item,hits);
     if(ranked.isEmpty()||ranked.getFirst().score()<1){
       var pool=new LinkedHashMap<Long,MangaBaka.Hit>();
       for(var h:hits.hits())pool.put(h.comic().id(),h);
-      for(var c:catalogue.savedCandidates(item.query()))pool.putIfAbsent(c.id(),candidate(c));
+      var cached=catalogue.savedCandidates(item.query());
+      var labels=EditionSources.labels(db,cached.stream().map(Comic::id).toList());
+      for(var c:cached){
+        pool.putIfAbsent(c.id(),candidate(c));
+        providers.putIfAbsent(c.id(),labels.getOrDefault(c.id(),"Source unknown"));
+      }
       if(provider.enabled()){
-        for(var c:catalogue.sources.supplement(item.query(),List.of()))
+        var secondary=new HashMap<Long,String>();
+        for(var c:catalogue.sources.supplement(item.query(),List.of(),secondary)){
           pool.putIfAbsent(c.id(),candidate(c));
+          providers.putIfAbsent(c.id(),secondary.get(c.id()));
+        }
       }
       // Flattened aliases from cached data can contain commas. Require an individual choice.
       hits=new MangaBaka.Results(List.copyOf(pool.values()),true);
@@ -206,7 +216,7 @@ public class MatchAssist {
         token=UUID.randomUUID();
         approvals.put(token,new Approval(account,item,c));
       }else if(choices.isEmpty()&&reason==null)reason=block;
-      choices.add(result.display(token));
+      choices.add(result.display(token,providers.getOrDefault(c.id(),"Source unknown")));
     }
     return new Preview(choices,reason,reason==null?choices.getFirst().choice():null);
   }

@@ -91,7 +91,7 @@ class LilyMenu {
       left join lily_tracking t on t.entry_id=e.id
       left join release_feeds f on f.feed_key=w.feed
       where w.owner=? and ((?=8 and e.id is not null) or ((? & 1)>0 and coalesce(e.favorite,r.favorite,0))
-        or ((? & 2)>0 and r.bookmark) or ((? & 4)>0 and t.entry_id is not null))
+        or ((? & 2)>0 and (r.bookmark or e.local_bookmark)) or ((? & 4)>0 and t.entry_id is not null))
       order by coalesce(e.favorite,r.favorite,0) desc,title,w.item limit 9 offset ?
       """;
     var list=db.queryForList(sql,id,mask,mask,mask,mask,p*8);
