@@ -1,5 +1,26 @@
 # Development status · Current release
 
+## V19 · 20 December 2026
+
+See [verification](TESTING.md) and [deployment checks](RENDER.md). The release requires an independent verified database copy before upgrading the hosted installation. A maintenance-only listener allows a rolling host to retire the previous writer before Flyway starts. Database & Backup shows the migration version, engine, latest verified copy and estimated table storage. Admin → Gmail supports a connection check and a test message to the administrator’s own linked address.
+
+| Request | Implementation and limits |
+| --- | --- |
+| Provider independence | Stable edition UUIDs, provider keys, merged-ID lookup and cached metadata. Existing routes and foreign keys retain their numeric IDs. A provider outage can leave a title stale. |
+| Broader coverage | Combined MangaBaka and MangaUpdates manual search, opt-in Kitsu search and chart, additional browser research links. Catalogue activation belongs to admins. Staff can add supported charts after a probe. Arbitrary URLs and scraped mirrors are excluded. |
+| Assisted matches | Name variants, cached choices, inline comparison, manual editor, explicit confirmation, conflict checks and batch undo. Ambiguity stays with the reader. The batch queue only includes unlinked titles ready for review. |
+| Sorting and navigation | Directional sorting, phone filter layout, jumps in numbered lists including comments, imports, saved titles and collections. Discover sorting is per page. For You and incremental chapter feeds build on previous results. |
+| Reader interface | Discovery publication badges, Trending selection, stronger action controls, separate collection counts and direct confirmed deletion. Existing icon filters, links, status editor and chapter history remain. Use the check to finish or resume and the Completed filter to browse. |
+| Calendar | History and Latest Updates show taps for comparisons with previous full periods. Release totals reflect observed increases and can include corrections. Analytics keeps rolling windows with streak and pace details. |
+| Time zones | Automatic initial device zone for readers, manual override for everyone. Gmail is optional. A different device cannot reset the saved choice. Shared operational backups use India time. |
+| Delivery | Telegram /weekly, opt-in annual summaries and separate status and reply choices by channel. Unknown states, personal overrides, absent source data and idle hosting limit delivery. No yearly command. |
+| Reader management | Gmail and Telegram summaries with dedicated controls, staff actions in the activity log, signup method for new accounts and minimal self-deletion records linked from the administrator inbox. Older origins stay unknown. |
+| Sign-in | Remember me, username or linked verified Gmail. Registration closure preserves existing access. Admin-created users can continue with username alone. |
+| Artwork | Input up to 8 MiB. The optimized uploaded JPEG travels with JSON and database backups. Text exports and external images have different limits. |
+| Branding | Public robots.txt and updated sign-in and privacy information. Google verifies domain ownership separately. No Google resubmission or production change is part of this branch. |
+
+Open checks before rollout include hosted backup verification, independent restore rehearsal, external source health, live delivery and the Google review. No verification or matching rate is inferred from private reading lists.
+
 ## V18 · Global charts and personal appearance
 
 [PR #13](https://github.com/S-Banerjee7/Manga-Library/pull/13) passed the [integrated checks](TESTING.md). Discover and Telegram share a Global and Local selector. Administrators and moderators can manage the two supported charts. Reader accent choices follow the account. Admin activity opens the viewer’s saved entry or a series preview. See [GUIDE.md](GUIDE.md) and [PROVIDERS.md](PROVIDERS.md) for details.

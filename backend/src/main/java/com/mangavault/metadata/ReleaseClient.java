@@ -147,6 +147,20 @@ public class ReleaseClient {
         mu);
   }
 
+  private final Cache<String,List<MetadataProvider.Comic>> searches = Caffeine.newBuilder()
+      .maximumSize(100).expireAfterWrite(Duration.ofMinutes(30)).build();
+  List<MetadataProvider.Comic> find(String q){
+    MangaBaka.requireSource("MU");
+    return searches.get(q,key->{
+      var out=new ArrayList<MetadataProvider.Comic>();
+      for(var result:fetch(MU+"series/search",Map.of("search",key,"page",1,"perpage",15)).path("results")){
+        var item=comic(result.path("record"));
+        if(item!=null&&Set.of("manga","manhua","manhwa","novel","oel").contains(item.format()))out.add(item);
+      }
+      return List.copyOf(out);
+    });
+  }
+
   MetadataProvider.BrowsePage browse(String format, int page, String query) {
     return browse(format,page,query,"rating");
   }

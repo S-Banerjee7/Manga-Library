@@ -1,8 +1,16 @@
 # One Render service and Enzonic MySQL
 
-## Upgrading from V16 or V17
+## Upgrading from V16, V17 or V18
 
-For an existing Render V16 or V17 database with BACKUP_KEY configured, startup takes and verifies a Dropbox recovery point before upgrading to V18. V18 adds account accents, the shared chart selection and a series reference for title moderation. No new environment variables or services are required. A failed copy stops the upgrade. Allow extra startup time and check the verification log. V17 adds trusted_device and backup_schedule and requests a refresh of the Telegram menu. Keep COOKIE_SECURE=true on HTTPS. No additional worker is required. Enable the monthly schedule in Database & Backup after checking the recovery key and history.
+For a rolling host, use two deployments of the same tested commit. Save `VAULT_MAINTENANCE=true` before deploying that commit for the first time. This starts only a maintenance listener on PORT. GET /index.html returns 200 for the Render probe. Other requests return 503 with Retry-After. Confirm the maintenance log, wait for the old instance to terminate and check that no other writer is active. Then set `VAULT_MAINTENANCE=false` and deploy the same commit again. Monitor the TLS, grants, UTC default, recovery point, Flyway and inventory messages before testing the service. Leave the switch false for normal operation.
+
+On preflight failure keep the maintenance listener live and inspect the failed stage. A clock check measures the current database default and cannot establish how every historical value was recorded. If migration started, inspect Flyway state before any retry. Do not bypass checks or repoint an old writer at a changed schema.
+
+Use a single writer and manual deployment. Keep the five-account cap, private environment variables and existing Dropbox settings. Confirm that historical database timestamps were recorded in UTC before upgrading. V19 sets UTC for each application database connection. Investigate any existing offset before migration.
+
+For these versions the Render startup gate checks verified TLS, migration grants, a new verified independent Dropbox backup and basic reader inventory around Flyway. A failed preflight stops the migration. Check the archive and test recovery in isolation. Never reset Flyway or drop tables to get past an error. V19 adds catalogue identity and source tables, preferences and registration records. Keep the old application stopped during the change. If a migration fails, inspect the schema and use the verified recovery process before switching versions.
+
+After deployment check public access to /robots.txt, /about.html, /privacy.html and /terms.html with no cookies. Private API requests must still require authentication. Check a reader’s calendar and settings, then test optional providers from Admin. Confirm bot and email delivery with designated test accounts before relying on them. Kitsu starts disabled. No additional paid worker is required.
 
 ## Glypharyn release and domain changes
 

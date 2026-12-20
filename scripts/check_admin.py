@@ -15,6 +15,11 @@ assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_
 s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 # Requires an empty disposable database with metadata disabled.
 assert api("library")["total"]==0 and len(api("admin/readers"))==1
+assert api("admin/database/health")["migration"]=="19"
+assert api("admin/gmail/health")["configured"] is False
+robots=requests.get(url[:-4]+"robots.txt",timeout=10)
+assert robots.status_code==200
+assert "Disallow: /api/" in robots.text
 admin=s
 series=918001
 mark=dict(manga=series,source_title="Lily Field",source_format="manhwa",source_genres="Adventure",source_tags="Magic",source_summary="Journey",bookmark=True,favorite=False)
@@ -36,8 +41,9 @@ def act(action,**props):
     return api(base,dict(action=action,**props),"PUT")
 sign("testreader",pwd)
 readerSession=s
-for path in ["admin/bans","admin/log","admin/readers",base]:
+for path in ["admin/bans","admin/log","admin/readers","admin/gmail/health",base]:
     api(path,status=403)
+api("admin/gmail/test",{},status=403)
 banpath=f"admin/bans/{series}"
 api(banpath,{},"PUT",403)
 api(banpath,method="DELETE",status=403)

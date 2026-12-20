@@ -63,6 +63,14 @@ class AssistDatabaseTest {
     db.update("update entries set revision=revision+1 where title='Glass garden'");
     assertThrows(IllegalStateException.class,()->assist.undo(again));
     assertEquals(2,count("entries where manga is not null"));
+    db.update("insert into entries(owner,title,title_key,sync_state) values(?,'Glass garden','glass garden 2','review')",account);
+    // A saved candidate cannot be applied over a second link to the same edition.
+    when(provider.enabled()).thenReturn(false);
+    var entry=assist.queue().getFirst();
+    var offline=assist.preview(new Check(entry.id(),entry.revision()));
+    assertFalse(offline.suggestions().isEmpty());
+    assertNull(offline.suggestions().getFirst().choice());
+    assertNull(offline.token());
   }
 
   int count(String from) {return db.queryForObject("select count(*) from "+from,Integer.class);}

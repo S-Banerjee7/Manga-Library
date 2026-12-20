@@ -40,7 +40,7 @@ export function AccentPicker(){
   </div>
 }
 
-const labels:Record<string,string>={mu:"MangaUpdates · Weekly",mb:"MangaBaka · Rising"};
+const labels:Record<string,string>={mu:"MangaUpdates · Weekly",mb:"MangaBaka · Rising",kitsu:"Kitsu · Most followed"};
 type Config={sources:string[];available:string[]};
 const path="discover/chart-sources";
 export function ChartSettings(){
@@ -60,7 +60,7 @@ export function ChartSettings(){
   }
   return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
     <summary>Global trending sources</summary>
-    <p>For all readers on the website and Telegram. The first source leads when combined.</p>
+    <p>For all readers on the website and Telegram. The first source leads when combined. New sources must pass a live test.</p>
     {isError?<button onClick={()=>refetch()}>Retry sources</button>:!data?<small>Loading…</small>:
       [...data.sources,...Object.keys(labels).filter(id=>!data.sources.includes(id))].map(id=>{
         const active=data.sources.includes(id);
@@ -72,5 +72,31 @@ export function ChartSettings(){
         </div>
       })}
     {data&&!data.sources.length&&<small>Global charts are off. Local is still available.</small>}
+  </details>
+}
+
+export function CatalogueSettings(){
+  const path="admin/catalogue-options";
+  const [open,expand]=useState(false),[busy,setBusy]=useState(false);
+  const {data,isError,refetch}=useData<{combine:boolean;kitsu:boolean}>(path,undefined,open);
+  async function change(field:"combine"|"kitsu"){
+    if(!data||busy)return;
+    setBusy(true);
+    try{
+      const result=await request(path,"POST",{...data,[field]:!data[field]});
+      client.setQueryData([path],result);
+      await client.invalidateQueries({queryKey:["discover/chart-sources"]});
+      notify("Catalogue sources updated");
+    }catch(e){notify((e as Error).message);void refetch()}
+    finally{setBusy(false)}
+  }
+  return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
+    <summary>Catalogue sources</summary>
+    <p>Saved editions stay available during provider outages. MangaUpdates can fill gaps if MangaBaka fails.</p>
+    {isError?<button onClick={()=>refetch()}>Retry</button>:data&&<>
+      <label className="row"><input type="checkbox" checked={data.combine} disabled={busy} onChange={()=>change("combine")}/>Combine MangaUpdates and MangaBaka in manual search</label>
+      <label className="row"><input type="checkbox" checked={data.kitsu} disabled={busy} onChange={()=>change("kitsu")}/>Test and add Kitsu to catalogue search</label>
+      <small>{busy?"Checking source…":"Enabled sites receive search terms. Hosting restrictions still apply."}</small>
+    </>}
   </details>
 }

@@ -64,3 +64,15 @@
     gap: 0.55rem;
   }
 }
+.assistRow {border:1px solid var(--border);border-radius:16px;padding:1rem;background:color-mix(in srgb,var(--accent) 3%,transparent);margin-block:.4rem;min-width:0}
+.assistRow:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
+.assistPair>div:first-child::before,.assistPair>.assistChoice::before{display:block;content:"YOUR TITLE";letter-spacing:.11em;font-size:.67rem;color:var(--sub);margin-bottom:.32rem}
+.assistPair>.assistChoice::before{content:"CATALOGUE";color:var(--accent)}
+.assistDialog {width:min(32rem,94vw);overflow-wrap:anywhere}
+.assistDialog small{display:block;color:var(--sub)}
+
+dialog.manualDialog{width:min(60rem,95vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain}
+.manualDialog .matchEditor{min-width:0;overflow-wrap:anywhere}
+.manualDialog .matchResults{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+.manualDialog .matchEditor form{flex-wrap:wrap}
+.manualDialog .matchEditor form input{min-width:0;flex:1 1 10rem}

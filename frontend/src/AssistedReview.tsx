@@ -21,12 +21,14 @@ type Candidate = {
   total?: number;
   url?: string;
   evidence: string;
+  choice?: string;
   exact: boolean;
 };
 type Result = {
   suggestions: Candidate[];
   reason?: string;
   token?: string;
+  manual?:boolean;
   error?: boolean;
 };
 type Row = Item & Result;
@@ -41,7 +43,7 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
           href={c.url}
           target="_blank"
           rel="noopener noreferrer"
-          aria-label={"Open " + c.title + " on MangaBaka"}
+          aria-label={"Open " + c.title + " on its source"}
         >
           <ExternalLink size={15} />
         </a>
@@ -60,7 +62,24 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
   );
 }
 
-export default function AssistedReview() {
+type FullReviewProps={id:number;done:(changed?:boolean)=>void};
+export default function AssistedReview({Editor}:{Editor?:import("react").ComponentType<FullReviewProps>}={}) {
+  const [manualId,openManual]=useState<number>();
+  function finishManual(changed?:boolean){
+    if(changed){
+      select(prev=>prev.filter(id=>id!==manualId));
+      setRows(prev=>prev.map(x=>x.id!==manualId?x:{...x,token:undefined,reason:"Updated separately",suggestions:[]}));
+    }
+    openManual(undefined);
+  }
+  const [editing,edit]=useState<Row>();
+  function choose(r:Row,c:Candidate){
+    if(!c.choice)return;
+    setRows(prev=>prev.map(x=>x.id!==r.id?x:{...x,manual:true,reason:undefined,token:c.choice,
+      suggestions:[c,...x.suggestions.filter(y=>y.id!==c.id)]}));
+    select(prev=>[...new Set([...prev,r.id])]);
+    edit(undefined);
+  }
   const [queue, setQueue] = useState<Item[]>(),
     [offset, startAt] = useState(0),
     [rows, setRows] = useState<Row[]>([]),
@@ -84,6 +103,7 @@ export default function AssistedReview() {
   const entries = queue?.slice(offset, offset + limit) ?? [];
   const duplicate = (r: Row) =>
     r.token &&
+    !r.manual &&
     rows.some(
       (other) =>
         other.id !== r.id &&
@@ -94,6 +114,8 @@ export default function AssistedReview() {
   const picks = eligible.filter((r) => selected.includes(r.id));
   const finished = !!entries.length && rows.length === entries.length;
   function reset() {
+    openManual(undefined);
+    edit(undefined);
     setRows([]);
     select([]);
     confirming(false);
@@ -200,14 +222,14 @@ export default function AssistedReview() {
           Assisted matching
         </h3>
         {!running && !confirm && !selected.length && (
-          <Button variant="outline" disabled={busy} onClick={load}>
+          <Button disabled={busy} onClick={load}>
             {queue ? "Reload list" : "Review in batches"}
           </Button>
         )}
       </div>
       {!queue ? (
         <small>
-          Compare unlinked titles with MangaBaka, including alternative names.
+          Compare unlinked titles with the catalogue, including alternative names.
           You decide what to link.
         </small>
       ) : !queue.length ? (
@@ -217,8 +239,7 @@ export default function AssistedReview() {
           {!rows.length && !running && (
             <>
               <small>
-                Unlinked titles across your whole library. Checking sends each
-                title to MangaBaka. Your names and chapters stay as saved.
+                Unlinked titles across your whole library. Checking sends each title to enabled catalogue providers. Your names and chapters stay as saved.
               </small>
               <label>
                 Choose a batch
@@ -265,7 +286,7 @@ export default function AssistedReview() {
                 disabled={busy}
                 onClick={() => scan(offset, rows.length > 0)}
               >
-                {rows.length ? "Resume" : "Check " + entries.length + " titles"}
+                {rows.length ? "Resume" : "Check " + entries.length + (entries.length===1?" title":" titles")}
               </Button>
             ) : null}
           </div>
@@ -302,7 +323,7 @@ export default function AssistedReview() {
                   </label>
                 )}
                 <small>
-                  Only unique exact names qualify. Check the author and format.
+                  Quick picks require your choice. Check each author and format.
                   Approvals expire after 30 minutes.
                 </small>
               </>
@@ -358,22 +379,27 @@ export default function AssistedReview() {
                           )
                         }
                       />
-                      {first?.title === first?.evidence
+                      {r.manual?"Your choice":first?.title === first?.evidence
                         ? "Exact title"
                         : "Exact alternative"}
                     </label>
                   ) : null}
-                  {!confirm && (
+                  {!confirm && !receipt && finished && !!first && (
+                    <Button variant="outline" disabled={busy} onClick={()=>edit(r)}>Compare & choose</Button>
+                  )}
+                  {!confirm && Editor && !saved.includes(r.id) && r.reason!=="Updated separately" ? (
+                    <Button variant="outline" disabled={busy||running} onClick={()=>openManual(r.id)}>Search manually</Button>
+                  ) : !confirm && (
                     <Link
                       target="_blank"
                       rel="noopener"
                       to={
                         "/title/" +
                         r.id +
-                        (saved.includes(r.id) ? "" : "?match=1")
+                        (saved.includes(r.id)||r.reason==="Updated separately" ? "" : "?match=1")
                       }
                     >
-                      {saved.includes(r.id)
+                      {saved.includes(r.id)||r.reason==="Updated separately"
                         ? "View title"
                         : "Review separately"}{" "}
                       ↗
@@ -441,7 +467,38 @@ export default function AssistedReview() {
           )}
         </>
       )}
+      {manualId!=null&&Editor&&<ManualDialog close={()=>openManual(undefined)}>
+        <Editor id={manualId} done={finishManual}/>
+      </ManualDialog>}
+      {editing && <Compare row={editing} close={()=>edit(undefined)}
+        choose={c=>choose(editing,c)} blocked={id=>rows.some(x=>x.id!==editing.id&&selected.includes(x.id)&&x.suggestions[0]?.id===id)}/>}
       {message && <p role="alert">{message}</p>}
     </section>
   );
+}
+
+function ManualDialog({close,children}:{close:()=>void;children:import("react").ReactNode}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog ref={ref} className="discoveryDetail manualDialog" aria-label="Manual match" onCancel={close}>
+    {children}
+  </dialog>
+}
+
+function Compare({row,close,choose,blocked}:{row:Row;close:()=>void;choose:(c:Candidate)=>void;blocked:(id:number)=>boolean}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog className="discoveryDetail assistDialog" ref={ref} onCancel={close}
+    aria-label="Compare editions" onClick={e=>{if(e.target===ref.current)close()}}>
+    <section className="stack">
+      <div className="row between"><h2>Compare editions</h2><Button variant="outline" onClick={close}>Close</Button></div>
+      <div><small>In your library · {row.edition||"Format unknown"} · {row.chapter||"Unread"}</small><h3>{row.title}</h3></div>
+      {row.suggestions.map(c=><article key={c.id} className="assistRow">
+        <Choice candidate={c}/>
+        {blocked(c.id)?<small>Already selected for another title</small>:c.choice?
+          <Button onClick={()=>choose(c)}>Choose this {c.format}</Button>:<small>Needs a separate review. Check format, chapter or a previous link.</small>}
+      </article>)}
+      <small>You’ll review the batch before saving. Your title and reading progress stay the same.</small>
+    </section>
+  </dialog>
 }

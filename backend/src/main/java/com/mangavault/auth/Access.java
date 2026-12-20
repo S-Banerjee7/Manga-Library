@@ -154,7 +154,7 @@ class Access {
     password(id,f.password);
     var row=redeem(f.code);
     if((f.email!=null&&!address(f.email).equals(row.get("mailbox")))||!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
-    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',email_retry=null where id=?",address((String)row.get("mailbox")),id);
+    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=?",address((String)row.get("mailbox")),id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
   }
@@ -191,15 +191,52 @@ class Access {
       boolean bind=purpose.equals("register")||!Boolean.TRUE.equals(f.skipBinding);
       if(bind && db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0)
         throw new IllegalArgumentException("This Gmail address is already linked.");
-      if(bind||!display.isEmpty())
-        db.update("update accounts set verified_email=?,display_name=? where username=?",bind?email:null,
+      db.update("update accounts set joined_via=?,verified_email=?,display_name=? where username=?",state,bind?email:null,
           display.isBlank()?f.username.strip():display,f.username.strip().toLowerCase(Locale.ROOT));
       db.update("insert into notifications(owner,message) select id,'A new reader joined.' from accounts where role='ADMIN'");
     }
   }
   @GetMapping("/admin/gmail")
   Object connections(){
-    return db.queryForList("select id,username,verified_email,email_retry,role from accounts order by username");
+    return db.queryForList("select id,username,verified_email,email_retry,role,email_general+0 email_general,email_chapters from accounts order by username");
+  }
+  record Probe(boolean ok,String message,Instant at){}
+  private volatile Probe authCheck,sendCheck;
+  private String adminInbox(){
+    return db.queryForObject("select verified_email from accounts where id=? and role='ADMIN' and not banned",String.class,owner.id());
+  }
+  record MailHealth(boolean configured,boolean linked,long errors,Probe connection,Probe delivery){}
+  @GetMapping("/admin/gmail/health")
+  MailHealth mailHealth(){
+    return new MailHealth(mail.ready(),adminInbox()!=null,mailErrors(),authCheck,sendCheck);
+  }
+  @PostMapping("/admin/gmail/check")
+  Probe checkGmail(){return diagnose(false);}
+  @PostMapping("/admin/gmail/test")
+  Probe testGmail(){return diagnose(true);}
+  private Probe diagnose(boolean send){
+    String inbox=adminInbox();
+    if(!mail.ready())throw new IllegalArgumentException("Check the Gmail sender configuration.");
+    if(send && inbox==null)throw new IllegalArgumentException("Link your own Gmail address in Settings first.");
+    String key=send?"admin:test":"admin:check";
+    if(sent.asMap().putIfAbsent(key,true)!=null)
+      throw new IllegalArgumentException("Please wait two minutes between checks of the same type.");
+    Probe result;
+    try{
+      if(send)mail.send(inbox,"diagnostic","");
+      else mail.checkConnection();
+      result=new Probe(true,send?"Gmail accepted the message. Check your inbox and spam folder.":"Google accepted the sender credentials.",Instant.now());
+    }catch(Exception ex){
+      if(ex instanceof InterruptedException) Thread.currentThread().interrupt();
+      deliveryFailed(key,ex);
+      String message=ex instanceof Gmail.ProviderError provider?
+        provider.getMessage()+(provider.getMessage().startsWith("OAuth")?
+          " · Check the OAuth grant and client credentials.":" · Check Gmail API access and sending limits."):
+        "No confirmation from Google. Check connectivity before retrying.";
+      result=new Probe(false,message,Instant.now());
+    }
+    if(send)sendCheck=result;else authCheck=result;
+    return result;
   }
   @PostMapping("/account/email/unlink")
   @Transactional
@@ -220,7 +257,7 @@ class Access {
     moderation.log(id,"unlink Gmail",names.getFirst());
   }
   private void unlink(long id,String email){
-    if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',email_retry=null where id=? and verified_email=?",id,address(email))!=1)
+    if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=? and verified_email=?",id,address(email))!=1)
       throw new IllegalArgumentException("The address changed. Refresh and try again.");
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Gmail disconnected. Email updates and password recovery are off until you verify a new address.')",id);
@@ -236,7 +273,7 @@ class Access {
     long id=owner.id();
     if(db.update("""
         update accounts set
-          email_notice_id=if(email_general=?,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
+          email_notice_id=if(email_general=? or mail_topics<>0,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
           email_release_id=if(email_chapters=?,email_release_id,(select coalesce(max(id),0) from lily_inbox where owner=?)),
           email_general=?,email_chapters=?,email_retry=null
         where id=? and verified_email is not null and not banned
@@ -249,7 +286,12 @@ class Access {
     limit();long id=owner.id();password(id,f.password);
     if(db.queryForObject("select count(*) from accounts where id=? and username=? and role<>'ADMIN'",Integer.class,id,f.username)!=1)
       throw new IllegalArgumentException("Verify your username. The administrator account is protected.");
+    if(db.update("""
+        insert into account_departures(username,joined_via,joined_on)
+        select username,joined_via,joined_on from accounts where id=? and username=? and role<>'ADMIN' for update
+        """,id,f.username)!=1)throw invalid();
+    Long departure=db.queryForObject("select last_insert_id()",Long.class);
     moderation.purge(id);
-    db.update("insert into notifications(owner,message) select id,'A reader deleted their account.' from accounts where role='ADMIN'");
+    db.update("insert into notifications(owner,message,departure_id) select id,'A reader deleted their account.',? from accounts where role='ADMIN'",departure);
   }
 }

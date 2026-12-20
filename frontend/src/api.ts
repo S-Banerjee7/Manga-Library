@@ -1,6 +1,8 @@
+import {applyZone,browserZone,fallbackZone,readerZone,instant} from "./clock";
 import { create } from "zustand";
 import { useQuery, QueryClient } from "@tanstack/react-query";
 export type Comic = {
+  marked_on?:string; edition_uid?:string;
   id: number;
   title: string;
   cover?: string;
@@ -137,7 +139,7 @@ async function perform<T>(
     throw Error(
       (res.status < 500 && error?.message) ||
         (url === "login"
-          ? "Check your username and password."
+          ? "Check your username or email and password."
           : res.status === 403 ? "You don’t have access to this. If you just signed in, refresh the page."
           : res.status === 404 ? "We couldn’t find that item. Refresh the page and try again."
           : res.status === 400 ? "Check what you entered and try again."
@@ -153,6 +155,16 @@ export async function session() {
       "session",
     );
     csrf = data.csrf;
+    if(data.authenticated){
+      applyZone(fallbackZone);
+      try{
+        const result=await request<{zone:string}>("account/time-zone","POST",{zone:browserZone(),detect:true});
+        applyZone(result.zone);
+      }catch{
+        const profile=await request<{reader_zone?:string}>("me");
+        applyZone(profile.reader_zone||fallbackZone);
+      }
+    }
     useUI.setState({ ready: true, logged: data.authenticated });
   } catch {
     notify(`Can’t connect to ${document.title}. Trying again…`);
@@ -203,7 +215,8 @@ export function update(e: Entry, patch: Partial<Entry>) {
 }
 export const date = (s?: string) =>
   s
-    ? new Date(s).toLocaleDateString(undefined, {
+    ? instant(s).toLocaleDateString(undefined, {
+        timeZone:/^\d{4}-\d\d-\d\d$/.test(s)?"UTC":readerZone,
         day: "numeric",
         month: "short",
         year: "numeric",

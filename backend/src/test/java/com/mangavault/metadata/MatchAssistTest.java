@@ -32,6 +32,12 @@ class MatchAssistTest {
     assertNotNull(reason("Paper sky 11",null,"",new MangaBaka.Results(set.hits(),true)));
   }
 
+  @Test void punctuationCannotEraseChapterOrSeasonNumbers(){
+    assertTrue(MatchAssist.sameSpelling("Doctor rebirth","Doctor-Rebirth"));
+    assertFalse(MatchAssist.sameSpelling("Silver 1.2","Silver 12"));
+    assertFalse(MatchAssist.sameSpelling("Silver 2-3","Silver 23"));
+  }
+
   @Test void editionsAndAmbiguity() {
     var novels = hits("Silver violets","novel",12);
     assertNull(reason("Silver violets novel",null,"",novels));

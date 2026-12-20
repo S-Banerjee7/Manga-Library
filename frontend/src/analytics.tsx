@@ -29,6 +29,8 @@ type Metrics = {
   titles: number;
   activeDays: number;
   best: number;
+  streak:number;
+  zone:string;
   gain: number;
   step: number;
   trend: Count[];
@@ -99,11 +101,7 @@ export default function Analytics() {
   const stats = useData<Stats>("analytics"),
     result = useData<Metrics>(
       "insights?days=" +
-        days +
-        "&zone=" +
-        encodeURIComponent(
-          Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        ),
+        days,
     );
   const s = stats.data,
     m = result.data;
@@ -188,6 +186,9 @@ export default function Analytics() {
             </div>
           ))}
         </div>
+        <small>Through today · {m.zone?.replaceAll("_"," ")} · {m.streak} consecutive {m.streak===1?"day":"days"} in this period
+          {m.activeDays>0&&<> · {(m.gain/m.activeDays).toLocaleString(undefined,{maximumFractionDigits:2})} chapters per active day</>}
+        </small>
         {m.updates ? (
           <>
             <small>

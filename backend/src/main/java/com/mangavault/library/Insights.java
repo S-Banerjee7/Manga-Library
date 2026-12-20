@@ -1,5 +1,7 @@
 package com.mangavault.library;
 
+import com.mangavault.auth.ReaderTime;
+
 import com.mangavault.auth.Owner;
 import com.mangavault.metadata.Releases;
 import java.math.*;
@@ -43,17 +45,11 @@ public class Insights {
 
   @GetMapping("/api/insights")
   Object report(
-      @RequestParam(defaultValue = "30") int days,
-      @RequestParam(defaultValue = "UTC") String zone) {
+      @RequestParam(defaultValue = "30") int days) {
     if (!Set.of(7, 30, 90, 365).contains(days))
       throw new IllegalArgumentException("Choose a time period.");
-    ZoneId tz;
-    try {
-      tz = ZoneId.of(zone);
-    } catch (DateTimeException ex) {
-      tz = ZoneOffset.UTC;
-    }
     long account = owner.id();
+    ZoneId tz=ReaderTime.zone(db,account);
     LocalDate today = LocalDate.now(tz), first = today.minusDays(days - 1);
     var series =
         db.queryForList(
@@ -136,6 +132,8 @@ public class Insights {
     result.put("gain", gain.stripTrailingZeros());
     result.put("activeDays", daily.size());
     result.put("best", best);
+    result.put("streak", streak);
+    result.put("zone", tz.getId());
     result.put("step", step);
     result.put(
         "trend",

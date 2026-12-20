@@ -1,5 +1,6 @@
 spring:
   datasource:
+    hikari.connection-init-sql: "SET time_zone = '+00:00'"
     url: ${DB_URL:jdbc:mysql://localhost:3306/mangavault?allowPublicKeyRetrieval=true&rewriteBatchedStatements=true}
     username: ${DB_USER:vault}
     password: ${DB_PASSWORD}

@@ -36,6 +36,7 @@ class AccessTest {
     org.mockito.Mockito.when(recovery.report(org.mockito.Mockito.anyString())).thenReturn("test report");
     long chat=44332;
     bot.handle(2,1,chat,"/start "+bot.issue(id));
+    assertTrue(bot.handle(2,106,chat,"/weekly").toString().contains("This week"));
     assertTrue(bot.handle(2,101,chat,"/trending").toString().contains("/trending novel"));
     assertTrue(bot.handle(2,102,chat,"/foryou").toString().contains("For You"));
     assertTrue(bot.handle(2,103,chat,"/trending manga").toString().contains("Trending"));
@@ -87,6 +88,17 @@ class AccessTest {
     mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isOk());
     assertEquals("admin",accounts.findByVerifiedEmail("testinbox@gmail.com").orElseThrow().username);
+    String test="/api/admin/gmail/test",check="/api/admin/gmail/check";
+    mvc.perform(post(test).session(session).servletPath(test)).andExpect(status().isForbidden());
+    for(String role:List.of("READER","MODERATOR")){
+      var person=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("guest").roles(role);
+      mvc.perform(post(test).servletPath(test).with(person).with(csrf())).andExpect(status().isForbidden());
+    }
+    mvc.perform(post(check).session(session).servletPath(check).with(csrf())).andExpect(status().isOk());
+    org.mockito.Mockito.verify(mail).checkConnection();
+    mvc.perform(post(test).session(session).servletPath(test).with(csrf()).param("email","other@gmail.com")).andExpect(status().isOk());
+    org.mockito.Mockito.verify(mail).send("testinbox@gmail.com","diagnostic","");
+    mvc.perform(post(test).session(session).servletPath(test).with(csrf())).andExpect(status().isBadRequest());
     mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isBadRequest());
     String unlink=url+"/unlink";
@@ -180,6 +192,17 @@ class AccessTest {
       access.complete(new Access.Form(null,kind,code,"tester",secret,"Test Reader",true));
       assertEquals("Test Reader",jdbc.queryForObject("select display_name from accounts where username='tester'",String.class));
       assertEquals(kind.equals("register"),accounts.findByVerifiedEmail(email).isPresent());
+      assertEquals(mode,jdbc.queryForObject("select joined_via from accounts where username='tester'",String.class));
+      jdbc.update("update access_config set mode='closed'");
+      mvc.perform(post("/api/login").with(csrf()).param("username","tester").param("password",secret))
+          .andExpect(status().isNoContent());
+      if(kind.equals("register")){
+        mvc.perform(post("/api/login").with(csrf()).param("username","Read.er+test@googlemail.com").param("password",secret))
+            .andExpect(status().isNoContent());
+      }else{
+        mvc.perform(post("/api/login").with(csrf()).param("username",email).param("password",secret))
+            .andExpect(status().isUnauthorized());
+      }
       jdbc.update("delete from accounts where username='tester'");
     }
     jdbc.update("update access_config set mode='closed'");
@@ -250,5 +273,47 @@ class AccessTest {
       Collections.sort(times);
       System.out.println("Synthetic owner reads n=60 p50="+times.get(29)+"ms p95="+times.get(56)+"ms");
     }
+  }
+
+  @Autowired ReaderTime clock;
+  @Autowired com.mangavault.metadata.Catalogue catalogue;
+
+  @Test @org.springframework.security.test.context.support.WithMockUser(username="zone_reader")
+  @org.springframework.transaction.annotation.Transactional
+  void zoneWithoutGmailAndMinimalDeparture(){
+    String secret="LocalOnly9!";
+    jdbc.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values('zone_reader',?,'READER','manual',now())",encoder.encode(secret));
+    assertEquals("Asia/Tokyo",clock.choose(new ReaderTime.Choice("Asia/Tokyo",true)).get("zone"));
+    assertEquals("Asia/Tokyo",clock.choose(new ReaderTime.Choice("Europe/London",true)).get("zone"));
+    assertEquals("America/New_York",clock.choose(new ReaderTime.Choice("America/New_York",false)).get("zone"));
+    assertThrows(IllegalArgumentException.class,()->clock.choose(new ReaderTime.Choice("Invalid/Region",false)));
+    access.remove(new Access.Form(null,null,null,"zone_reader",secret));
+    assertEquals(0,jdbc.queryForObject("select count(*) from accounts where username='zone_reader'",Integer.class));
+    assertEquals(1,jdbc.queryForObject("""
+        select count(*) from account_departures d join notifications n on n.departure_id=d.id
+        join accounts a on a.id=n.owner where d.username='zone_reader' and d.joined_via='manual'
+         and d.joined_on<=d.deleted_on and a.role='ADMIN'
+        """,Integer.class));
+  }
+
+  @Test @org.springframework.security.test.context.support.WithMockUser(username="admin")
+  @org.springframework.transaction.annotation.Transactional
+  void distinctEditionAndStatusAlert() throws Exception {
+    long id=accounts.findByUsername("admin").orElseThrow().id;
+    String path="/api/account/topics";
+    var actor=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN");
+    mvc.perform(post(path).servletPath(path).with(actor).with(csrf()).contentType("application/json")
+        .content("{\"channel\":\"chat\",\"bit\":2,\"enabled\":true}")).andExpect(status().isOk());
+    java.util.function.BiFunction<String,String,com.mangavault.metadata.MetadataProvider.Comic> make=(format,status)->
+        new com.mangavault.metadata.MetadataProvider.Comic(717181,"Test tale","Other",format,"","","","","","","",2024,status,null,20,"tale");
+    catalogue.save(make.apply("manhwa","ongoing"));
+    String uid=jdbc.queryForObject("select edition_uid from catalogue where id=717181",String.class);
+    jdbc.update("insert into entries(owner,manga,title,title_key,sync_state) values(?,717181,'Test tale','testtale','disabled')",id);
+    catalogue.save(make.apply("manhwa","hiatus"));
+    catalogue.save(make.apply("manhwa","hiatus"));
+    assertEquals(2,jdbc.queryForObject("select count(*) from edition_sources where manga=717181",Integer.class));
+    assertEquals(uid,jdbc.queryForObject("select edition_uid from catalogue where id=717181",String.class));
+    assertEquals(1,jdbc.queryForObject("select count(*) from notifications where owner=? and topic=2 and chat_ok and not mail_ok and message like 'Test tale%'",Integer.class,id));
+    assertThrows(IllegalArgumentException.class,()->catalogue.save(make.apply("novel","finished")));
   }
 }

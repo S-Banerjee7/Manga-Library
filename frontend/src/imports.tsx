@@ -1,3 +1,4 @@
+import {Jump} from "./BrowseControls";
 import { useRef, useState } from "react";
 import { UploadCloud } from "lucide-react";
 import {
@@ -244,8 +245,7 @@ export function ImportCenter() {
               >
                 Previous
               </button>
-              {table.getState().pagination.pageIndex + 1} /{" "}
-              {table.getPageCount()}
+              <Jump page={table.getState().pagination.pageIndex+1} pages={table.getPageCount()} go={n=>table.setPageIndex(n-1)}/>
               <button
                 disabled={!table.getCanNextPage()}
                 onClick={() => table.nextPage()}
@@ -278,7 +278,7 @@ export function ImportCenter() {
       )}
       {dump?.available && (
         <section className="panel stack">
-          <h2>Local MangaBaka catalogue</h2>
+          <h2>Local catalogue</h2>
           <p>
             {dump.state} · {dump.scanned} scanned · {dump.matched} matched. Run
             after your list finishes importing.

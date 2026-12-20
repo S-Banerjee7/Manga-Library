@@ -1,3 +1,5 @@
+import {applyZone,readerZone,supported} from "./clock";
+import {CalendarBoards} from "./CalendarBoards";
 import { PasswordField } from "./PasswordField";
 import {useAccent, AccentPicker} from "./Appearance";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
@@ -86,7 +88,7 @@ const links = [
   ["review", "Match Review", ScanSearch],
   ["history", "Reading History", History],
   ["backup", "Backup & Restore", DatabaseBackup],
-  ["updates", "Recently Updated", Bell],
+  ["updates", "Latest Updates", Bell],
   ["admin", "Admin panel", ShieldCheck],
   ["settings", "Settings", Settings],
 ] as const;
@@ -132,7 +134,7 @@ function Login() {
       >
         <div><h1>Welcome back</h1><p>Pick up where you left off.</p></div>
         <label>
-          Username
+          Username or verified email
           <input
             required
             autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -142,7 +144,7 @@ function Login() {
         <PasswordField label="Password" readOnly={!active} autoComplete="off"
             required
             {...register("password")}/>
-        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Stay signed in for 7 days on this device</label>
+        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Remember me</label>
         <Button disabled={isSubmitting}>Sign in</Button>
       </form>}
       <SignInHelp screen={screen} show={next=>{reset();show(next)}}/>
@@ -156,12 +158,13 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
       <div id="inbox"><InboxSettings/></div>
       <div id="lily"><Telegram /></div>
+      <TimeZone/>
       <section id="reading" className="panel stack">
       <h2>Appearance</h2>
       <label>
@@ -218,7 +221,7 @@ function Preferences() {
       <p>{document.title} suggests titles based on what you read and like. When you search or check for new chapters, other sites may receive the title or series number.</p>
       <details>
         <summary>Which sites get this information?</summary>
-        <p>MangaBaka helps find titles you search for. MangaUpdates and MangaDex use the series number to check for new chapters. MangaDex may also receive the title to find English chapters.</p>
+        <p>MangaBaka helps find titles. MangaUpdates and, when enabled, Kitsu can also receive your search. MangaUpdates and MangaDex use the series number to check for new chapters. MangaDex may also receive the title to find English chapters.</p>
         <p>If enabled, WEBTOON, NovelUpdates and MADNovels can also check for chapters. You can always update your progress by hand.</p>
       </details>
       <a href="/privacy.html">Read the privacy policy →</a>
@@ -246,7 +249,13 @@ function Traffic(){
 }
 function Shell() {
   useAccent();
-  const { data: me } = useData<{ role: string }>("me", 60000);
+  const { data: me } = useData<{ role: string; reader_zone?:string }>("me", 60000);
+  useEffect(()=>{
+    if(me?.reader_zone&&readerZone!==me.reader_zone&&supported(me.reader_zone)){
+      applyZone(me.reader_zone);
+      void client.invalidateQueries();
+    }
+  },[me?.reader_zone]);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
   const { pathname,search } = useLocation(),
@@ -340,7 +349,7 @@ function Shell() {
       <motion.main
         inert={saving}
         aria-busy={saving}
-        key={pathname}
+        key={pathname+"@"+(me?.reader_zone||readerZone)}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18 }}
@@ -376,7 +385,7 @@ function Shell() {
             <Route path="/picks" element={<Discover picks />} />
             <Route path="/genres" element={<Genres />} />
             <Route path="/collections" element={<Collections />} />
-            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/history" element={<><CalendarBoards/><HistoryPage /></>} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/backup" element={<Backup />} />
             <Route
@@ -434,6 +443,7 @@ function Shell() {
     </div>
   );
 }
+import {TimeZone} from "./TimeZone";
 function App() {
   const { ready, logged, message } = useUI();
   return (

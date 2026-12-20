@@ -36,7 +36,7 @@ export function Photo({
           if (!file) return;
           ev.currentTarget.value = "";
           try {
-            if (file.size > 16 * 1024 * 1024) throw Error();
+            if (file.size > 8 * 1024 * 1024) throw Error();
             const image = await createImageBitmap(file);
             const scale = Math.min(
               1,
@@ -49,9 +49,12 @@ export function Photo({
               .getContext("2d")!
               .drawImage(image, 0, 0, layer.width, layer.height);
             image.close();
-            choose(layer.toDataURL("image/jpeg", 0.86));
+            let data=layer.toDataURL("image/jpeg",0.86);
+            if(data.length>1200000)data=layer.toDataURL("image/jpeg",0.72);
+            if(data.length>1200000)throw Error();
+            choose(data);
           } catch {
-            notify("Choose a JPEG, WebP or PNG under 16 MB.");
+            notify("Choose a JPEG, WebP or PNG up to 8 MB.");
           }
         }}
       />

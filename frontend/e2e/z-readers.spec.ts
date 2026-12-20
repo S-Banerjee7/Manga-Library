@@ -28,7 +28,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
   await submit.click();
   await expect(form.getByRole("alert")).toContainText("already taken");
   const first = await browser.newContext({baseURL:process.env.TEST_URL});
-  const last = await browser.newContext({baseURL:process.env.TEST_URL});
+  const last = await browser.newContext({baseURL:process.env.TEST_URL,timezoneId:"Asia/Tokyo",viewport:{width:360,height:760}});
   const signIn = async (ctx: BrowserContext) => {
     const submitLogin = async () => {
       const {csrf} = await (await ctx.request.get("/api/session")).json();
@@ -51,7 +51,26 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
-    expect((await last.request.get("/api/admin/gmail")).status()).toBe(403);
+    const readerPage=await last.newPage();
+    await readerPage.goto("/settings");
+    const timezone=readerPage.getByLabel("Account time zone");
+    await expect(timezone).toBeEnabled();
+    await expect(timezone).toHaveValue("Asia/Tokyo");
+    await timezone.selectOption("America/New_York");
+    await readerPage.getByRole("button",{name:"Save time zone"}).click();
+    await expect(readerPage.locator("#clock strong")).toHaveText("America/New York");
+    for(const path of ["/history","/updates"]){
+      await readerPage.goto(path);
+      const boards=readerPage.locator(".calendarBoards");
+      await expect(boards).toContainText("America/New York");
+      await expect(boards.getByRole("button")).toHaveCount(3);
+      await boards.getByRole("button",{name:/Week/}).click();
+      await expect(boards.getByRole("status")).toContainText("previous week");
+      expect(await boards.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    }
+    await readerPage.close();
+    for(const resource of ["gmail","catalogue-options","departures"])
+      expect((await last.request.get("/api/admin/"+resource)).status()).toBe(403);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
     for (const path of ["health","history","progress","download/"+randomUUID()])
@@ -65,9 +84,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await last.request.get("/api/me")).status()).toBe(200);
     expect((await page.request.get("/api/admin/readers")).status()).toBe(200);
     const {csrf} = await (await page.request.get("/api/session")).json();
+    const art=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg"));
     for (const manual of ["20", "45a", "48-50", "51"]) {
       const res = await page.request.post("/api/titles", {
-        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3"}
+        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3",art}
       });
       expect(res.ok()).toBeTruthy();
     }
@@ -82,7 +102,16 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByLabel("Maximum published chapters").fill("50");
     await page.getByRole("button",{name:"Search",exact:true}).click();
     await expect(page.locator(".book")).toHaveCount(2);
-    await expect(page.getByLabel("Newest")).toHaveValue("Published chapters");
+    await expect(page.getByLabel("Library order")).toHaveValue("Published chapters");
+    const range = page.locator(".publishedRange:visible").first();
+    await expect(range).toBeVisible();
+    const bounds = await range.boundingBox();
+    expect(bounds!.width).toBeGreaterThan(215);
+    expect(bounds!.height).toBeLessThan(200);
+    const direction=page.locator(".quickSort button:visible").first();
+    const before=await direction.getAttribute("aria-label");
+    await direction.click();
+    await expect(direction).not.toHaveAttribute("aria-label",before!);
     await page.getByLabel("Minimum published chapters").fill("");
     await page.getByLabel("Maximum published chapters").fill("20");
     await expect(page.locator(".book")).toHaveCount(1);
@@ -101,10 +130,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByLabel("Find collection titles").fill(user+" 20");
     await page.getByRole("checkbox",{name:user+" 20"}).check();
     await page.getByRole("button",{name:/Add selected/}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 1");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("1 title");
     await page.getByLabel("Collection name").fill(user+" renamed");
     await page.getByRole("button",{name:"Rename",exact:true}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed · 1");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed1 title");
     await page.goto("/collections");
     await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
     await expect(page.locator(".shelfReading .book")).toHaveCount(1);
@@ -119,7 +148,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.locator(".shelfPicker input")).toHaveCount(1);
     await page.locator(".shelfPicker input").check();
     await page.getByRole("button",{name:"Remove selected"}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 0");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("0 titles");
     page.on("dialog", d => d.accept());
     await page.getByRole("button",{name:"Delete collection"}).click();
     await expect(page.locator(".shelfChip",{hasText:user})).toHaveCount(0);
@@ -127,12 +156,14 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const getBackup = async () => (await page.request.get("/api/export/json")).json();
     const original = await getBackup();
     const entry = original.entries.find((e:any)=>e.title===user+" 20");
+    expect(entry.art).toMatch(/^data:image\/jpeg;base64,/);
     const data = {version:4, entries:[{...entry, chapter:"99"},
       {...entry, id:999999, title:user+" New"}], history:[], chapters:[], marks:[]};
     await page.goto("/backup");
     const dbPanel=page.getByRole("button",{name:/Database & Backup/});
     await dbPanel.click();
     await expect(page.locator(".databasePanel")).toContainText("Connected");
+    await expect(page.locator(".databasePanel")).toContainText("Flyway V19");
     await expect(page.locator(".databasePanel")).toContainText("Configure independent storage");
     await expect(page.getByRole("button",{name:"Create Database Backup"})).toBeDisabled();
     await dbPanel.click();
@@ -150,6 +181,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.getByText("1 title restored · 1 duplicate skipped")).toBeVisible();
     await expect(page.getByLabel("Restore completion")).toHaveAttribute("value","100");
     const merged = await getBackup();
+    expect(merged.entries.find((e:any)=>e.title===user+" New").art).toMatch(/^data:image\/jpeg;base64,/);
     expect(merged.entries).toHaveLength(original.entries.length+1);
     expect(merged.entries.find((e:any)=>e.title===entry.title).chapter).toBe("3");
     const jobs = "/api/admin/restoration";
@@ -188,6 +220,11 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.getByRole("button",{name:"Next",exact:true})).toBeDisabled();
     await page.getByRole("button",{name:"Previous",exact:true}).click();
     await expect(page.locator(".discoveryTile")).toHaveCount(24);
+    await page.goto("/bookmarks");
+    await page.getByLabel("Jump to page").selectOption("4");
+    await expect(page.getByLabel("Jump to page")).toHaveValue("4");
+    await page.getByLabel("Saved order").selectOption("Title");
+    await expect(page.getByLabel("Jump to page")).toHaveValue("1");
     const readers = await (await page.request.get("/api/admin/readers")).json();
     const id = readers.find((r:any)=>r.username===user).id;
     const target = "/api/admin/readers/"+id;

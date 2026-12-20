@@ -37,7 +37,7 @@ public class Library {
           + " rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id)) left join artwork a on"
           + " a.entry_id=e.id ";
   static final String COLUMNS =
-      "select e.*, c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
+      "select e.*, c.edition_uid,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
           + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
           + " source_label,rf.listed_label"
           + " latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
@@ -165,6 +165,8 @@ public class Library {
           case "Modified" -> "modified desc";
           default -> "e.added desc";
         };
+    if ("asc".equals(f.get("dir"))) sort=sort.replace(" desc","");
+    if ("desc".equals(f.get("dir"))&&!sort.endsWith(" desc"))sort+=" desc";
     long count = db.queryForObject("select count(*)" + sql, Long.class, args.toArray());
     int size = Math.clamp(Integer.parseInt(f.getOrDefault("size", "24")), 1, 100);
     int page = Math.max(0, Integer.parseInt(f.getOrDefault("page", "0")));

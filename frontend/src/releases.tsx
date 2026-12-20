@@ -1,3 +1,4 @@
+import {stampAt} from "./clock";
 import { Activity, CirclePause, CircleCheck, CircleX, Clock, CircleHelp } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
@@ -347,6 +348,7 @@ export function TitleDialog({
           />
         </label>
         <Photo label="Cover art" choose={choose} />
+        <small>JPEG, WebP or PNG up to 8 MB. Your saved cover is resized and included in JSON and full backups.</small>
         {art && <img width={80} src={art} alt="New cover" />}
         {(art || e?.has_art || externalCover) && (
           <button
@@ -499,7 +501,7 @@ export function Releases({ e }: { e: Entry }) {
             ) : (
               provider
             )}
-            {e.checked && " · Checked " + new Date(e.checked).toLocaleString()}
+            {e.checked && " · Checked " + stampAt(e.checked)}
           </p>
         </div>
         <div className="row wrap">

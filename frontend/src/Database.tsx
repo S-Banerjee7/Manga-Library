@@ -1,3 +1,4 @@
+import {readerZone} from "./clock";
 import { useState, useEffect } from "react";
 import { Database, RefreshCw, Download, ShieldCheck } from "lucide-react";
 import { request,save } from "./api";
@@ -17,8 +18,8 @@ type History = {points?:Point[]; warning:string};
 const root = "admin/database/";
 const bytes = (n:number) => n>0 && n<10000 ? "<0.01 MB" : (n/1_000_000).toFixed(2)+" MB";
 const stamp = (n:number) => n ? new Date(n).toLocaleString("en-IN",{
-  timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"medium",
-})+" IST" : "—";
+  timeZone:readerZone, dateStyle:"medium", timeStyle:"medium",
+})+" "+readerZone : "—";
 function age(n:number){
   const minutes=Math.max(0,Math.floor((Date.now()-n)/60000));
   return minutes<1?"Just now":minutes<60?minutes+" min ago":minutes<1440?
@@ -93,12 +94,17 @@ function Monitor(){
     </div>
     {health && <small>Checked {stamp(health.checked)}</small>}
     {health?.online && <>
+      <div className="serviceChecks">
+        <Metrics values={{"Database migration":health.migration?"Flyway V"+health.migration:"Unknown",
+          "MySQL version":health.mysql_version,"Schema":health.schema_name,"Encrypted backups":progress?(progress.configured?"Configured":"Incomplete"):"Checking…",
+          "Last verified copy":latest?age(latest.created+latest.duration):log?.points?"None":"Unknown"}}/>
+      </div>
       <Metrics values={{"Readers":health.accounts,"Entries across all libraries":health.entries,"Tables and views":health.tables.length,
-        "Est. rows":health.records.toLocaleString(),"Est. storage":bytes(health.bytes),
-        "Free space":used===null?"Quota unknown":bytes(Math.max(0,health.quota-health.bytes))+" · "+used+"% used"}}/>
-      {used!==null && <><progress max={100} value={used} aria-label="Database space used"/>
-        <small>Configured limit · {bytes(health.quota)} {used>=85 && " · Space is running low"}</small></>}
-      <details><summary>Storage by table · MySQL {health.mysql_version} · Flyway {health.migration}</summary>
+        "Est. rows":health.records.toLocaleString(),"Tables + indexes":bytes(health.bytes)}}/>
+      {used!==null && <><progress max={100} value={used} aria-label="Estimated table storage compared with configured limit"/>
+        <small>Tables and indexes alone account for about {used}% of the configured {bytes(health.quota)} limit. {used>=85 && "Check available space before adding data."}</small></>}
+      <small>Your hosting dashboard shows total usage and remaining space. MySQL’s table estimates may exclude logs and other server storage.</small>
+      <details><summary>Storage by table</summary>
         <p>Schema {health.schema_name} · InnoDB row counts and storage including indexes are estimates.</p>
         {health.tables.map(t=><div className="dbTable" key={t.label}><span>{t.label}</span>
           <small>{t.records==null?"View":t.records+" rows"}</small><b>{bytes(t.bytes)}</b></div>)}

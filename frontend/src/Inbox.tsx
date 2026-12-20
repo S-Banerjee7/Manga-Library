@@ -3,7 +3,7 @@ import {Inbox, X, Heart, BookOpen, MessageCircle} from "lucide-react";
 import {Link} from "react-router-dom";
 import {useData,date,request,notify,client} from "./api";
 
-type Item={id:number;created:string;opened:number;message?:string;target?:number;entry_id?:number;title?:string;favorite?:number;label?:string};
+type Item={id:number;created:string;opened:number;message?:string;target?:number;topic?:number;departure_id?:number;entry_id?:number;title?:string;favorite?:number;label?:string};
 type Preferences={tab:string;swipe:number;general:number;items:Item[]};
 async function update(action:string,item=0){
   try{
@@ -18,7 +18,7 @@ export function InboxSettings(){
     <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.swipe}
       onChange={e=>update("swipe",Number(e.target.checked))}/> Swipe left to dismiss</label>
     <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.general}
-      onChange={e=>update("delivery",Number(e.target.checked))}/> Get replies and account alerts on Telegram</label>
+      onChange={e=>update("delivery",Number(e.target.checked))}/> Get account alerts on Telegram</label>
     <small>This applies to both chats. Choose which chapter alerts to get under Telegram.</small></section>;
 }
 export function ReleaseInbox(){
@@ -72,7 +72,7 @@ export function ReleaseInbox(){
                 if(news.data?.swipe&&s&&s.x-t.clientX>72&&Math.abs(s.y-t.clientY)<38){swiped.current=true;void dismiss(i.id,e.currentTarget)}
                 start.current=null
               }}>
-              <Link to={target?"/title/"+target+(general?"#discussion":""):"/settings"}
+              <Link to={i.departure_id?"/admin?tab=departures&focus="+i.departure_id:target?"/title/"+target+(general&&i.topic===64?"#discussion":""):"/settings"}
                 onClick={e=>{if(swiped.current){swiped.current=false;e.preventDefault();return}
                   if(!i.opened)void update(general?"open":"seen",i.id);dialog.current?.close()}}>
                 <strong>{!i.opened&&<i aria-label="Unread"/>}{!!i.favorite&&"♥ "}{i.message||i.title}</strong>

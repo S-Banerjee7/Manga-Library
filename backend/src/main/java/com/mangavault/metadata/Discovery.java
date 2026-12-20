@@ -61,7 +61,7 @@ public class Discovery {
               || c.genres().isBlank())) continue;
       valid.add(c);
     }
-    ids.addAll(catalogue.storeBatch(valid));
+    catalogue.safeBatch(valid).stream().filter(Objects::nonNull).forEach(ids::add);
     return result.more();
   }
 
@@ -80,6 +80,9 @@ public class Discovery {
             names,
             !b.query.isBlank());
         more |= pull("MangaUpdates", second::join, ids, names, !b.query.isBlank());
+        if(!b.query.isBlank()&&b.page==1&&catalogue.sources.settings().kitsu())
+          more |= pull("Kitsu",()->new BrowsePage(catalogue.sources.kitsu.search(b.query).stream()
+              .filter(c->b.format.equals(c.format())).toList(),false),ids,names,true);
       }
     }
     return new Sources(ids, names, more);
@@ -120,7 +123,7 @@ public class Discovery {
 
   static final String SELECT =
       """
-      select c.*,r.bookmark my_bookmark,r.favorite my_favorite from catalogue c
+      select c.*,r.changed marked_on,r.bookmark my_bookmark,r.favorite my_favorite from catalogue c
       left join reader_marks r on r.manga=c.id and r.owner=?
       """;
 

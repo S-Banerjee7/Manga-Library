@@ -19,9 +19,41 @@ public class Catalogue {
   final com.mangavault.common.WorkWindow window;
   final MetadataProvider provider;
   final ReleaseClient releases;
+  final SourceOptions sources;
 
   Comic refresh(long id) {
-    return id < 0 ? releases.refresh(id) : provider.get(id);
+    var keys=EditionSources.keys(db,id);
+    if(keys.isEmpty())throw new IllegalStateException("No verified external identifiers");
+    var old=db.queryForMap("select * from catalogue where id=?",id);
+    RuntimeException unavailable=new IllegalStateException("Check the source edition");
+    for(String providerKey:List.of("mb","kitsu","mu")){
+      String key=keys.get(providerKey);
+      if(key==null)continue;
+      try{
+        Comic fresh=switch(providerKey){
+          case "mb" -> provider.get(Long.parseLong(key));
+          case "kitsu" -> {
+            if(!sources.settings().kitsu())throw new IllegalStateException();
+            yield sources.kitsu.get(Kitsu.BASE+Long.parseLong(key));
+          }
+          default -> releases.refresh(-Long.parseLong(key,36));
+        };
+        if(old.get("format")!=null&&!fresh.format().equals(old.get("format")))continue;
+        if(providerKey.equals("mu")&&!key.equals(fresh.muId()))continue;
+        if(providerKey.equals("mb")&&!key.equals(String.valueOf(fresh.id())))continue;
+        if(fresh.id()==id)return fresh;
+        // Secondary data can fill missing details, never replace the preferred edition.
+        return new Comic(id,(String)old.get("title"),"",fresh.format(),
+            blank(old,"genres")?fresh.genres():"",blank(old,"tags")?fresh.tags():"",
+            "","",blank(old,"summary")?fresh.summary():"",blank(old,"cover")?fresh.cover():"",
+            "",old.get("published")==null?fresh.year():null,null,null,null,(String)old.get("mu_id"));
+      }catch(RuntimeException failure){unavailable=failure;}
+    }
+    throw unavailable;
+  }
+
+  static boolean blank(Map<String,Object> row,String key){
+    return Objects.toString(row.get(key),"").isBlank();
   }
 
   // When both sources identify the same edition, retain one catalogue row.
@@ -29,21 +61,29 @@ public class Catalogue {
     if (id >= 0) return id;
     var matches =
         db.queryForList(
-            "select id from catalogue where mu_id=? and id>0 order by id limit 1",
-            Long.class,
-            Long.toString(-id, 36));
-    return matches.isEmpty() ? id : matches.getFirst();
+            """
+            select c.id from catalogue c left join catalogue earlier on earlier.id=?
+            where c.mu_id=? and c.id>0 and (earlier.id is null or c.format=earlier.format)
+            order by c.id limit 2
+            """, Long.class,id,Long.toString(-id,36));
+    return matches.size()==1 ? matches.getFirst() : id;
   }
 
   private void consolidate(Comic c) {
     if (c.id() <= 0 || c.muId() == null) return;
-    long old = -Long.parseLong(c.muId(), 36);
+    long old;
+    try{old=-Long.parseLong(c.muId(),36);}catch(NumberFormatException invalid){return;}
+    if (old>=0 || old < -9007199254740991L)return;
     if (db.queryForList(
             "select id from catalogue where id=? and format=? for update",
             Long.class,
             old,
             c.format())
         .isEmpty()) return;
+    if(canonical(old)!=c.id() || !db.queryForList("""
+        select 1 from entries e join entries other on other.owner=e.owner
+        where e.manga=? and other.manga=? limit 1
+        """,old,c.id()).isEmpty())return;
     db.update(
         """
         update entries e left join entries other on other.owner=e.owner and other.manga=?
@@ -83,6 +123,10 @@ public class Catalogue {
         "insert ignore into discover_pool(manga) select ? from discover_pool where manga=?",
         c.id(),
         old);
+    db.update("""
+        insert into edition_redirects(old_uid,manga) select edition_uid,? from catalogue
+        where id=? and edition_uid is not null and not exists(select 1 from entries where manga=?)
+        """,c.id(),old,old);
     db.update(
         "delete from catalogue where id=? and not exists(select 1 from entries where manga=?)",
         old,
@@ -131,8 +175,24 @@ public class Catalogue {
     return result;
   }
 
+  static class EditionConflict extends IllegalArgumentException{
+    EditionConflict(){super("The source edition changed. Compare the other results.");}
+  }
+
+  List<Long> safeBatch(List<Comic> entries){
+    try{return storeBatch(entries);}
+    catch(EditionConflict conflict){
+      var ids=new ArrayList<Long>();
+      for(var c:entries)try{ids.addAll(storeBatch(List.of(c)));}
+      catch(EditionConflict skipped){ids.add(null);}
+      return ids;
+    }
+  }
+
   public synchronized long storeForDiscovery(Comic c) {
     long id = canonical(c.id());
+    if(id!=c.id()&&!c.format().equals(db.queryForObject("select format from catalogue where id=?",String.class,id)))
+      throw new EditionConflict();
     if (id == c.id()) save(c);
     db.update(
         "insert into discover_pool(manga) values(?) on duplicate key update fetched=now()", id);
@@ -143,6 +203,13 @@ public class Catalogue {
     if (c.id() < 0 && canonical(c.id()) != c.id()) return;
     tx.executeWithoutResult(
         status -> {
+          var prior=db.queryForList("select format,mu_id from catalogue where id=? for update",c.id());
+          if(!prior.isEmpty()){
+            var old=prior.getFirst();
+            if(!blank(old,"format")&&!old.get("format").equals(c.format())
+                ||!blank(old,"mu_id")&&c.muId()!=null&&!old.get("mu_id").equals(c.muId()))
+              throw new EditionConflict();
+          }
           if (c.total() != null)
             db.update(
                 "insert into updates_feed(manga,before_total,after_total) select id,total,? from"
@@ -150,9 +217,40 @@ public class Catalogue {
                 c.total(),
                 c.id(),
                 c.total());
+          if(c.publication()!=null)publicationChanged(c);
           write(c,true);
           consolidate(c);
         });
+  }
+
+  static int status(String raw){
+    return switch(Objects.toString(raw,"").toLowerCase(Locale.ROOT)){
+      case "releasing","ongoing","current" -> 1;
+      case "hiatus","on_hiatus" -> 2;
+      case "cancelled","canceled" -> 4;
+      case "completed","finished" -> 8;
+      case "upcoming","unreleased" -> 16;
+      default -> 0;
+    };
+  }
+  void publicationChanged(Comic c){
+    int bit=status(c.publication());
+    if(bit==0)return;
+    var rows=db.queryForList("select publication from catalogue where id=? for update",String.class,c.id());
+    if(rows.isEmpty()||status(rows.getFirst())==0||status(rows.getFirst())==bit)return;
+    String change=switch(bit){
+      case 1 -> " is now ongoing.";
+      case 2 -> " is on hiatus. I’ll keep your place.";
+      case 4 -> " has been cancelled.";
+      case 8 -> " has finished publishing.";
+      default -> " is now listed as upcoming.";
+    };
+    db.update("""
+        insert into notifications(owner,topic,message,target,mail_ok,chat_ok)
+        select e.owner,?,concat(?,left(e.title,230),?),e.id,(a.mail_topics & ?)<>0,(a.chat_topics & ?)<>0
+        from entries e join accounts a on e.owner=a.id where e.manga=? and e.publication_override is null
+          and not a.banned and ((a.mail_topics | a.chat_topics) & ?)<>0
+        """,bit,bit==4?"Sad news — ":"",change,bit,bit,c.id(),bit);
   }
 
   void insertNew(Comic c) { write(c,false); }
@@ -160,12 +258,12 @@ public class Catalogue {
   private void write(Comic c, boolean update) {
     db.update(
         """
-        insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id)
-        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+        insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id,edition_uid)
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """ + (update ? """
-        as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
-        genres=n.genres,tags=n.tags,authors=n.authors,artists=n.artists,summary=n.summary,cover=n.cover,url=n.url,published=n.published,
-        publication=n.publication,community=n.community,total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
+        as n on duplicate key update title=n.title,aliases=coalesce(nullif(n.aliases,''),catalogue.aliases),format=n.format,
+        genres=coalesce(nullif(n.genres,''),catalogue.genres),tags=coalesce(nullif(n.tags,''),catalogue.tags),authors=coalesce(nullif(n.authors,''),catalogue.authors),artists=coalesce(nullif(n.artists,''),catalogue.artists),summary=coalesce(nullif(n.summary,''),catalogue.summary),cover=coalesce(nullif(n.cover,''),catalogue.cover),url=coalesce(nullif(n.url,''),catalogue.url),published=coalesce(n.published,catalogue.published),
+        publication=coalesce(nullif(n.publication,''),catalogue.publication),community=coalesce(n.community,catalogue.community),total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),last_failure=null,refreshed=now(6)
         """ : ""),
         c.id(),
         c.title(),
@@ -182,7 +280,8 @@ public class Catalogue {
         c.publication(),
         c.community(),
         c.total(),
-        c.muId());
+        c.muId(), UUID.randomUUID().toString());
+    EditionSources.record(db,c.id());
   }
 
   public static int confidence(String query, Comic c) {
@@ -223,15 +322,25 @@ public class Catalogue {
     }
     if (provider.enabled())
       try {
-        var hits = provider.search(q);
-        if(!q.isBlank()) {
+        List<Comic> primary=List.of();
+        try{
+          primary=provider.search(q);
           String fallback=TitleSearch.fallback(q);
-          if(hits.isEmpty() && !q.equals(fallback)) hits=provider.search(fallback);
-          var exact=hits.stream().filter(c->TitleSearch.score(q,c.title(),c.aliases())==3).toList();
-          if(!exact.isEmpty()) hits=exact;
-          if(hits.isEmpty()) return cachedSearch(q);
+          if(primary.isEmpty()&&!q.isBlank()&&!q.equals(fallback))primary=provider.search(fallback);
+        }catch(RuntimeException unavailable){ /* Try other sources independently. */ }
+        var hits = sources.supplement(q,primary);
+        if(hits.isEmpty())return cachedSearch(q);
+        var ids=safeBatch(hits);
+        var unique=new LinkedHashMap<Long,Comic>();
+        for(int i=0;i<ids.size();i++){
+          var c=hits.get(i);
+          if(ids.get(i)==null)continue;
+          long id=ids.get(i);
+          unique.putIfAbsent(id,id==c.id()?c:new Comic(id,c.title(),c.aliases(),c.format(),c.genres(),
+              c.tags(),c.authors(),c.artists(),c.summary(),c.cover(),c.url(),c.year(),c.publication(),c.community(),c.total(),c.muId()));
         }
-        storeBatch(hits);
+        if(unique.isEmpty())return cachedSearch(q);
+        hits=new ArrayList<>(unique.values());
         var ranked =
             hits.stream()
                 .map(c -> Map.of("comic", c, "confidence", q.isBlank() ? 0 : confidence(q, c)))
@@ -243,8 +352,23 @@ public class Catalogue {
     return cachedSearch(q);
   }
 
+  List<Comic> savedCandidates(String q){
+    if(q.isBlank())return List.of();
+    return db.query("""
+        select id,title,aliases,format,authors,url,published,total,mu_id from catalogue
+        where format is not null and (title=? or locate(?,aliases)>0 or locate(?,title)>0)
+        order by (title=?) desc,refreshed desc,id limit 20
+        """,(rs,n)->new Comic(rs.getLong("id"),rs.getString("title"),rs.getString("aliases"),
+          rs.getString("format"),"","",rs.getString("authors"),"","","",rs.getString("url"),
+          rs.getObject("published",Integer.class),null,null,rs.getObject("total",Integer.class),
+          rs.getString("mu_id")),q,q,q,q);
+  }
+
   private Map<String,Object> cachedSearch(String query) {
-    var rows=db.queryForList("select id,title,aliases,genres,tags from catalogue order by refreshed desc limit 3000");
+    var rows=db.queryForList("""
+        select id,title,aliases,genres,tags from catalogue
+        order by (title=?) desc,(locate(?,aliases)>0 or locate(?,title)>0) desc,refreshed desc,id limit 1500
+        """,query,query,query);
     if(!query.isBlank()) TitleSearch.narrow(rows,query);
     var ids=rows.stream().limit(40).map(x->x.get("id")).toList();
     if(ids.isEmpty()) return Map.of("online",false,"hits",List.of());
@@ -274,7 +398,7 @@ public class Catalogue {
     if (rows.isEmpty()) {
       var stale =
           db.queryForList(
-              "select id from catalogue where refreshed<date_sub(now(),interval ? day) order by"
+              "select id from catalogue where refreshed<date_sub(now(),interval ? day) and (last_failure is null or last_failure<date_sub(now(),interval 6 hour)) order by"
                   + " refreshed limit 1",
               Long.class,
               Math.max(1, days));
@@ -282,7 +406,7 @@ public class Catalogue {
         try {
           save(refresh(stale.getFirst()));
         } catch (RuntimeException ignored) {
-          db.update("update catalogue set refreshed=now() where id=?", stale.getFirst());
+          db.update("update catalogue set last_failure=now() where id=?", stale.getFirst());
         }
       return;
     }

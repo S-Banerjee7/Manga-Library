@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /about.html
+Allow: /privacy.html
+Allow: /terms.html
+Allow: /info.css
+Allow: /glyph.svg
+Allow: /icon.png
+Disallow: /api/
+Disallow: /actuator/
+Disallow: /admin

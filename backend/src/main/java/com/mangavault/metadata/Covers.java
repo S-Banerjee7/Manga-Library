@@ -55,7 +55,7 @@ public class Covers {
   ResponseEntity<byte[]> cover(@PathVariable long id) {
     if (!metadata.enabled()) return ResponseEntity.notFound().build();
     String url = db.queryForObject("select cover from catalogue where id=?", String.class, id);
-    if (id < 0 && allowed(url)) return download(url);
+    if (allowed(url)) return download(url);
     if (url == null
         || !url.matches("https://cdn\\.mangabaka\\.org/plain/w360/[a-zA-Z0-9_-]+=*\\.jpg"))
       return ResponseEntity.notFound().build();

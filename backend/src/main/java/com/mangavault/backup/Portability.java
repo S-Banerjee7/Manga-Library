@@ -33,7 +33,7 @@ public class Portability {
   public String export(long owner, String format) throws IOException {
     var rows =
         db.queryForList(
-            "select c.summary source_summary,c.publication source_publication,c.total"
+            "select c.edition_uid,c.aliases source_aliases,c.authors source_authors,c.artists source_artists,c.published source_year,c.summary source_summary,c.publication source_publication,c.total"
                 + " source_total,c.mu_id,e.summary_override,e.publication_override,e.source_url"
                 + " reading_url,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
                 + " manual_json,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
@@ -62,7 +62,7 @@ public class Portability {
                     owner),
                 db.queryForList(
                     """
-                    select m.manga,m.bookmark,m.favorite,c.title source_title,c.genres source_genres,
+                    select c.edition_uid,c.aliases source_aliases,c.authors source_authors,c.artists source_artists,c.published source_year,m.manga,m.bookmark,m.favorite,c.title source_title,c.genres source_genres,
                        c.tags source_tags,c.format source_format,c.url source_url,c.cover cover_url,
                        c.summary source_summary,c.publication source_publication,c.total source_total,c.mu_id
                     from reader_marks m join catalogue c on m.manga=c.id where m.owner=? and (m.favorite or m.bookmark)
@@ -281,14 +281,19 @@ public class Portability {
   }
 
   private void cache(Map<String, Object> r) {
+    long sourceId=((Number)r.get("manga")).longValue();
+    String uid=r.get("edition_uid")==null?UUID.randomUUID().toString():UUID.fromString(r.get("edition_uid").toString()).toString();
+    if(!db.queryForList("select 1 from catalogue where edition_uid=? and id<>? for update",uid,sourceId).isEmpty())
+      throw new IllegalArgumentException("The backup edition conflicts with an existing catalogue ID.");
     var labels = Taxonomy.from((String) r.get("source_genres"), (String) r.get("source_tags"));
     String url = Objects.toString(r.get("source_url"), ""),
         cover = Objects.toString(r.get("cover_url"), ""),
         mu = Objects.toString(r.get("mu_id"), "");
     db.update(
         """
-        insert into catalogue(id,title,genres,tags,format,url,cover,summary,publication,total,mu_id)
-        values(?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update
+        insert into catalogue(id,title,genres,tags,format,url,cover,summary,publication,total,mu_id,
+          aliases,authors,artists,published,edition_uid)
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update
         summary=coalesce(nullif(catalogue.summary,''),n.summary),publication=coalesce(nullif(catalogue.publication,''),n.publication),
         total=coalesce(catalogue.total,n.total),mu_id=coalesce(catalogue.mu_id,n.mu_id),
         genres=coalesce(nullif(catalogue.genres,''),n.genres),tags=coalesce(nullif(catalogue.tags,''),n.tags),
@@ -300,6 +305,7 @@ public class Portability {
         labels.tags(),
         r.get("source_format"),
         (url.startsWith("https://mangabaka.org/")
+                || url.matches("https://kitsu[.]app/manga/[0-9]+")
                 || url.startsWith("https://www.mangaupdates.com/series/"))
             ? url
             : "",
@@ -309,7 +315,9 @@ public class Portability {
         r.get("source_summary"),
         r.get("source_publication"),
         r.get("source_total"),
-        mu.matches("[a-z0-9]{1,12}") ? mu : null);
+        mu.matches("[a-z0-9]{1,12}") ? mu : null,
+        r.get("source_aliases"),r.get("source_authors"),r.get("source_artists"),r.get("source_year"),uid);
+    EditionSources.record(db,sourceId);
   }
 
   @Transactional
