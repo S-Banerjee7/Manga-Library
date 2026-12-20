@@ -1,3 +1,4 @@
+import {Jump,QuickSort} from "./BrowseControls";
 import AssistedReview from "./AssistedReview";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -139,6 +140,7 @@ function LastDecision({ id, clear }: { id: number; clear: () => void }) {
   ) : null;
 }
 export default function Review() {
+  const [order,sort]=useState("Title"),[asc,direction]=useState(true);
   const [scope, select] = useState("pending"),
     [query, filter] = useState(""),
     [page, go] = useState(0),
@@ -151,7 +153,7 @@ export default function Review() {
         q: query,
         page: String(page),
         size: "12",
-        sort: "Title",
+        sort:order,dir:asc?"asc":"desc",
       }),
     20000,
   );
@@ -207,7 +209,10 @@ export default function Review() {
       </div>
       <div className="row wrap between">
         <strong>{data?.total ?? "…"} titles</strong>
-        <small>Confirm a suggestion or choose Later to keep moving.</small>
+        <QuickSort label="Review order" order={order} asc={asc} change={(v,a)=>{sort(v);direction(a);go(0);show(undefined)}}/>
+        <small>{scope==="waiting"?"Checking · Queued for lookup or waiting to retry.":scope==="suggested"?
+          "Suggested · A linked candidate is waiting for your confirmation.":scope==="deferred"?
+          "Later · Titles you set aside. These stay out of automatic checks.":"Confirm a suggestion or choose Later to keep moving."}</small>
       </div>
       {last && <LastDecision id={last} clear={() => remember(undefined)} />}
       {isError ? (
@@ -311,7 +316,7 @@ export default function Review() {
           <button disabled={!page} onClick={() => go(page - 1)}>
             Previous
           </button>
-          {page + 1} / {Math.ceil(data.total / 12)}
+          <Jump page={page+1} pages={Math.ceil(data.total/12)} go={n=>go(n-1)}/>
           <button
             disabled={(page + 1) * 12 >= data.total}
             onClick={() => go(page + 1)}

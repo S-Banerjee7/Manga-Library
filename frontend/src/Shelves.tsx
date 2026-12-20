@@ -1,7 +1,8 @@
+import {Jump,QuickSort} from "./BrowseControls";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Card } from "./library";
-import { Folder, Plus } from "lucide-react";
+import { Folder, Plus, Trash2 } from "lucide-react";
 import { Button } from "./components/ui/button";
 import { type Page, useData, useUI, save } from "./api";
 
@@ -15,7 +16,7 @@ export function Collections() {
 
 function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>void;data?:Record<string,number>;isError:boolean}) {
   const [editing, manage] = useState(false);
-  const [order, sort] = useState("Modified");
+  const [order, sort] = useState("Modified"),[asc,direction]=useState(false);
   const [draft, edit] = useState("");
   const [query, search] = useState("");
   const [members, showMembers] = useState(false);
@@ -23,7 +24,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
   const [ids, select] = useState<number[]>([]);
   const busy = useUI(s=>s.saving);
   const size = editing ? 16 : 24;
-  const filters = new URLSearchParams({name:query, shelves:!editing || members?name:"", sort:editing?"Title":order,size:String(size),page:String(page)});
+  const filters = new URLSearchParams({name:query, shelves:!editing || members?name:"", sort:editing?"Title":order,dir:editing||asc?"asc":"desc",size:String(size),page:String(page)});
   const titles = useData<Page>("library?"+filters,undefined,!!name);
   function toggle(on:boolean) {
     manage(on); edit(""); select([]); search(""); turn(0); showMembers(false);
@@ -53,24 +54,26 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
       </form></>}
       <div className="shelfGrid">
         {Object.entries(data).map(([key,n])=>
-          <button key={key} className="shelfChip" aria-pressed={name===key} disabled={busy} onClick={()=>{toggle(false);choose(key);}}>
-            <Folder size={21}/><span>{key} · {n}</span>
-          </button>)}
+          <div key={key} className="collectionTile"><button className="shelfChip" aria-pressed={name===key} disabled={busy} onClick={()=>{toggle(false);choose(key);}}>
+            <Folder size={21}/><span>{key}</span><small>{n} {n===1?"title":"titles"}</small>
+          </button>
+          <button className="removeShelf" disabled={busy} title={"Delete "+key} aria-label={"Remove shelf "+key}
+            onClick={async()=>{
+              if(confirm("Delete “"+key+"”? Your library titles will stay.")&&
+                await save("collections",{name:key,action:"delete",ids:[]},"POST","Collection removed. Titles kept.")&&key===name)choose("");
+            }}><Trash2 size={16}/></button></div>)}
       </div>
       {!name && <p>Select a collection to see covers and track chapters. Each title can belong to several collections.</p>}
     </section>
     {name && !editing && <section className="stack shelfReading">
       <div className="row wrap between">
-        <h2>{name} · {data[name]??0}</h2>
+        <h2>{name} <small className="countChip">{data[name]??0} titles</small></h2>
         <Button onClick={()=>toggle(true)}>{data[name]?"Manage collection":"Add titles"}</Button>
       </div>
       {data[name] ? <div className="row wrap shelfActions">
         <input aria-label="Search this collection" type="search" placeholder="Search this collection…"
           value={query} onChange={ev=>{search(ev.target.value);turn(0);}} />
-        <select aria-label="Collection order" value={order} onChange={ev=>{sort(ev.target.value);turn(0);}}>
-          <option value="Modified">Recently updated</option>
-          <option>Last read</option><option>Title</option><option>Published chapters</option><option>Rating</option>
-        </select>
+        <QuickSort label="Collection order" order={order} asc={asc} change={(v,a)=>{sort(v);direction(a);turn(0)}}/>
       </div> : null}
       {titles.isError ? <p>Could not load this collection.</p> : !titles.data ? <div className="skeleton"/> :
         titles.data.rows.length ? <div className="gridbooks">
@@ -78,13 +81,13 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
         </div> : <p>{query?"No titles match your search.":"Use Add titles to choose books from your library."}</p>}
       {titles.data && titles.data.total>size && <nav aria-label="Collection pages" className="pageBar">
         <Button variant="outline" disabled={!page} onClick={()=>{turn(page-1);window.scrollTo(0,0);}}>Previous</Button>
-        <span>{page+1} / {Math.ceil(titles.data.total/size)}</span>
+        <Jump page={page+1} pages={Math.ceil(titles.data.total/size)} go={n=>turn(n-1)}/>
         <Button disabled={(page+1)*size>=titles.data.total} onClick={()=>{turn(page+1);window.scrollTo(0,0);}}>Next</Button>
       </nav>}
     </section>}
     {name && editing && <section className="panel stack shelfManage">
       <div className="row wrap between">
-        <h2>{name} · {data[name]??0}</h2>
+        <h2>{name} <small className="countChip">{data[name]??0} titles</small></h2>
         <Button variant="outline" disabled={busy} onClick={()=>toggle(false)}>View collection</Button>
       </div>
       <div className="row wrap shelfActions">
@@ -112,7 +115,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
       {titles.isError ? <p>Unable to load titles.</p> : !titles.data?.rows.length && <p>{titles.isLoading?"Loading…":"No titles here. Try All library titles or change the search."}</p>}
       <div className="row wrap between">
         <button disabled={!page} onClick={()=>{turn(page-1);select([]);}}>Previous</button>
-        <small>Page {page+1} · {titles.data?.total??0} titles</small>
+        {titles.data&&<Jump page={page+1} pages={Math.max(1,Math.ceil(titles.data.total/size))} go={n=>{turn(n-1);select([])}}/>}
         <button disabled={(page+1)*16 >= (titles.data?.total??0)} onClick={()=>{turn(page+1);select([]);}}>Next</button>
       </div>
       <button disabled={busy} onClick={()=>toggle(false)}>Done</button>

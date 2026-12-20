@@ -1,9 +1,10 @@
+import {Jump,QuickSort} from "./BrowseControls";
 import { Comments } from "./comments";
 import { Latest } from "./releases";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useSearchParams, useNavigate } from "react-router-dom";
 import {
-  Bookmark,
+  CirclePlay, CircleCheck, CirclePause, CircleX, Clock, Bookmark,
   Ban,
   Check,
   Heart,
@@ -115,6 +116,12 @@ function Actions({
     </div>
   );
 }
+function Publication({value}:{value?:string}){
+  const key=value||"unknown";
+  const Icon=key==="completed"?CircleCheck:key==="hiatus"?CirclePause:key==="cancelled"?CircleX:
+    ["ongoing","releasing"].includes(key)?CirclePlay:Clock;
+  return <span className="discoverStatus" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
+}
 export function Preview({ card, close }: { card: CardData; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const c = card.comic,
@@ -148,9 +155,10 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
           <div className="stack small">
             <h2>{display(card)}</h2>
             {meta.authors && <p>{meta.authors}</p>}
+            {!card.entry&&<Publication value={meta.publication}/>}
             <p>
               {[
-                publications[meta.publication || ""] || meta.publication,
+                card.entry?(publications[meta.publication || ""] || meta.publication):"",
                 !card.entry && meta.total
                   ? "Reported total · " + meta.total
                   : "",
@@ -331,6 +339,7 @@ export function Feed({ format }: { format: string }) {
     if (!data?.sources.length && data) url.set("cached","true");
     change(url);
   }
+  const [asc,direction]=useState(false);
   const [genre,byGenre]=useState(""),[tag,byTag]=useState(""),[order,sort]=useState("");
   useEffect(()=>{byGenre("");byTag("");sort("")},[term,format,hot,mode]);
   const path =
@@ -348,8 +357,8 @@ export function Feed({ format }: { format: string }) {
   const data=remote||(!hot&&!cached&&page===1&&preview.data?.cards.length?preview.data:undefined);
   const cards=data?.cards||[];
   const visible=cards.filter(({comic:c})=>(!genre||split(c.genres).includes(genre))&&(!tag||split(c.tags).includes(tag)));
-  if(order)visible.sort(({comic:a},{comic:b})=>order==="Title"?a.title.localeCompare(b.title):
-    order==="Rating"?(b.community??-1)-(a.community??-1):(b.total??-1)-(a.total??-1));
+  if(order)visible.sort(({comic:a},{comic:b})=>(asc?1:-1)*(order==="Title"?a.title.localeCompare(b.title):
+    order==="Rating"?(a.community??-1)-(b.community??-1):(a.total??-1)-(b.total??-1)));
   return (
     <div className="stack">
       <div className="row wrap between feedHead">
@@ -394,7 +403,7 @@ export function Feed({ format }: { format: string }) {
         </Button>
       </div>
       <div className="row wrap">
-        <button aria-pressed={hot} onClick={()=>change(hot?{}:{sort:"trending"})}>↗ Trending</button>
+        <button className="trendButton" aria-pressed={hot} onClick={()=>change(hot?{}:{sort:"trending"})}>↗ Trending</button>
         {hot?<div role="group" className="chartMode" aria-label="Trending mode">
           {["global","local"].map(key=><button key={key} aria-pressed={mode===key}
             onClick={()=>change({sort:"trending",mode:key})}>{key==="global"?"Global":"Local"}</button>)}
@@ -427,8 +436,7 @@ export function Feed({ format }: { format: string }) {
       </div>
       {!!cards.length && <details className="feedChoices"><summary>Sort &amp; filter this page · {visible.length} titles</summary>
         <div className="row wrap">
-          <select aria-label="Discover order" value={order} onChange={e=>sort(e.target.value)}><option value="">Default order</option>
-          {["Rating","Title","Chapters"].map(o=><option key={o}>{o}</option>)}</select>
+          <QuickSort label="Discover order" options={["","Rating","Title","Chapters"]} order={order} asc={asc} change={(v,a)=>{sort(v);direction(a)}}/>
           {(["genres","tags"] as const).map(k=><select key={k} aria-label={"Discover "+k}
             value={k==="genres"?genre:tag} onChange={e=>(k==="genres"?byGenre:byTag)(e.target.value)}>
             <option value="">All {k}</option>
@@ -468,7 +476,7 @@ export function Feed({ format }: { format: string }) {
       {page > 1 && data?.cards.length === 0 && <button onClick={()=>go(1)}>Back to first page</button>}
       {!!remote && !!visible.length && (page>1 || data?.more) && <nav className="pageBar" aria-label="Discover pages">
         <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
-        <span aria-live="polite">Page {page}</span>
+        <Jump page={page} go={go}/>
         <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>
       </nav>}
     </div>
@@ -476,6 +484,7 @@ export function Feed({ format }: { format: string }) {
 }
 type SavedCard = CardData | { comic: null; entry: Entry };
 export function Saved({ favorites = false }: { favorites?: boolean }) {
+  const [order,sort]=useState("Newest"),[asc,direction]=useState(false),[page,go]=useState(1);
   const [term, search] = useState("");
   const [format, choose] = useState("");
   const { data, isError } = useData<SavedCard[]>(
@@ -494,15 +503,22 @@ export function Saved({ favorites = false }: { favorites?: boolean }) {
     (!format || (comic?.format || entry?.format) === format) &&
     [comic?.title, entry?.title, entry?.canonical, comic?.aliases, entry?.aliases]
       .some(name => name?.toLowerCase().includes(term.trim().toLowerCase())));
+  const value=(card:SavedCard)=>order==="Title"?card.entry?.title||card.comic?.title||"":
+    order==="Rating"?Number(card.entry?.rating??-1):order==="Community"?Number(card.comic?.community??-1):
+    order==="Chapters"?Number(card.comic?.total??-1):card.comic?.marked_on||card.entry?.added||"";
+  visible.sort((a,b)=>String(value(a)).localeCompare(String(value(b)),undefined,{numeric:true,sensitivity:"base"})*(asc?1:-1));
+  const pages=Math.ceil(visible.length/24),current=Math.max(1,Math.min(page,pages));
   return (
     <section className="stack savedTitles">
       <div className="row between wrap">
         <p aria-live="polite">{visible.length === data.length ? data.length : visible.length+" of "+data.length}
           {" saved · "}<Link to="/discover/manga">Browse Discover →</Link></p>
         <div className="row wrap savedFilters">
-          <input type="search" value={term} onChange={ev=>search(ev.target.value)}
+          <QuickSort label="Saved order" order={order} asc={asc} options={["Newest","Title","Rating","Community","Chapters"]}
+            change={(v,a)=>{sort(v);direction(a);go(1)}}/>
+          <input type="search" value={term} onChange={ev=>{search(ev.target.value);go(1)}}
             aria-label="Search saved titles" placeholder="Title or alternate name…" />
-          <select value={format} aria-label="Saved format" onChange={ev=>choose(ev.target.value)}>
+          <select value={format} aria-label="Saved format" onChange={ev=>{choose(ev.target.value);go(1)}}>
             <option value="">All formats</option>
             {formats.map(f=><option key={f} value={f}>{f[0].toUpperCase()+f.slice(1)}</option>)}
           </select>
@@ -510,10 +526,12 @@ export function Saved({ favorites = false }: { favorites?: boolean }) {
       </div>
       {!visible.length && <button onClick={()=>{search(""); choose("");}}>No matches · Clear filters</button>}
       <div className="gridbooks feedGrid">
-        {visible.map(card => card.comic
+        {visible.slice((current-1)*24,current*24).map(card => card.comic
           ? <DiscoveryTile key={"c"+card.comic.id} card={card} />
           : <Card key={"e"+card.entry.id} e={card.entry} />)}
       </div>
+      {pages>1&&<nav className="pageBar"><Button disabled={current===1} onClick={()=>go(current-1)}>Previous</Button>
+        <Jump page={current} pages={pages} go={go}/><Button disabled={current===pages} onClick={()=>go(current+1)}>Next</Button></nav>}
     </section>
   );
 }

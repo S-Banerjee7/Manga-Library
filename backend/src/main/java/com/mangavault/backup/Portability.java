@@ -288,8 +288,8 @@ public class Portability {
     db.update(
         """
         insert into catalogue(id,title,genres,tags,format,url,cover,summary,publication,total,mu_id,
-          aliases,authors,artists,published)
-        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update
+          aliases,authors,artists,published,edition_uid)
+        values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) as n on duplicate key update
         summary=coalesce(nullif(catalogue.summary,''),n.summary),publication=coalesce(nullif(catalogue.publication,''),n.publication),
         total=coalesce(catalogue.total,n.total),mu_id=coalesce(catalogue.mu_id,n.mu_id),
         genres=coalesce(nullif(catalogue.genres,''),n.genres),tags=coalesce(nullif(catalogue.tags,''),n.tags),
@@ -312,7 +312,7 @@ public class Portability {
         r.get("source_publication"),
         r.get("source_total"),
         mu.matches("[a-z0-9]{1,12}") ? mu : null,
-        r.get("source_aliases"),r.get("source_authors"),r.get("source_artists"),r.get("source_year"));
+        r.get("source_aliases"),r.get("source_authors"),r.get("source_artists"),r.get("source_year"),java.util.UUID.randomUUID().toString());
   }
 
   @Transactional

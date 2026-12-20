@@ -123,7 +123,7 @@ public class Discovery {
 
   static final String SELECT =
       """
-      select c.*,r.bookmark my_bookmark,r.favorite my_favorite from catalogue c
+      select c.*,r.changed marked_on,r.bookmark my_bookmark,r.favorite my_favorite from catalogue c
       left join reader_marks r on r.manga=c.id and r.owner=?
       """;
 

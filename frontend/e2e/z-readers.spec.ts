@@ -82,7 +82,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByLabel("Maximum published chapters").fill("50");
     await page.getByRole("button",{name:"Search",exact:true}).click();
     await expect(page.locator(".book")).toHaveCount(2);
-    await expect(page.getByLabel("Newest")).toHaveValue("Published chapters");
+    await expect(page.getByLabel("Library order")).toHaveValue("Published chapters");
     await page.getByLabel("Minimum published chapters").fill("");
     await page.getByLabel("Maximum published chapters").fill("20");
     await expect(page.locator(".book")).toHaveCount(1);
@@ -101,10 +101,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByLabel("Find collection titles").fill(user+" 20");
     await page.getByRole("checkbox",{name:user+" 20"}).check();
     await page.getByRole("button",{name:/Add selected/}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 1");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("1 title");
     await page.getByLabel("Collection name").fill(user+" renamed");
     await page.getByRole("button",{name:"Rename",exact:true}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed · 1");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed1 title");
     await page.goto("/collections");
     await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
     await expect(page.locator(".shelfReading .book")).toHaveCount(1);
@@ -119,7 +119,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.locator(".shelfPicker input")).toHaveCount(1);
     await page.locator(".shelfPicker input").check();
     await page.getByRole("button",{name:"Remove selected"}).click();
-    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("· 0");
+    await expect(page.locator(".shelfChip",{hasText:user})).toContainText("0 titles");
     page.on("dialog", d => d.accept());
     await page.getByRole("button",{name:"Delete collection"}).click();
     await expect(page.locator(".shelfChip",{hasText:user})).toHaveCount(0);

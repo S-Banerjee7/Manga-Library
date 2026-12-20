@@ -1,3 +1,4 @@
+import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
 import { TitleBookmark } from "./feeds";
 import { Releases, status, publications, PublicationBadge } from "./releases";
@@ -124,6 +125,13 @@ export function Stars({
     </div>
   );
 }
+function Finished({e}:{e:Entry}){
+  const done=e.status==="Completed";
+  const label=done?"Resume reading":"Mark completed";
+  return <button type="button" className="finishTitle" aria-pressed={done} title={label}
+    aria-label={label+" · "+e.title} onClick={()=>update(e,{status:done?"Reading":"Completed"})}>
+    <CheckCircle2 size={19}/></button>
+}
 function Favorite({ e }: { e: Entry }) {
   return (
     <button
@@ -158,7 +166,7 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
         <p className="chapterMini">
           {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact />
         </p>
-        <Favorite e={e} />
+        <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
       </div>
       <small className="pub">
         {e.format && <span className="editionBadge">{e.format}</span>}
@@ -195,7 +203,7 @@ export function Totals({ s }: { s: Stats }) {
         <div key={name}>
           <Icon color={color} />
           <div>
-            <small>{name}</small>
+            <small>{name==="Completed"?<Link to="/library?status=Completed">Completed</Link>:name}</small>
             <strong>{value}</strong>
           </div>
         </div>
@@ -387,6 +395,7 @@ function Records({ e }: { e: Entry }) {
             </button>
           </div>
         ))}
+        <small>The chapter label is the exact name or number shown by the source. Set its position separately to control the order here. History tracks your progress changes.</small>
         <form
           key={edit?.id ?? 0}
           className="row wrap controls"
@@ -410,19 +419,19 @@ function Records({ e }: { e: Entry }) {
             }
           }}
         >
-          <input
+          <label>Chapter label<input
             required
             name="label"
             aria-label="Chapter label"
-            placeholder="Label"
+            placeholder="e.g. 12.5 or Extra A"
             defaultValue={edit?.label}
-          />
-          <input
+          /></label>
+          <label>Position<input
             name="order"
             aria-label="Sort order"
             type="number"
             defaultValue={edit?.sort_no ?? data.length + 1}
-          />
+          /></label>
           <label>
             <input
               name="read"
@@ -439,7 +448,7 @@ function Records({ e }: { e: Entry }) {
 }
 const libraryKeys = [
   "coverage", "started", "unread", "favorite",
-  "minPublished", "maxPublished", "sort",
+  "minPublished", "maxPublished", "sort", "dir",
   "genres",
   "tags",
   "shelves",
@@ -519,15 +528,9 @@ export function Library({ mode }: { mode: string }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        {filter("sort", "Newest", [
-          "Title",
-          "Rating",
-          "Chapter",
-          publishedOrder,
-          "Last read",
-          "Modified",
-          "Oldest",
-        ])}
+        <QuickSort label="Library order" order={filters.sort==="Oldest"?"Newest":filters.sort||"Newest"}
+          asc={filters.dir?filters.dir==="asc":["Title","Oldest"].includes(filters.sort)}
+          change={(sort,asc)=>{set({...filters,sort,dir:asc?"asc":"desc"});num(0)}}/>
         <div className="row viewbar">
           {!chapters && mode!=="review" && <button title="Unread titles" aria-label="Unread titles"
             aria-pressed={filters.unread==="true"} onClick={()=>{set({...filters,unread:filters.unread?"":"true",started:""});num(0);}}>
@@ -830,7 +833,7 @@ export function Library({ mode }: { mode: string }) {
                 <Link to={"/title/" + e.id + "?match=1"}>Review match →</Link>
               )}
             </div>
-            <Favorite e={e} />
+            <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
           </article>
         ))
       ) : (
@@ -845,7 +848,7 @@ export function Library({ mode }: { mode: string }) {
           <Button disabled={!page} onClick={() => num(page - 1)}>
             Previous
           </Button>
-          {page + 1} / {Math.ceil(data.total / size)}
+          <Jump page={page+1} pages={Math.ceil(data.total/size)} go={n=>num(n-1)}/>
           <Button
             disabled={(page + 1) * size >= data.total}
             onClick={() => num(page + 1)}
@@ -909,7 +912,7 @@ export function Details() {
             <h1>{e.canonical || e.title}</h1>
             <div className="row">
               <TitleBookmark entry={e} />
-              <Favorite e={e} />
+              <div className="titleMarks"><Finished e={e}/><Favorite e={e} /></div>
             </div>
           </div>
           <div className="row wrap">
@@ -1016,7 +1019,7 @@ export function Details() {
           </label>
           <label>
             Reading status
-            <select name="status" defaultValue={e.status}>
+            <select key={e.status} name="status" defaultValue={e.status}>
               {statuses.map((s) => (
                 <option key={s}>{s}</option>
               ))}

@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import { useQuery, QueryClient } from "@tanstack/react-query";
 export type Comic = {
+  marked_on?:string; edition_uid?:string;
   id: number;
   title: string;
   cover?: string;

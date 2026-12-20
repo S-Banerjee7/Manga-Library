@@ -165,6 +165,8 @@ public class Library {
           case "Modified" -> "modified desc";
           default -> "e.added desc";
         };
+    if ("asc".equals(f.get("dir"))) sort=sort.replace(" desc","");
+    if ("desc".equals(f.get("dir"))&&!sort.endsWith(" desc"))sort+=" desc";
     long count = db.queryForObject("select count(*)" + sql, Long.class, args.toArray());
     int size = Math.clamp(Integer.parseInt(f.getOrDefault("size", "24")), 1, 100);
     int page = Math.max(0, Integer.parseInt(f.getOrDefault("page", "0")));

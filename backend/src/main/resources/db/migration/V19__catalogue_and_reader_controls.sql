@@ -7,8 +7,10 @@ CREATE TABLE account_departures (
 ALTER TABLE notifications ADD departure_id BIGINT;
 
 -- Public UUIDs survive provider changes. Existing numeric foreign keys remain valid.
-ALTER TABLE catalogue ADD edition_uid CHAR(36) DEFAULT (UUID()) NOT NULL,
+ALTER TABLE catalogue ADD edition_uid CHAR(36),
  ADD UNIQUE KEY edition_uid_key(edition_uid), ADD last_failure DATETIME;
+-- Backfill with a deterministic namespace for the old signed IDs, including replicas.
+UPDATE catalogue SET edition_uid=LOWER(CONCAT('00000000-0000-4000-',LEFT(LPAD(HEX(id),16,'0'),4),'-',RIGHT(LPAD(HEX(id),16,'0'),12)));
 CREATE TABLE edition_redirects (
  old_uid CHAR(36) PRIMARY KEY, manga BIGINT NOT NULL,
  FOREIGN KEY(manga) REFERENCES catalogue(id) ON DELETE CASCADE

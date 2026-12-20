@@ -347,6 +347,7 @@ export function TitleDialog({
           />
         </label>
         <Photo label="Cover art" choose={choose} />
+        <small>JPEG, WebP or PNG up to 8 MB. Your saved cover is resized and included in JSON and full backups.</small>
         {art && <img width={80} src={art} alt="New cover" />}
         {(art || e?.has_art || externalCover) && (
           <button
