@@ -1,5 +1,13 @@
 # Architecture
 
+## V19 edition identity and clocks
+
+Each catalogue row has a unique edition UUID. A deterministic namespace covers signed legacy IDs. New app writes allocate random UUIDs. The old numeric foreign keys and API routes remain compatible. A separate edition_sources row maps each supported provider to its remote key. Refresh follows these keys and verifies identity and format. A secondary lookup can supply missing fields. It cannot replace a preferred title or silently overwrite a known total. Failed refreshes retain the last successful version and wait six hours before retrying in the background.
+
+Consolidation requires an explicit cross-reference, compatible formats and one unambiguous destination. If a reader owns both rows they are kept for review. A merged UUID resolves through edition_redirects. Assisted confirmation rechecks the account, revision, conflicts and catalogue in the transaction. Preview approval and undo receipts expire after 30 minutes or cache eviction.
+
+JDBC sessions use UTC. Browser detection writes a region once when no preference exists. ReaderTime resolves the saved IANA zone or Asia/Kolkata. History instants stay fixed when preferences change. Calendar windows use local midnight and an exclusive end so daylight saving transitions can span 23 or 25 hours. Series publication years and source date labels remain calendar values. Elapsed security deadlines and the operator backup schedule remain independent of display preferences.
+
 ## Device sign-in and discovery
 
 Trusted sign-in uses an optional HttpOnly SameSite Strict cookie. Only a digest, account ID, login version and seven-day expiry persist. Login version checks enforce the latest login and moderation changes. Catalogue writes group up to eight titles per transaction. Discover shows cached first-page matches during remote requests. Global Trending alternates public provider charts in staff-defined order and deduplicates shared MangaUpdates identifiers. Cache keys contain only providers and formats. Bans apply before pagination, then the viewer’s own library is joined. Local ranks increases recorded over 30 days in the shared Discover pool, then community rating. Lily uses the same ranking and recommendation providers. MangaDex details use public series, English releases and statistics when available.

@@ -25,7 +25,7 @@ In reader activity, tap a title to open your own library entry or see a preview 
 
 ### Access and notifications
 
-The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Sign in with username and password. Only administrators can rename readers. Public registration requires verified Gmail. An invited reader may skip linking the invitation mailbox. Admin-created accounts can link Gmail later. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.
+The private deployment defaults to **five accounts including the administrator**. Registration starts closed. Admin → Registration, permissions & service health controls invitations, public sign-up, moderator capabilities and future plan labels. Use your username or verified Gmail and your password. Closing registration leaves existing accounts active. Remember me keeps a trusted sign-in for up to seven days. Only administrators can rename readers. Public registration requires verified Gmail. An invited reader may skip linking the invitation mailbox. Admin-created accounts can link Gmail later. Configure [HTTPS mail](RENDER.md) to bind an address, invite someone or recover a password. Readers can delete their own accounts in Settings after confirming their username and password. The administrator remains protected.
 
 The dashboard uses local browser time. Open the inbox to switch between General and Manga updates. General includes replies and linked chats. Settings → Inbox controls swipe dismissal and optional Telegram delivery. The chapter tab uses configured alert lists when selected and otherwise shows library updates. Discover sorting, genre and tag refinements apply to the loaded page. Community ratings are separate from your stars.
 
@@ -67,13 +67,14 @@ When a forwarded title is missing, Lily previews its name and chapter. Check bot
 | `/add Garden` or `/remove #42` | Add an unread title immediately or confirm removal within two minutes |
 | `/alerts` | Toggle the same preferences used on the website, including the monthly recap |
 | `/tracking` | Review custom titles. Open any library title and tap Custom tracking to toggle it |
+| `/weekly` | Compare this Monday onward with the previous full week |
 | `/month` | See this month’s reading recap |
 
 Administrator chats also support `/unlink` to disconnect their own chat, `/dbstatus`, `/backup` with confirmation, `/backupstatus` and `/backups`. Other readers disconnect in Settings.
 
 Use **Settings → Telegram** to rename, pause, resume or disconnect chats. **Release notifications** start off. Combine **Favorites**, **Bookmarks** and **Custom list**, or choose **Full library** alone. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
-The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in India time. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity.
+The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity.
 
 **Admin → Telegram** lets administrators inspect masked connections, activity, alert preferences and tracked titles. They can pause, disconnect, cancel pending links, block access or allow fresh verification. In an admin-linked chat use `/admin` for service statistics and `/admin username` to pause a reader’s chat. A paused chat can be resumed by the reader. Blocking revokes both links. Activity shows action names and times, without chat text or files.
 
@@ -253,10 +254,26 @@ For CSV, use title and chapter as the first two columns. A header beginning with
 
 Metadata and release references come from [MangaBaka](https://mangabaka.org/), [MangaUpdates](https://www.mangaupdates.com/) and [MangaDex](https://mangadex.org/). This build targets personal, non-commercial use. Review its [data license](https://mangabaka.org/about/data-license) and applicable rights before using the catalogue elsewhere. The source archive contains no provider catalogue, copyrighted chapter scans, personal lists, database dumps or credentials.
 
+## Calendar and alerts
+
+The first browser sets a reader’s time zone automatically, even without Gmail. Asia/Kolkata is the fallback and the initial administrator zone. Under **Settings → Time zone**, select a city or use this device, then save. Another device or trip will not overwrite your selection. Historical dates and groupings follow the new setting. Source publication dates keep their original labels. The shared database backup keeps its India schedule.
+
+In **Reading History**, Recently updated shows recorded forward reading progress. **Latest Updates** shows increases in linked catalogue totals observed after you added each title. A correction can count as an increase. Tap a card to compare this week, month or year so far with the previous full period. Weeks start Monday. An initial reading position is a baseline. Analytics retains its rolling windows.
+
+Use **Settings → Updates** to enable individual publication changes, replies or the yearly recap for Gmail and Telegram separately. Each annual recap covers the last completed calendar year and is sent on an active check after New Year. A sleeping service can delay delivery. Keep the chapter and monthly options in the channel sections.
+
+## Finding titles
+
+Use the arrow beside a sort field to reverse it. Choose a page number or enter it and press Go. Discover sorts its current page. For You builds recommendations incrementally. The completion check marks your personal reading status. Tap again to resume Reading. It leaves chapter numbers intact. Use the Completed filter or the dashboard count to find finished books. Deleting a collection removes only the grouping.
+
+The chapter label stores the exact text such as 12.5 or Special A. Position controls the record order. History tracks changes to your reading position. The cover picker accepts images up to 8 MiB and saves a resized JPEG in the library and JSON backup.
+
 ## Assisted matching
 
-In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Pick a starting group and check up to 12 titles. Each online lookup sends a title to MangaBaka. Pause finishes the current lookup. Leave this page to discard unsaved previews.
+**Checking** means a background lookup is queued or awaiting retry. **Suggested matches** contains provisional links waiting for confirmation. **Later** holds titles you set aside.
 
-Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Open **Review separately** to inspect a doubtful result in a new tab. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
+In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Pick a starting group and check up to 12 titles. Online lookups send each title to the enabled catalogue sources. Pause finishes the current lookup. Leave this page to discard unsaved previews.
+
+Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Use **Compare & choose** to pick a specific result in the dialog. **Search manually** opens a full editor in place. Its **Use match** action saves that one entry immediately. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
 
 Use **Undo batch** before moving on. Previews and batch undo expire after 30 minutes or earlier if the server restarts or its cache fills up. An unchanged entry also has individual undo in Match Review. If a later edit blocks batch undo, use the individual controls for the others. Reload the list after changes in another tab or an interrupted save. Reloading drops unsaved selections.

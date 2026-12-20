@@ -1,12 +1,28 @@
 # REST API
 
+## V19 additions
+
+Use the authenticated session and CSRF token for mutations. No reader operation accepts another account ID for preferences.
+
+| Route | Use |
+| --- | --- |
+| GET /api/editions/{uid} | Resolve a catalogue UUID or merged alias with recorded provider keys. |
+| GET or POST /api/admin/catalogue-options | Admin only. Send both boolean fields combine and kitsu. Enabling Kitsu requires a successful search. |
+| GET or POST /api/account/time-zone | GET lists available zones. POST accepts zone and detect. Detection fills an unset reader preference. A manual change uses detect false. The server returns the effective zone. |
+| GET /api/calendar | Three calendar totals and earlier periods. Use releases=true for recorded publication increases. |
+| GET or POST /api/account/topics | Send channel mail or chat, enabled and one bit. Ongoing 1, hiatus 2, cancelled 4, completed 8, upcoming 16, annual recap 32, comment reply 64. |
+| GET /api/admin/departures | Admin only. Up to 100 self-deletions, optionally placing a focus ID first. |
+| GET /api/admin/log | Recent administrator and moderator activity. |
+
+The login form field username accepts a username or a verified linked Gmail address. GET /api/me includes reader_zone. POST /api/match-assist/preview can return an individual choice token per candidate. Send approved tokens to /api/match-assist/apply. A missing choice means the entry needs a separate check.
+
 ## Reader controls and discovery
 
 Authenticated POST /api/account/email/unlink requires the current password and linked email. Admin GET /api/admin/gmail lists connections. POST /api/admin/gmail/{id}/unlink accepts the acting administrator password and current reader email. Both clear pending codes and optional delivery. Admin POST /api/admin/database/monthly?enabled=true or false sets the schedule. Use CSRF tokens for changes.
 
 POST /api/login accepts remember=yes on a trusted browser. GET /api/session can resume the matching login for seven days. GET /api/discover/trending takes format, mode (global by default or local) and a one-based page, returning the Discover feed shape.
 
-- GET and POST /api/discover/chart-sources require ADMIN or MODERATOR. POST accepts ordered arrays sources and previous of unique codes mu and mb. Empty disables online charts.
+- GET and POST /api/discover/chart-sources require ADMIN or MODERATOR. POST accepts ordered arrays sources and previous of unique codes mu, mb and kitsu. Empty disables online charts.
 - GET and POST /api/account/appearance read or update the signed-in account's accent (violet, ocean, mint, rose, amber, sky).
 - GET /api/admin/title resolves a series or an unambiguous title. The normal card request returns the acting account’s entry, if present.
 
@@ -80,7 +96,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
 | /comments/{series} | GET, POST | GET uses page from zero, with 20 roots plus replies. POST body, spoiler boolean and optional parent thread ID. Use series 0 with entry query parameter for an owned unlinked title. |
 | /comments/{series}/{id} | PUT, DELETE | Author can edit body and spoiler flag or remove text. Admin may remove other posts. Replies remain. |
-| /insights | GET | Reader-specific metrics, days of 7, 30, 90 or 365 and optional IANA zone. Manual activity excludes undone events and imports. |
+| /insights | GET | Reader-specific metrics, days of 7, 30, 90 or 365 using the saved account time zone. Manual activity excludes undone events and imports. |
 | /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
 | /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
 | /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |

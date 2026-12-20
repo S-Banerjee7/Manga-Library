@@ -1,5 +1,13 @@
 # Verification report
 
+## V19 · 20 December 2026
+
+[Integrated verification on c0802fb](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50630604760) passed. Java 25 and disposable MySQL ran 65 backend tests with zero skipped. The frontend passed 6 unit tests, TypeScript and the Vite build. Chromium passed 10 browser scenarios. The live-provider and separately gated administrator scenarios were skipped. The production dependency audit reported zero known vulnerabilities.
+
+Coverage includes closing registration before signing in with both identifiers, a reader with no Gmail, automatic versus manual time zones, daylight saving conversion, self-deletion and admin notice, source conflict and status deduplication, offline matching, explicit edition approval, batch rollback and undo, the 360 px published-chapter filter and JPEG export and merge restore. No reader data, production database, live delivery or external archive was used.
+
+[Additional mobile checks on 79e7273](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50631108033) use a Tokyo browser, switch the account to New York, navigate to both calendar views, inspect trends, check protected admin endpoints and jump through saved titles. Refer to the pull request checks for the final tree. A test migration initially exposed an unsafe nondeterministic SQL backfill. V19 uses deterministic IDs for historical rows.
+
 ## V18 · 19 December 2026
 
 [PR #13 verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50494172007) passed 55 backend tests, one frontend unit test and 10 browser scenarios. Two browser scenarios were skipped. The production npm audit found no known vulnerabilities.

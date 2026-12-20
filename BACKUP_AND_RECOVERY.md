@@ -1,5 +1,15 @@
 # Database backup and disaster recovery
 
+## V19 checks
+
+The encrypted database snapshot includes uploaded artwork, edition keys and redirects, time zones, delivery settings and the self-deletion log. Personal JSON exports carry the saved JPEG under art and include edition identity and metadata for linked entries. CSV and text exports are reading lists. Remote cover URLs depend on their providers. Keep the original artwork separately if you want the original file at full resolution.
+
+Before a hosted upgrade, validate a fresh independent snapshot and check available space. After an isolated restore compare row counts, open a saved cover, verify raw chapter labels, confirm registration and role settings and check a sample of UUID lookups with metadata disabled. Verify that the following returns zero rows.
+
+```sql
+SELECT id FROM catalogue WHERE edition_uid IS NULL LIMIT 1;
+```
+
 ## Monthly recovery points
 
 In Database & Backup, enable monthly backups for the 7th in Asia/Kolkata. This is off by default. The app checks shortly after startup and every 15 minutes while running. It catches up from the 7th through the end of that month, including when first enabled. A whole month offline means a missed copy. The database claim delays retries for six hours. Disabling prevents future jobs and lets any active job finish. Manual and scheduled copies share the same five verified slots. Check history for failures and retention warnings. Results go to the admin inbox and active admin chats even if general Telegram alerts are off.

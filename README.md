@@ -3,6 +3,12 @@
 <p align="center">A private reading library for manga, manhwa, manhua and novels.</p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="GUIDE.md">User guide</a> · <a href="START-HERE.md">Without Docker</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
+## V19 upgrade
+
+The library assigns each edition its own identity, keeps the sources it knows and uses saved results during outages. Compare close matches without leaving the batch. Choose a time zone in Settings for reading history, analytics, email and Lily. The first browser normally supplies it automatically.
+
+See the [reader guide](GUIDE.md), [release checklist](DEVELOPMENT_STATUS.md), [test results](TESTING.md) and [migration instructions](RENDER.md) before upgrading a hosted library.
+
 ## Your library
 
 - **Pick up where you stopped.** Save chapter numbers, including extras and decimals. Open a matching reader link when available.

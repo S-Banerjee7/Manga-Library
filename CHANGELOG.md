@@ -1,5 +1,12 @@
 # Changelog
 
+## V19 · Catalogue and reader controls
+
+- Track editions independently of external search results. Review near matches in a dialog and search manually in place.
+- Reverse sort order, jump to a page, mark a title completed and manage a collection directly from its tile.
+- Compare calendar periods and request a weekly reading recap from Lily. Choose notification topics independently for each channel.
+- Use a saved time zone and sign in by username or verified email. Review registration, connections, staff activity and self-deletions in Admin.
+
 ## V18 · 19 December 2026
 
 - Open library entries or title previews directly from admin activity.
