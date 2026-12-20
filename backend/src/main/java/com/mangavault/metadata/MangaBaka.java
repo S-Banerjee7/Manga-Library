@@ -198,7 +198,7 @@ class MangaBaka implements MetadataProvider {
   }
 
   static Comic comic(JsonNode n) {
-    if (!valid(n)) throw new IllegalArgumentException("Not an active comic");
+    if (!valid(n) || n.path("id").asLong(0)>=Kitsu.BASE) throw new IllegalArgumentException("Not an active comic");
     String cover =
         n.path("cover")
             .path("url_template")

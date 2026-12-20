@@ -80,6 +80,9 @@ public class Discovery {
             names,
             !b.query.isBlank());
         more |= pull("MangaUpdates", second::join, ids, names, !b.query.isBlank());
+        if(!b.query.isBlank()&&b.page==1&&catalogue.sources.settings().kitsu())
+          more |= pull("Kitsu",()->new BrowsePage(catalogue.sources.kitsu.search(b.query).stream()
+              .filter(c->b.format.equals(c.format())).toList(),false),ids,names,true);
       }
     }
     return new Sources(ids, names, more);

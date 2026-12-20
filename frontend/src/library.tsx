@@ -973,7 +973,7 @@ export function Details() {
             </button>
             {e.url && (
               <a href={e.url} target="_blank" rel="noreferrer">
-                {e.manga && e.manga < 0 ? "MangaUpdates" : "MangaBaka"} ↗
+                {e.url?.startsWith("https://kitsu.app/")?"Kitsu":e.manga && e.manga < 0 ? "MangaUpdates" : "MangaBaka"} ↗
               </a>
             )}
           </div>

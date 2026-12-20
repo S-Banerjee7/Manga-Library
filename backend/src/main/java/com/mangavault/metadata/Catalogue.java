@@ -19,9 +19,28 @@ public class Catalogue {
   final com.mangavault.common.WorkWindow window;
   final MetadataProvider provider;
   final ReleaseClient releases;
+  final SourceOptions sources;
 
   Comic refresh(long id) {
-    return id < 0 ? releases.refresh(id) : provider.get(id);
+    if(id>=Kitsu.BASE){
+      if(!sources.settings().kitsu())throw new IllegalStateException();
+      return sources.kitsu.get(id);
+    }
+    if(id<0)return releases.refresh(id);
+    try{
+      var c=provider.get(id);
+      if(c.id()!=id)throw new IllegalStateException();
+      return c;
+    }catch(RuntimeException unavailable){
+      var old=db.queryForMap("select * from catalogue where id=?",id);
+      String mu=Objects.toString(old.get("mu_id"),"");
+      if(!mu.matches("[a-z0-9]{1,10}"))throw unavailable;
+      var backup=releases.refresh(-Long.parseLong(mu,36));
+      if(!backup.format().equals(old.get("format"))||!mu.equals(backup.muId()))throw unavailable;
+      // Only fill missing fields. Preserve title, status, counts and primary source.
+      return new Comic(id,(String)old.get("title"),"",backup.format(),backup.genres(),backup.tags(),
+          "","",backup.summary(),backup.cover(),"",backup.year(),null,null,null,mu);
+    }
   }
 
   // When both sources identify the same edition, retain one catalogue row.
@@ -83,6 +102,10 @@ public class Catalogue {
         "insert ignore into discover_pool(manga) select ? from discover_pool where manga=?",
         c.id(),
         old);
+    db.update("""
+        insert into edition_redirects(old_uid,manga) select edition_uid,? from catalogue
+        where id=? and not exists(select 1 from entries where manga=?)
+        """,c.id(),old,old);
     db.update(
         "delete from catalogue where id=? and not exists(select 1 from entries where manga=?)",
         old,
@@ -163,9 +186,9 @@ public class Catalogue {
         insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id)
         values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """ + (update ? """
-        as n on duplicate key update title=n.title,aliases=n.aliases,format=n.format,
-        genres=n.genres,tags=n.tags,authors=n.authors,artists=n.artists,summary=n.summary,cover=n.cover,url=n.url,published=n.published,
-        publication=n.publication,community=n.community,total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),refreshed=now(6)
+        as n on duplicate key update title=n.title,aliases=coalesce(nullif(n.aliases,''),catalogue.aliases),format=n.format,
+        genres=coalesce(nullif(n.genres,''),catalogue.genres),tags=coalesce(nullif(n.tags,''),catalogue.tags),authors=coalesce(nullif(n.authors,''),catalogue.authors),artists=coalesce(nullif(n.artists,''),catalogue.artists),summary=coalesce(nullif(n.summary,''),catalogue.summary),cover=coalesce(nullif(n.cover,''),catalogue.cover),url=coalesce(nullif(n.url,''),catalogue.url),published=coalesce(n.published,catalogue.published),
+        publication=coalesce(nullif(n.publication,''),catalogue.publication),community=coalesce(n.community,catalogue.community),total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),last_failure=null,refreshed=now(6)
         """ : ""),
         c.id(),
         c.title(),
@@ -223,15 +246,23 @@ public class Catalogue {
     }
     if (provider.enabled())
       try {
-        var hits = provider.search(q);
-        if(!q.isBlank()) {
+        List<Comic> primary=List.of();
+        try{
+          primary=provider.search(q);
           String fallback=TitleSearch.fallback(q);
-          if(hits.isEmpty() && !q.equals(fallback)) hits=provider.search(fallback);
-          var exact=hits.stream().filter(c->TitleSearch.score(q,c.title(),c.aliases())==3).toList();
-          if(!exact.isEmpty()) hits=exact;
-          if(hits.isEmpty()) return cachedSearch(q);
+          if(primary.isEmpty()&&!q.isBlank()&&!q.equals(fallback))primary=provider.search(fallback);
+        }catch(RuntimeException unavailable){ /* Try other sources independently. */ }
+        var hits = sources.supplement(q,primary);
+        if(hits.isEmpty())return cachedSearch(q);
+        var ids=storeBatch(hits);
+        var unique=new LinkedHashMap<Long,Comic>();
+        for(int i=0;i<ids.size();i++){
+          var c=hits.get(i);
+          long id=ids.get(i);
+          unique.putIfAbsent(id,id==c.id()?c:new Comic(id,c.title(),c.aliases(),c.format(),c.genres(),
+              c.tags(),c.authors(),c.artists(),c.summary(),c.cover(),c.url(),c.year(),c.publication(),c.community(),c.total(),c.muId()));
         }
-        storeBatch(hits);
+        hits=new ArrayList<>(unique.values());
         var ranked =
             hits.stream()
                 .map(c -> Map.of("comic", c, "confidence", q.isBlank() ? 0 : confidence(q, c)))
@@ -244,7 +275,7 @@ public class Catalogue {
   }
 
   private Map<String,Object> cachedSearch(String query) {
-    var rows=db.queryForList("select id,title,aliases,genres,tags from catalogue order by refreshed desc limit 3000");
+    var rows=db.queryForList("select id,title,aliases,genres,tags from catalogue order by refreshed desc");
     if(!query.isBlank()) TitleSearch.narrow(rows,query);
     var ids=rows.stream().limit(40).map(x->x.get("id")).toList();
     if(ids.isEmpty()) return Map.of("online",false,"hits",List.of());
@@ -274,7 +305,7 @@ public class Catalogue {
     if (rows.isEmpty()) {
       var stale =
           db.queryForList(
-              "select id from catalogue where refreshed<date_sub(now(),interval ? day) order by"
+              "select id from catalogue where refreshed<date_sub(now(),interval ? day) and (last_failure is null or last_failure<date_sub(now(),interval 6 hour)) order by"
                   + " refreshed limit 1",
               Long.class,
               Math.max(1, days));
@@ -282,7 +313,7 @@ public class Catalogue {
         try {
           save(refresh(stale.getFirst()));
         } catch (RuntimeException ignored) {
-          db.update("update catalogue set refreshed=now() where id=?", stale.getFirst());
+          db.update("update catalogue set last_failure=now() where id=?", stale.getFirst());
         }
       return;
     }

@@ -48,7 +48,7 @@ class Moderation {
     return db.queryForList(
         "select m.id,m.action,m.subject,m.series,m.created,a.username actor from moderation_log m join"
             + " accounts a on a.id=m.actor union all " +
-        "select -s.id,s.action,concat('Report #',s.flag_id),null,s.created,coalesce(a.username,'former staff') " +
+        "select -s.id,s.action,if(s.flag_id=0,'Source settings',concat('Report #',s.flag_id)),null,s.created,coalesce(a.username,'former staff') " +
         "from staff_events s left join accounts a on a.id=s.actor_id order by created desc,id desc limit 80");
   }
 

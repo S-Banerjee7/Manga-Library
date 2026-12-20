@@ -80,7 +80,7 @@ export function Discover({
           : data && !data.online
             ? "Showing titles from earlier searches while we’re offline."
             : q
-              ? "Check the format and author before choosing a match from MangaBaka."
+              ? "Check the format and author before choosing a match."
               : "Popular on MangaBaka"}
       </p>
       {target && q && !/^https?:/i.test(q) && <details>
@@ -88,6 +88,8 @@ export function Discover({
         <p>Opening a site shares this search with it. Try a name you find here in the search box above.</p>
         <div className="row wrap">
           <a target="_blank" rel="noreferrer" href={"https://www.mangaupdates.com/series?search=" + encodeURIComponent(q)}>MangaUpdates ↗</a>
+          <a target="_blank" rel="noreferrer" href={"https://www.wikidata.org/wiki/Special:Search?search="+encodeURIComponent(q)}>Wikidata ↗</a>
+          <a target="_blank" rel="noreferrer" href={"https://openlibrary.org/search?q="+encodeURIComponent(q)}>Open Library ↗</a>
           <a target="_blank" rel="noreferrer" href={"https://anilist.co/search/manga?search=" + encodeURIComponent(q)}>AniList ↗</a>
           <a target="_blank" rel="noreferrer" href={"https://www.novelupdates.com/?post_type=seriesposts&s=" + encodeURIComponent(q)}>Novel Updates ↗</a>
         </div>

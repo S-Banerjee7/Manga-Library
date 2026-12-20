@@ -137,7 +137,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
         <div className="row between">
           <small>
             {c.format?.toUpperCase()} ·{" "}
-            {c.id < 0 ? "MangaUpdates" : "MangaBaka"}
+            {c.url?.startsWith("https://kitsu.app/")?"Kitsu":c.id < 0 ? "MangaUpdates" : "MangaBaka"}
           </small>
           <button aria-label="Close preview" onClick={close}>
             <X />

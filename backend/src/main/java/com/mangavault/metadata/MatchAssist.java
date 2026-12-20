@@ -40,14 +40,14 @@ public class MatchAssist {
   }
   public record Check(long id, long revision) {}
   public record Suggestion(long id, String title, String format, String authors, Integer year,
-                           Integer total, String url, String evidence, boolean exact) {}
+                           Integer total, String url, String evidence, boolean exact, UUID choice) {}
   public record Preview(List<Suggestion> suggestions, String reason, UUID token) {}
   public record Batch(List<UUID> tokens) {}
   record Approval(long owner, Item item, Comic target) {}
   record Ranked(Comic comic, String name, double score) {
-    Suggestion display() {
+    Suggestion display(UUID choice) {
       return new Suggestion(comic.id(), comic.title(), comic.format(), comic.authors(),
-          comic.year(), comic.total(), comic.url(), name, score == 1);
+          comic.year(), comic.total(), comic.url(), name, score == 1, choice);
     }
   }
 
@@ -62,19 +62,33 @@ public class MatchAssist {
 
   static List<Ranked> rank(Item item, MangaBaka.Results results) {
     var similarity = new JaroWinklerSimilarity();
-    String q = key(item.query()), simple = fuzzy(q);
+    String q = key(item.query()), simple = similarName(q);
     List<Ranked> ranked = new ArrayList<>();
     for (var hit : results.hits()) {
       Ranked best = null;
       for (String alias : hit.names()) {
-        double score = key(alias).equals(q) ? 1 : 0.99 * similarity.apply(simple, fuzzy(alias));
+        String candidate=similarName(alias);
+        double score=key(alias).equals(q)?1:
+            fuzzy(q).equals(fuzzy(alias))&&fuzzy(q).length()>=6?1:
+            simple.isBlank()||candidate.isBlank()?0:.99*similarity.apply(simple,candidate);
         if (score >= .80 && (best == null || score > best.score))
           best = new Ranked(hit.comic(), alias, score);
       }
       if (best != null) ranked.add(best);
     }
-    ranked.sort(Comparator.comparingDouble(Ranked::score).reversed());
+    ranked.sort(Comparator.comparingDouble(Ranked::score).reversed()
+        .thenComparing(r->!compatible(item,r.comic)));
     return ranked;
+  }
+
+  static String similarName(String title) {
+    return fuzzy(key(title).replaceAll("^(the|a|an|my) +","").replaceAll(" +the +"," ")
+        .replaceAll("[’']s\\b","").replaceFirst("^dr[.]? +","doctor "));
+  }
+
+  static boolean compatible(Item item, Comic c){
+    return item.edition!=null?item.edition.equals(c.format()):item.novel()?"novel".equals(c.format()):
+        Set.of("manga","manhwa","manhua","novel","oel").contains(c.format());
   }
 
   static String caution(Item item, List<Ranked> ranked, boolean truncated) {
@@ -140,29 +154,40 @@ public class MatchAssist {
     long account = owner.id();
     var row = db.queryForMap("select * from entries where owner=? and id=?",account,check.id);
     Item item = current(row,check);
-    if (!provider.enabled() || !MangaBaka.allowed("MB"))
-      throw new IllegalArgumentException("Catalogue search is turned off.");
-    MangaBaka.Results hits;
-    try {
-      hits = provider.candidates(item.query());
-    } catch (RuntimeException ex) {
-      throw new IllegalArgumentException("Catalogue unavailable. Try again later.");
+    MangaBaka.Results hits=new MangaBaka.Results(List.of(),false);
+    boolean unavailable=false;
+    if(provider.enabled()&&MangaBaka.allowed("MB")){
+      try{
+        hits=provider.candidates(item.query());
+        String alt=com.mangavault.common.TitleSearch.fallback(item.query());
+        if(hits.hits().isEmpty()&&!alt.equals(item.query()))hits=provider.candidates(alt);
+      }catch(RuntimeException e){unavailable=true;}
     }
-    var ranked = rank(item,hits);
-    var choices = ranked.stream().limit(3).map(Ranked::display).toList();
-    String reason = caution(item,ranked,hits.truncated());
-    if (reason != null) return new Preview(choices,reason,null);
-    Comic target = ranked.getFirst().comic;
-    reason = conflict(account,item,target,row);
-    if (reason != null) return new Preview(choices,reason,null);
-    try {
-      checkCatalogue(item,target,false);
-    } catch (IllegalArgumentException ex) {
-      return new Preview(choices,ex.getMessage(),null);
+    var ranked=rank(item,hits);
+    if(ranked.isEmpty()&&provider.enabled()){
+      var other=catalogue.sources.supplement(item.query(),List.of());
+      var fallback=other.stream().map(c->new MangaBaka.Hit(c,List.of(c.title()))).toList();
+      ranked=rank(item,new MangaBaka.Results(fallback,true));
+      hits=new MangaBaka.Results(fallback,true);
     }
-    UUID token = UUID.randomUUID();
-    approvals.put(token,new Approval(account,item,target));
-    return new Preview(choices,null,token);
+    if(ranked.isEmpty()&&unavailable)throw new IllegalArgumentException("Search unavailable. Try again later.");
+    String reason=caution(item,ranked,hits.truncated());
+    var choices=new ArrayList<Suggestion>();
+    for(var result:ranked.stream().limit(5).toList()){
+      Comic c=result.comic;
+      UUID token=null;
+      boolean allowed=compatible(item,c)&&catalogue.canonical(c.id())==c.id()&&
+          (c.total()==null||number(item.chapter)==null||number(item.chapter).compareTo(BigDecimal.valueOf(c.total()))<=0);
+      String block=allowed?conflict(account,item,c,row):"Check edition and chapter";
+      if(block==null)try{checkCatalogue(item,c,false);}
+      catch(IllegalArgumentException changed){block=changed.getMessage();}
+      if(block==null){
+        token=UUID.randomUUID();
+        approvals.put(token,new Approval(account,item,c));
+      }else if(choices.isEmpty()&&reason==null)reason=block;
+      choices.add(result.display(token));
+    }
+    return new Preview(choices,reason,reason==null?choices.getFirst().choice():null);
   }
 
   private List<Approval> selected(long account, Batch batch) {
@@ -191,7 +216,7 @@ public class MatchAssist {
       Comic c = a.target;
       var row = library.lock(account,item.id,item.revision);
       if (!current(row,new Check(item.id,item.revision)).equals(item)
-          || conflict(account,item,c,row) != null) throw stale();
+          || catalogue.canonical(c.id())!=c.id() || conflict(account,item,c,row) != null) throw stale();
       // Never overwrite shared metadata or consolidate another reader's records here.
       if (!checkCatalogue(item,c,true)) catalogue.insertNew(c);
       db.update("delete from prior_matches where entry_id=?",item.id);

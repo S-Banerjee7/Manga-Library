@@ -1,6 +1,6 @@
 import { PasswordField } from "./PasswordField";
 import {Preview, type CardData} from "./feeds";
-import {ChartSettings} from "./Appearance";
+import {ChartSettings,CatalogueSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
 import { useState, useEffect, useRef } from "react";
@@ -377,6 +377,7 @@ export default function Admin() {
         </small>
       </div>
       <AdminConsole/>
+      <CatalogueSettings/>
       <ChartSettings/>
       <nav className="adminTabs">
         {(
