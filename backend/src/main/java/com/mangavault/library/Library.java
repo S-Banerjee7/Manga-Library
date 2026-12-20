@@ -333,7 +333,7 @@ public class Library {
         from updates_feed u join entries e on e.manga=u.manga
         join catalogue c on c.id=e.manga
         left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
-        where e.owner=? and u.detected>=e.added order by u.detected desc limit 100
+        where e.owner=? and e.status<>'Dropped' and u.detected>=e.added order by u.detected desc limit 100
         """,
         owner);
   }

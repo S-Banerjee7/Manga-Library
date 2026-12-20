@@ -54,6 +54,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       <small>{count} / 2 linked · {d.blocked?"Blocked":d.state==="ready"?"Online":d.state.replace("_"," ")}</small>
     </div>
     {!reader && <p>Connect a private chat to check progress, send reading notes and get chapter alerts.
+      Use <code>/status</code> to change a title’s reading status.
       Telegram receives your messages and replies. Admins can see which commands you use and when you connect.</p>}
     {reader && <div className="row wrap">
       <Button variant="outline" disabled={disabled} onClick={()=>{

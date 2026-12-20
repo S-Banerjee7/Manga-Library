@@ -150,13 +150,13 @@ dialog.readingDial {
 .readingDial > div {
   padding: 17px;
 }
-.readingDial header {
+.readingDial .dialHeading {
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 1.05rem;
 }
-.readingDial header button {
+.readingDial .dialHeading button {
   height: 40px;
   width: 40px;
   justify-content: center;
@@ -255,10 +255,12 @@ dialog.readingDial {
 .readingActions > button:active {
   transform: scale(0.97);
 }
-@media (max-width: 540px) {
+@media (max-width: 680px) {
   .linebook > .readingActions {
     max-width: 100%;
-    width: min(100%, 180px);
+    grid-column: 3;
+    grid-row: 1;
+    width: clamp(140px, calc(100vw - 180px), 180px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -271,5 +273,61 @@ dialog.readingDial {
   .totals > a:is(:hover, :active),
   .readingActions > button:active {
     transform: none;
+  }
+}
+:root[data-theme="light"] [data-reading="Reading"] {
+  --ink: #2053ae;
+}
+:root[data-theme="light"] [data-reading="Completed"] {
+  --ink: #00694e;
+}
+:root[data-theme="light"] [data-reading="Plan to Read"] {
+  --ink: #00627e;
+}
+:root[data-theme="light"] [data-reading="On Hold"] {
+  --ink: #8f5100;
+}
+:root[data-theme="light"] [data-reading="Dropped"] {
+  --ink: #b82c18;
+}
+:root[data-theme="light"] [data-reading="Rereading"] {
+  --ink: #6d33ac;
+}
+:root[data-theme="light"] .freezeNote {
+  color: #a12b1b;
+}
+:root[data-theme="light"] .readingActions button.favorite[aria-pressed="true"] {
+  color: #bd165a;
+}
+.dialHeading {
+  margin-bottom: 4px;
+}
+.dialOptions button[data-reading][aria-pressed="true"] {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 19%, var(--card));
+}
+
+.tileActions .readingActions > button.mark {
+  width: 100%;
+  height: 38px;
+}
+.tileActions .readingActions > button {
+  min-height: 40px;
+}
+.tileActions .readingActions > button svg {
+  width: 18px;
+  height: 18px;
+}
+.readingDial .dialOptions button svg {
+  width: 24px;
+  height: 24px;
+}
+.readingDial .dialHeading button {
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 680px) {
+  .linebook .readingActions {
+    justify-self: end;
   }
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { create } from "zustand";
 import {
   Bookmark,
@@ -71,11 +71,24 @@ function refresh(queue: Queue, failed = false) {
     /^discover\/(cards|saved|feed|trending)\?/.test(url);
   for (const query of client.getQueryCache().getAll()) {
     const url = String(query.queryKey[0]);
-    if (!relevant(url) || !query.state.data) continue;
+    if (!relevant(url)) continue;
+    if (!query.state.data) {
+      // An initial fetch might have started before this mutation committed.
+      if (query.state.fetchStatus === "fetching")
+        void query.promise?.then(
+          () =>
+            client.invalidateQueries({ queryKey: query.queryKey, exact: true }),
+          () => {},
+        );
+      continue;
+    }
     if (failed) {
       void client.invalidateQueries({ queryKey: query.queryKey, exact: true });
       continue;
     }
+    // Prevent a slower, pre-write poll from replacing the committed response.
+    if (query.state.fetchStatus === "fetching")
+      void client.cancelQueries({ queryKey: query.queryKey, exact: true });
     const data = query.state.data;
     const replace = (row: Entry) =>
       e && row.id === e.id && row.revision <= e.revision ? e : row;
@@ -201,9 +214,13 @@ export function ReadingActions({
   const Status = active ? symbols[status] : Compass;
   const dialog = useRef<HTMLDialogElement>(null);
   const [open, show] = useState(false);
+  useEffect(() => {
+    if (open) dialog.current?.showModal();
+  }, [open]);
   const change = (patch: Change) => enqueue(e, comic, patch);
   function choose(next: string) {
     if (!e) return;
+    if (next === status && next === "Reading") return dialog.current?.close();
     if (next === status) next = "Reading";
     if (next === "Dropped" && !confirmDrop(e)) return;
     dialog.current?.close();
@@ -267,17 +284,14 @@ export function ReadingActions({
             <dialog
               className="readingDial"
               aria-label={"Reading status for " + title}
-              ref={(el) => {
-                dialog.current = el;
-                if (el && !el.open) el.showModal();
-              }}
+              ref={dialog}
               onClose={() => show(false)}
               onClick={(ev) => {
                 if (ev.target === ev.currentTarget) dialog.current?.close();
               }}
             >
               <div>
-                <header>
+                <div className="dialHeading">
                   <strong>Reading status</strong>
                   <button
                     type="button"
@@ -286,7 +300,7 @@ export function ReadingActions({
                   >
                     <X />
                   </button>
-                </header>
+                </div>
                 <p>{title}</p>
                 <div className="dialOptions">
                   {options.map((name) => {

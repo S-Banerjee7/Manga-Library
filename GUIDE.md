@@ -3,6 +3,17 @@
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
+## Reading status and alerts
+
+The heart marks a favorite. The bookmark saves a title for later. The green check toggles completion. The compass opens a four-way selector and changes into the symbol for your current choice. Use the center book or tap the same choice again to go back to Reading. Edit title still includes Unclassified. Personal status is separate from publication status.
+
+- **Plan to Read** uses a calendar. Saving a new chapter starts Reading.
+- **On Hold** uses amber pause bars. Chapters and alerts remain active. The next new chapter you record returns the title to Reading. While the service is active it checks for Reading entries with saved progress and at least three months since the last read and last explicit status change. An automatic hold appears in history. Entries with no known reading time are skipped.
+- **Dropped** uses a coral stop sign. Confirm to keep the title and its current position, pause alerts and lock progress. Your history shows the chapter followed by Dropped. Changing away from Dropped adds Dropped → Resumed. This records an event without changing the chapter or inflating reading statistics.
+- **Rereading** uses violet loop arrows. Updating the chapter preserves this status.
+
+Completed and Dropped leave Chapter Manager. A completed title can still receive release alerts. Change its status to bring it back. In Telegram send `/status`, `/status Winter Moon` or `/status #42`. Choose the correct edition. A drop confirmation expires after five minutes. The website reads the same library on refresh, focus and normal polling.
+
 ## One application, three projects
 
 | Project | Responsibility |

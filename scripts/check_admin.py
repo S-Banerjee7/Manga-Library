@@ -9,6 +9,11 @@ def api(path,data=None,method=None,status=200):
     assert r.status_code==status,(path,r.status_code,r.text[:140])
     return r.json() if r.content and r.ok else None
 assert s.get(url+"library").status_code==401
+for path,needle in [("about.html",'<a href="/privacy.html">Privacy Policy</a>'),
+                    ("privacy.html","gmail.send"),("terms.html","Glypharyn"),
+                    ("info.css","body"),("glyph.svg","<svg"),("google0ba1f8e18047e69f.html","google-site-verification")]:
+    response=requests.get(url[:-4]+path,timeout=10,allow_redirects=False)
+    assert response.status_code==200 and needle in response.text,path
 assert s.post(url+"login").status_code==403
 s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_PASSWORD"])).status_code==204

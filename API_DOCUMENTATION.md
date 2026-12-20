@@ -88,11 +88,12 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /inbox/read | POST | Query through (inclusive notice ID) and optional favorites boolean to mark notices seen |
 | /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns a sendMessage response or an empty acknowledgement |
 | /profile | GET | Username and role |
-| /library | GET | q, name (titles and aliases only), coverage (exact insights category), unread, started, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
+| /library | GET | Use manageable=true for Chapter Manager to omit Completed and Dropped before pagination. q, name (titles and aliases only), coverage (exact insights category), unread, started, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
-| /library/{id} | GET, PUT, DELETE | For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
+| /library/{id}/quick | PUT | Send revision and exactly one of status, favorite or bookmark. Include confirmed=true in the JSON body when entering Dropped. Returns the updated entry. |
+| /library/{id} | GET, PUT, DELETE | Entering Dropped through the full editor requires the confirmed=true query parameter. For PUT send title, revision, rating, status, favorite, notes, shelves and manga. DELETE requires revision query parameter. |
 | /match-assist/queue | GET | Signed-in reader’s unlinked review entries, ordered by title and ID |
-| /match-assist/preview | POST | Send id and revision. Returns ranked suggestions with evidence, plus a reason for manual review or an opaque approval token. No library writes. |
+| /match-assist/preview | POST | Send id and revision. Returns ranked suggestions with provider and evidence, plus a reason for manual review or an opaque approval token. No library writes. |
 | /match-assist/apply | POST | Send tokens (1–12 unique approvals). Returns receipt. A stale or conflicting selection rolls back the entire batch. |
 | /match-assist/undo | POST | Send receipt to undo the unchanged batch atomically. Both types of credential are owner-bound and held in a bounded process cache for at most 30 minutes. |
 | /library/{id}/match | PUT | revision and action (confirm, skip, link, unlink or undo). Supply manga for link or optional format for unlink. Undo requires the matching unchanged revision. |
@@ -102,7 +103,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
 | /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
 | /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |
-| /history | GET | Optional id filter. Returns the most recent 200 changes. |
+| /history | GET | Optional id filter. Returns the most recent 200 changes. Events with source=status use display labels and never change the chapter. |
 | /imports/preview | POST | text and format, one of txt, csv and json |
 | /imports | POST, GET | POST rows from preview with policy keep, replace, higher, skip or ask. GET recent job counts and states. |
 | /imports/{id} | GET | Personal job log and originals |

@@ -1,5 +1,11 @@
 # Verification report
 
+## V20 · Reading controls
+
+The initial [branch run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678225429) passed 69 Java tests on disposable MySQL including the status, inactivity, Telegram confirmation, freeze and release tests. The browser suite encountered a stale V19 expectation after the database correctly reported V20. The assertion now requires V20. See the latest commit checks for the full rerun.
+
+Local Java 25 verification passed 42 tests and skipped 27 Docker-dependent tests. Seven frontend tests passed, including both provider choices. TypeScript and Vite built successfully. Chromium passed the two focused tests in reading.spec.ts with synthetic data, blocked saves, conflict rollback, mobile touch, desktop keyboard, reduced motion, notification persistence and signed-out navigation without JavaScript. The packaged check verifies the public HTML and assets, the ownership file, a protected API and the expected migration. No test uses live mail, Telegram delivery or private backups.
+
 ## V19 · 20 December 2026
 
 The [release checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50646968699) passed the Maven verification and frontend build stages. UpgradeTest creates an encrypted V18 snapshot from synthetic data, restores into a second MySQL 8.4 container, applies V19 and compares inventory, dates, chapter labels and edition sources. MaintenanceTest checks the probe and rejection of writes. AccessTest checks diagnostic permissions, CSRF, fixed recipient and throttling with mocked Gmail. The packaged image checks include the public robots file and protected Gmail endpoints. Consult the final commit checks for browser and container results. No hosted archive, private key or real mailbox is part of CI.

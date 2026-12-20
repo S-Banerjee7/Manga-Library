@@ -59,7 +59,7 @@ class CalendarReport {
     String source=releases?"""
         select unix_timestamp(u.detected),e.id,e.title,u.before_total,u.after_total
         from updates_feed u join entries e on e.manga=u.manga
-        where e.owner=? and u.detected>=e.added and u.detected>=from_unixtime(?) and u.detected<from_unixtime(?)
+        where e.owner=? and e.status<>'Dropped' and u.detected>=e.added and u.detected>=from_unixtime(?) and u.detected<from_unixtime(?)
         """:"""
         select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label
         from history h join entries e on e.id=h.entry_id

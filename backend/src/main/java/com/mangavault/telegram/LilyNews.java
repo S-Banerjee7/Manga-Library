@@ -54,12 +54,14 @@ public class LilyNews {
     long id=num(user,"id"),note=num(user,"email_notice_id"),release=num(user,"email_release_id");
     String recipient=(String)user.get("verified_email"),scope=(String)user.get("email_chapters");
     var content=new StringBuilder();
+    var included=new HashSet<Long>();
     int topics=((Number)user.getOrDefault("mail_topics",0)).intValue();
     if(num(user,"general")==1||topics!=0){
       for(var item:db.queryForList("select id,message,target,topic,mail_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and d.id=n.target and d.status='Dropped') and id>? order by id limit 12",id,note)){
         note=num(item,"id");
         int bit=(int)num(item,"topic");
         if(bit==0?num(user,"general")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
+        if(item.get("target")!=null)included.add(num(item,"target"));
         if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
         content.append("• ").append(safeText(item.get("message"))).append("\n");
         if(bit!=0&&bit!=64)content.append("The catalogue reports a publication change. Your reading status and progress are unchanged.\n");
@@ -73,6 +75,7 @@ public class LilyNews {
         release=num(item,"id");
         String label=(String)item.get("label");
         if(!eligible(mask,item)||Releases.compare(label,(String)item.get("chapter"))<=0)continue;
+        if(item.get("entry_id")!=null)included.add(num(item,"entry_id"));
         if(!heading){content.append("\nNEW ON YOUR SHELVES\n");heading=true;}
         content.append("• ").append(safeText(item.get("title"))).append(" · Chapter ").append(safeText(label)).append("\n");
         if(item.get("entry_id")!=null)content.append(mail.site()).append("/title/").append(item.get("entry_id")).append("\n");
@@ -84,6 +87,14 @@ public class LilyNews {
     String where=" where id=? and verified_email=? and mail_topics=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
     if(!content.isEmpty()){
       if(db.queryForObject("select count(*) from accounts"+where,Integer.class,expected)!=1)return;
+      // Retry on the next pass with a fresh item list if a reader just dropped a title.
+      if(!included.isEmpty()){
+        List<Object> args=new ArrayList<>(included);
+        args.add(id);
+        if(db.queryForObject("select count(*) from entries where id in ("+
+            String.join(",",Collections.nCopies(included.size(),"?"))+") and owner=? and status<>'Dropped'",
+            Integer.class,args.toArray())!=included.size())return;
+      }
       mail.digest(recipient,content.toString());
     }
     db.update("update accounts set email_notice_id=?,email_release_id=?,email_retry=null"+where,
@@ -315,6 +326,9 @@ public class LilyNews {
           buttons.add(List.of(Map.of("text","Title & source settings","url",gateway.site+"/title/"+item.get("entry_id"))));
         } else if(Objects.toString(item.get("url"),"").startsWith("https://"))
           buttons.add(List.of(Map.of("text","Series details","url",item.get("url").toString())));
+        // Reader links may have required network work. Recheck dismissal after that wait.
+        if(db.queryForObject("select count(*) from lily_inbox where owner=? and id=? and not dismissed",
+            Integer.class,id,item.get("id"))==0)continue;
         if(!send(id,chat,TelegramBot.buttons(chat,"📖 A new chapter is listed!\n"+item.get("title")+" · Ch. "+label,buttons))) return;
         sent++;
       }

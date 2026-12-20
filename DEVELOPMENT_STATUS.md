@@ -1,5 +1,11 @@
 # Development status · Current release
 
+## V20 · Review branch
+
+Reader controls use immediate feedback and ordered writes per title. Chapter Manager filters before counting or pagination. Progress checks cover manual, bulk, undo, chapter records, imports and Telegram. Status events are distinct from chapter activity and survive personal backups. Dropped suppresses release and publication notices and comment alerts for that entry. Existing channel preferences and tracking remain intact.
+
+The dashboard links to reader-specific filters. Notification switches save independent channel bits. Edition comparisons and manual search show adapter or stored provider names with an unknown fallback. Static public pages explain the app, sender permissions and retention. External ownership checks remain separate. See [verification](TESTING.md) and [upgrade precautions](RENDER.md).
+
 ## V19 · 20 December 2026
 
 See [verification](TESTING.md) and [deployment checks](RENDER.md). The release requires an independent verified database copy before upgrading the hosted installation. A maintenance-only listener allows a rolling host to retire the previous writer before Flyway starts. Database & Backup shows the migration version, engine, latest verified copy and estimated table storage. Admin → Gmail supports a connection check and a test message to the administrator’s own linked address.

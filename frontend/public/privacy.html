@@ -1,11 +1,40 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Privacy policy · Glypharyn</title><link rel="icon" href="/glyph.svg"><link rel="stylesheet" href="/info.css"></head>
-<body><main><a class="brand" href="/about.html"><img src="/glyph.svg" alt="" width="46" height="46">Glypharyn</a>
-<h1>Privacy policy</h1><p>Glypharyn stores account details, a protected version of your password, an optional profile image, library entries, reading history, notes and preferences to provide the library. Comments and profile details may be visible to other members. Administrators can see and unlink verified addresses, manage accounts, review service activity and maintain encrypted recovery copies. Moderators can review reported content.</p>
-<h2>Email and Google data</h2><p>Glypharyn has permission to send email from the library’s Gmail account. It can’t read your inbox or contacts. You never need to give Glypharyn access to your Google account. Readers provide an address for verification, invitations, recovery or optional notifications. Gmail receives the recipient and message, which can include titles and chapter numbers. Adding dots or a + tag to a Gmail address still counts as the same inbox. We store a protected version of each code. Codes expire after 20 minutes.</p>
-<p>Use of data received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements. Google data is not sold or used for ads.</p>
-<h2>Services and storage</h2><p>Render hosts Glypharyn. We store your library in a separate database and keep encrypted backups on Dropbox.</p><p>If you connect Telegram, it receives your messages and the reading updates you choose. We keep your chat number, connection details and reading actions.</p><p>When you search or check for chapters, other sites may receive the title or series number. Each site has its own privacy policy.</p>
-<h2>Your controls</h2><p>Cookies keep you signed in. The first browser you use can supply a time zone for your account. You can change it in Settings. On a trusted device you can choose to stay signed in for seven days. Your browser remembers your appearance and reading preferences. Turn off optional mail, disconnect Telegram or delete a reader account in Settings. After self-deletion, the administrator can verify your username, registration method, signup time and deletion time. Recovery copies may remain until replaced by later backups. For access or deletion help, contact the library administrator through your invitation or the support address on the Google consent screen.</p>
-<footer><a href="/about.html">About</a><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of service</a><a href="/">Sign in</a></footer>
-</main></body></html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Glypharyn · Privacy Policy</title>
+  <link rel="icon" href="/glyph.svg">
+  <link rel="stylesheet" href="/info.css">
+</head>
+<body>
+<main>
+  <nav aria-label="Public pages"><a class="brand" href="/about.html"><img src="/glyph.svg" alt="">Glypharyn</a><a href="/terms.html">Terms</a><a href="/">Sign in</a></nav>
+  <h1>Glypharyn Privacy Policy</h1>
+  <p>Glypharyn keeps your reading list available across devices. This policy covers the website, its emails and the optional Telegram bot.</p>
+  <h2>What we store and why</h2>
+  <ul>
+    <li><strong>Account.</strong> We use your username, password hash, role and sign-in records to authenticate you and control access. Your display name, optional profile picture and comments can be visible to other members.</li>
+    <li><strong>Library.</strong> We keep titles, uploaded artwork, source links, chapter history, ratings, notes, bookmarks and collections to show progress, recommend titles and prepare exports. Imported lists are processed on the server.</li>
+    <li><strong>Preferences.</strong> We use your time zone for calendar summaries. Your browser can suggest it on first sign-in. You can change it in Settings. Cookies keep you signed in, including for seven days if you choose Remember me. Your browser saves display and reading preferences.</li>
+    <li><strong>Administration.</strong> Administrators can manage accounts, view or unlink verified addresses, review reading and connection activity and maintain recovery copies. Authorized moderators can review reported comments.</li>
+  </ul>
+  <h2>Google data and Gmail permissions</h2>
+  <p><strong>The sending account.</strong> The library administrator authorizes the library’s Gmail mailbox through Google OAuth. Glypharyn uses the <code>gmail.send</code> permission to send messages from that mailbox. The server keeps the sender address and OAuth credentials in its private configuration and exchanges the refresh token for short-lived access tokens. It uses the Gmail API to submit outgoing mail. It does not fetch inbox messages or contacts.</p>
+  <p><strong>Your address.</strong> If you verify a Gmail address, you supply it directly. You do not grant Glypharyn access to your Google account. We use the verified address for sign-in, recovery and messages you select. We treat dots and plus tags as aliases of the same Gmail inbox to prevent duplicate links. Verification codes are stored as hashes and expire after 20 minutes.</p>
+  <p><strong>Messages.</strong> Google processes the recipient address and message, including any verification code, invitation, reset link, title, chapter or activity summary needed for that email. Gmail may retain sent and received copies under its own settings. Optional alerts can be turned off independently. You can still request account and recovery emails.</p>
+  <p>We use Google authorization data only to provide the email feature. We do not sell it or use it for advertising. The <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements, applies to data received from Google APIs. The mailbox owner can revoke authorization in <a href="https://myaccount.google.com/connections">Google Account connections</a>. Revocation interrupts email delivery for the library.</p>
+  <h2>Other services and security</h2>
+  <p>Render hosts Glypharyn. The application stores account and reading data in a separate MySQL database. The hosted service uses HTTPS, an encrypted database connection and access checks. Encrypted database backups are stored on Dropbox. Keep any personal exports you download private.</p>
+  <p>When you link Telegram, Telegram processes the chat messages and files you exchange with the bot. Glypharyn uses a chat identifier, connection and delivery settings, recent command activity and pending confirmations to connect your chat to your library. Confirmed reading changes go into the same history as website changes. You can pause or unlink a chat in Settings. Copies in Telegram are managed there.</p>
+  <p>Catalogue and release providers may receive title searches, series identifiers and source URLs to find metadata or check for new chapters. Opening an external chapter or image can send a request directly to that site. Its own privacy policy applies.</p>
+  <h2>Retention and deletion</h2>
+  <p>Your library and linked account details are kept while your account is active. You can export your library, remove titles, change notifications or unlink Gmail in Settings. Unlinking removes the verified address from the account and disables email recovery. Old inbox notices are eligible for cleanup after 45 days and Telegram activity records after 30 days. Cleanup runs when the service is active.</p>
+  <p>Readers can delete their account in Settings after confirming their username and password. This removes the active account and its library and clears the text and author of its comments. A departure record keeps the username, registration method, registration time and deletion time for administrator review. No automatic expiry is set for this record.</p>
+  <p>Data may remain in encrypted recovery copies until rotation. The backup process keeps the five most recent verified copies and checks retained copies before removing older ones. If backup or cleanup fails, older copies can remain longer. Deleted data may also remain in exports or messages you saved separately.</p>
+  <h2 id="contact">Contact and requests</h2>
+  <p>For access, corrections, deletion or privacy questions, reply to your Glypharyn invitation or email the administrator at the support address shown on the Google consent screen. Include your username and the request. Never send passwords, verification codes or backup keys.</p>
+  <footer><a href="/about.html">About</a><a href="/privacy.html">Privacy Policy</a><a href="/terms.html">Terms of Service</a><a href="/">Sign in</a></footer>
+</main>
+</body>
+</html>
