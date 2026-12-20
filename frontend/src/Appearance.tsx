@@ -92,9 +92,9 @@ export function CatalogueSettings(){
   }
   return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
     <summary>Catalogue sources</summary>
-    <p>Saved editions stay available offline. MangaUpdates can fill gaps if MangaBaka fails.</p>
+    <p>Saved editions stay available during provider outages. MangaUpdates can fill gaps if MangaBaka fails.</p>
     {isError?<button onClick={()=>refetch()}>Retry</button>:data&&<>
-      <label className="row"><input type="checkbox" checked={data.combine} disabled={busy} onChange={()=>change("combine")}/>Always search MangaUpdates alongside MangaBaka</label>
+      <label className="row"><input type="checkbox" checked={data.combine} disabled={busy} onChange={()=>change("combine")}/>Combine MangaUpdates and MangaBaka in manual search</label>
       <label className="row"><input type="checkbox" checked={data.kitsu} disabled={busy} onChange={()=>change("kitsu")}/>Test and add Kitsu to catalogue search</label>
       <small>{busy?"Checking source…":"Enabled sites receive search terms. Hosting restrictions still apply."}</small>
     </>}

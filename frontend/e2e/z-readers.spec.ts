@@ -28,7 +28,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
   await submit.click();
   await expect(form.getByRole("alert")).toContainText("already taken");
   const first = await browser.newContext({baseURL:process.env.TEST_URL});
-  const last = await browser.newContext({baseURL:process.env.TEST_URL});
+  const last = await browser.newContext({baseURL:process.env.TEST_URL,timezoneId:"Asia/Tokyo",viewport:{width:360,height:760}});
   const signIn = async (ctx: BrowserContext) => {
     const submitLogin = async () => {
       const {csrf} = await (await ctx.request.get("/api/session")).json();
@@ -51,7 +51,26 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect((await ctx.request.get("/api/me")).status()).toBe(200);
     }
     expect((await first.request.get("/api/me")).status()).toBe(401);
-    expect((await last.request.get("/api/admin/gmail")).status()).toBe(403);
+    const readerPage=await last.newPage();
+    await readerPage.goto("/settings");
+    const timezone=readerPage.getByLabel("Account time zone");
+    await expect(timezone).toBeEnabled();
+    await expect(timezone).toHaveValue("Asia/Tokyo");
+    await timezone.selectOption("America/New_York");
+    await readerPage.getByRole("button",{name:"Save time zone"}).click();
+    await expect(readerPage.locator("#clock strong")).toHaveText("America/New York");
+    for(const path of ["/history","/updates"]){
+      await readerPage.goto(path);
+      const boards=readerPage.locator(".calendarBoards");
+      await expect(boards).toContainText("America/New York");
+      await expect(boards.getByRole("button")).toHaveCount(3);
+      await boards.getByRole("button",{name:/Week/}).click();
+      await expect(boards.getByRole("status")).toContainText("previous week");
+      expect(await boards.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    }
+    await readerPage.close();
+    for(const resource of ["gmail","catalogue-options","departures"])
+      expect((await last.request.get("/api/admin/"+resource)).status()).toBe(403);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
     for (const path of ["health","history","progress","download/"+randomUUID()])
@@ -200,6 +219,11 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.getByRole("button",{name:"Next",exact:true})).toBeDisabled();
     await page.getByRole("button",{name:"Previous",exact:true}).click();
     await expect(page.locator(".discoveryTile")).toHaveCount(24);
+    await page.goto("/bookmarks");
+    await page.getByLabel("Jump to page").selectOption("4");
+    await expect(page.getByLabel("Jump to page")).toHaveValue("4");
+    await page.getByLabel("Saved order").selectOption("Title");
+    await expect(page.getByLabel("Jump to page")).toHaveValue("1");
     const readers = await (await page.request.get("/api/admin/readers")).json();
     const id = readers.find((r:any)=>r.username===user).id;
     const target = "/api/admin/readers/"+id;

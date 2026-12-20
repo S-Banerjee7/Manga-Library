@@ -1,3 +1,4 @@
+import {Jump} from "./BrowseControls";
 import {stampAt} from "./clock";
 import { Badges } from "./badges";
 import { useState } from "react";
@@ -202,6 +203,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
           <button disabled={!page} onClick={() => go(page - 1)}>
             Newer
           </button>
+          <Jump page={page+1} pages={Math.ceil(data.threads/20)} go={n=>go(n-1)} scroll={false}/>
           <button
             disabled={(page + 1) * 20 >= data.threads}
             onClick={() => go(page + 1)}

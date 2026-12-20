@@ -286,7 +286,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
                 disabled={busy}
                 onClick={() => scan(offset, rows.length > 0)}
               >
-                {rows.length ? "Resume" : "Check " + entries.length + " titles"}
+                {rows.length ? "Resume" : "Check " + entries.length + (entries.length===1?" title":" titles")}
               </Button>
             ) : null}
           </div>

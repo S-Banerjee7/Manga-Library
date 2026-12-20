@@ -1119,7 +1119,7 @@ function UpdateSource({update:u}:{update:{after_total:number;url?:string;chapter
         {host==="mangabaka.org"?"MangaBaka":host==="mangadex.org"?"MangaDex":host} ↗</a></small>
     }catch{continue}
   }
-  return <small>MangaBaka</small>
+  return <small>Catalogue</small>
 }
 
 export function Updates() {

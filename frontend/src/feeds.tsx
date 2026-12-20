@@ -328,7 +328,8 @@ export function Feed({ format }: { format: string }) {
   const [params, change] = useSearchParams();
   const term = params.get("q") || "";
   const round = Number(params.get("mix")) || 0;
-  const page = Math.max(1, Math.min(2147483647, Math.floor(Number(params.get("page")) || 1)));
+  const maxPage=params.get("sort")==="trending"?10000:2147483647;
+  const page = Math.max(1, Math.min(maxPage, Math.floor(Number(params.get("page")) || 1)));
   const hot=params.get("sort")==="trending";
   const mode=params.get("mode")==="local"?"local":"global";
   const cached = params.get("cached")==="true";
@@ -476,8 +477,8 @@ export function Feed({ format }: { format: string }) {
       {page > 1 && data?.cards.length === 0 && <button onClick={()=>go(1)}>Back to first page</button>}
       {!!remote && !!visible.length && (page>1 || data?.more) && <nav className="pageBar" aria-label="Discover pages">
         <Button variant="outline" disabled={page===1} onClick={()=>go(page-1)}>Previous</Button>
-        <Jump page={page} go={go}/>
-        <Button disabled={!data?.more || page===2147483647} onClick={()=>go(page+1)}>Next</Button>
+        <Jump page={page} max={maxPage} go={go}/>
+        <Button disabled={!data?.more || page===maxPage} onClick={()=>go(page+1)}>Next</Button>
       </nav>}
     </div>
   );
@@ -506,7 +507,12 @@ export function Saved({ favorites = false }: { favorites?: boolean }) {
   const value=(card:SavedCard)=>order==="Title"?card.entry?.title||card.comic?.title||"":
     order==="Rating"?Number(card.entry?.rating??-1):order==="Community"?Number(card.comic?.community??-1):
     order==="Chapters"?Number(card.comic?.total??-1):card.comic?.marked_on||card.entry?.added||"";
-  visible.sort((a,b)=>String(value(a)).localeCompare(String(value(b)),undefined,{numeric:true,sensitivity:"base"})*(asc?1:-1));
+  visible.sort((a,b)=>{
+    const left=value(a),right=value(b);
+    const delta=typeof left==="number"&&typeof right==="number"?left-right:
+      String(left).localeCompare(String(right),undefined,{numeric:true,sensitivity:"base"});
+    return delta*(asc?1:-1);
+  });
   const pages=Math.ceil(visible.length/24),current=Math.max(1,Math.min(page,pages));
   return (
     <section className="stack savedTitles">

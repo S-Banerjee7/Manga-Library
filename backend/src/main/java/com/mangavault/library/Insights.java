@@ -132,6 +132,8 @@ public class Insights {
     result.put("gain", gain.stripTrailingZeros());
     result.put("activeDays", daily.size());
     result.put("best", best);
+    result.put("streak", streak);
+    result.put("zone", tz.getId());
     result.put("step", step);
     result.put(
         "trend",

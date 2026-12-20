@@ -28,8 +28,9 @@ public class ReaderTime {
   Map<String,String> choose(@RequestBody Choice choice){
     long id=owner.id();
     String name=choice.zone();
+    if(choice.detect&&"Asia/Calcutta".equals(name))name=DEFAULT;
     if(name!=null && VALID.contains(name) && name.length()<=80){
-      db.update("update accounts set reader_zone=? where id=?"+(choice.detect?" and reader_zone is null":""),name,id);
+      db.update("update accounts set reader_zone=? where id=?"+(choice.detect?" and reader_zone is null and role<>'ADMIN'":""),name,id);
     }else if(!choice.detect)throw new IllegalArgumentException("Choose a city from the time zone list.");
     return Map.of("zone",zone(db,id).getId());
   }

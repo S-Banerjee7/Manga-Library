@@ -16,9 +16,9 @@ export function QuickSort({label,order,asc,options=libraryOrders,change}:{
   </div>
 }
 
-export function Jump({page,pages,go}:{page:number;pages?:number;go:(next:number)=>void}){
-  const jump=(next:number)=>{if(next!==page&&next>=1&&next<=(pages??2147483647)){
-    go(next);window.scrollTo(0,0);
+export function Jump({page,pages,go,scroll=true,max=2147483647}:{page:number;pages?:number;scroll?:boolean;max?:number;go:(next:number)=>void}){
+  const jump=(next:number)=>{if(next!==page&&next>=1&&next<=(pages??max)){
+    go(next);if(scroll)window.scrollTo(0,0);
   }};
   return pages&&pages<=200?<select className="jump" aria-label="Jump to page" value={page}
     onChange={e=>jump(Number(e.target.value))}>
@@ -26,7 +26,7 @@ export function Jump({page,pages,go}:{page:number;pages?:number;go:(next:number)
   </select>:<form key={page} className="jumpForm" onSubmit={e=>{
     e.preventDefault();jump(Number(new FormData(e.currentTarget).get("page")));
   }}>
-    <input name="page" type="number" className="jump" aria-label="Jump to page" min={1} max={pages??2147483647}
+    <input name="page" type="number" className="jump" aria-label="Jump to page" min={1} max={pages??max}
       inputMode="numeric" required defaultValue={page} onFocus={e=>e.target.select()}/>
     {pages&&<small>/{pages}</small>}<button>Go</button>
   </form>;
