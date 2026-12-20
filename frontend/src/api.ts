@@ -137,7 +137,7 @@ async function perform<T>(
     throw Error(
       (res.status < 500 && error?.message) ||
         (url === "login"
-          ? "Check your username and password."
+          ? "Check your username or email and password."
           : res.status === 403 ? "You don’t have access to this. If you just signed in, refresh the page."
           : res.status === 404 ? "We couldn’t find that item. Refresh the page and try again."
           : res.status === 400 ? "Check what you entered and try again."

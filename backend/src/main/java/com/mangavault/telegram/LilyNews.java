@@ -139,7 +139,7 @@ public class LilyNews {
   Object notices(){
     long id=owner.id();
     var result=db.queryForMap("select general_lily+0 general,swipe+0 swipe,inbox_tab tab from accounts where id=?",id);
-    result.put("items",db.queryForList("select id,message,target,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
+    result.put("items",db.queryForList("select id,message,target,departure_id,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
     return result;
   }
   @PostMapping("/api/notices")

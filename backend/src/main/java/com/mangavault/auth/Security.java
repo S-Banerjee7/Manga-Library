@@ -38,8 +38,15 @@ class Security {
   @Bean
   UserDetailsService users(Accounts accounts) {
     return name -> {
-      Account a =
-          accounts.findByUsername(name.strip().toLowerCase(java.util.Locale.ROOT))
+      String login = name.strip().toLowerCase(java.util.Locale.ROOT);
+      java.util.Optional<Account> match;
+      try {
+        match = login.contains("@") ? accounts.findByVerifiedEmail(Access.address(login))
+            : accounts.findByUsername(login);
+      } catch (IllegalArgumentException malformed) {
+        throw new UsernameNotFoundException("Invalid login");
+      }
+      Account a = match
               .orElseThrow(() -> new UsernameNotFoundException("Invalid login"));
       return new ReaderIdentity(a);
     };
@@ -66,7 +73,7 @@ class Security {
             a ->
                 a.requestMatchers(
                         "/",
-                        "/index.html",
+                        "/index.html", "/robots.txt",
                         "/assets/**",
                         "/google0ba1f8e18047e69f.html","/icon.png","/glyph.svg","/about.html","/privacy.html","/terms.html","/info.css",
                         "/dusk.webp",

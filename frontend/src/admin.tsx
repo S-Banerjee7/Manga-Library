@@ -25,7 +25,12 @@ import { Button } from "./components/ui/button";
 import { Readers, passwordHint } from "./controls";
 import { Badges } from "./badges";
 
+type Departure = {id:number; username:string; joined_via?:string; joined_on?:string; deleted_on:string};
+function origin(method?:string) {
+  return method==="public"?"Public signup":method==="invite"?"Invitation":method==="manual"?"Created by admin":"Earlier account · origin unknown";
+}
 type Reader = {
+  joined_via?:string; joined_on?:string; verified_email?:string; chats:number;
   id: number;
   username: string;
   role: string;
@@ -193,7 +198,7 @@ function Manage({ r }: { r: Reader }) {
                 {r.banned ? "Banned" : r.muted ? "Muted" : "Active"}
               </small>
             </div>
-            <small>Last sign-in · {stamp(r.last_login)}</small>
+            <small>{origin(r.joined_via)}</small><small>Last sign-in · {stamp(r.last_login)}</small>
             <form
               className="stack"
               onSubmit={async (ev) => {
@@ -243,7 +248,12 @@ function Manage({ r }: { r: Reader }) {
               <Button disabled={busy}>Save reader</Button>
             </form>
           </section>
-          <Telegram reader={r.id} name={r.username}/>
+          <section className="panel stack">
+            <h3>Account & connections</h3>
+            <p>{origin(r.joined_via)} {r.joined_on && " · "+stamp(r.joined_on)}</p>
+            <Link to={"/admin?tab=telegram&reader="+r.id}><MessagesSquare/> Telegram · {r.chats}/2 connected →</Link>
+            <Link to="/admin?tab=gmail"><Mail/> Gmail · {r.verified_email||"Not linked"} →</Link>
+          </section>
           <section className="panel stack">
             <h2>Access & moderation</h2>
             <div className="adminActions">
@@ -336,8 +346,10 @@ export default function Admin() {
     isError,
     refetch,
   } = useData<Reader[]>("admin/readers", 30000);
-  const connections=useData<{id:number;username:string;verified_email?:string;role:string;email_retry?:string}[]>("admin/gmail",30000,tab==="gmail");
+  const connections=useData<{id:number;username:string;verified_email?:string;role:string;email_retry?:string;email_chapters:string;email_general:number}[]>("admin/gmail",30000,tab==="gmail");
   const bans = useData<BanItem[]>("admin/bans", undefined, tab === "bans");
+  const focus=Number(params.get("focus"))||0;
+  const departures=useData<Departure[]>("admin/departures?focus="+focus,undefined,tab==="departures");
   const log = useData<Event[]>("admin/log", undefined, tab === "log");
   if (!people)
     return isError ? (
@@ -374,6 +386,7 @@ export default function Admin() {
             ["telegram", "Telegram", MessagesSquare],
             ["gmail","Gmail",Mail],
             ["log", "Activity log", Activity],
+            ["departures","Deleted accounts",UserPlus],
           ] as const
         ).map(([key, name, Icon]) => (
           <Link
@@ -398,19 +411,28 @@ export default function Admin() {
           {!readers.length && <p>No standard readers yet.</p>}
           <label>Find a reader<input type="search" value={query} onChange={e=>set(e.target.value)} placeholder="Username or display name"/></label>
           {rows.map(r=><Link className="panel row between" key={r.id} to={"/admin?tab=telegram&reader="+r.id}>
-            @{r.username} <small>Manage Telegram →</small></Link>)}
+            @{r.username} <small>{r.chats}/2 chats · Manage →</small></Link>)}
         </div>
       ) : tab==="gmail" ? <section className="stack">
           <h2>Gmail connections</h2>
           {connections.isError?<button onClick={()=>connections.refetch()}>Retry Gmail list</button>:connections.data?.map(r=>
             <article key={r.id} className="panel stack gmailBox">
               <strong>@{r.username}</strong><span>{r.verified_email||"Not connected"}</span>
+              <small>Chapters · {r.email_chapters} · Account updates {r.email_general?"on":"off"}</small>
               {r.email_retry&&<small>Delivery delayed · retry pending</small>}
               {r.role==="ADMIN"?<Link to="/settings#gmail">Manage in Settings →</Link>:r.verified_email&&<Disconnect key={r.verified_email} id={r.id} email={r.verified_email}/>}
             </article>)}
+        </section> : tab==="departures" ? <section className="panel stack">
+          <h2>Reader deletions</h2><small>Latest 100 self-deletions. Earlier signup details may be unknown.</small>
+          {departures.isError?<button onClick={()=>departures.refetch()}>Retry</button>:!departures.data?<div className="skeleton"/>:
+            !departures.data.length?<p>No recorded deletions.</p>:departures.data.map(d=>
+              <article className="auditRow" key={d.id} style={d.id===focus?{borderLeft:"3px solid var(--accent)",paddingLeft:12}:undefined}>
+                <strong>@{d.username}</strong><p>{origin(d.joined_via)} {d.joined_on&&" · "+stamp(d.joined_on)}</p>
+                <small>Deleted · {stamp(d.deleted_on)}</small>
+              </article>)}
         </section> : tab === "log" ? (
         <section className="panel stack">
-          <h2>Recent admin actions</h2>
+          <h2>Recent admin and moderator actions</h2>
           {log.isError ? (
             <button onClick={() => log.refetch()}>Retry</button>
           ) : !log.data ? (
@@ -508,7 +530,7 @@ export default function Admin() {
                       {r.titles} titles <MessagesSquare />
                       {r.posts} posts
                     </div>
-                    <small>Last sign-in · {stamp(r.last_login)}</small>
+                    <small>{origin(r.joined_via)}</small><small>Last sign-in · {stamp(r.last_login)}</small>
                   </Link>
                 ))}
               </div>

@@ -35,11 +35,21 @@ class Moderation {
         subject);
   }
 
+  @GetMapping("/departures")
+  Object departures(@RequestParam(defaultValue="0") long focus) {
+    return db.queryForList("""
+        select id,username,joined_via,joined_on,deleted_on from account_departures
+        order by (id=?) desc,id desc limit 100
+        """,focus);
+  }
+
   @GetMapping("/log")
   Object log() {
     return db.queryForList(
         "select m.id,m.action,m.subject,m.series,m.created,a.username actor from moderation_log m join"
-            + " accounts a on a.id=m.actor order by m.id desc limit 80");
+            + " accounts a on a.id=m.actor union all " +
+        "select -s.id,s.action,concat('Report #',s.flag_id),null,s.created,coalesce(a.username,'former staff') " +
+        "from staff_events s left join accounts a on a.id=s.actor_id order by created desc,id desc limit 80");
   }
 
   @GetMapping("/readers/{id}")

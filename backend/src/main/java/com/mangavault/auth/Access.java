@@ -191,15 +191,14 @@ class Access {
       boolean bind=purpose.equals("register")||!Boolean.TRUE.equals(f.skipBinding);
       if(bind && db.queryForObject("select count(*) from accounts where verified_email=?",Integer.class,email)>0)
         throw new IllegalArgumentException("This Gmail address is already linked.");
-      if(bind||!display.isEmpty())
-        db.update("update accounts set verified_email=?,display_name=? where username=?",bind?email:null,
+      db.update("update accounts set joined_via=?,verified_email=?,display_name=? where username=?",state,bind?email:null,
           display.isBlank()?f.username.strip():display,f.username.strip().toLowerCase(Locale.ROOT));
       db.update("insert into notifications(owner,message) select id,'A new reader joined.' from accounts where role='ADMIN'");
     }
   }
   @GetMapping("/admin/gmail")
   Object connections(){
-    return db.queryForList("select id,username,verified_email,email_retry,role from accounts order by username");
+    return db.queryForList("select id,username,verified_email,email_retry,role,email_general+0 email_general,email_chapters from accounts order by username");
   }
   @PostMapping("/account/email/unlink")
   @Transactional
@@ -249,7 +248,12 @@ class Access {
     limit();long id=owner.id();password(id,f.password);
     if(db.queryForObject("select count(*) from accounts where id=? and username=? and role<>'ADMIN'",Integer.class,id,f.username)!=1)
       throw new IllegalArgumentException("Verify your username. The administrator account is protected.");
+    if(db.update("""
+        insert into account_departures(username,joined_via,joined_on)
+        select username,joined_via,joined_on from accounts where id=? and username=? and role<>'ADMIN' for update
+        """,id,f.username)!=1)throw invalid();
+    Long departure=db.queryForObject("select last_insert_id()",Long.class);
     moderation.purge(id);
-    db.update("insert into notifications(owner,message) select id,'A reader deleted their account.' from accounts where role='ADMIN'");
+    db.update("insert into notifications(owner,message,departure_id) select id,'A reader deleted their account.',? from accounts where role='ADMIN'",departure);
   }
 }

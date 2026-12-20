@@ -65,7 +65,7 @@ class Profiles {
   }
 
   boolean full() {
-    return db.queryForObject("select count(*) from accounts", Long.class) >= (maxAccounts>0?maxAccounts:5);
+    return db.queryForObject("select count(*) from accounts", Long.class) >= (maxAccounts>0?Math.min(5,maxAccounts):5);
   }
 
   void checkCapacity(){
@@ -88,14 +88,15 @@ class Profiles {
     if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
       throw new IllegalArgumentException("Username already taken. Choose another username.");
     checkCapacity();
-    db.update("insert into accounts(username,password_hash,role) values(?,?,'READER')", name, hash);
+    db.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values(?,?,'READER','manual',now(6))", name, hash);
   }
 
   @GetMapping("/api/admin/readers")
   Object readers() {
     return db.queryForList(
 """
-select a.id,a.username,a.display_name,a.role,a.banned,a.muted,a.badges,a.last_login,
+select a.id,a.username,a.display_name,a.role,a.banned,a.muted,a.badges,a.last_login,a.joined_via,a.joined_on,a.verified_email,
+ (select count(*) from telegram_links where owner=a.id and chat_id is not null) chats,
  (select count(*) from entries where owner=a.id) titles,
  (select count(*) from comments where author=a.id and removed=false) posts,
  (select max(last_read) from entries where owner=a.id) last_read

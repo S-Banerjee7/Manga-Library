@@ -132,7 +132,7 @@ function Login() {
       >
         <div><h1>Welcome back</h1><p>Pick up where you left off.</p></div>
         <label>
-          Username
+          Username or verified email
           <input
             required
             autoComplete="off" autoCapitalize="none" spellCheck={false}
@@ -142,7 +142,7 @@ function Login() {
         <PasswordField label="Password" readOnly={!active} autoComplete="off"
             required
             {...register("password")}/>
-        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Stay signed in for 7 days on this device</label>
+        <label className="row"><input type="checkbox" style={{width:"auto"}} checked={remember} onChange={e=>keep(e.target.checked)}/>Remember me</label>
         <Button disabled={isSubmitting}>Sign in</Button>
       </form>}
       <SignInHelp screen={screen} show={next=>{reset();show(next)}}/>
