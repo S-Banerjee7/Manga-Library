@@ -2,6 +2,10 @@
 
 ## V20 · Reading controls
 
+[PR 17 verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678981631) at 0ba2d89 passed 69 Java tests, 7 frontend tests and 13 browser scenarios. Two separate live-provider and gated admin scenarios were skipped. The production dependency audit reported zero vulnerabilities. The [packaged image](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678932366) passed on disposable MySQL 8.4.
+
+A repeat Chromium check showed the selected state within two frames during a simulated 420 ms save. Three quick taps persisted the final choice. At 320 to 1440 px, checks covered touch, keyboard, delayed saves, rejected changes, provider failures, duplicate selection and navigation. These were emulated viewports. The release rehearsal now tests encrypted snapshots from both V18 and V19, preserving raw chapters, bookmarks, status and paused chat links. Consult the final PR check for the expanded run.
+
 The initial [branch run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678225429) passed 69 Java tests on disposable MySQL including the status, inactivity, Telegram confirmation, freeze and release tests. The browser suite encountered a stale V19 expectation after the database correctly reported V20. The assertion now requires V20. See the latest commit checks for the full rerun.
 
 Local Java 25 verification passed 42 tests and skipped 27 Docker-dependent tests. Seven frontend tests passed, including both provider choices. TypeScript and Vite built successfully. Chromium passed the two focused tests in reading.spec.ts with synthetic data, blocked saves, conflict rollback, mobile touch, desktop keyboard, reduced motion, notification persistence and signed-out navigation without JavaScript. The packaged check verifies the public HTML and assets, the ownership file, a protected API and the expected migration. No test uses live mail, Telegram delivery or private backups.

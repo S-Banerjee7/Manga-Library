@@ -1,10 +1,12 @@
 # Development status · Current release
 
-## V20 · Review branch
+## V20 · Reading controls
 
 Reader controls use immediate feedback and ordered writes per title. Chapter Manager filters before counting or pagination. Progress checks cover manual, bulk, undo, chapter records, imports and Telegram. Status events are distinct from chapter activity and survive personal backups. Dropped suppresses release and publication notices and comment alerts for that entry. Existing channel preferences and tracking remain intact.
 
 The dashboard links to reader-specific filters. Notification switches save independent channel bits. Edition comparisons and manual search show adapter or stored provider names with an unknown fallback. Static public pages explain the app, sender permissions and retention. External ownership checks remain separate. See [verification](TESTING.md) and [upgrade precautions](RENDER.md).
+
+The [initial release checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678981631) and packaged image passed. The additional V19 restore case checks that refreshing the Telegram menu preserves a paused chat. Hosted migration still requires maintenance, a verified recovery point and matching inventory before reopening.
 
 ## V19 · 20 December 2026
 
