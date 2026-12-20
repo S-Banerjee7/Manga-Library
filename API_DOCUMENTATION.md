@@ -2,6 +2,8 @@
 
 ## V19 additions
 
+Admin-only Gmail diagnostics use GET `/api/admin/gmail/health` for sender configuration, linked status, account-mail error count and the last manual checks since startup. POST `/api/admin/gmail/check` refreshes the OAuth grant. POST `/api/admin/gmail/test` sends a fixed message to the signed-in administrator's verified mailbox. Both POSTs require CSRF, allow one attempt each per two minutes per instance and return a result with `ok`, `message` and `at`. A positive send result means provider acceptance. Confirm arrival in the mailbox.
+
 Use the authenticated session and CSRF token for mutations. No reader operation accepts another account ID for preferences.
 
 | Route | Use |

@@ -2,6 +2,10 @@
 
 ## Upgrading from V16, V17 or V18
 
+For a rolling host, use two deployments of the same tested commit. Save `VAULT_MAINTENANCE=true` before deploying that commit for the first time. This starts only a maintenance listener on PORT. GET /index.html returns 200 for the Render probe. Other requests return 503 with Retry-After. Confirm the maintenance log, wait for the old instance to terminate and check that no other writer is active. Then set `VAULT_MAINTENANCE=false` and deploy the same commit again. Monitor the TLS, grants, UTC default, recovery point, Flyway and inventory messages before testing the service. Leave the switch false for normal operation.
+
+On preflight failure keep the maintenance listener live and inspect the failed stage. A clock check measures the current database default and cannot establish how every historical value was recorded. If migration started, inspect Flyway state before any retry. Do not bypass checks or repoint an old writer at a changed schema.
+
 Use a single writer and manual deployment. Keep the five-account cap, private environment variables and existing Dropbox settings. Confirm that historical database timestamps were recorded in UTC before upgrading. V19 sets UTC for each application database connection. Investigate any existing offset before migration.
 
 For these versions the Render startup gate checks verified TLS, migration grants, a new verified independent Dropbox backup and basic reader inventory around Flyway. A failed preflight stops the migration. Check the archive and test recovery in isolation. Never reset Flyway or drop tables to get past an error. V19 adds catalogue identity and source tables, preferences and registration records. Keep the old application stopped during the change. If a migration fails, inspect the schema and use the verified recovery process before switching versions.

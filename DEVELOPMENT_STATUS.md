@@ -1,8 +1,8 @@
 # Development status · Current release
 
-## V19 · Review build · 20 December 2026
+## V19 · 20 December 2026
 
-The implementation is on the review branch. See [verification](TESTING.md) and [deployment checks](RENDER.md). The release requires an independent verified database copy before upgrading the hosted installation.
+See [verification](TESTING.md) and [deployment checks](RENDER.md). The release requires an independent verified database copy before upgrading the hosted installation. A maintenance-only listener allows a rolling host to retire the previous writer before Flyway starts. Database & Backup shows the migration version, engine, latest verified copy and estimated table storage. Admin → Gmail supports a connection check and a test message to the administrator’s own linked address.
 
 | Request | Implementation and limits |
 | --- | --- |

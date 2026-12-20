@@ -2,6 +2,8 @@
 
 ## V19 · 20 December 2026
 
+The [release checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50646968699) passed the Maven verification and frontend build stages. UpgradeTest creates an encrypted V18 snapshot from synthetic data, restores into a second MySQL 8.4 container, applies V19 and compares inventory, dates, chapter labels and edition sources. MaintenanceTest checks the probe and rejection of writes. AccessTest checks diagnostic permissions, CSRF, fixed recipient and throttling with mocked Gmail. The packaged image checks include the public robots file and protected Gmail endpoints. Consult the final commit checks for browser and container results. No hosted archive, private key or real mailbox is part of CI.
+
 [Integrated verification on c0802fb](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50630604760) passed. Java 25 and disposable MySQL ran 65 backend tests with zero skipped. The frontend passed 6 unit tests, TypeScript and the Vite build. Chromium passed 10 browser scenarios. The live-provider and separately gated administrator scenarios were skipped. The production dependency audit reported zero known vulnerabilities.
 
 Coverage includes closing registration before signing in with both identifiers, a reader with no Gmail, automatic versus manual time zones, daylight saving conversion, self-deletion and admin notice, source conflict and status deduplication, offline matching, explicit edition approval, batch rollback and undo, the 360 px published-chapter filter and JPEG export and merge restore. No reader data, production database, live delivery or external archive was used.

@@ -5,6 +5,8 @@
 
 ## V19 upgrade
 
+Administrators can see the Flyway version directly in Database & Backup. Use Admin → Gmail to check Google authentication or send a test to your linked mailbox. The application never needs permission to read your inbox.
+
 The library assigns each edition its own identity, keeps the sources it knows and uses saved results during outages. Compare close matches without leaving the batch. Choose a time zone in Settings for reading history, analytics, email and Lily. The first browser normally supplies it automatically.
 
 See the [reader guide](GUIDE.md), [release checklist](DEVELOPMENT_STATUS.md), [test results](TESTING.md) and [migration instructions](RENDER.md) before upgrading a hosted library.
