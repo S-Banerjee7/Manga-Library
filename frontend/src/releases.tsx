@@ -1,3 +1,4 @@
+import {stampAt} from "./clock";
 import { Activity, CirclePause, CircleCheck, CircleX, Clock, CircleHelp } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
@@ -500,7 +501,7 @@ export function Releases({ e }: { e: Entry }) {
             ) : (
               provider
             )}
-            {e.checked && " · Checked " + new Date(e.checked).toLocaleString()}
+            {e.checked && " · Checked " + stampAt(e.checked)}
           </p>
         </div>
         <div className="row wrap">

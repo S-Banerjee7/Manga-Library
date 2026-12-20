@@ -1,5 +1,7 @@
 package com.mangavault.telegram;
 
+import com.mangavault.auth.ReaderTime;
+
 import com.mangavault.auth.Owner;
 import com.mangavault.auth.Mail;
 import java.time.*;
@@ -35,8 +37,8 @@ class Topics {
     if(db.update("update accounts set "+field+"=("+field+" & ~?) | ? where id=?"+(email&&change.enabled?" and verified_email is not null":""),
         change.bit,change.enabled?change.bit:0,id)!=1)throw new IllegalArgumentException("Verify your Gmail first.");
     if(change.bit==YEAR){
-      int prior=Year.now(CalendarReport.INDIA).getValue()-1;
-      db.update(email?"update accounts set mail_year=? where id=?":"update telegram_links set chat_year=? where owner=?",prior,id);
+      int prior=Year.now(ReaderTime.zone(db,id)).getValue()-1;
+      db.update(email?"update accounts set mail_year=greatest(mail_year,?) where id=?":"update telegram_links set chat_year=greatest(chat_year,?) where owner=?",prior,id);
     }else{
       db.update("update notifications set "+(email?"mail_ok":"chat_ok")+"=false where owner=? and topic=?",id,change.bit);
     }

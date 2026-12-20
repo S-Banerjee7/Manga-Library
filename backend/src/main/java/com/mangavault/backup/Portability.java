@@ -281,6 +281,10 @@ public class Portability {
   }
 
   private void cache(Map<String, Object> r) {
+    long sourceId=((Number)r.get("manga")).longValue();
+    String uid=r.get("edition_uid")==null?UUID.randomUUID().toString():UUID.fromString(r.get("edition_uid").toString()).toString();
+    if(!db.queryForList("select 1 from catalogue where edition_uid=? and id<>? for update",uid,sourceId).isEmpty())
+      throw new IllegalArgumentException("The backup edition conflicts with an existing catalogue ID.");
     var labels = Taxonomy.from((String) r.get("source_genres"), (String) r.get("source_tags"));
     String url = Objects.toString(r.get("source_url"), ""),
         cover = Objects.toString(r.get("cover_url"), ""),
@@ -312,7 +316,8 @@ public class Portability {
         r.get("source_publication"),
         r.get("source_total"),
         mu.matches("[a-z0-9]{1,12}") ? mu : null,
-        r.get("source_aliases"),r.get("source_authors"),r.get("source_artists"),r.get("source_year"),java.util.UUID.randomUUID().toString());
+        r.get("source_aliases"),r.get("source_authors"),r.get("source_artists"),r.get("source_year"),uid);
+    EditionSources.record(db,sourceId);
   }
 
   @Transactional

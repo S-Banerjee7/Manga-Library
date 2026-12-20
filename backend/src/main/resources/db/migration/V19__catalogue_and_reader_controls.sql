@@ -27,3 +27,18 @@ ALTER TABLE notifications ADD topic INT NOT NULL DEFAULT 0,
  ADD mail_ok BOOLEAN NOT NULL DEFAULT TRUE, ADD chat_ok BOOLEAN NOT NULL DEFAULT TRUE;
 UPDATE accounts SET mail_topics=IF(email_general,64,0),chat_topics=IF(general_lily,64,0);
 UPDATE telegram_links SET menu_set=false;
+
+-- Keep each provider identifier separate from the immutable edition identity.
+CREATE TABLE edition_sources (
+ manga BIGINT NOT NULL, provider VARCHAR(12) NOT NULL, remote_key VARCHAR(64) NOT NULL,
+ PRIMARY KEY(manga,provider), INDEX source_lookup(provider,remote_key),
+ FOREIGN KEY(manga) REFERENCES catalogue(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+INSERT INTO edition_sources(manga,provider,remote_key)
+ SELECT id,'mb',CAST(id AS CHAR) FROM catalogue WHERE id>0;
+INSERT INTO edition_sources(manga,provider,remote_key)
+ SELECT id,'mu',COALESCE(NULLIF(mu_id,''),LOWER(CONV(-id,10,36))) FROM catalogue WHERE id<0 OR mu_id IS NOT NULL;
+
+-- Null means no browser has identified this account's zone yet.
+ALTER TABLE accounts ADD reader_zone VARCHAR(80);
+UPDATE accounts SET reader_zone='Asia/Kolkata' WHERE role='ADMIN';

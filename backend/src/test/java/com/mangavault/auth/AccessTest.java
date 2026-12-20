@@ -263,4 +263,45 @@ class AccessTest {
       System.out.println("Synthetic owner reads n=60 p50="+times.get(29)+"ms p95="+times.get(56)+"ms");
     }
   }
+
+  @Autowired ReaderTime clock;
+  @Autowired com.mangavault.metadata.Catalogue catalogue;
+
+  @Test @org.springframework.security.test.context.support.WithMockUser(username="zone_reader")
+  @org.springframework.transaction.annotation.Transactional
+  void zoneWithoutGmailAndMinimalDeparture(){
+    String secret="LocalOnly9!";
+    jdbc.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values('zone_reader',?,'READER','manual',now())",encoder.encode(secret));
+    assertEquals("Asia/Tokyo",clock.choose(new ReaderTime.Choice("Asia/Tokyo",true)).get("zone"));
+    assertEquals("Asia/Tokyo",clock.choose(new ReaderTime.Choice("Europe/London",true)).get("zone"));
+    assertEquals("America/New_York",clock.choose(new ReaderTime.Choice("America/New_York",false)).get("zone"));
+    assertThrows(IllegalArgumentException.class,()->clock.choose(new ReaderTime.Choice("Invalid/Region",false)));
+    access.remove(new Access.Form(null,null,null,"zone_reader",secret));
+    assertEquals(0,jdbc.queryForObject("select count(*) from accounts where username='zone_reader'",Integer.class));
+    assertEquals(1,jdbc.queryForObject("""
+        select count(*) from account_departures d join notifications n on n.departure_id=d.id
+        join accounts a on a.id=n.owner where d.username='zone_reader' and d.joined_via='manual'
+         and d.joined_on<=d.deleted_on and a.role='ADMIN'
+        """,Integer.class));
+  }
+
+  @Test @org.springframework.security.test.context.support.WithMockUser(username="admin")
+  @org.springframework.transaction.annotation.Transactional
+  void distinctEditionAndStatusAlert() throws Exception {
+    long id=accounts.findByUsername("admin").orElseThrow().id;
+    String path="/api/account/topics";
+    mvc.perform(post(path).servletPath(path).with(csrf()).contentType("application/json")
+        .content("{\"channel\":\"chat\",\"bit\":2,\"enabled\":true}")).andExpect(status().isOk());
+    java.util.function.BiFunction<String,String,com.mangavault.metadata.MetadataProvider.Comic> make=(format,status)->
+        new com.mangavault.metadata.MetadataProvider.Comic(717181,"Test tale","Other",format,"","","","","","","",2024,status,null,20,"tale");
+    catalogue.save(make.apply("manhwa","ongoing"));
+    String uid=jdbc.queryForObject("select edition_uid from catalogue where id=717181",String.class);
+    jdbc.update("insert into entries(owner,manga,title,title_key,sync_state) values(?,717181,'Test tale','testtale','disabled')",id);
+    catalogue.save(make.apply("manhwa","hiatus"));
+    catalogue.save(make.apply("manhwa","hiatus"));
+    assertEquals(2,jdbc.queryForObject("select count(*) from edition_sources where manga=717181",Integer.class));
+    assertEquals(uid,jdbc.queryForObject("select edition_uid from catalogue where id=717181",String.class));
+    assertEquals(1,jdbc.queryForObject("select count(*) from notifications where owner=? and topic=2 and chat_ok and not mail_ok and message like 'Test tale%'",Integer.class,id));
+    assertThrows(IllegalArgumentException.class,()->catalogue.save(make.apply("novel","finished")));
+  }
 }

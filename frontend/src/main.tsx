@@ -1,3 +1,4 @@
+import {applyZone,readerZone,supported} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import { PasswordField } from "./PasswordField";
 import {useAccent, AccentPicker} from "./Appearance";
@@ -157,12 +158,13 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
       <div id="inbox"><InboxSettings/></div>
       <div id="lily"><Telegram /></div>
+      <TimeZone/>
       <section id="reading" className="panel stack">
       <h2>Appearance</h2>
       <label>
@@ -247,7 +249,13 @@ function Traffic(){
 }
 function Shell() {
   useAccent();
-  const { data: me } = useData<{ role: string }>("me", 60000);
+  const { data: me } = useData<{ role: string; reader_zone?:string }>("me", 60000);
+  useEffect(()=>{
+    if(me?.reader_zone&&readerZone!==me.reader_zone&&supported(me.reader_zone)){
+      applyZone(me.reader_zone);
+      void client.invalidateQueries();
+    }
+  },[me?.reader_zone]);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
   const { pathname,search } = useLocation(),
@@ -341,7 +349,7 @@ function Shell() {
       <motion.main
         inert={saving}
         aria-busy={saving}
-        key={pathname}
+        key={pathname+"@"+(me?.reader_zone||readerZone)}
         initial={{ opacity: 0, y: 4 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.18 }}
@@ -435,6 +443,7 @@ function Shell() {
     </div>
   );
 }
+import {TimeZone} from "./TimeZone";
 function App() {
   const { ready, logged, message } = useUI();
   return (

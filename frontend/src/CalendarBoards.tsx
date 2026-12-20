@@ -1,3 +1,4 @@
+import {readerZone} from "./clock";
 import {useState} from "react";
 import {Link} from "react-router-dom";
 import {TrendingUp,TrendingDown,Minus,CalendarDays,CalendarRange,CalendarCheck} from "lucide-react";
@@ -32,7 +33,7 @@ export function CalendarBoards({releases=false}:{releases?:boolean}){
       Since {date(selected.start)} · {format(Math.abs(selected.current-selected.previous))} chapters {selected.current===selected.previous?"difference from":selected.current>selected.previous?"more than":"fewer than"} the previous
       {" "+selected.name.toLowerCase()} ({format(selected.previous)} from {date(selected.prior)}).
     </p>}
-    <small>{releases?"Reported chapter increases across your library":"Chapters gained between recorded numbers, excluding undos"} · Calendar periods in IST · <Link to="/analytics">Analytics →</Link></small>
+    <small>{releases?"Reported chapter increases across your library":"Chapters gained between recorded numbers, excluding undos"} · Calendar periods in {readerZone.replaceAll("_"," ")} · <Link to="/analytics">Analytics →</Link></small>
   </section>
 }
 

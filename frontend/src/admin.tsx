@@ -1,3 +1,4 @@
+import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
 import {Preview, type CardData} from "./feeds";
 import {ChartSettings,CatalogueSettings} from "./Appearance";
@@ -69,10 +70,7 @@ type Row = {
 type ActivityData = { library: Row[]; progress: Row[]; comments: Row[] };
 function stamp(s?: string) {
   return s
-    ? new Date(s).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-      })
+    ? stampAt(s)
     : "Never";
 }
 function ReaderActivity({ id }: { id: number }) {

@@ -1,5 +1,7 @@
 package com.mangavault.telegram;
 
+import com.mangavault.auth.ReaderTime;
+
 import com.mangavault.auth.Owner;
 import com.mangavault.common.WorkWindow;
 import com.mangavault.library.Library;
@@ -88,9 +90,9 @@ public class LilyNews {
       note,release,id,recipient,topics,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id"));
   }
   void annualMail(Map<String,Object> user)throws Exception{
-    int year=Year.now(ZONE).getValue()-1;
-    if((num(user,"mail_topics")&Topics.YEAR)==0||num(user,"mail_year")>=year)return;
     long id=num(user,"id");
+    int year=Year.now(ReaderTime.zone(db,id)).getValue()-1;
+    if((num(user,"mail_topics")&Topics.YEAR)==0||num(user,"mail_year")>=year)return;
     String recipient=(String)user.get("verified_email");
     String body=calendar.annual(id,year,true);
     String where=" where id=? and verified_email=? and (mail_topics & 32)<>0 and mail_year<? and not banned";
@@ -101,7 +103,7 @@ public class LilyNews {
   static String safeText(Object value){
     return Objects.toString(value,"").replaceAll("[\\p{Cntrl}]"," ").replaceAll("(?i)(https?://|www\\.)\\S+","[link omitted]");
   }
-  static final ZoneId ZONE=ZoneId.of("Asia/Kolkata");
+
 
   // Watch listed numeric releases. Totals alone can include extras, so never announce them.
   static final String WATCH = """
@@ -204,13 +206,14 @@ public class LilyNews {
 
   record Summary(BigDecimal gain,int edits,List<String> titles,int days) {}
   Summary stats(long id,YearMonth month) {
+    ZoneId zone=ReaderTime.zone(db,id);
     var rows=db.queryForList("""
         select h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
         from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
         where e.owner=? and h.source='manual' and h.undone=false and h.happened>=from_unixtime(?)
         and h.happened<from_unixtime(?) order by h.happened
-        """,id,month.atDay(1).atStartOfDay(ZONE).toEpochSecond(),
-        month.plusMonths(1).atDay(1).atStartOfDay(ZONE).toEpochSecond());
+        """,id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
+        month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond());
     BigDecimal gain=BigDecimal.ZERO;
     var titles=new LinkedHashMap<Object,String>();
     Set<LocalDate> days=new HashSet<>();
@@ -220,7 +223,7 @@ public class LilyNews {
       if(before.signum()>=0 && after.compareTo(before)>0) gain=gain.add(after.subtract(before));
       String title=(String)row.get("title");
       titles.put(row.get("id"),title.substring(0,Math.min(title.length(),90))+" · "+row.get("current_label"));
-      days.add(Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(ZONE).toLocalDate());
+      days.add(Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(zone).toLocalDate());
     }
     return new Summary(gain,rows.size(),new ArrayList<>(titles.values()),days.size());
   }
@@ -274,13 +277,13 @@ public class LilyNews {
       if((enabled || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
       db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
     }
-    int year=Year.now(ZONE).getValue()-1;
+    int year=Year.now(ReaderTime.zone(db,id)).getValue()-1;
     if((num(link,"chat_topics")&Topics.YEAR)!=0&&num(link,"chat_year")<year){
       if(num(link,"chat_year")>0&&!send(id,chat,TelegramBot.message(chat,"📚 "+calendar.annual(id,year,false))))return;
       db.update("update telegram_links set chat_year=? where owner=? and chat_id=?",year,id,chat);
     }
-    YearMonth month=YearMonth.now(ZONE).minusMonths(1);
-    if(num(link,"reports")==1 && !month.toString().equals(link.get("last_report"))) {
+    YearMonth month=YearMonth.now(ReaderTime.zone(db,id)).minusMonths(1);
+    if(num(link,"reports")==1 && month.toString().compareTo(Objects.toString(link.get("last_report"),""))>0) {
       if(link.get("last_report")!=null && !send(id,chat,TelegramBot.message(chat,recap(id,month)))) return;
       db.update("update telegram_links set last_report=? where owner=? and chat_id=?",month.toString(),id,chat);
     }

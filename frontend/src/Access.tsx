@@ -1,3 +1,4 @@
+import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
 import {ChartSettings} from "./Appearance";
 import {passwordHint,passwordIssue} from "./password";
@@ -143,7 +144,7 @@ export function AccountSecurity(){
         </select>
       </label>
       {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
-      {me?.email_retry&&<small>Delivery paused. Lily will retry after {new Date(me.email_retry).toLocaleString()}.</small>}
+      {me?.email_retry&&<small>Delivery paused. Lily will retry after {stampAt(me.email_retry)}.</small>}
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable chapter and account emails</button>}
       <NotificationTopics email={verified&&!!state?.email}/>
       <small>You’ll still get verification and password reset emails when you request them.</small>
@@ -178,7 +179,7 @@ type Person={id:number;username:string;role:string;permissions:number;tier:strin
 function Grant({person}:{person:Person}){
   const [g,set]=useState(person);
   return <article className="panel stack">
-    <b>@{person.username}</b><small>Last login · {person.last_login?new Date(person.last_login).toLocaleString():"Never"}</small>
+    <b>@{person.username}</b><small>Last login · {person.last_login?stampAt(person.last_login):"Never"}</small>
     <div className="row wrap">
       <label>Access<select value={g.role} onChange={e=>set({...g,role:e.target.value})}><option value="READER">Reader</option><option value="MODERATOR">Moderator</option></select></label>
       <label>Future plan<select value={g.tier} onChange={e=>set({...g,tier:e.target.value})}><option>FREE</option><option>PREMIUM</option></select></label>
@@ -216,7 +217,7 @@ export function AdminConsole(){
       {Object.entries(providers.data||{}).map(([name,n])=><small key={name}>{name} · {n}</small>)}
       {!Object.keys(providers.data||{}).length&&<small>No requests recorded yet</small>}
       <button onClick={()=>{refetch();providers.refetch()}}>Refresh health</button>
-      <h3>Recent moderation</h3>{d.events.map((v,i)=><small key={i}>Staff #{v.actor_id} · {v.action} · Report #{v.flag_id} · {new Date(v.created).toLocaleString()}</small>)}</>}
+      <h3>Recent moderation</h3>{d.events.map((v,i)=><small key={i}>Staff #{v.actor_id} · {v.action} · Report #{v.flag_id} · {stampAt(v.created)}</small>)}</>}
     </div>}
   </details>
 }

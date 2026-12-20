@@ -1,3 +1,4 @@
+import {hourHere} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
@@ -214,9 +215,9 @@ export function Totals({ s }: { s: Stats }) {
 }
 export function Dashboard() {
   const {data:me}=useData<{username:string;display_name?:string}>("me");
-  const [hour,setHour]=useState(()=>new Date().getHours());
+  const [hour,setHour]=useState(()=>hourHere());
   useEffect(()=>{
-    const update=()=>setHour(new Date().getHours());
+    const update=()=>setHour(hourHere());
     const id=setInterval(update,60000);
     window.addEventListener("focus",update);
     return ()=>{clearInterval(id);window.removeEventListener("focus",update)};

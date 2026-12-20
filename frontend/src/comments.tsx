@@ -1,3 +1,4 @@
+import {stampAt} from "./clock";
 import { Badges } from "./badges";
 import { useState } from "react";
 import { MessageCircle, Reply, Send } from "lucide-react";
@@ -39,10 +40,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
     replyTo(undefined);
   };
   const item = (c: Comment) => {
-    const stamp = new Date(c.created).toLocaleString(undefined, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    });
+    const stamp = stampAt(c.created);
     return (
       <article key={c.id} className={"comment" + (c.parent ? " response" : "")}>
         {c.removed ? (

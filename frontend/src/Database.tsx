@@ -1,3 +1,4 @@
+import {readerZone} from "./clock";
 import { useState, useEffect } from "react";
 import { Database, RefreshCw, Download, ShieldCheck } from "lucide-react";
 import { request,save } from "./api";
@@ -17,8 +18,8 @@ type History = {points?:Point[]; warning:string};
 const root = "admin/database/";
 const bytes = (n:number) => n>0 && n<10000 ? "<0.01 MB" : (n/1_000_000).toFixed(2)+" MB";
 const stamp = (n:number) => n ? new Date(n).toLocaleString("en-IN",{
-  timeZone:"Asia/Kolkata", dateStyle:"medium", timeStyle:"medium",
-})+" IST" : "—";
+  timeZone:readerZone, dateStyle:"medium", timeStyle:"medium",
+})+" "+readerZone : "—";
 function age(n:number){
   const minutes=Math.max(0,Math.floor((Date.now()-n)/60000));
   return minutes<1?"Just now":minutes<60?minutes+" min ago":minutes<1440?

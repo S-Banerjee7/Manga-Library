@@ -1,3 +1,4 @@
+import {applyZone,browserZone,fallbackZone,readerZone,instant} from "./clock";
 import { create } from "zustand";
 import { useQuery, QueryClient } from "@tanstack/react-query";
 export type Comic = {
@@ -154,6 +155,16 @@ export async function session() {
       "session",
     );
     csrf = data.csrf;
+    if(data.authenticated){
+      applyZone(fallbackZone);
+      try{
+        const result=await request<{zone:string}>("account/time-zone","POST",{zone:browserZone(),detect:true});
+        applyZone(result.zone);
+      }catch{
+        const profile=await request<{reader_zone?:string}>("me");
+        applyZone(profile.reader_zone||fallbackZone);
+      }
+    }
     useUI.setState({ ready: true, logged: data.authenticated });
   } catch {
     notify(`Can’t connect to ${document.title}. Trying again…`);
@@ -204,7 +215,8 @@ export function update(e: Entry, patch: Partial<Entry>) {
 }
 export const date = (s?: string) =>
   s
-    ? new Date(s).toLocaleDateString(undefined, {
+    ? instant(s).toLocaleDateString(undefined, {
+        timeZone:/^\d{4}-\d\d-\d\d$/.test(s)?"UTC":readerZone,
         day: "numeric",
         month: "short",
         year: "numeric",

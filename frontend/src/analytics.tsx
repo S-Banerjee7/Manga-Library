@@ -99,11 +99,7 @@ export default function Analytics() {
   const stats = useData<Stats>("analytics"),
     result = useData<Metrics>(
       "insights?days=" +
-        days +
-        "&zone=" +
-        encodeURIComponent(
-          Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
-        ),
+        days,
     );
   const s = stats.data,
     m = result.data;

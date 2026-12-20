@@ -1,3 +1,4 @@
+import {readerZone} from "./clock";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { Send, Bell, BookMarked, History, Smartphone } from "lucide-react";
@@ -109,7 +110,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
         </label>)}
       </div>
       <label className="recapChoice"><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
-        change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/><span>Monthly reading recap · India time</span></label>
+        change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/><span>Monthly reading recap · {readerZone.replaceAll("_"," ")}</span></label>
       <small>Lily will alert you about chapters added after the first check. Alerts may arrive late if Glypharyn is offline.</small>
     </div>
     <details open={!!(d.alerts&4)}>

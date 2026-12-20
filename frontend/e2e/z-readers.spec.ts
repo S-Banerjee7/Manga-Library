@@ -65,9 +65,10 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await last.request.get("/api/me")).status()).toBe(200);
     expect((await page.request.get("/api/admin/readers")).status()).toBe(200);
     const {csrf} = await (await page.request.get("/api/session")).json();
+    const art=await page.evaluate(()=>document.createElement("canvas").toDataURL("image/jpeg"));
     for (const manual of ["20", "45a", "48-50", "51"]) {
       const res = await page.request.post("/api/titles", {
-        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3"}
+        headers: {"X-CSRF-TOKEN":csrf}, data: {title:user + " " + manual, manual, chapter:"3",art}
       });
       expect(res.ok()).toBeTruthy();
     }
@@ -83,6 +84,15 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByRole("button",{name:"Search",exact:true}).click();
     await expect(page.locator(".book")).toHaveCount(2);
     await expect(page.getByLabel("Library order")).toHaveValue("Published chapters");
+    const range = page.locator(".publishedRange:visible").first();
+    await expect(range).toBeVisible();
+    const bounds = await range.boundingBox();
+    expect(bounds!.width).toBeGreaterThan(215);
+    expect(bounds!.height).toBeLessThan(200);
+    const direction=page.locator(".quickSort button:visible").first();
+    const before=await direction.getAttribute("aria-label");
+    await direction.click();
+    await expect(direction).not.toHaveAttribute("aria-label",before!);
     await page.getByLabel("Minimum published chapters").fill("");
     await page.getByLabel("Maximum published chapters").fill("20");
     await expect(page.locator(".book")).toHaveCount(1);
@@ -127,6 +137,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const getBackup = async () => (await page.request.get("/api/export/json")).json();
     const original = await getBackup();
     const entry = original.entries.find((e:any)=>e.title===user+" 20");
+    expect(entry.art).toMatch(/^data:image\/jpeg;base64,/);
     const data = {version:4, entries:[{...entry, chapter:"99"},
       {...entry, id:999999, title:user+" New"}], history:[], chapters:[], marks:[]};
     await page.goto("/backup");
@@ -150,6 +161,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.getByText("1 title restored · 1 duplicate skipped")).toBeVisible();
     await expect(page.getByLabel("Restore completion")).toHaveAttribute("value","100");
     const merged = await getBackup();
+    expect(merged.entries.find((e:any)=>e.title===user+" New").art).toMatch(/^data:image\/jpeg;base64,/);
     expect(merged.entries).toHaveLength(original.entries.length+1);
     expect(merged.entries.find((e:any)=>e.title===entry.title).chapter).toBe("3");
     const jobs = "/api/admin/restoration";

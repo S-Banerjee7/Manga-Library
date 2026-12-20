@@ -1,5 +1,7 @@
 package com.mangavault.telegram;
 
+import com.mangavault.auth.ReaderTime;
+
 import com.mangavault.auth.Owner;
 import com.mangavault.metadata.Releases;
 import java.math.BigDecimal;
@@ -15,7 +17,7 @@ import org.springframework.web.bind.annotation.*;
 class CalendarReport {
   final JdbcTemplate db;
   final Owner owner;
-  static final ZoneId INDIA=ZoneId.of("Asia/Kolkata");
+
   record Period(String name, LocalDate start, LocalDate prior) {}
   record Board(String name, LocalDate start, LocalDate prior, BigDecimal current, BigDecimal previous) {}
   static List<Period> periods(LocalDate day){
@@ -52,7 +54,8 @@ class CalendarReport {
   // Each event is read once. Ignore undos, imports and unknown chapter positions.
   List<Comparison> read(long user,List<Period> periods,LocalDate until,boolean releases){
     var totals=periods.stream().map(p->new Comparison(p,new Totals(),new Totals())).toList();
-    long earliest=periods.stream().map(Period::prior).min(LocalDate::compareTo).orElseThrow().atStartOfDay(INDIA).toEpochSecond();
+    ZoneId zone=ReaderTime.zone(db,user);
+    long earliest=periods.stream().map(Period::prior).min(LocalDate::compareTo).orElseThrow().atStartOfDay(zone).toEpochSecond();
     String source=releases?"""
         select unix_timestamp(u.detected),e.id,e.title,u.before_total,u.after_total
         from updates_feed u join entries e on e.manga=u.manga
@@ -64,16 +67,16 @@ class CalendarReport {
         and h.happened>=from_unixtime(?) and h.happened<from_unixtime(?)
         """;
     db.query(source,rs->{
-      LocalDate day=Instant.ofEpochSecond(rs.getLong(1)).atZone(INDIA).toLocalDate();
+      LocalDate day=Instant.ofEpochSecond(rs.getLong(1)).atZone(zone).toLocalDate();
       var delta=gain(rs.getString(4),rs.getString(5));
       for(var c:totals)if(!day.isBefore(c.period.prior))
         (day.isBefore(c.period.start)?c.before:c.now).add(day,rs.getLong(2),rs.getString(3),delta);
-    },user,earliest,until.atStartOfDay(INDIA).toEpochSecond());
+    },user,earliest,until.atStartOfDay(zone).toEpochSecond());
     return totals;
   }
   @GetMapping("/api/calendar")
   List<Board> calendar(@RequestParam(defaultValue="false")boolean releases){
-    var today=LocalDate.now(INDIA);
+    var today=LocalDate.now(ReaderTime.zone(db,owner.id()));
     return read(owner.id(),periods(today),today.plusDays(1),releases).stream().map(c->
         new Board(c.period.name,c.period.start,c.period.prior,c.now.gain,c.before.gain)).toList();
   }
@@ -82,7 +85,7 @@ class CalendarReport {
     var t=c.now;
     var diff=t.gain.subtract(c.before.gain);
     boolean year=c.period.name.equals("Year");
-    String header=year?"Your reading year · "+c.period.start.getYear():"This week · from "+c.period.start+" IST";
+    String header=year?"Your reading year · "+c.period.start.getYear():"This week · from "+c.period.start;
     String body=header+"\n"+number(t.gain)+" chapters gained · "+t.days.size()+" active days · "+t.titles.size()+" titles\n"
         +(diff.signum()==0?"Same gain as":number(diff.abs())+(diff.signum()>0?" more than":" fewer than"))
         +" the previous "+c.period.name.toLowerCase(Locale.ROOT)+".";
@@ -104,7 +107,7 @@ class CalendarReport {
     return body+"\n"+(year?"I’ve kept your place for the next chapter. — Lily":"Happy reading. — Lily");
   }
   String weekly(long user){
-    var day=LocalDate.now(INDIA);
+    var day=LocalDate.now(ReaderTime.zone(db,user));
     return recap(read(user,List.of(periods(day).getFirst()),day.plusDays(1),false).getFirst(),false);
   }
   String annual(long user,int year,boolean detailed){

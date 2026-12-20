@@ -1,5 +1,7 @@
 package com.mangavault.telegram;
 
+import com.mangavault.auth.ReaderTime;
+
 import com.mangavault.common.WorkWindow;
 import com.mangavault.importer.Parser;
 import com.mangavault.library.Library;
@@ -149,12 +151,14 @@ public class TelegramBot {
         int linked = db.update("""
             update telegram_links l join accounts a on a.id=l.owner
             left join lily_preferences p on p.owner=l.owner
-            set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now(),l.chat_year=year(timestampadd(minute,330,utc_timestamp()))-1,l.last_report=date_format(date_sub(utc_timestamp(),interval 1 month),'%Y-%m')
+            set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now()
             where l.code_hash=? and l.expires>now() and l.chat_id is null and a.banned=false
               and l.paused=false and coalesce(p.blocked,0)=0
             """,chat,TelegramGateway.digest(arg));
         if(linked==0) return message(chat,CONNECT);
         long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
+        var currentMonth=java.time.YearMonth.now(ReaderTime.zone(db,linkedOwner));
+        db.update("update telegram_links set chat_year=?,last_report=? where chat_id=?",currentMonth.getYear()-1,currentMonth.minusMonths(1).toString(),chat);
         settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");
         db.update("insert into notifications(owner,message) values(?,'A new Telegram chat was connected. Review your connections in Settings.')",linkedOwner);
         db.update("insert into notifications(owner,message) select id,'A reader connected a Telegram chat.' from accounts where role='ADMIN' and id<>?",linkedOwner);
@@ -285,12 +289,12 @@ public class TelegramBot {
         }
         return message(chat,"📊 Library desk\nConnected chats · "+db.queryForObject("select count(*) from telegram_links where chat_id is not null",Integer.class)
           +"\nPaused · "+db.queryForObject("select count(*) from telegram_links where paused",Integer.class)
-          +"\nActions today · "+db.queryForObject("select count(*) from lily_events where created>=curdate()",Integer.class)
+          +"\nActions today · "+db.queryForObject("select count(*) from lily_events where created>=from_unixtime(?)",Integer.class,ReaderTime.midnight(db,owner))
           +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
       case "/weekly","/week" -> {return message(chat,"📖 "+news.calendar.weekly(owner));}
-      case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(LilyNews.ZONE)));}
+      case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(ReaderTime.zone(db,owner))));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
       case "/find" -> {
         if(arg.isBlank()) return message(chat,"🔎 Try /find followed by a title.");

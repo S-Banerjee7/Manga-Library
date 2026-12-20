@@ -43,10 +43,12 @@ class SourceOptions {
 
   @GetMapping("/api/editions/{uid}")
   Object edition(@PathVariable UUID uid){
-    return db.queryForMap("""
+    var edition=db.queryForMap("""
         select c.* from catalogue c where edition_uid=? or id=(
           select manga from edition_redirects where old_uid=?)
         """,uid.toString(),uid.toString());
+    edition.put("sources",EditionSources.keys(db,((Number)edition.get("id")).longValue()));
+    return edition;
   }
 
   // Secondary results stay separate unless a provider explicitly cross-references the same format.
