@@ -54,3 +54,29 @@ test("review excludes duplicate and uncertain targets and requires explicit conf
   await screen.findByText("Matches undone. Your list has been refreshed.");
   expect(changes).toEqual(['{"tokens":["t4"]}', '{"receipt":"r"}']);
 });
+
+test("choose a similar edition in place, then confirm once", async()=>{
+  const previous=HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};
+  const calls:string[]=[];
+  vi.stubGlobal("fetch",async(url:string,config:RequestInit)=>{
+    if(url.endsWith("queue"))return Response.json([{id:10,revision:2,title:"Doctor rebirth",chapter:"12"}]);
+    if(url.endsWith("preview"))return Response.json({reason:"Similar wording only",suggestions:[
+      {id:77,format:"manhwa",title:"Doctor, Live Again",evidence:"Doctor’s Rebirth",exact:false,choice:"explicit"}
+    ]});
+    calls.push(String(config.body));
+    return Response.json({receipt:"saved"});
+  });
+  try{
+    render(<MemoryRouter><AssistedReview/></MemoryRouter>);
+    fireEvent.click(screen.getByText("Review in batches"));
+    fireEvent.click(await screen.findByText(/Check 1 title/));
+    fireEvent.click(await screen.findByText("Compare & choose"));
+    fireEvent.click(screen.getByText("Choose this manhwa"));
+    fireEvent.click(screen.getByText("Review selection (1)"));
+    expect(calls).toEqual([]);
+    fireEvent.click(screen.getByText("Confirm links"));
+    await screen.findByText("Undo batch");
+    expect(calls).toEqual(['{"tokens":["explicit"]}']);
+  }finally{HTMLDialogElement.prototype.showModal=previous}
+});

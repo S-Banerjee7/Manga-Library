@@ -61,7 +61,7 @@ public class Discovery {
               || c.genres().isBlank())) continue;
       valid.add(c);
     }
-    ids.addAll(catalogue.storeBatch(valid));
+    catalogue.safeBatch(valid).stream().filter(Objects::nonNull).forEach(ids::add);
     return result.more();
   }
 

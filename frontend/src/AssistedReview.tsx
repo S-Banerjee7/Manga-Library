@@ -62,7 +62,16 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
   );
 }
 
-export default function AssistedReview() {
+type FullReviewProps={id:number;done:(changed?:boolean)=>void};
+export default function AssistedReview({Editor}:{Editor?:import("react").ComponentType<FullReviewProps>}={}) {
+  const [manualId,openManual]=useState<number>();
+  function finishManual(changed?:boolean){
+    if(changed){
+      select(prev=>prev.filter(id=>id!==manualId));
+      setRows(prev=>prev.map(x=>x.id!==manualId?x:{...x,token:undefined,reason:"Updated separately",suggestions:[]}));
+    }
+    openManual(undefined);
+  }
   const [editing,edit]=useState<Row>();
   function choose(r:Row,c:Candidate){
     if(!c.choice)return;
@@ -94,6 +103,7 @@ export default function AssistedReview() {
   const entries = queue?.slice(offset, offset + limit) ?? [];
   const duplicate = (r: Row) =>
     r.token &&
+    !r.manual &&
     rows.some(
       (other) =>
         other.id !== r.id &&
@@ -104,6 +114,8 @@ export default function AssistedReview() {
   const picks = eligible.filter((r) => selected.includes(r.id));
   const finished = !!entries.length && rows.length === entries.length;
   function reset() {
+    openManual(undefined);
+    edit(undefined);
     setRows([]);
     select([]);
     confirming(false);
@@ -375,17 +387,19 @@ export default function AssistedReview() {
                   {!confirm && !receipt && finished && !!first && (
                     <Button variant="outline" disabled={busy} onClick={()=>edit(r)}>Compare & choose</Button>
                   )}
-                  {!confirm && (
+                  {!confirm && Editor && !saved.includes(r.id) && r.reason!=="Updated separately" ? (
+                    <Button variant="outline" disabled={busy||running} onClick={()=>openManual(r.id)}>Search manually</Button>
+                  ) : !confirm && (
                     <Link
                       target="_blank"
                       rel="noopener"
                       to={
                         "/title/" +
                         r.id +
-                        (saved.includes(r.id) ? "" : "?match=1")
+                        (saved.includes(r.id)||r.reason==="Updated separately" ? "" : "?match=1")
                       }
                     >
-                      {saved.includes(r.id)
+                      {saved.includes(r.id)||r.reason==="Updated separately"
                         ? "View title"
                         : "Review separately"}{" "}
                       ↗
@@ -453,11 +467,22 @@ export default function AssistedReview() {
           )}
         </>
       )}
+      {manualId!=null&&Editor&&<ManualDialog close={()=>openManual(undefined)}>
+        <Editor id={manualId} done={finishManual}/>
+      </ManualDialog>}
       {editing && <Compare row={editing} close={()=>edit(undefined)}
         choose={c=>choose(editing,c)} blocked={id=>rows.some(x=>x.id!==editing.id&&selected.includes(x.id)&&x.suggestions[0]?.id===id)}/>}
       {message && <p role="alert">{message}</p>}
     </section>
   );
+}
+
+function ManualDialog({close,children}:{close:()=>void;children:import("react").ReactNode}){
+  const ref=useRef<HTMLDialogElement>(null);
+  useEffect(()=>{ref.current?.showModal()},[]);
+  return <dialog ref={ref} className="discoveryDetail manualDialog" aria-label="Manual match" onCancel={close}>
+    {children}
+  </dialog>
 }
 
 function Compare({row,close,choose,blocked}:{row:Row;close:()=>void;choose:(c:Candidate)=>void;blocked:(id:number)=>boolean}){

@@ -290,7 +290,8 @@ class AccessTest {
   void distinctEditionAndStatusAlert() throws Exception {
     long id=accounts.findByUsername("admin").orElseThrow().id;
     String path="/api/account/topics";
-    mvc.perform(post(path).servletPath(path).with(csrf()).contentType("application/json")
+    var actor=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN");
+    mvc.perform(post(path).servletPath(path).with(actor).with(csrf()).contentType("application/json")
         .content("{\"channel\":\"chat\",\"bit\":2,\"enabled\":true}")).andExpect(status().isOk());
     java.util.function.BiFunction<String,String,com.mangavault.metadata.MetadataProvider.Comic> make=(format,status)->
         new com.mangavault.metadata.MetadataProvider.Comic(717181,"Test tale","Other",format,"","","","","","","",2024,status,null,20,"tale");

@@ -139,6 +139,13 @@ function LastDecision({ id, clear }: { id: number; clear: () => void }) {
     </div>
   ) : null;
 }
+function InlineMatch({id,done}:{id:number;done:(changed?:boolean)=>void}){
+  const {data,isError}=useData<Entry>("library/"+id);
+  return data?<MatchEditor e={data} done={done}/>:<section className="stack">
+    {isError?"This entry could not be loaded.":"Loading entry…"}
+    <button onClick={()=>done()}>Close</button>
+  </section>
+}
 export default function Review() {
   const [order,sort]=useState("Title"),[asc,direction]=useState(true);
   const [scope, select] = useState("pending"),
@@ -165,7 +172,7 @@ export default function Review() {
   };
   return (
     <div className="stack">
-      <AssistedReview />
+      <AssistedReview Editor={InlineMatch}/>
       <div className="reviewFilter">
         <label>
           Queue

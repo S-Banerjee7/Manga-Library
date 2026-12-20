@@ -278,7 +278,7 @@ export function ImportCenter() {
       )}
       {dump?.available && (
         <section className="panel stack">
-          <h2>Local MangaBaka catalogue</h2>
+          <h2>Local catalogue</h2>
           <p>
             {dump.state} · {dump.scanned} scanned · {dump.matched} matched. Run
             after your list finishes importing.

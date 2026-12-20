@@ -70,3 +70,9 @@
 .assistPair>.assistChoice::before{content:"CATALOGUE";color:var(--accent)}
 .assistDialog {width:min(32rem,94vw);overflow-wrap:anywhere}
 .assistDialog small{display:block;color:var(--sub)}
+
+dialog.manualDialog{width:min(60rem,95vw);max-height:86dvh;overflow:auto;overscroll-behavior:contain}
+.manualDialog .matchEditor{min-width:0;overflow-wrap:anywhere}
+.manualDialog .matchResults{grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr))}
+.manualDialog .matchEditor form{flex-wrap:wrap}
+.manualDialog .matchEditor form input{min-width:0;flex:1 1 10rem}

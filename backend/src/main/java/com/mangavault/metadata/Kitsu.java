@@ -66,9 +66,9 @@ class Kitsu {
       MangaBaka.recordFetch("Kitsu");
       var req=HttpRequest.newBuilder(URI.create(API+path)).timeout(Duration.ofSeconds(8))
           .header("Accept","application/vnd.api+json").header("User-Agent","Glypharyn/1 personal tracker").build();
-      var res=http.send(req,HttpResponse.BodyHandlers.ofByteArray());
+      var res=http.send(req,HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(),2_000_000));
       if(res.statusCode()==429)next=System.currentTimeMillis()+120000;
-      if(res.statusCode()!=200||res.body().length>2_000_000)throw new IllegalStateException();
+      if(res.statusCode()!=200)throw new IllegalStateException();
       var data=json.readTree(res.body()).path("data");
       if(!data.isArray())return List.of(Objects.requireNonNull(parse(data)));
       List<Comic> out=new ArrayList<>();

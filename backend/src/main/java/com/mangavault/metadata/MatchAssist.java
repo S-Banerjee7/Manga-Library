@@ -69,7 +69,7 @@ public class MatchAssist {
       for (String alias : hit.names()) {
         String candidate=similarName(alias);
         double score=key(alias).equals(q)?1:
-            fuzzy(q).equals(fuzzy(alias))&&fuzzy(q).length()>=6?1:
+            sameSpelling(q,alias)?1:
             simple.isBlank()||candidate.isBlank()?0:.99*similarity.apply(simple,candidate);
         if (score >= .80 && (best == null || score > best.score))
           best = new Ranked(hit.comic(), alias, score);
@@ -79,6 +79,13 @@ public class MatchAssist {
     ranked.sort(Comparator.comparingDouble(Ranked::score).reversed()
         .thenComparing(r->!compatible(item,r.comic)));
     return ranked;
+  }
+
+  static boolean sameSpelling(String q,String alias){
+    // Punctuation beside digits can distinguish volumes, ranges and decimals.
+    if(q.codePoints().anyMatch(Character::isDigit)||alias.codePoints().anyMatch(Character::isDigit))return false;
+    String a=fuzzy(q);
+    return a.length()>=6 && a.equals(fuzzy(alias));
   }
 
   static String similarName(String title) {
@@ -149,6 +156,14 @@ public class MatchAssist {
     return true;
   }
 
+  static MangaBaka.Hit candidate(Comic c){
+    var names=new LinkedHashSet<String>();
+    names.add(c.title());
+    if(c.aliases()!=null)for(var alias:c.aliases().split(", ",32))
+      if(!alias.isBlank() && alias.length()<=500)names.add(alias);
+    return new MangaBaka.Hit(c,List.copyOf(names));
+  }
+
   @PostMapping("/preview")
   public Preview preview(@RequestBody Check check) {
     long account = owner.id();
@@ -164,11 +179,17 @@ public class MatchAssist {
       }catch(RuntimeException e){unavailable=true;}
     }
     var ranked=rank(item,hits);
-    if(ranked.isEmpty()&&provider.enabled()){
-      var other=catalogue.sources.supplement(item.query(),List.of());
-      var fallback=other.stream().map(c->new MangaBaka.Hit(c,List.of(c.title()))).toList();
-      ranked=rank(item,new MangaBaka.Results(fallback,true));
-      hits=new MangaBaka.Results(fallback,true);
+    if(ranked.isEmpty()||ranked.getFirst().score()<1){
+      var pool=new LinkedHashMap<Long,MangaBaka.Hit>();
+      for(var h:hits.hits())pool.put(h.comic().id(),h);
+      for(var c:catalogue.savedCandidates(item.query()))pool.putIfAbsent(c.id(),candidate(c));
+      if(provider.enabled()){
+        for(var c:catalogue.sources.supplement(item.query(),List.of()))
+          pool.putIfAbsent(c.id(),candidate(c));
+      }
+      // Flattened aliases from cached data can contain commas. Require an individual choice.
+      hits=new MangaBaka.Results(List.copyOf(pool.values()),true);
+      ranked=rank(item,hits);
     }
     if(ranked.isEmpty()&&unavailable)throw new IllegalArgumentException("Search unavailable. Try again later.");
     String reason=caution(item,ranked,hits.truncated());

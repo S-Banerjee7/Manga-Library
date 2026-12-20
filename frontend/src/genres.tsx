@@ -91,7 +91,7 @@ function Editor({
         <div className="row">
           <h3>{title}</h3>
           <small>
-            {custom ? "Personal" : e.manga ? "MangaBaka" : "Unassigned"}
+            {custom ? "Personal" : e.manga ? "Catalogue" : "Unassigned"}
           </small>
         </div>
         {!editing && (
@@ -174,7 +174,7 @@ function Editor({
           </div>
           <p>
             Select a label, edit its name and press Add. Your list will stay in
-            place when MangaBaka refreshes.
+            place when the catalogue refreshes.
           </p>
           <div className="row wrap">
             <Button type="button" onClick={() => apply()}>
