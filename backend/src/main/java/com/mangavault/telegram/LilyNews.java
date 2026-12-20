@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class LilyNews {
   final Owner owner;
+  final CalendarReport calendar;
   final JdbcTemplate db;
   final WorkWindow window;
   final Library library;
@@ -32,12 +33,12 @@ public class LilyNews {
     Thread.startVirtualThread(()->{
       try{
         for(var user:db.queryForList("""
-          select a.id,a.verified_email,a.email_general+0 general,a.email_chapters,a.email_notice_id,a.email_release_id,
+          select a.id,a.verified_email,a.mail_topics,a.mail_year,a.email_general+0 general,a.email_chapters,a.email_notice_id,a.email_release_id,
             coalesce(p.alerts,0) mask from accounts a left join lily_preferences p on p.owner=a.id
-          where a.verified_email is not null and not a.banned and (a.email_general or a.email_chapters<>'off')
+          where a.verified_email is not null and not a.banned and (a.email_general or a.mail_topics<>0 or a.email_chapters<>'off')
             and (a.email_retry is null or a.email_retry<=now())
           """)){
-          try{digest(user);}
+          try{digest(user);annualMail(user);}
           catch(Exception unavailable){
             db.update("update accounts set email_retry=timestampadd(minute,30,now()) where id=?",user.get("id"));
           }
@@ -51,12 +52,16 @@ public class LilyNews {
     long id=num(user,"id"),note=num(user,"email_notice_id"),release=num(user,"email_release_id");
     String recipient=(String)user.get("verified_email"),scope=(String)user.get("email_chapters");
     var content=new StringBuilder();
-    if(num(user,"general")==1){
-      for(var item:db.queryForList("select id,message,target from notifications where owner=? and id>? order by id limit 12",id,note)){
+    int topics=((Number)user.getOrDefault("mail_topics",0)).intValue();
+    if(num(user,"general")==1||topics!=0){
+      for(var item:db.queryForList("select id,message,target,topic,mail_ok+0 permitted from notifications where owner=? and id>? order by id limit 12",id,note)){
         note=num(item,"id");
+        int bit=(int)num(item,"topic");
+        if(bit==0?num(user,"general")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
         if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
         content.append("• ").append(safeText(item.get("message"))).append("\n");
-        if(item.get("target")!=null)content.append(mail.site()).append("/title/").append(item.get("target")).append("#discussion\n");
+        if(bit!=0&&bit!=64)content.append("The catalogue reports a publication change. Your reading status and progress are unchanged.\n");
+        if(item.get("target")!=null)content.append(mail.site()).append("/title/").append(item.get("target")).append(bit==64?"#discussion\n":"\n");
       }
     }
     int mask=switch(scope){case "library"->8;case "favorites"->1;case "tracked"->(int)num(user,"mask");default->0;};
@@ -73,14 +78,25 @@ public class LilyNews {
       }
     }
     if(note==num(user,"email_notice_id")&&release==num(user,"email_release_id"))return;
-    Object[] expected={id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id")};
-    String where=" where id=? and verified_email=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
+    Object[] expected={id,recipient,topics,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id")};
+    String where=" where id=? and verified_email=? and mail_topics=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
     if(!content.isEmpty()){
       if(db.queryForObject("select count(*) from accounts"+where,Integer.class,expected)!=1)return;
       mail.digest(recipient,content.toString());
     }
     db.update("update accounts set email_notice_id=?,email_release_id=?,email_retry=null"+where,
-      note,release,id,recipient,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id"));
+      note,release,id,recipient,topics,user.get("general"),scope,user.get("email_notice_id"),user.get("email_release_id"));
+  }
+  void annualMail(Map<String,Object> user)throws Exception{
+    int year=Year.now(ZONE).getValue()-1;
+    if((num(user,"mail_topics")&Topics.YEAR)==0||num(user,"mail_year")>=year)return;
+    long id=num(user,"id");
+    String recipient=(String)user.get("verified_email");
+    String body=calendar.annual(id,year,true);
+    String where=" where id=? and verified_email=? and (mail_topics & 32)<>0 and mail_year<? and not banned";
+    if(db.queryForObject("select count(*) from accounts"+where,Integer.class,id,recipient,year)!=1)return;
+    mail.digest(recipient,body);
+    db.update("update accounts set mail_year=?,email_retry=null"+where,year,id,recipient,year);
   }
   static String safeText(Object value){
     return Objects.toString(value,"").replaceAll("[\\p{Cntrl}]"," ").replaceAll("(?i)(https?://|www\\.)\\S+","[link omitted]");
@@ -139,7 +155,7 @@ public class LilyNews {
   Object notices(){
     long id=owner.id();
     var result=db.queryForMap("select general_lily+0 general,swipe+0 swipe,inbox_tab tab from accounts where id=?",id);
-    result.put("items",db.queryForList("select id,message,target,departure_id,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
+    result.put("items",db.queryForList("select id,message,target,topic,departure_id,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
     return result;
   }
   @PostMapping("/api/notices")
@@ -234,7 +250,7 @@ public class LilyNews {
     sendMail();
     if(gateway.username==null) return;
     var links=db.queryForList("""
-        select l.*,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
+        select l.*,a.chat_topics,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
         from telegram_links l join accounts a on a.id=l.owner left join lily_preferences p on p.owner=l.owner
         where l.chat_id is not null and not l.paused and not a.banned and coalesce(p.blocked,0)=0
         """);
@@ -252,9 +268,16 @@ public class LilyNews {
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
     }
     long through=num(link,"general_through");
-    for(var item:db.queryForList("select id,message from notifications where owner=? and id>? order by id limit 5",id,through)){
-      if((num(link,"general")==1 || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
+    for(var item:db.queryForList("select id,message,topic,chat_ok+0 permitted from notifications where owner=? and id>? order by id limit 5",id,through)){
+      int bit=(int)num(item,"topic");
+      boolean enabled=bit==0?num(link,"general")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
+      if((enabled || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
       db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
+    }
+    int year=Year.now(ZONE).getValue()-1;
+    if((num(link,"chat_topics")&Topics.YEAR)!=0&&num(link,"chat_year")<year){
+      if(num(link,"chat_year")>0&&!send(id,chat,TelegramBot.message(chat,"📚 "+calendar.annual(id,year,false))))return;
+      db.update("update telegram_links set chat_year=? where owner=? and chat_id=?",year,id,chat);
     }
     YearMonth month=YearMonth.now(ZONE).minusMonths(1);
     if(num(link,"reports")==1 && !month.toString().equals(link.get("last_report"))) {

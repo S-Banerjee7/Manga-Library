@@ -1,3 +1,4 @@
+import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
 import { TitleBookmark } from "./feeds";
@@ -1133,6 +1134,7 @@ export function Updates() {
   >("updates");
   return (
     <div className="stack">
+      <CalendarBoards releases/>
       <p>
         A higher count can mean a new chapter or a correction. Tap the site name to open the chapter or series.
       </p>

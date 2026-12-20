@@ -19,3 +19,11 @@ CREATE TABLE catalogue_options (
  id INT PRIMARY KEY, combine_mu BOOLEAN NOT NULL DEFAULT FALSE, kitsu BOOLEAN NOT NULL DEFAULT FALSE
 ) ENGINE=InnoDB;
 INSERT INTO catalogue_options(id) VALUES(1);
+
+ALTER TABLE accounts ADD mail_topics INT NOT NULL DEFAULT 0, ADD chat_topics INT NOT NULL DEFAULT 0,
+ ADD mail_year INT NOT NULL DEFAULT 0;
+ALTER TABLE telegram_links ADD chat_year INT NOT NULL DEFAULT 0;
+ALTER TABLE notifications ADD topic INT NOT NULL DEFAULT 0,
+ ADD mail_ok BOOLEAN NOT NULL DEFAULT TRUE, ADD chat_ok BOOLEAN NOT NULL DEFAULT TRUE;
+UPDATE accounts SET mail_topics=IF(email_general,64,0),chat_topics=IF(general_lily,64,0);
+UPDATE telegram_links SET menu_set=false;

@@ -1,3 +1,4 @@
+import {CalendarBoards} from "./CalendarBoards";
 import { PasswordField } from "./PasswordField";
 import {useAccent, AccentPicker} from "./Appearance";
 import { useEffect, useRef, useState, lazy, Suspense } from "react";
@@ -86,7 +87,7 @@ const links = [
   ["review", "Match Review", ScanSearch],
   ["history", "Reading History", History],
   ["backup", "Backup & Restore", DatabaseBackup],
-  ["updates", "Recently Updated", Bell],
+  ["updates", "Latest Updates", Bell],
   ["admin", "Admin panel", ShieldCheck],
   ["settings", "Settings", Settings],
 ] as const;
@@ -376,7 +377,7 @@ function Shell() {
             <Route path="/picks" element={<Discover picks />} />
             <Route path="/genres" element={<Genres />} />
             <Route path="/collections" element={<Collections />} />
-            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/history" element={<><CalendarBoards/><HistoryPage /></>} />
             <Route path="/analytics" element={<Analytics />} />
             <Route path="/backup" element={<Backup />} />
             <Route

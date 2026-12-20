@@ -1087,3 +1087,31 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
  .detail .detailName{flex-wrap:wrap}
  .gridbooks .book>.row:has(.titleMarks){flex-wrap:wrap;gap:2px}
 }
+.calendarBoards{display:grid;gap:.7rem;margin-bottom:1rem;min-width:0}
+.calendarBoards header,.calendarBoards button span{display:flex;align-items:center;gap:.4rem}
+.calendarBoards header{justify-content:space-between;flex-wrap:wrap}
+.calendarBoards header a,.calendarBoards small,.calendarBoards span{font-size:.83rem;color:var(--sub)}
+.calendarBoards a{color:var(--accent)}
+.calendarBoards>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.5vw,16px)}
+.calendarBoards button{--tone:#8d7aff;display:grid;gap:.5rem;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;background:linear-gradient(130deg,color-mix(in srgb,var(--tone) 18%,var(--card)),var(--card) 95%);border:1px solid color-mix(in srgb,var(--tone) 34%,var(--border));padding:clamp(.6rem,1.7vw,1.25rem);border-radius:16px}
+.calendarBoards button:nth-child(2){--tone:#23c5ae}
+.calendarBoards button:nth-child(3){--tone:#ed9b53}
+.calendarBoards button[aria-expanded=true]{border-color:var(--tone)}
+.calendarBoards button>strong{font-size:clamp(1.15rem,3vw,1.85rem);font-variant-numeric:tabular-nums;line-height:1.2}
+.calendarBoards button span:first-child svg {color:var(--tone)}
+.calendarBoards button .gain{color:#28b78c}
+.calendarBoards button .loss{color:#ed7182}
+.calendarBoards em{font-style:normal}
+.calendarBoards .delta{background:var(--active);color:var(--fg);font-size:.86rem;border-radius:10px;padding:12px}
+.topicMatrix{display:grid;grid-template-columns:minmax(0,1fr) 4rem 5rem;align-items:center;font-size:.88rem;margin-block:1rem}
+.topicLine{display:contents}
+.topicLine span{padding:.8rem .2rem;border-top:1px solid var(--border)}
+.topicMatrix strong{padding-bottom:.65rem}
+.topicMatrix strong:not(:first-child),.topicMatrix input{justify-self:center}
+.topicMatrix .topicLine input[role=switch]{width:21px;min-width:0;height:21px;accent-color:var(--btn);cursor:pointer}
+@media(max-width:650px){
+ .calendarBoards em{display:none}
+ .calendarBoards button{border-radius:12px}
+ .calendarBoards button span{font-size:.75rem}
+ .topicMatrix{grid-template-columns:minmax(0,1fr) 3.6rem 4.5rem;font-size:.8rem}
+}

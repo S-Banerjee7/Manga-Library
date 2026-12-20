@@ -93,6 +93,7 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
     <button type="button" disabled={busy||clock.busy} onClick={back}>Back to sign in</button>
   </form>
 }
+import {NotificationTopics} from "./CalendarBoards";
 export function AccountSecurity(){
   const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
@@ -103,6 +104,7 @@ export function AccountSecurity(){
     if(await clock.send("account/email",{email:email.trim(),password},"Verification email sent. Check your Gmail inbox."))c("");
   }
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
+  const extraMail=useData<{mail_topics:number}>("account/topics").data?.mail_topics;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Only an admin can change your username</small>
@@ -127,10 +129,10 @@ export function AccountSecurity(){
     </section>
     <section id="delivery" className="panel stack">
       <div className="row wrap between"><h2 className="row"><Mail/> Lily’s updates</h2>
-        <small className="deliveryBadge">{verified?(general||chapters!=="off"?"Email updates on":"Email updates off"):"Verification needed"}</small>
+        <small className="deliveryBadge">{verified?(general||extraMail||chapters!=="off"?"Email updates on":"Email updates off"):"Verification needed"}</small>
       </div>
       <p>{verified?"We’ll group new activity into one email. Delivery may take a little while.":"Verify your Gmail above to receive updates."}</p>
-      <label className="mailControl"><span>Replies &amp; account activity<small>General notices from your inbox</small></span>
+      <label className="mailControl"><span>Account activity<small>General notices from your inbox</small></span>
         <input type="checkbox" role="switch" checked={general} disabled={!verified||(!state?.email&&!general)}
           onChange={e=>save("account/delivery",{general:e.target.checked,chapters})}/></label>
       <label>New chapter emails
@@ -142,12 +144,13 @@ export function AccountSecurity(){
       </label>
       {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {new Date(me.email_retry).toLocaleString()}.</small>}
-      {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable all notification emails</button>}
+      {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable chapter and account emails</button>}
+      <NotificationTopics email={verified&&!!state?.email}/>
       <small>You’ll still get verification and password reset emails when you request them.</small>
     </section>
     <section className="panel stack settingsDanger"><details onToggle={()=>setDeletePassword("")}><summary className="danger">Danger zone · Delete account</summary>
       {me?.role==="ADMIN"?<p>You can’t delete this account because the library needs an administrator.</p>:<div className="stack">
-        <p>Permanently erase your library, profile, comments and connections. Encrypted backups may still contain this data until newer backups replace them.</p>
+        <p>Permanently erase your library, profile, comments and connections. The administrator keeps your username, signup method and signup and deletion times. Encrypted backups may retain earlier data until replaced.</p>
         <Field label="Confirm username" value={username} set={u}/>
         <Field label="Current password" value={deletePassword} set={setDeletePassword} secret/>
         <button className="danger" disabled={username!==me?.username||!deletePassword} onClick={async()=>{

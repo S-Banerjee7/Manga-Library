@@ -82,8 +82,13 @@ class Gmail implements Mail {
     deliver(recipient,purpose,next+"\n\nYour code expires in 20 minutes. Use it only on "+site()+". Never share it with anyone. If you didn’t request this, ignore this email.",token,site()+route);
   }
   public void digest(String recipient,String body)throws Exception{
+    if(body.startsWith("Your reading year · ")){
+      deliver(recipient,"Your year in chapters",body+"\nManage recaps in Settings.","",site()+"/settings#delivery");
+      return;
+    }
     boolean releases=body.contains("NEW ON YOUR SHELVES");
     String subject=releases?(body.startsWith("FROM THE LIBRARY DESK")?"New chapters and account updates":"New chapters in your library"):"Replies and account updates";
+    if(body.contains("catalogue reports a publication change"))subject=releases?"New chapters and series updates":"Series status update";
     deliver(recipient,subject,body.replace("FROM THE LIBRARY DESK","Account activity").replace("NEW ON YOUR SHELVES","New chapters")
         +"\nLily’s updates · Manage or stop emails in Settings.","",site()+"/settings#delivery");
   }
@@ -101,7 +106,11 @@ class Gmail implements Mail {
     String action=url.endsWith("#delivery")?"Manage email updates":"Open "+NAME;
     var lines=new StringBuilder();
     for(String line:body.lines().toList()){
-      if(line.startsWith(site()+"/"))
+      if(subject.equals("Your year in chapters")&&line.matches("[A-Z][a-z]{2} · [0-9.]+ chapters"))
+        lines.append("<span style='display:inline-block;background:#f1edff;color:#52359c;border-radius:8px;padding:6px;margin:3px;width:135px;font-size:13px'>").append(escape(line)).append("</span>");
+      else if(subject.equals("Your year in chapters")&&(line.startsWith("Your reading")||line.equals("Most progress")))
+        lines.append("<strong style='display:block;color:#6236ac;padding:12px 0 6px'>").append(escape(line)).append("</strong>");
+      else if(line.startsWith(site()+"/"))
         lines.append("<a style='color:#6540ad' href='").append(escape(line)).append("'>View in library →</a><br>");
       else lines.append(escape(line)).append("<br>");
     }

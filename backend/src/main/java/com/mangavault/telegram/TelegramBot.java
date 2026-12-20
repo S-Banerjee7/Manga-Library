@@ -69,6 +69,7 @@ public class TelegramBot {
       /undo title — Undo a chapter change
       /add title — Save an unread title
       /remove title — Review a removal
+      /weekly — Check this week’s progress
       /month — Read your monthly recap
       /export — Choose a personal library export
       /alerts — Change notifications and custom tracking
@@ -148,7 +149,7 @@ public class TelegramBot {
         int linked = db.update("""
             update telegram_links l join accounts a on a.id=l.owner
             left join lily_preferences p on p.owner=l.owner
-            set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now(),l.last_report=date_format(date_sub(utc_timestamp(),interval 1 month),'%Y-%m')
+            set l.chat_id=?,l.code_hash=null,l.expires=null,l.connected=now(),l.chat_year=year(timestampadd(minute,330,utc_timestamp()))-1,l.last_report=date_format(date_sub(utc_timestamp(),interval 1 month),'%Y-%m')
             where l.code_hash=? and l.expires>now() and l.chat_id is null and a.banned=false
               and l.paused=false and coalesce(p.blocked,0)=0
             """,chat,TelegramGateway.digest(arg));
@@ -168,7 +169,7 @@ public class TelegramBot {
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
     String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
         "/progress","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
-        "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
+        "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
     if(command.equals("/cancel")||command.equals("/export"))
       db.update("update telegram_links set export_nonce=null where chat_id=?",chat);
@@ -288,6 +289,7 @@ public class TelegramBot {
           +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
+      case "/weekly","/week" -> {return message(chat,"📖 "+news.calendar.weekly(owner));}
       case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(LilyNews.ZONE)));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
       case "/find" -> {

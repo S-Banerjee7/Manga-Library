@@ -36,6 +36,7 @@ class AccessTest {
     org.mockito.Mockito.when(recovery.report(org.mockito.Mockito.anyString())).thenReturn("test report");
     long chat=44332;
     bot.handle(2,1,chat,"/start "+bot.issue(id));
+    assertTrue(bot.handle(2,106,chat,"/weekly").toString().contains("This week"));
     assertTrue(bot.handle(2,101,chat,"/trending").toString().contains("/trending novel"));
     assertTrue(bot.handle(2,102,chat,"/foryou").toString().contains("For You"));
     assertTrue(bot.handle(2,103,chat,"/trending manga").toString().contains("Trending"));
@@ -180,6 +181,17 @@ class AccessTest {
       access.complete(new Access.Form(null,kind,code,"tester",secret,"Test Reader",true));
       assertEquals("Test Reader",jdbc.queryForObject("select display_name from accounts where username='tester'",String.class));
       assertEquals(kind.equals("register"),accounts.findByVerifiedEmail(email).isPresent());
+      assertEquals(mode,jdbc.queryForObject("select joined_via from accounts where username='tester'",String.class));
+      jdbc.update("update access_config set mode='closed'");
+      mvc.perform(post("/api/login").with(csrf()).param("username","tester").param("password",secret))
+          .andExpect(status().isNoContent());
+      if(kind.equals("register")){
+        mvc.perform(post("/api/login").with(csrf()).param("username","Read.er+test@googlemail.com").param("password",secret))
+            .andExpect(status().isNoContent());
+      }else{
+        mvc.perform(post("/api/login").with(csrf()).param("username",email).param("password",secret))
+            .andExpect(status().isUnauthorized());
+      }
       jdbc.update("delete from accounts where username='tester'");
     }
     jdbc.update("update access_config set mode='closed'");

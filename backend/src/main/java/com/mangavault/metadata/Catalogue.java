@@ -173,9 +173,40 @@ public class Catalogue {
                 c.total(),
                 c.id(),
                 c.total());
+          if(c.publication()!=null)publicationChanged(c);
           write(c,true);
           consolidate(c);
         });
+  }
+
+  static int status(String raw){
+    return switch(Objects.toString(raw,"").toLowerCase(Locale.ROOT)){
+      case "releasing","ongoing","current" -> 1;
+      case "hiatus","on_hiatus" -> 2;
+      case "cancelled","canceled" -> 4;
+      case "completed","finished" -> 8;
+      case "upcoming","unreleased" -> 16;
+      default -> 0;
+    };
+  }
+  void publicationChanged(Comic c){
+    int bit=status(c.publication());
+    if(bit==0)return;
+    var rows=db.queryForList("select publication from catalogue where id=? for update",String.class,c.id());
+    if(rows.isEmpty()||status(rows.getFirst())==0||status(rows.getFirst())==bit)return;
+    String change=switch(bit){
+      case 1 -> " is now ongoing.";
+      case 2 -> " is on hiatus. I’ll keep your place.";
+      case 4 -> " has been cancelled.";
+      case 8 -> " has finished publishing.";
+      default -> " is now listed as upcoming.";
+    };
+    db.update("""
+        insert into notifications(owner,topic,message,target,mail_ok,chat_ok)
+        select e.owner,?,concat(?,left(e.title,230),?),e.id,(a.mail_topics & ?)<>0,(a.chat_topics & ?)<>0
+        from entries e join accounts a on e.owner=a.id where e.manga=? and e.publication_override is null
+          and not a.banned and ((a.mail_topics | a.chat_topics) & ?)<>0
+        """,bit,bit==4?"Sad news — ":"",change,bit,bit,c.id(),bit);
   }
 
   void insertNew(Comic c) { write(c,false); }

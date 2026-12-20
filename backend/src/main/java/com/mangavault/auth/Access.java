@@ -154,7 +154,7 @@ class Access {
     password(id,f.password);
     var row=redeem(f.code);
     if((f.email!=null&&!address(f.email).equals(row.get("mailbox")))||!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
-    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',email_retry=null where id=?",address((String)row.get("mailbox")),id);
+    db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=?",address((String)row.get("mailbox")),id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
   }
@@ -219,7 +219,7 @@ class Access {
     moderation.log(id,"unlink Gmail",names.getFirst());
   }
   private void unlink(long id,String email){
-    if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',email_retry=null where id=? and verified_email=?",id,address(email))!=1)
+    if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=? and verified_email=?",id,address(email))!=1)
       throw new IllegalArgumentException("The address changed. Refresh and try again.");
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Gmail disconnected. Email updates and password recovery are off until you verify a new address.')",id);
@@ -235,7 +235,7 @@ class Access {
     long id=owner.id();
     if(db.update("""
         update accounts set
-          email_notice_id=if(email_general=?,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
+          email_notice_id=if(email_general=? or mail_topics<>0,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
           email_release_id=if(email_chapters=?,email_release_id,(select coalesce(max(id),0) from lily_inbox where owner=?)),
           email_general=?,email_chapters=?,email_retry=null
         where id=? and verified_email is not null and not banned
