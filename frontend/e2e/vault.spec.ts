@@ -12,6 +12,14 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
+test("admin can inspect Gmail without sending on page load",async({page})=>{
+  await page.setViewportSize({width:360,height:780});
+  await page.goto("/admin?tab=gmail");
+  await expect(page.getByRole("heading",{name:"Gmail service"})).toBeVisible();
+  await expect(page.getByText("Incomplete",{exact:true})).toBeVisible();
+  await expect(page.getByRole("button",{name:"Send test email"})).toBeDisabled();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
 test("import, search, edit progress, undo, rate, records, export and restore", async ({
   page,
 }) => {

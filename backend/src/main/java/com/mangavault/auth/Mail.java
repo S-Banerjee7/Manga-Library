@@ -15,6 +15,7 @@ public interface Mail {
   String site();
   void digest(String recipient,String body)throws Exception;
   boolean ready();
+  void checkConnection() throws Exception;
   void send(String recipient,String kind,String token) throws Exception;
 }
 
@@ -51,6 +52,7 @@ class Gmail implements Mail {
     if(bearer.isEmpty())throw new java.io.IOException();
     return bearer;
   }
+  public void checkConnection() throws Exception { bearer(); }
   @org.springframework.context.event.EventListener(org.springframework.boot.context.event.ApplicationReadyEvent.class)
   void check(){
     var log=org.slf4j.LoggerFactory.getLogger(Gmail.class);
@@ -61,6 +63,10 @@ class Gmail implements Mail {
     });
   }
   public void send(String recipient,String kind,String token)throws Exception{
+    if(kind.equals("diagnostic")){
+      deliver(recipient,"Gmail delivery test","You requested this check from the administrator panel. If you can read this, your mailbox received the test. No account settings changed.\n\nLily · Library desk","",site()+"/admin?tab=gmail");
+      return;
+    }
     if(kind.equals("existing")){
       deliver(recipient,"You already have an account","This Gmail address is already connected. Sign in with your username or choose Forgot your password. If you didn’t request an account, you can ignore this email.","",site()+"/");
       return;

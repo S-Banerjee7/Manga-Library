@@ -88,6 +88,17 @@ class AccessTest {
     mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isOk());
     assertEquals("admin",accounts.findByVerifiedEmail("testinbox@gmail.com").orElseThrow().username);
+    String test="/api/admin/gmail/test",check="/api/admin/gmail/check";
+    mvc.perform(post(test).session(session).servletPath(test)).andExpect(status().isForbidden());
+    for(String role:List.of("READER","MODERATOR")){
+      var person=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("guest").roles(role);
+      mvc.perform(post(test).servletPath(test).with(person).with(csrf())).andExpect(status().isForbidden());
+    }
+    mvc.perform(post(check).session(session).servletPath(check).with(csrf())).andExpect(status().isOk());
+    org.mockito.Mockito.verify(mail).checkConnection();
+    mvc.perform(post(test).session(session).servletPath(test).with(csrf()).param("email","other@gmail.com")).andExpect(status().isOk());
+    org.mockito.Mockito.verify(mail).send("testinbox@gmail.com","diagnostic","");
+    mvc.perform(post(test).session(session).servletPath(test).with(csrf())).andExpect(status().isBadRequest());
     mvc.perform(post(url).session(session).servletPath(url).with(csrf()).contentType("application/json").content(confirmation))
         .andExpect(status().isBadRequest());
     String unlink=url+"/unlink";

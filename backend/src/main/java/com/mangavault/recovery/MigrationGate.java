@@ -42,6 +42,14 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
     return needed.isEmpty();
   }
   String setting(String key){return env.getProperty(key,"").strip();}
+  static void verifyLegacyClock(Connection c)throws SQLException{
+    try(var s=c.createStatement()){
+      s.execute("SET SESSION time_zone = DEFAULT");
+      try(var r=s.executeQuery("SELECT TIMESTAMPDIFF(SECOND, UTC_TIMESTAMP(), NOW())")){
+        if(!r.next() || r.getInt(1)!=0 || r.wasNull())throw new SQLException();
+      }finally{s.execute("SET SESSION time_zone = '+00:00'");}
+    }
+  }
   void verify()throws Exception{
     var ledger=new BackupLedger(new DropboxStore(setting("DROPBOX_APP_KEY"),setting("DROPBOX_APP_SECRET"),
       setting("DROPBOX_REFRESH_TOKEN")),VaultArchive.key(setting("BACKUP_KEY")));
@@ -69,6 +77,9 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
       if(current!=null && Set.of("16","17","18").contains(current.getVersion().getVersion())){
         check="migration permissions";
         if(!grants(c))throw new SQLException();
+        check="legacy database clock";
+        verifyLegacyClock(c);
+        LOG.info("Migration preflight verified TLS, grants and current UTC database default");
         before=counts(c);
         check="pre-upgrade recovery point";
         var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
@@ -102,6 +113,10 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
     if(before!=null){
       try(var c=ds.getConnection()){
         if(!before.equals(counts(c)))throw new SQLException();
+        try(var s=c.createStatement();var r=s.executeQuery("select count(*) from catalogue where edition_uid is null")){
+          if(!r.next()||r.getLong(1)!=0)throw new SQLException();
+        }
+        LOG.info("Catalogue identity backfill verified");
         LOG.info("Migration inventory verified for readers, profiles, comments, entries, history and Lily");
       }catch(SQLException changed){
         throw new IllegalStateException("Review inventory after migration before enabling traffic.");

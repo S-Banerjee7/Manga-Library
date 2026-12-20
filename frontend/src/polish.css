@@ -827,6 +827,13 @@ html[data-motion="Reduced"] *, html[data-motion="Reduced"] *::before, html[data-
 .dbBody {margin-top:20px;border-top:1px solid var(--border);padding-top:18px}
 .dbStats {margin:0;grid-template-columns:repeat(auto-fit,minmax(min(145px,100%),1fr));gap:8px}
 .dbStats div {border:1px solid var(--border);border-radius:12px;padding:13px;background:var(--bg)}
+.serviceChecks .dbStats {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(170px,100%),1fr))}
+.serviceChecks .dbStats div {min-width:0;overflow-wrap:anywhere;background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--bg)),var(--bg))}
+.serviceChecks .dbStats div:first-child dd {color:var(--accent)}
+.serviceChecks .dbStats small {display:block;margin-top:8px;line-height:1.55}
+.serviceChecks .probeOk {color:#36b993}
+.serviceChecks .probeFail {color:var(--accent)}
+.serviceChecks button {min-height:44px;white-space:normal;height:auto}
 .dbStats dd {margin:6px 0 0;font-size:1.12rem;font-weight:630;font-variant-numeric:tabular-nums}
 .dbBody details {border-top:1px solid var(--border);padding:12px 0}
 .dbBody summary {cursor:pointer;color:var(--accent)}

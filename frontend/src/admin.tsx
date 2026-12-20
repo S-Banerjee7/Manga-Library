@@ -26,6 +26,47 @@ import { Button } from "./components/ui/button";
 import { Readers, passwordHint } from "./controls";
 import { Badges } from "./badges";
 
+type Check={ok:boolean;message:string;at:string};
+type MailStatus={configured:boolean;linked:boolean;errors:number;connection?:Check;delivery?:Check};
+function MailChecks(){
+  const health=useData<MailStatus>("admin/gmail/health");
+  const [busy,setBusy]=useState("");
+  const [error,setError]=useState("");
+  const state=health.data;
+  async function run(action:"check"|"test"){
+    if(action==="test"&&!confirm("Send one test message to your own verified Gmail address?"))return;
+    setBusy(action);setError("");
+    try{
+      await request<Check>("admin/gmail/"+action,"POST");
+      await health.refetch();
+    }catch(e){setError(e instanceof Error?e.message:"Refresh to check the result.")}
+    finally{setBusy("")}
+  }
+  function detail(label:string,result?:Check){
+    return <div><dt>{label}</dt><dd className={result?(result.ok?"probeOk":"probeFail"):""}>
+      {result?(result.ok?"Passed":"Check failed"):"Untested"}</dd>
+      {result&&<small>{result.message}<br/>{stampAt(result.at)}</small>}</div>;
+  }
+  return <section className="panel stack serviceChecks">
+    <div className="row wrap between"><h3 className="row"><Activity/> Gmail service</h3>
+      <Button variant="outline" disabled={!!busy||health.isFetching} onClick={()=>void health.refetch()}>Refresh status</Button></div>
+    {health.isError?<p role="alert">Couldn’t refresh Gmail status. Please retry.</p>:!state?<p>Checking settings…</p>:<>
+      <dl className="dbStats">
+        <div><dt>Sender settings</dt><dd>{state.configured?"Configured":"Incomplete"}</dd>
+        <small>{state.errors} account mail errors since restart</small></div>
+        {detail("Connection",state.connection)}{detail("Test email",state.delivery)}
+      </dl>
+      <small>Checks reset on restart. Check connection refreshes the Google sign-in without sending mail.
+        {state.linked?" Test mail goes only to your verified Gmail.":" Link your Gmail in Settings to receive a test."}</small>
+      <div className="row wrap">
+        <Button disabled={!!busy||!state.configured} variant="outline" onClick={()=>run("check")}>{busy==="check"?"Connecting…":"Check connection"}</Button>
+        <Button disabled={!!busy||!state.configured||!state.linked} onClick={()=>run("test")}><Mail/>{busy==="test"?"Sending…":"Send test email"}</Button>
+      </div>
+      <small>Each check is available once every two minutes. Only your inbox can confirm receipt.</small>
+      {error&&<p role="alert">{error}</p>}
+    </>}
+  </section>;
+}
 type Departure = {id:number; username:string; joined_via?:string; joined_on?:string; deleted_on:string};
 function origin(method?:string) {
   return method==="public"?"Public signup":method==="invite"?"Invitation":method==="manual"?"Created by admin":"Earlier account · origin unknown";
@@ -413,6 +454,7 @@ export default function Admin() {
             @{r.username} <small>{r.chats}/2 chats · Manage →</small></Link>)}
         </div>
       ) : tab==="gmail" ? <section className="stack">
+          <MailChecks/>
           <h2>Gmail connections</h2>
           {connections.isError?<button onClick={()=>connections.refetch()}>Retry Gmail list</button>:connections.data?.map(r=>
             <article key={r.id} className="panel stack gmailBox">

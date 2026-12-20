@@ -200,6 +200,44 @@ class Access {
   Object connections(){
     return db.queryForList("select id,username,verified_email,email_retry,role,email_general+0 email_general,email_chapters from accounts order by username");
   }
+  record Probe(boolean ok,String message,Instant at){}
+  private volatile Probe authCheck,sendCheck;
+  private String adminInbox(){
+    return db.queryForObject("select verified_email from accounts where id=? and role='ADMIN' and not banned",String.class,owner.id());
+  }
+  record MailHealth(boolean configured,boolean linked,long errors,Probe connection,Probe delivery){}
+  @GetMapping("/admin/gmail/health")
+  MailHealth mailHealth(){
+    return new MailHealth(mail.ready(),adminInbox()!=null,mailErrors(),authCheck,sendCheck);
+  }
+  @PostMapping("/admin/gmail/check")
+  Probe checkGmail(){return diagnose(false);}
+  @PostMapping("/admin/gmail/test")
+  Probe testGmail(){return diagnose(true);}
+  private Probe diagnose(boolean send){
+    String inbox=adminInbox();
+    if(!mail.ready())throw new IllegalArgumentException("Check the Gmail sender configuration.");
+    if(send && inbox==null)throw new IllegalArgumentException("Link your own Gmail address in Settings first.");
+    String key=send?"admin:test":"admin:check";
+    if(sent.asMap().putIfAbsent(key,true)!=null)
+      throw new IllegalArgumentException("Please wait two minutes between checks of the same type.");
+    Probe result;
+    try{
+      if(send)mail.send(inbox,"diagnostic","");
+      else mail.checkConnection();
+      result=new Probe(true,send?"Gmail accepted the message. Check your inbox and spam folder.":"Google accepted the sender credentials.",Instant.now());
+    }catch(Exception ex){
+      if(ex instanceof InterruptedException) Thread.currentThread().interrupt();
+      deliveryFailed(key,ex);
+      String message=ex instanceof Gmail.ProviderError provider?
+        provider.getMessage()+(provider.getMessage().startsWith("OAuth")?
+          " · Check the OAuth grant and client credentials.":" · Check Gmail API access and sending limits."):
+        "No confirmation from Google. Check connectivity before retrying.";
+      result=new Probe(false,message,Instant.now());
+    }
+    if(send)sendCheck=result;else authCheck=result;
+    return result;
+  }
   @PostMapping("/account/email/unlink")
   @Transactional
   void unlinkSelf(@RequestBody Form f){

@@ -4,6 +4,9 @@ import {test,expect} from "@playwright/test";
 test("reader entry modes, capacity, recovery and public links on mobile",async({page})=>{
   test.skip(process.env.TEST_DISPOSABLE!=="yes");
   await page.setViewportSize({width:360,height:760});
+  const robots=await page.request.get("/robots.txt");
+  expect(robots.status()).toBe(200);
+  expect(await robots.text()).toContain("Disallow: /api/");
   let mode="closed",full=false;
   await page.route("**/api/access/options",route=>route.fulfill({json:{mode,email:true,full}}));
   await page.route("**/api/access/request",route=>route.fulfill({status:204}));
