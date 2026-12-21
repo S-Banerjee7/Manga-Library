@@ -158,6 +158,8 @@ test("slow saves, status confirmation, filter links and independent notification
   await expect(publication).toHaveText("Publication · Finished");
   await expect(personal).toHaveText("Reading");
   await buttons.nth(2).tap();
+  await expect(icon(2).locator("circle")).toHaveCSS("fill","rgb(76, 219, 171)");
+  await expect(icon(2).locator("path")).toHaveCSS("stroke","rgb(7, 41, 31)");
   await buttons.nth(0).click();
   await buttons.nth(1).click();
   for (const index of [0, 1, 2])
@@ -181,6 +183,7 @@ test("slow saves, status confirmation, filter links and independent notification
   await expect(personal).toHaveText("Dropped");
   await expect(publication).toHaveText("Publication · Finished");
   await expect(buttons.nth(2)).toHaveAttribute("aria-pressed", "false");
+  await expect(icon(2).locator("circle")).toHaveCSS("fill","none");
   await expect(icon(3)).toHaveCSS("color", "rgb(255, 114, 95)");
   expect(await backgrounds()).toEqual(idle);
   await expect(

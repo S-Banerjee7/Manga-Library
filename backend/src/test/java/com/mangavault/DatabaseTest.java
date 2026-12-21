@@ -40,9 +40,12 @@ class DatabaseTest {
 
   @Autowired MockMvc mvc;
 
-  @Test @org.springframework.security.test.context.support.WithMockUser(username="admin",roles="ADMIN")
+  @Test
   void exportContract() throws Exception {
-    var response=mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse();
+    var auth=mvc.perform(post("/api/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+        .param("username","admin").param("password","integration-test-only")).andExpect(status().isNoContent()).andReturn();
+    var session=(org.springframework.mock.web.MockHttpSession)auth.getRequest().getSession(false);
+    var response=mvc.perform(get("/v3/api-docs").session(session)).andExpect(status().isOk()).andReturn().getResponse();
     var bytes=response.getContentAsByteArray();
     java.nio.file.Files.write(java.nio.file.Path.of("target/openapi.json"),bytes);
     var out=new java.io.ByteArrayOutputStream();
@@ -80,6 +83,11 @@ class DatabaseTest {
     for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
     assertTrue(telegram.handle(1,562,876,"/library").toString().contains("Next →"));
     assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
+    var listing=telegram.handle(1,674,876,"/status").toString();
+    assertTrue(listing.contains("Cancel")&&listing.contains("/status page:1"));
+    assertTrue(telegram.handle(1,675,876,"/status page:1").toString().contains("Page 2"));
+    assertTrue(telegram.handle(1,676,876,"/status #"+row.get("id")).toString().contains("Cancel"));
+    assertTrue(telegram.handle(1,677,876,"/dismiss").toString().contains("Menu closed"));
     assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
     assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
     assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));

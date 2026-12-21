@@ -107,6 +107,7 @@ import {passwordHint,passwordIssue} from "./password";
 export {passwordHint};
 
 export function Readers() {
+  const {data:capacity}=useData<{used:number;remaining:number;limit:number}>("admin/capacity",30000);
   const [user, setUser] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
@@ -119,6 +120,7 @@ export function Readers() {
   const issue = !valid ? "Enter a valid username without spaces." : passwordIssue(password);
   return (
     <section className="stack">
+      {capacity && <strong>{capacity.used} of {capacity.limit} accounts used · {capacity.remaining} available</strong>}
       <p>Readers have separate libraries and sign-ins. Administrators can review activity.</p>
       <form className="stack readerCreate" noValidate
         onChange={() => { setError(""); setCreated(""); }}
@@ -134,7 +136,7 @@ export function Readers() {
             setUser("");
             setPassword("");
             notify("Account created");
-            await client.invalidateQueries({queryKey: ["admin/readers"]});
+            await Promise.all(["admin/readers","admin/capacity"].map(key=>client.invalidateQueries({queryKey:[key]})));
           } catch (e) {
             setError(e instanceof TypeError
               ? "Connection interrupted. Refresh the reader list before trying again."
@@ -164,14 +166,14 @@ export function Readers() {
     </section>
   );
 }
-export function Profile() {
+export function Profile({embedded=false}:{embedded?:boolean}) {
   const { data: me } = useData<Me>("me");
   const [photo, choose] = useState<string>();
   if (!me) return <div className="skeleton" />;
   const pic = photo ?? me.avatar;
   return (
     <div className="stack profile">
-      <h1>Profile</h1>
+      {embedded?<h3>Profile &amp; password</h3>:<h1>Profile</h1>}
       <form
         className="stack panel"
         onSubmit={async (ev) => {
@@ -227,7 +229,7 @@ export function Profile() {
         </details>
         <Button>Save profile</Button>
       </form>
-      {me.role === "ADMIN" ? (
+      {embedded ? null : me.role === "ADMIN" ? (
         <section className="panel stack">
           <h2>Reader accounts</h2>
           <Link to="/admin">Manage readers and banned titles →</Link>

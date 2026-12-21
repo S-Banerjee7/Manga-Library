@@ -1027,14 +1027,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             </select>
           </label>
         </div>
-        <label>
-          Collections
-          <input
-            name="shelves"
-            defaultValue={e.shelves || ""}
-            placeholder="Favorites, Murim, Weekend reads"
-          />
-        </label>
+        <CollectionPicker entry={e} pending={pending}/>
         <label>
           Notes
           <textarea name="notes" defaultValue={e.notes || ""} />
@@ -1152,4 +1145,44 @@ export function Updates() {
       )}
     </div>
   );
+}
+
+function CollectionPicker({entry,pending}:{entry:Entry; pending:boolean}) {
+  const {data, isError}=useData<Record<string,number>>("collections");
+  const busy=useUI(s=>s.saving);
+  const [changes,set]=useState(new Map<string,boolean>());
+  const [draft,edit]=useState<string|null>(null);
+  const fold=(s:string)=>s.trim().toLowerCase();
+  const saved=(entry.shelves||"").split(",").map(s=>s.trim()).filter(Boolean);
+  const keys=new Set(saved.map(fold));
+  const names=Array.from(new Map([...saved,...Object.keys(data||{})].map(n=>[fold(n),n])).values());
+  const checked=(n:string)=>changes.get(fold(n))??keys.has(fold(n));
+  const name=draft?.trim()||"";
+  const duplicate=names.some(n=>fold(n)===fold(name));
+  const disabled=busy||pending||!data;
+  async function create(){
+    if(disabled||!name||duplicate||name.includes(","))return;
+    if(await save("collections",{action:"create",name,ids:[entry.id]},"POST","Collection “"+name+"” created and title added.")) edit(null);
+  }
+  return <div className="stack collectionPicker" role="group" aria-label="Collections">
+    <span>Collections</span>
+    <input type="hidden" name="shelves" value={names.filter(checked).join(", ")}/>
+    {isError&&<small>Couldn’t load all collections. Your current choices are preserved.</small>}
+    {names.length>0&&<div className="row wrap">
+      {names.map(n=><button key={n} type="button" disabled={busy||pending} aria-pressed={checked(n)}
+        onClick={()=>set(new Map(changes).set(fold(n),!checked(n)))}>{checked(n)?"✓ ":""}{n}</button>)}
+    </div>}
+    {draft===null?<button type="button" disabled={disabled} onClick={()=>edit("")}>+ New collection</button>:
+    <div className="stack">
+      <input autoFocus aria-label="New collection name" maxLength={100} placeholder="Collection name" value={draft}
+        onChange={ev=>edit(ev.target.value)} onKeyDown={ev=>{
+          if(ev.key==="Enter"){ev.preventDefault();void create();}
+          if(ev.key==="Escape")edit(null);
+        }}/>
+      {duplicate?<small role="alert">This collection already exists. Choose it above.</small>:
+        name.includes(",")?<small role="alert">Choose a name without commas.</small>:null}
+      <div className="row wrap"><button type="button" disabled={disabled||!name||duplicate||name.includes(",")} onClick={create}>Create and add title</button>
+      <button type="button" disabled={busy} onClick={()=>edit(null)}>Cancel</button></div>
+    </div>}
+  </div>;
 }

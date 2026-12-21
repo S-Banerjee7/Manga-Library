@@ -22,7 +22,7 @@ export function Jump({page,pages,go,scroll=true,max=2147483647}:{page:number;pag
   }};
   return pages&&pages<=200?<select className="jump" aria-label="Jump to page" value={page}
     onChange={e=>jump(Number(e.target.value))}>
-    {Array.from({length:pages},(_,i)=><option key={i} value={i+1}>{i+1} / {pages}</option>)}
+    {Array.from({length:pages},(_,i)=><option key={i} value={i+1}>{i+1}</option>)}
   </select>:<form key={page} className="jumpForm" onSubmit={e=>{
     e.preventDefault();jump(Number(new FormData(e.currentTarget).get("page")));
   }}>

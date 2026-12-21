@@ -153,7 +153,13 @@ function Login() {
     </div>
   );
 }
+const Welcome=lazy(()=>import("./Welcome").catch(()=>{
+  notify("The tour is unavailable. Refresh and try again in Settings.");
+  return {default:()=>null};
+}));
 function Preferences() {
+  const [preview,show]=useState(false);
+  const reader=useData<{display_name?:string;username:string}>("me").data;
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
     <div className="stack settingsDesk">
@@ -162,6 +168,11 @@ function Preferences() {
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
+      <section className="panel stack">
+        <h2>Welcome tour</h2>
+        <button onClick={()=>show(true)}>Replay welcome tour</button>
+        {preview&&<Suspense fallback={null}><Welcome start={0} name={reader?.display_name||reader?.username||""} replay close={()=>show(false)}/></Suspense>}
+      </section>
       <div id="inbox"><InboxSettings/></div>
       <div id="lily"><Telegram /></div>
       <TimeZone/>
@@ -249,7 +260,8 @@ function Traffic(){
 }
 function Shell() {
   useAccent();
-  const { data: me } = useData<{ role: string; reader_zone?:string }>("me", 60000);
+  const [dismissed,dismiss]=useState(false);
+  const { data: me } = useData<{ role: string; reader_zone?:string; welcome_step?:number|null; display_name?:string; username:string }>("me", 60000);
   useEffect(()=>{
     if(me?.reader_zone&&readerZone!==me.reader_zone&&supported(me.reader_zone)){
       applyZone(me.reader_zone);
@@ -269,6 +281,7 @@ function Shell() {
   }, [pathname]);
   useEffect(() => {
     const hot = (ev: KeyboardEvent) => {
+      if(document.querySelector("dialog[open]"))return;
       if ((ev.metaKey || ev.ctrlKey) && ev.key === "k") {
         ev.preventDefault();
         field.current?.focus();
@@ -283,6 +296,8 @@ function Shell() {
     <div
       className={"shell " + (compact ? "compact " : "") + (menu ? "menu" : "")}
     >
+      {!dismissed&&typeof me?.welcome_step==="number"&&me.welcome_step>=0&&me.welcome_step<6&&
+        <Suspense fallback={null}><Welcome start={me.welcome_step} name={me.display_name||me.username} replay={false} close={()=>dismiss(true)}/></Suspense>}
       {menu && (
         <button
           aria-label="Close navigation"

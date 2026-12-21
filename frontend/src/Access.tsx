@@ -94,8 +94,10 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
     <button type="button" disabled={busy||clock.busy} onClick={back}>Back to sign in</button>
   </form>
 }
+import { Profile } from "./controls";
 import {NotificationTopics} from "./CalendarBoards";
 export function AccountSecurity(){
+  const [profile,showProfile]=useState(false);
   const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
   const clock=useCode();
@@ -109,7 +111,15 @@ export function AccountSecurity(){
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Only an admin can change your username</small>
-    <a href="/profile">Profile &amp; password →</a>
+    <button className="profileJump" aria-expanded={profile} aria-controls="accountProfile" onClick={()=>{
+      showProfile(!profile);
+      if(!profile) requestAnimationFrame(()=>{
+        const panel=document.getElementById("accountProfile");
+        panel?.focus({preventScroll:true});
+        panel?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      });
+    }}>{profile?"Hide profile":"Profile & password →"}</button>
+    <div hidden={!profile} id="accountProfile" tabIndex={-1}>{profile&&<Profile embedded/>}</div>
     <div id="gmail" className="stack gmailBox">
     <div className="row between wrap"><h2 className="row"><Mail/> Gmail</h2><small className="deliveryBadge">{verified?"Verified":"Not connected"}</small></div>
     {verified?<><strong>{me?.verified_email}</strong><small>Used for password recovery and the email updates you choose.</small>

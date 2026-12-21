@@ -53,6 +53,16 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     expect((await first.request.get("/api/me")).status()).toBe(401);
     const readerPage=await last.newPage();
     await readerPage.goto("/settings");
+    await readerPage.getByRole("button",{name:"Next",exact:true}).click();
+    await expect.poll(async()=> (await (await last.request.get("/api/me")).json()).welcome_step).toBe(1);
+    await readerPage.reload();
+    await expect(readerPage.locator(".atlas")).toContainText("Give a story a home");
+    await readerPage.getByRole("button",{name:"Skip",exact:true}).click();
+    await expect.poll(async()=> (await (await last.request.get("/api/me")).json()).welcome_step).toBe(6);
+    await readerPage.reload();
+    await readerPage.getByRole("button",{name:"Profile & password →"}).click();
+    await expect(readerPage.locator("#accountProfile")).toBeVisible();
+    await expect(readerPage).toHaveURL(/settings$/);
     const timezone=readerPage.getByLabel("Account time zone");
     await expect(timezone).toBeEnabled();
     await expect(timezone).toHaveValue("Asia/Tokyo");
@@ -69,7 +79,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       expect(await boards.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
     }
     await readerPage.close();
-    for(const resource of ["gmail","catalogue-options","departures"])
+    for(const resource of ["gmail","catalogue-options","departures","capacity"])
       expect((await last.request.get("/api/admin/"+resource)).status()).toBe(403);
     expect((await last.request.get("/api/admin/telegram/1")).status()).toBe(403);
     const session = await (await last.request.get("/api/session")).json();
@@ -135,6 +145,9 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await page.getByRole("button",{name:"Rename",exact:true}).click();
     await expect(page.locator(".shelfChip",{hasText:user})).toContainText("renamed1 title");
     await page.goto("/collections");
+    await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
+    await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
+    await expect(page.locator(".shelfReading")).toHaveCount(0);
     await page.locator(".shelfChip",{hasText:user+" renamed"}).click();
     await expect(page.locator(".shelfReading .book")).toHaveCount(1);
     await expect(page.locator(".shelfReading .book")).toContainText(user+" 20");

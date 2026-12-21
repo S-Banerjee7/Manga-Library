@@ -154,7 +154,7 @@ export function Discover({
     </div>
   );
 }
-type Batch = { items: Comic[]; more: boolean };
+type Batch = { needsPreferences?:boolean; items: Comic[]; more: boolean };
 function Picks({format}: {format:string}) {
   const [round, restart] = useState(0);
   const picks = useInfiniteQuery({
@@ -171,6 +171,11 @@ function Picks({format}: {format:string}) {
     gcTime: 0,
   });
   const batches = picks.data?.pages || [];
+  if (batches[0]?.needsPreferences) return <section className="panel stack">
+    <h2>What do you love to read?</h2>
+    <p>Favourite a title in Discover or give a story you enjoyed four or five stars in your library. We’ll use those choices to find your first matches.</p>
+    <div className="row wrap"><Link to="/discover/manga">Explore titles →</Link><Link to="/library">My Library →</Link></div>
+  </section>;
   return <>
     {picks.isPending && <div className="skeleton" />}
     {batches.length>0 && <div className="gridbooks">
