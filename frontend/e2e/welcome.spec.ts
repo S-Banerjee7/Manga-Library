@@ -94,17 +94,23 @@ test("existing readers can always revisit the latest tour without changing accou
     const data: Record<string, unknown> = {
       session: { authenticated: true, csrf: "fixture" },
       me: { role: "READER", username: "Aster", welcome_step: null },
-      "account/time-zone": ["Asia/Kolkata"],
+      "account/time-zone":
+        r.request().method() === "GET"
+          ? ["Asia/Kolkata"]
+          : { zone: "Asia/Kolkata" },
       "access/options": {},
       notices: { items: [] },
       inbox: [],
     };
-    return r.fulfill({ json: data[path] ?? {} });
+    return path in data
+      ? r.fulfill({ json: data[path] })
+      : r.fulfill({ status: 404, json: {} });
   });
   await page.goto("/settings");
   const dialog = page.locator(".atlas");
   for (const width of [375, 1280]) {
     await page.setViewportSize({ width, height: 810 });
+    await expect(page.getByText("Replay welcome tour")).toBeVisible();
     await page
       .getByRole("button", { name: "Welcome tour", exact: true })
       .click();

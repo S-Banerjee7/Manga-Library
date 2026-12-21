@@ -1,5 +1,7 @@
 # Installation and recovery
 
+See [operations](docs/OPERATIONS.md) for a setup decision, migration and rotation steps, [configuration](docs/CONFIGURATION.md) for startup values and [release checks](docs/RELEASE.md) before any upgrade. The root image embeds the client. Compose uses a separate web gateway.
+
 [Run the packaged Linux build without Docker](START-HERE.md) or choose one of the options below.
 
 ## Docker Compose
@@ -70,7 +72,7 @@ Visit the local Vite URL. The development proxy forwards /api to 127.0.0.1 port 
 
 ## Backups
 
-The browser JSON export includes personal entries, ratings, status, collections, IDs, notes, genres, tags, personal overrides, progress history and chapter records. Use Restore for an empty library or choose Merge or Replace after reviewing the [recovery guide](README.md#move-your-codespaces-library). Version 2 also carries basic provider fields and cover references. Online refresh fills in the remaining details. Browser theme, job audit logs, account hashes and recommendation feedback are outside the portable JSON format. Use a full SQL backup for those server records. CSV protects against spreadsheet formula execution by prefixing high-risk cells. TXT is for simple progress sharing. Neither is a full backup.
+The browser JSON export includes personal entries, ratings, status, collections, IDs, notes, genres, tags, personal overrides, progress history and chapter records. Use Restore for an empty library or choose Merge or Replace after reviewing the [recovery guide](docs/OPERATIONS.md#move-your-codespaces-library). Version 2 also carries basic provider fields and cover references. Online refresh fills in the remaining details. Browser theme, job audit logs, account hashes and recommendation feedback are outside the portable JSON format. Use a full SQL backup for those server records. CSV protects against spreadsheet formula execution by prefixing high-risk cells. TXT is for simple progress sharing. Neither is a full backup.
 
 On Linux or in WSL with Docker integration run `sh scripts/backup.sh`. This takes a private, single-transaction MySQL dump and moves it into backups on success. To schedule it, use a private host scheduler and an absolute path to the script. Retention is manual. Keep encrypted copies on another device. The dump contains personal data and password hashes. Only restore a dump you trust.
 

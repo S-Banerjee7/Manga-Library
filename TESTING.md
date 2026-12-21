@@ -1,5 +1,13 @@
 # Verification report
 
+## Reader experience candidate
+
+Local checks on the candidate passed seven frontend unit tests, the TypeScript and production build, and five focused Chromium scenarios. These included a phone-width public page with scripts disabled, delayed writes, the six-scene tour, resume, replay after completion, a legacy account replay at 375 and 1280 pixels, and the administrator's General inbox link through to the Readers tab. Browser fixtures used synthetic responses. An early legacy fixture returned the wrong shape for a time zone update. The corrected fixture exercises the real response shape. See the pull request for the complete disposable installation run, including replay after Skip and the encrypted restore tests. Viewports are emulated.
+
+The [public verification matrix](docs/RELEASE.md#google-branding-review) covers all eight reported issues. About, Privacy and Terms include public navigation and describe the sender and optional services. Public policy copy omits hosting vendor, database engine and operational configuration while retaining the categories of processing. Earlier anonymous hosted checks returned the pages, verification file and robots.txt on retry, with private library and admin endpoints returning 401. An initial homepage timeout requires a fresh cold-start check. This evidence predates rollout of the candidate.
+
+The encrypted recovery tests use synthetic MySQL databases and a storage fixture. A live Dropbox restore, delivery to a real mailbox or Telegram chat, hosted migration, Search Console refresh and OAuth acceptance remain separate checks. Run [release verification](docs/RELEASE.md) on the approved revision before any production switch.
+
 ## V20 · Reading controls
 
 [Restore checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50681203492) at 8866d06 passed 70 Java tests, including both encrypted restore paths. After the visual refinement, seven local frontend tests, the production build and both focused Chromium scenarios passed. The browser checks compare selected and idle backgrounds, borders and shadows, verify green completion in both themes, and distinguish personal status from a finished publication. Outside-library tiles and previews retain two marking controls.

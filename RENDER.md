@@ -1,8 +1,8 @@
 # One Render service and Enzonic MySQL
 
-## Upgrading to V20 from V16 through V19
+## Upgrading from Flyway 16–20
 
-V20 adds a bookmark flag for entries without a catalogue match and a timestamp for the inactivity rule. It refreshes linked chat menus on the next active cycle. Existing chapter labels and reading history are preserved. Back up the previous version independently and verify the encrypted download and key before any hosted change. The hosted migration preflight includes V19 and requires a verified new recovery point. Rehearse upgrades and restoration on an isolated copy. A code rollback alone does not undo schema changes.
+The pending schema 21 migration adds a nullable welcome step. The release name is independent of this number. Leave automatic deployment off. First record the live commit, verified backup, reader inventory and UTC settings. Test the archive in a fresh isolated database using [the recovery procedure](BACKUP_AND_RECOVERY.md). Do not proceed until the operator approves the release. See [release checks](docs/RELEASE.md) and [the settings reference](docs/CONFIGURATION.md).
 
 For a rolling host, use two deployments of the same tested commit. Save `VAULT_MAINTENANCE=true` before deploying that commit for the first time. This starts only a maintenance listener on PORT. GET /index.html returns 200 for the Render probe. Other requests return 503 with Retry-After. Confirm the maintenance log, wait for the old instance to terminate and check that no other writer is active. Then set `VAULT_MAINTENANCE=false` and deploy the same commit again. Monitor the TLS, grants, UTC default, recovery point, Flyway and inventory messages before testing the service. Leave the switch false for normal operation.
 
@@ -52,7 +52,8 @@ Before upgrading, keep an independent, verified pre-migration export. Flyway V13
 | PORT and SERVER_PORT | Set both to `10000` |
 | COOKIE_SECURE | `true` |
 | VAULT_MAX_ACCOUNTS | `5` including the administrator |
-| VAULT_LOGIN_LIMIT | `15` login attempts per minute across this small installation |
+| VAULT_LOGIN_LIMIT | `15` recommended shared attempts per minute for this installation |
+| VAULT_WELCOME | true for new accounts only |
 | METADATA_ENABLED | `true` for public source checks, or `false` for offline work |
 
 3. Use `/index.html` for Render's frequent health probe. This checks Spring and its embedded client without polling a sleeping database. Save and deploy. Review the deploy result. An initial missing setting can prevent startup. Check [Connector/J certificate verification](https://dev.mysql.com/doc/connector-j/en/connector-j-server-authentication.html) if TLS fails. Retain hostname verification.
@@ -68,7 +69,7 @@ Flyway V10 adds one nullable text column for private reader patterns. Keep an in
 1. In Telegram, send `/newbot` to [BotFather](https://t.me/BotFather). Choose a name and a unique username ending in `bot`. Use a dedicated bot since registration replaces its webhook.
 2. In the Render service, open **Environment**. Add `TELEGRAM_BOT_TOKEN` with the private token as its value. Use **Save and deploy** with an image containing the Telegram integration. If upgrading an older image, deploy the latest tested commit. Keep tokens out of source control, screenshots, issue reports and chats.
 3. Spring reads Render's `RENDER_EXTERNAL_URL` and registers the HTTPS webhook on startup. For another public HTTPS deployment, supply `TELEGRAM_PUBLIC_URL` as the public origin. An unset token disables the bot. Registration retries every two minutes while the service runs. Use only one deployment per bot token.
-4. Open **Settings → Telegram** and follow [the pairing guide](README.md#telegram). Try `/recent` or `/search` with a known title. Compare the saved chapter with the website. Free hosting can delay the first reply after an idle period.
+4. Open **Settings → Telegram** and follow [the pairing guide](GUIDE.md#project-lily--telegram). Try `/recent` or `/search` with a known title. Compare the saved chapter with the website. Free hosting can delay the first reply after an idle period.
 
 Flyway V11 adds account links and update receipts. V12 preserves existing pairings in slot one and adds preferences, tracking, the release inbox and activity records. Use the same bot token and service. No separate worker or paid scheduler is needed. After deployment verify that Telegram shows Online in Settings. The webhook retries registration while the service is active. Incoming requests can wake a sleeping service. Release alerts and monthly reports may arrive late. Check the connection status in Settings if delivery fails. Back up MySQL privately before upgrades. Removing the token from the environment and redeploying disables processing. Revoke a compromised token in BotFather. Readers can disconnect in Settings at any time.
 
@@ -76,4 +77,4 @@ Flyway V11 adds account links and update receipts. V12 preserves existing pairin
 
 The Docker image pauses polling after two idle minutes and uses at most four database connections. Free compute can sleep. Automatic updates are best effort and resume on activity. Closing the browser reduces polling. The account limit prevents further creation and never removes existing accounts. A banned account still counts. Five accounts do not guarantee free operation.
 
-Prefer a fresh personal JSON export before switching from Codespaces. Choose Merge if the destination already contains titles. See the [recovery guide](README.md#move-your-codespaces-library). Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Telegram runs in Spring via webhooks. Plan to host any future local inference separately.
+Prefer a fresh personal JSON export before switching from Codespaces. Choose Merge if the destination already contains titles. See the [recovery guide](docs/OPERATIONS.md#move-your-codespaces-library). Keep an independent private full database backup for accounts and discussions. A Git update never moves the Codespaces database. Telegram runs in Spring via webhooks. Plan to host any future local inference separately.

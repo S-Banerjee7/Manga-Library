@@ -2,7 +2,7 @@
 
 ## 1 · Private deployment
 
-**Project Glypharyn** stays closed with five total accounts. Verify backups, restore tests, database growth, moderation isolation and account recovery. Check heap, query plans, latency, error rates and usage against [Render Free](https://render.com/docs/free) and [Enzonic](https://databases.enzonic.com/) limits. No public signup, scheduled backups, payments or ads by default.
+**Project Glypharyn** defaults to closed registration with five total accounts. An operator can change capacity separately from the registration mode. Verify backups, restore tests, database growth, moderation isolation and account recovery. Check heap, query plans, latency, error rates and usage against [Render Free](https://render.com/docs/free) and [Enzonic](https://databases.enzonic.com/) limits. No public signup, scheduled backups, payments or ads by default.
 
 **Project Lily** shares this deployment. Verify delivery, revocation and source correctness on opt-in private chats. Watch for sleeping-host delays, upstream throttling and timeouts. Keep receipts and activity windows bounded.
 

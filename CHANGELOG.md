@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased · Reader experience
+
+- Distinct completion feedback, publication flag, simpler page choices, inline profile, collection creation with a title and collection deselection.
+- Star Atlas first-login tour, permanent replay in Settings and progress saved per reader. Flyway 21 adds a nullable column. Existing accounts stay exempt.
+- Admin signup notices open Readers in newest-first order. General alerts link to the corresponding account, chat, moderation, deletion or recovery section.
+- In-place Telegram status pages, dismissal controls, richer Kitsu records, broader title matching and personalized results only after positive signals.
+- Validated account capacity, admin counts, Compose login budget, revised public notices, API and independent operating guides. See [upgrade requirements](docs/RELEASE.md).
+
+## V20 · Reading controls
+
+Added independent personal and publication labels, a status dial, ordered quick writes, Dropped confirmation and notification rules, status history and matching Telegram controls. Schema 20 added local bookmarks and status timing. See [the approved change](https://github.com/S-Banerjee7/Manga-Library/pull/17).
+
 ## V19 · Catalogue and reader controls
 
 - Track editions independently of external search results. Review near matches in a dialog and search manually in place.

@@ -1,0 +1,47 @@
+# Configuration reference
+
+Use [the example](../.env.example) for a fresh private installation. Run **python3 scripts/init.py** once to generate unique passwords. It refuses to overwrite an existing file. Never paste secrets in Git, issues, command lines, client code or screenshots. Examples use reserved domains. Treat database endpoints, account addresses and all credentials as private.
+
+All rows take effect at process startup. In Compose, edit the private .env and run **docker compose up -d --build --wait**. A restart alone retains the old environment. For native operation export the desired values into the launching process. For a hosted change use the service environment and an approved deploy of the intended commit. Saving values alone does not change a running process. Changing these settings does not migrate, copy or delete existing data.
+
+## Required installation settings
+
+| Variable | Default, example and impact |
+| --- | --- |
+| MYSQL_ROOT_PASSWORD | Compose only, required secret for first volume initialization. Use the generated value. Changing it later does not rotate the database login. |
+| DB_PASSWORD | Required private password for DB_USER. Compose initializes MySQL with it. Missing or wrong credentials prevent startup. |
+| ADMIN_PASSWORD | Required private bootstrap value. Choose an independent 24–64 character random ASCII value. The initial check requires at least 14 characters and at most 72 UTF-8 bytes. Changing the variable cannot reset an existing admin. |
+| DB_USER, DB_URL | Native defaults are vault and local MySQL on port 3306, schema mangavault. Compose fixes these to its internal mysql service. For an external database use the provider endpoint, user and schema and sslMode=VERIFY_IDENTITY as in [host settings](../RENDER.md). A different URL selects another database and may run Flyway. Check the destination and backup first. |
+| APP_PORT, SERVER_PORT, PORT | Compose exposes loopback APP_PORT 8088. scripts/start.sh uses APP_PORT 8080 by default. Direct Spring uses SERVER_PORT 8080. The maintenance listener uses PORT or 10000. Align container routing and health probes with the active listener. |
+
+## Optional controls
+
+| Variable | Default, format and effect |
+| --- | --- |
+| VAULT_MAX_ACCOUNTS | 5 if absent. Set a positive decimal integer through 2147483647, for example 8 on a larger private host. Empty, zero, negative, nonnumeric and overflowing values block startup. All roles, banned accounts and existing accounts count. Lowering it freezes new admissions until space exists. Deletion is never automatic. Invitations do not reserve a place. |
+| VAULT_LOGIN_LIMIT | 0 disables the application budget. Example 15 on a small single service. A positive Java integer counts all POST /api/login attempts over the preceding minute per process. Excess returns 429 and Retry-After 60. Invalid or negative values prevent startup. Compose also has an independent Nginx per-address rule of 10 per minute with burst 5. Raising this value cannot override Nginx. |
+| VAULT_WELCOME | true. Set false to suppress automatic tours and exempt accounts created while off. Pending progress can resume after re-enabling. Replay always works. |
+| COOKIE_SECURE, SERVER_SERVLET_SESSION_TIMEOUT | false for local HTTP, true in the root image. Use true behind HTTPS. A secure cookie on plain HTTP breaks sign-in. Session timeout defaults to 8h. A duration such as 4h changes inactivity expiry. Remembered devices use separate seven-day credentials. |
+| VAULT_IDLE_SECONDS | 0 in Spring or Compose, 120 in the root image. Positive seconds gate scheduled polling between visits. Host sleep can delay notifications and backups. |
+| VAULT_MAINTENANCE | false. True starts only a maintenance listener in the standalone Java entry point. It prevents application writes and jobs on that process. Check all older instances have stopped. See [cutover](../RENDER.md). |
+| V12_CUTOVER_BACKUP | false. Legacy authorized V12 transition only. Keep off on current schemas. |
+| DB_PROVIDER, DB_QUOTA_BYTES | Optional dashboard label and positive byte limit. Default inferred MySQL or Enzonic and 0 for unknown. Example 3000000000 only for a confirmed decimal 3 GB quota. Table and index estimates cannot measure host-level free space. |
+| METADATA_ENABLED, METADATA_INTERVAL_MS, METADATA_REFRESH_DAYS | true, 2600 milliseconds and 7 days. Use false for isolated runs. Keep positive conservative intervals and test provider load before changing. |
+| MANGABAKA_JSONL | Optional path /data/series.jsonl in the container. Compose mounts storage read-only. Missing source prevents local dump ingestion. |
+| SOURCE_MB, SOURCE_MU, SOURCE_DEX, SOURCE_KITSU | Default true for the respective provider gates. Kitsu also requires the administrator’s catalogue opt-in, initially off. Respect [provider conditions](../PROVIDERS.md). |
+| SOURCE_NU, SOURCE_WT, SOURCE_MAD | Default false. Enable only permitted NovelUpdates, WEBTOON or MADNovels lookups. Disabled sources cannot supply fresh records. |
+
+## Optional external services
+
+| Group | Keys, dependencies and failure behaviour |
+| --- | --- |
+| Public origin | PUBLIC_URL is the HTTPS origin for mail links. TELEGRAM_PUBLIC_URL is the bot origin. Each falls back to RENDER_EXTERNAL_URL on Render. Use https://library.example.org with no trailing slash, path or query. Wrong values can break delivery or route callbacks to the wrong deployment. |
+| Email | MAIL_PROVIDER=gmail with MAIL_FROM equal to the authorized Gmail mailbox. Set private GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN together. Empty defaults disable sending. Invalid grants can fail despite a configured indicator. Use [sender setup](../RENDER.md#gmail-over-https) and test the admin address. |
+| Lily | TELEGRAM_BOT_TOKEN is a private BotFather token. Default empty disables the bot. Use a unique bot and public origin per environment. Never start two deployments with one token. |
+| Recovery | Private DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN and BACKUP_KEY default empty. Use the setup tool and key format in [recovery](../BACKUP_AND_RECOVERY.md). All four are needed. Wrong keys make existing archives unreadable. BACKUP_DB_USER and BACKUP_DB_PASSWORD optionally select a dedicated snapshot login. Keep them paired or leave both unset to use the application connection. Missing backup access blocks protected upgrades. |
+
+## Small-host defaults
+
+The [root Dockerfile](../Dockerfile) sets JAVA_TOOL_OPTIONS for a 164 MB heap, a 512 KB thread stack and one active processor. It sets SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=4, SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0, SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT=30000 milliseconds and SERVER_TOMCAT_THREADS_MAX=24. SPRINGDOC_API_DOCS_ENABLED=false and SPRINGDOC_SWAGGER_UI_ENABLED=false keep runtime API pages off in this image. Native builds use framework defaults unless overridden. Observe memory, connection limits and latency on an isolated load test before raising capacity. An invalid JVM option can stop boot. Increasing accounts does not increase host resources.
+
+Configure registration mode, catalogue sources, charts and backup scheduling through authorized controls. Keep integrity validation, five-point retention, token expiry and input size guards enforced on the server. Do not tune these through guessed environment keys. Use explicit true or false for switches and decimal integers for counts. Check startup and health for parsing errors. If a change fails, restore the previous configuration before retrying.

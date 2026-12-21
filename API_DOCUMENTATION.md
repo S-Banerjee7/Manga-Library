@@ -1,5 +1,17 @@
 # REST API
 
+## Current contract
+
+The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticated Spring context and augmented with the authentication filters. Run the Maven verification suite with Docker, then run python3 scripts/api_contract.py and review the diff. Use the examples below for dynamic map responses.
+
+| Method and path | Access and result |
+| --- | --- |
+| GET /api/admin/capacity | Admin only. Returns limit, used and nonnegative remaining. Counts every account. |
+| GET /api/me | Includes welcome_step. Null indicates no automatic tour, 0–5 a pending step and 6 dismissal or completion. |
+| PUT /api/me/welcome | Signed-in reader with CSRF. Send {"step":2}. Only pending state changes. A completed reader cannot be re-enrolled this way. |
+| POST /api/collections | Send {"action":"create","name":"Weekend","ids":[42]} to create and attach owned titles atomically. Missing or empty ids creates an empty collection. |
+| POST /api/recommendations/more | A reader without usable positive preferences receives an empty items array, more false and needsPreferences true. |
+
 ## V19 additions
 
 Admin-only Gmail diagnostics use GET `/api/admin/gmail/health` for sender configuration, linked status, account-mail error count and the last manual checks since startup. POST `/api/admin/gmail/check` refreshes the OAuth grant. POST `/api/admin/gmail/test` sends a fixed message to the signed-in administrator's verified mailbox. Both POSTs require CSRF, allow one attempt each per two minutes per instance and return a result with `ok`, `message` and `at`. A positive send result means provider acceptance. Confirm arrival in the mailbox.
@@ -49,7 +61,7 @@ Paths below are relative to `/api`. Mutations require the session CSRF header ex
 | GET and POST `/notices` | Read general items and preferences. Actions include general, updates, swipe, delivery, open, read, seen, dismiss and release |
 | Lily `/export` | Personal file only, bound to the current private chat, two-minute confirmation |
 
-See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
+See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend for signed-in administrators. Only /api is proxied by the web container. The snapshot includes controller routes and the two session filters. Spring Security handles login and logout through filters.
 
 ## Administrator disaster recovery
 
@@ -139,7 +151,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /admin/bans | GET | Admin only. List hidden catalogue titles. |
 | /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
 | /admin/log | GET | Admin only. Latest 80 moderation actions. |
-| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS counts all accounts and defaults to five for absent or nonpositive values. |
+| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS counts all accounts and defaults to five when absent. Invalid values prevent startup. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover, art and readerPattern. This optional HTTPS pattern has exactly one {chapter} in its path or query. The details endpoint accepts the same field. Send an empty string to clear it. Entry and JSON exports use reader_pattern. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |

@@ -1,5 +1,11 @@
 # Database backup and disaster recovery
 
+## Current recovery boundary
+
+For Flyway 21, check the encrypted snapshot on an isolated MySQL 8.4 server before cutover. The full database includes accounts.welcome_step. Personal JSON excludes this server preference. Older accounts migrate with NULL and stay exempt. Follow [restore without the original database](#recover-without-the-original-database) and the [cutover checklist](docs/OPERATIONS.md). Earlier version headings describe historical changes.
+
+With only a downloaded snapshot and its corresponding key, skip decoding the ledger if it is unavailable. Authenticate the snapshot with the matching decoder, compare any independently retained checksum and inspect the dump completion marker and version before importing. Without the ledger you cannot independently establish which revision was most recent. A ledger alone contains no library. A missing key cannot be recovered from the repository.
+
 ## V19 checks
 
 The encrypted database snapshot includes uploaded artwork, edition keys and redirects, time zones, delivery settings and the self-deletion log. Personal JSON exports carry the saved JPEG under art and include edition identity and metadata for linked entries. CSV and text exports are reading lists. Remote cover URLs depend on their providers. Keep the original artwork separately if you want the original file at full resolution.

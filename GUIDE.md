@@ -1,5 +1,16 @@
 # Glypharyn · Reader and operator guide
 
+## Getting started
+
+New readers can skip the welcome tour or pick up from the last saved step. Every reader can open **Settings → Welcome tour → Replay welcome tour** at any time, including after finishing or skipping. Replay starts at the beginning and leaves your saved step alone. The sample story never enters your library. Open **Settings → Account → Profile & password** to manage your name, picture and password in place.
+
+Use **Personal details → Collections** to choose several existing collections and save details. **New collection → Create and add title** saves that membership immediately. Collection names are unique per reader ignoring case and outside spaces. In **Collections**, select the same tile again to close it. The page picker shows one number per choice.
+
+A solid green check is your completion mark. An outline flag in Discover describes a finished publication. A reader can drop a finished series. Use Discover or Trending until For You has a positive signal. Favourite or highly rate a linked story to get started. A low rating or Dropped reduces related suggestions. Results can be empty if there are no matching unseen stories.
+
+Administrators can open **Inbox → General → A new reader joined** to go straight to **Admin → Readers**. The newest registrations appear first. Accounts with unknown creation dates follow the dated accounts. Alerts about a chat, reported comment, monthly backup or account deletion open their respective controls.
+
+In Telegram use **/status**, then Next or Previous in the same message. Cancel closes the selector. Close exits a browsing menu. Cancel on a pending confirmation abandons that action. Closing the alerts menu keeps changes already applied.
 
 A private, self-hosted tracker for manga, manhwa, manhua and novels. Glypharyn imports reading lists, matches titles, manages chapters, rates series and ranks recommendations locally. No AI model, external account, paid service or ChatGPT extension is required.
 
