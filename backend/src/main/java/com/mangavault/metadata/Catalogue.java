@@ -249,7 +249,7 @@ public class Catalogue {
         insert into notifications(owner,topic,message,target,mail_ok,chat_ok)
         select e.owner,?,concat(?,left(e.title,230),?),e.id,(a.mail_topics & ?)<>0,(a.chat_topics & ?)<>0
         from entries e join accounts a on e.owner=a.id where e.manga=? and e.publication_override is null
-          and not a.banned and ((a.mail_topics | a.chat_topics) & ?)<>0
+          and e.status<>'Dropped' and not a.banned and ((a.mail_topics | a.chat_topics) & ?)<>0
         """,bit,bit==4?"Sad news — ":"",change,bit,bit,c.id(),bit);
   }
 
@@ -308,7 +308,7 @@ public class Catalogue {
         try {
           Comic item = provider.get(id);
           save(item);
-          return Map.of("online", true, "hits", List.of(Map.of("comic", item, "confidence", 100)));
+          return Map.of("online", true, "hits", List.of(Map.of("comic", item, "confidence", 100,"provider","MangaBaka")));
         } catch (RuntimeException unavailable) {
           // A saved edition can still be chosen when the provider is offline.
         }
@@ -317,7 +317,7 @@ public class Catalogue {
           false,
           "hits",
           db.queryForList("select * from catalogue where id=?", id).stream()
-              .map(c -> Map.of("comic", c, "confidence", 100))
+              .map(c -> Map.of("comic", c, "confidence", 100,"provider",EditionSources.labels(db,List.of(id)).getOrDefault(id,"Source unknown")))
               .toList());
     }
     if (provider.enabled())
@@ -328,7 +328,9 @@ public class Catalogue {
           String fallback=TitleSearch.fallback(q);
           if(primary.isEmpty()&&!q.isBlank()&&!q.equals(fallback))primary=provider.search(fallback);
         }catch(RuntimeException unavailable){ /* Try other sources independently. */ }
-        var hits = sources.supplement(q,primary);
+        var origins=new HashMap<Long,String>();
+        var labels=new HashMap<Long,String>();
+        var hits = sources.supplement(q,primary,origins);
         if(hits.isEmpty())return cachedSearch(q);
         var ids=safeBatch(hits);
         var unique=new LinkedHashMap<Long,Comic>();
@@ -336,6 +338,7 @@ public class Catalogue {
           var c=hits.get(i);
           if(ids.get(i)==null)continue;
           long id=ids.get(i);
+          labels.putIfAbsent(id,origins.getOrDefault(c.id(),"Source unknown"));
           unique.putIfAbsent(id,id==c.id()?c:new Comic(id,c.title(),c.aliases(),c.format(),c.genres(),
               c.tags(),c.authors(),c.artists(),c.summary(),c.cover(),c.url(),c.year(),c.publication(),c.community(),c.total(),c.muId()));
         }
@@ -343,7 +346,7 @@ public class Catalogue {
         hits=new ArrayList<>(unique.values());
         var ranked =
             hits.stream()
-                .map(c -> Map.of("comic", c, "confidence", q.isBlank() ? 0 : confidence(q, c)))
+                .map(c -> Map.of("comic", c,"provider",labels.get(c.id()), "confidence", q.isBlank() ? 0 : confidence(q, c)))
                 .sorted(Comparator.comparingInt(m -> -(int) m.get("confidence")))
                 .toList();
         return Map.of("online", true, "hits", ranked);
@@ -375,8 +378,9 @@ public class Catalogue {
     var matches=db.queryForList("select * from catalogue where id in ("+
         String.join(",", Collections.nCopies(ids.size(),"?"))+")",ids.toArray());
     matches.sort(Comparator.comparingInt(row->ids.indexOf(row.get("id"))));
+    var labels=EditionSources.labels(db,ids);
     return Map.of("online",false,"hits",matches.stream()
-        .map(c -> Map.of("comic", c, "confidence", 0)).toList());
+        .map(c -> Map.of("comic", c,"provider",labels.getOrDefault(((Number)c.get("id")).longValue(),"Source unknown"), "confidence", 0)).toList());
   }
 
   public void queue(long owner, long id) {

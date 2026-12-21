@@ -5,17 +5,20 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.sql.*;
 import org.flywaydb.core.Flyway;
-import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.junit.jupiter.*;
 import org.testcontainers.mysql.MySQLContainer;
 
 // Entirely synthetic. No provider credentials, webhooks or live recovery files.
 @Testcontainers(disabledWithoutDocker=true)
 class UpgradeTest {
-  @Container static MySQLContainer origin=new MySQLContainer("mysql:8.4");
-  @Container static MySQLContainer copy=new MySQLContainer("mysql:8.4");
+  @Container MySQLContainer origin=new MySQLContainer("mysql:8.4");
+  @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
-  @Test void restoreV18AndUpgradeTheCopy() throws Exception {
+  @ParameterizedTest
+  @ValueSource(strings={"18","19"})
+  void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
     var archive=new ByteArrayOutputStream();
@@ -32,6 +35,13 @@ class UpgradeTest {
         }
         p.executeBatch();
       }
+      if ("19".equals(version)) {
+        Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword())
+            .target("19").load().migrate();
+        s.executeUpdate("update entries set status='Dropped',favorite=true where id=1");
+        s.executeUpdate("insert into reader_marks(owner,manga,bookmark) values(2,123,true)");
+        s.executeUpdate("insert into telegram_links(owner,chat_id,paused,menu_set) values(2,9001,true,true)");
+      }
       before=MigrationGate.counts(c);
       try(var out=VaultArchive.encode(archive,key)){MysqlSnapshot.write(c,out,stage->{});}
     }
@@ -42,8 +52,22 @@ class UpgradeTest {
         if(!command.isBlank())s.execute(command);
       assertEquals(before,MigrationGate.counts(c));
       var flyway=Flyway.configure().dataSource(copy.getJdbcUrl(),copy.getUsername(),copy.getPassword()).load();
-      assertEquals("18",flyway.info().current().getVersion().getVersion());
+      assertEquals(version,flyway.info().current().getVersion().getVersion());
       flyway.migrate();flyway.validate();
+      assertEquals("20",flyway.info().current().getVersion().getVersion());
+      if ("19".equals(version)) {
+        try(var r=s.executeQuery("""
+            select count(*) from entries e
+            join reader_marks m on m.owner=e.owner and m.manga=e.manga
+            join telegram_links t on t.owner=e.owner
+            where e.id=1 and e.status='Dropped' and e.favorite and m.bookmark
+              and not e.local_bookmark and e.status_since is null
+              and t.chat_id=9001 and t.paused and not t.menu_set
+            """)){
+          assertTrue(r.next());
+          assertEquals(1,r.getInt(1));
+        }
+      }
       assertEquals(before,MigrationGate.counts(c));
       try(var r=s.executeQuery("select count(*),count(distinct edition_uid),(select count(*) from edition_sources) from catalogue")){
         assertTrue(r.next());assertEquals(2,r.getInt(1));assertEquals(2,r.getInt(2));assertEquals(3,r.getInt(3));

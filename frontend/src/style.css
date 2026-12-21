@@ -216,7 +216,7 @@ label:has(input[type="checkbox"]) {
 }
 .panel,
 .empty,
-.totals > div,
+.totals > :is(div,a),
 dialog {
   border: 1px solid var(--border);
   border-radius: 15px;
@@ -442,7 +442,7 @@ main > * {
   grid-template-columns: repeat(4, 1fr);
   gap: 15px;
 }
-.totals > div {
+.totals > :is(div,a) {
   display: flex;
   align-items: center;
   gap: 17px;
@@ -696,7 +696,7 @@ dialog::backdrop {
   .gridbooks.recent {
     grid-template-columns: repeat(3, 1fr);
   }
-  .totals > div {
+  .totals > :is(div,a) {
     padding: 16px;
     gap: 10px;
   }
@@ -826,7 +826,7 @@ dialog::backdrop {
   .totals {
     grid-template-columns: repeat(2, 1fr);
   }
-  .totals > div {
+  .totals > :is(div,a) {
     padding: 14px;
   }
   .totals strong {

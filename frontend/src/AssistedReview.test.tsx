@@ -43,6 +43,7 @@ test("review excludes duplicate and uncertain targets and requires explicit conf
   fireEvent.click(screen.getByText("Review in batches"));
   fireEvent.click(await screen.findByText("Check 4 titles"));
   const all = await screen.findByLabelText("Select all eligible matches");
+  expect(screen.getAllByText("Source unknown").length).toBeGreaterThan(0);
   expect(screen.getAllByText("Same result for two entries")).toHaveLength(2);
   expect(screen.getAllByRole("checkbox")).toHaveLength(2);
   expect((all as HTMLInputElement).checked).toBe(false);
@@ -55,14 +56,14 @@ test("review excludes duplicate and uncertain targets and requires explicit conf
   expect(changes).toEqual(['{"tokens":["t4"]}', '{"receipt":"r"}']);
 });
 
-test("choose a similar edition in place, then confirm once", async()=>{
+test.each([0,1])("choose identical-looking edition %i by provider, then confirm once", async(index)=>{
   const previous=HTMLDialogElement.prototype.showModal;
   HTMLDialogElement.prototype.showModal=function(){this.setAttribute("open","")};
   const calls:string[]=[];
   vi.stubGlobal("fetch",async(url:string,config:RequestInit)=>{
     if(url.endsWith("queue"))return Response.json([{id:10,revision:2,title:"Doctor rebirth",chapter:"12"}]);
     if(url.endsWith("preview"))return Response.json({reason:"Similar wording only",suggestions:[
-      {id:77,format:"manhwa",title:"Doctor, Live Again",evidence:"Doctor’s Rebirth",exact:false,choice:"explicit"}
+      ...["MangaBaka","Kitsu"].map((provider,i)=>({id:77+i,provider,format:"manhwa",year:2024,total:79,title:"Doctor, Live Again",evidence:"Doctor’s Rebirth",exact:false,choice:"explicit"+i,url:"https://example.org/"+i}))
     ]});
     calls.push(String(config.body));
     return Response.json({receipt:"saved"});
@@ -72,11 +73,16 @@ test("choose a similar edition in place, then confirm once", async()=>{
     fireEvent.click(screen.getByText("Review in batches"));
     fireEvent.click(await screen.findByText(/Check 1 title/));
     fireEvent.click(await screen.findByText("Compare & choose"));
-    fireEvent.click(screen.getByText("Choose this manhwa"));
+    const dialog=screen.getByRole("dialog");
+    const cards=dialog.querySelectorAll("article");
+    expect(cards[0].textContent).toContain("MangaBaka");
+    expect(cards[1].textContent).toContain("Kitsu");
+    expect(cards[index].querySelector("a")?.href).toBe("https://example.org/"+index);
+    fireEvent.click(screen.getAllByText("Choose this manhwa")[index]);
     fireEvent.click(screen.getByText("Review selection (1)"));
     expect(calls).toEqual([]);
     fireEvent.click(screen.getByText("Confirm links"));
     await screen.findByText("Undo batch");
-    expect(calls).toEqual(['{"tokens":["explicit"]}']);
+    expect(calls).toEqual([JSON.stringify({tokens:["explicit"+index]})]);
   }finally{HTMLDialogElement.prototype.showModal=previous}
 });

@@ -1,3 +1,4 @@
+import { ReadingActions, StatusTag } from "./ReadingActions";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Comments } from "./comments";
 import { Latest } from "./releases";
@@ -7,7 +8,6 @@ import {
   CirclePlay, CircleCheck, CirclePause, CircleX, Clock, Bookmark,
   Ban,
   Check,
-  Heart,
   Plus,
   Shuffle,
   Search,
@@ -35,51 +35,6 @@ const split = (text?: string) =>
     .split(",")
     .map((x) => x.trim())
     .filter(Boolean);
-function Mark({
-  card,
-  kind,
-}: {
-  card: CardData;
-  kind: "bookmark" | "favorite";
-}) {
-  const Icon = kind === "favorite" ? Heart : Bookmark;
-  const active = card[kind];
-  const action = active
-    ? "Remove " + kind
-    : kind === "bookmark"
-      ? "Bookmark"
-      : "Favorite";
-  return (
-    <button
-      className={"mark " + kind}
-      title={action}
-      aria-label={action + " · " + display(card)}
-      aria-pressed={active}
-      onClick={() =>
-        save(
-          "discover/" + card.comic.id + "/mark",
-          { kind, value: !active, revision: card.entry?.revision },
-          "PUT",
-          active
-            ? "Removed from " + kind + "s"
-            : kind === "bookmark"
-              ? "Bookmarked"
-              : "Added to favorites",
-        )
-      }
-    >
-      <Icon fill={active ? "currentColor" : "none"} />
-    </button>
-  );
-}
-export function TitleBookmark({ entry }: { entry: Entry }) {
-  const { data } = useData<CardData[]>(
-    "discover/cards?ids=" + entry.manga,
-    undefined,
-    !!entry.manga,
-  );
-  return data?.[0] ? <Mark card={data[0]} kind="bookmark" /> : null;
-}
 function Actions({
   card,
   detail = false,
@@ -111,8 +66,7 @@ function Actions({
           {detail ? "Add to library" : "Add"}
         </button>
       )}
-      <Mark card={card} kind="bookmark" />
-      <Mark card={card} kind="favorite" />
+      <ReadingActions card={card}/>
     </div>
   );
 }
@@ -120,7 +74,7 @@ function Publication({value}:{value?:string}){
   const key=value||"unknown";
   const Icon=key==="completed"?CircleCheck:key==="hiatus"?CirclePause:key==="cancelled"?CircleX:
     ["ongoing","releasing"].includes(key)?CirclePlay:Clock;
-  return <span className="discoverStatus" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
+  return <span className="discoverStatus" title="Series publication status" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
 }
 export function Preview({ card, close }: { card: CardData; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -158,7 +112,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
             {!card.entry&&<Publication value={meta.publication}/>}
             <p>
               {[
-                card.entry?(publications[meta.publication || ""] || meta.publication):"",
+                card.entry && meta.publication ? "Series · " + (publications[meta.publication] || meta.publication) : "",
                 !card.entry && meta.total
                   ? "Reported total · " + meta.total
                   : "",
@@ -188,6 +142,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
             )}
           </div>
         </div>
+        {card.entry&&<StatusTag e={card.entry}/>}
         <Actions card={card} detail />
         {message && <small>{message}</small>}
         <h3>Synopsis</h3>
@@ -300,14 +255,18 @@ export function DiscoveryTile({
       )}
       {c.community!=null && <span className="scoreTag" title="Community rating">◆ {c.community}/100</span>}
       <small className="tileGenre">
+        {e && meta.publication && <>Series · {publications[meta.publication] || meta.publication}{meta.genres && " · "}</>}
         {meta.genres && (
           <Link to={"/library?genres=" + encodeURIComponent(meta.genres)}>
             {meta.genres}
           </Link>
         )}
-        {meta.genres && " · "}
-        {publications[meta.publication || ""] || meta.publication || c.format}
+        {(!e || !meta.publication) && <>
+          {meta.genres && " · "}
+          {meta.publication ? <span title="Series publication status">{publications[meta.publication] || meta.publication}</span> : c.format}
+        </>}
       </small>
+      {e&&<StatusTag e={e}/>}
       <Actions card={card} />
       {reason && <p>{reason}</p>}
       {show && <Preview card={card} close={() => open(false)} />}

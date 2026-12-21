@@ -41,6 +41,7 @@ export type Entry = Comic & {
   status: string;
   notes: string | null;
   shelves: string | null;
+  bookmark?: boolean;
   favorite: boolean;
   revision: number;
   manga: number | null;
@@ -175,6 +176,7 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [url],
+    refetchOnWindowFocus: url.startsWith("library") ? "always" : false,
     staleTime: url.startsWith("discover/") && /^(feed|trending)\?/.test(url.slice(9)) ? 300000 : 10000,
     queryFn: () => request<T>(url),
     refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
@@ -208,7 +210,7 @@ export function update(e: Entry, patch: Partial<Entry>) {
     ...patch,
   };
   return save(
-    "library/" + e.id,
+    "library/" + e.id + (status==="Dropped" && e.status!=="Dropped"?"?confirmed=true":""),
     { title, status, rating, favorite, notes, shelves, revision, manga },
     "PUT",
   );

@@ -30,8 +30,14 @@ class LibraryApi {
   }
 
   @PutMapping("/library/{id}")
-  void edit(@PathVariable long id, @RequestBody Edit a) {
-    service.edit(owner.id(), id, a);
+  void edit(@PathVariable long id, @RequestBody Edit a,
+      @RequestParam(defaultValue="false") boolean confirmed) {
+    service.edit(owner.id(), id, a, confirmed, false);
+  }
+
+  @PutMapping("/library/{id}/quick")
+  Object quick(@PathVariable long id,@RequestBody Quick change) {
+    return service.quick(owner.id(),id,change,"Website");
   }
 
   @DeleteMapping("/library/{id}")

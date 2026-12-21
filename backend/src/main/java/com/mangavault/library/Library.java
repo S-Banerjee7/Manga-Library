@@ -37,7 +37,8 @@ public class Library {
           + " rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id)) left join artwork a on"
           + " a.entry_id=e.id ";
   static final String COLUMNS =
-      "select e.*, c.edition_uid,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
+      "select e.*, (e.local_bookmark or exists(select 1 from reader_marks rm where rm.owner=e.owner"
+          + " and rm.manga=e.manga and rm.bookmark)) bookmark, c.edition_uid,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
           + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
           + " source_label,rf.listed_label"
           + " latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
@@ -73,6 +74,7 @@ public class Library {
 
   public Page list(long owner, Map<String, String> f) {
     String sql = FROM + "where e.owner=?";
+    if ("true".equals(f.get("manageable"))) sql+=" and e.status not in ('Completed','Dropped')";
     var args = new ArrayList<Object>();
     args.add(owner);
     String q = f.getOrDefault("q", "").strip();
@@ -82,8 +84,9 @@ public class Library {
     if(!term.isBlank() || !coverage.isBlank()) {
       var matches = new ArrayList<Long>();
       var exact = new ArrayList<Long>();
-      for(var row:db.queryForList("select e.id,e.title,e.chapter,c.title canonical,c.aliases,rf.latest,rf.problem"
+      for(var row:db.queryForList("select e.id,e.title,e.chapter,e.status,c.title canonical,c.aliases,rf.latest,rf.problem"
           +FROM+"where e.owner=?",owner)) {
+        if ("true".equals(f.get("manageable")) && Set.of("Completed","Dropped").contains(row.get("status"))) continue;
         if(!coverage.isBlank() && !Insights.coverage(row).equals(coverage)) continue;
         long id=((Number)row.get("id")).longValue();
         int score=term.isBlank()?2:com.mangavault.common.TitleSearch.score(term,row);
@@ -197,6 +200,11 @@ public class Library {
 
   public Map<String, Object> one(long owner, long id) {
     return releaseState(db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id));
+  }
+
+  public List<Map<String,Object>> localBookmarks(long owner) {
+    return db.queryForList(COLUMNS+FROM+"where e.owner=? and e.local_bookmark order by e.modified desc",owner)
+        .stream().map(Library::releaseState).toList();
   }
 
   public List<Map<String, Object>> favorites(long owner) {
@@ -325,17 +333,88 @@ public class Library {
         from updates_feed u join entries e on e.manga=u.manga
         join catalogue c on c.id=e.manga
         left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
-        where e.owner=? and u.detected>=e.added order by u.detected desc limit 100
+        where e.owner=? and e.status<>'Dropped' and u.detected>=e.added order by u.detected desc limit 100
         """,
         owner);
   }
 
+  public record Quick(long revision, String status, Boolean favorite, Boolean bookmark, boolean confirmed) {}
+
+  public Map<String,Object> quick(long owner,long id,Quick change,String origin) {
+    var old=lock(owner,id,change.revision);
+    if ((change.status!=null?1:0)+(change.favorite!=null?1:0)+(change.bookmark!=null?1:0)!=1)
+      throw new IllegalArgumentException("Choose one action.");
+    if(change.status!=null) {
+      transition(old,change.status,change.confirmed,origin);
+      db.update("update entries set status=?,modified=now(6),revision=revision+1 where id=?",change.status,id);
+    } else if(change.favorite!=null) {
+      db.update("update entries set favorite=?,modified=now(6),revision=revision+1 where id=?",change.favorite,id);
+    } else {
+      Object manga=old.get("manga");
+      if(manga!=null) {
+        db.update("insert into reader_marks(owner,manga,bookmark) values(?,?,?) on duplicate key update bookmark=?",
+            owner,manga,change.bookmark,change.bookmark);
+        db.update("delete from reader_marks where owner=? and manga=? and not bookmark and not favorite",owner,manga);
+      }
+      db.update("update entries set local_bookmark=? where id=?",manga==null && change.bookmark,id);
+    }
+    return one(owner,id);
+  }
+
+  // Caller holds the entry lock. Keep status events out of manual progress, undo and streaks.
+  private void transition(Map<String,Object> old,String next,boolean confirmed,String origin) {
+    if(!STATUSES.contains(next)) throw new IllegalArgumentException("Unknown reading status");
+    if(next.equals(old.get("status"))) return;
+    boolean drop="Dropped".equals(next), resume="Dropped".equals(old.get("status"));
+    if(drop && !confirmed) throw new IllegalArgumentException("Confirm dropping this title first.");
+    Object id=old.get("id"), owner=old.get("owner");
+    db.update("update entries set status_since=now(6) where id=?",id);
+    if(resume) event(id,"Dropped","Resumed",origin);
+    if(drop || "On Hold".equals(next)) event(id,old.get("chapter"),next,origin);
+    if(drop || resume) {
+      // Don't deliver a backlog after resuming, including a pre-library bookmark alert.
+      db.update("update lily_inbox set dismissed=true,opened=true where owner=? and (entry_id=? or manga=?)",
+          owner,id,old.get("manga"));
+      db.update("update notifications set mail_ok=false,chat_ok=false,opened=true where owner=? and target=? and topic<>0",owner,id);
+      db.update("delete from lily_milestones where owner=? and item=concat('e',?)",owner,id);
+      if(resume) db.update("""
+          insert into lily_milestones(owner,item,feed,label)
+          select e.owner,concat('e',e.id),f.feed_key,f.listed_label from entries e
+          left join catalogue c on c.id=e.manga
+          join release_feeds f on f.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
+          where e.id=? and f.listed_label is not null and f.problem is null
+          """,id);
+    }
+  }
+
+  private void event(Object id,Object before,String after,String origin) {
+    db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,?,?,'status',?)",
+        id,before,after,origin);
+  }
+
+  public void holdInactive() {
+    // Only actual reading activity qualifies. An explicit return to Reading restarts the clock.
+    for(var e:db.queryForList("""
+        select * from entries where status='Reading' and chapter<>'' and last_read is not null
+        and greatest(last_read,coalesce(status_since,last_read)) <= timestampadd(month,-3,now())
+        order by id limit 50 for update skip locked
+        """)) {
+      transition(e,"On Hold",false,"Automatic");
+      db.update("update entries set status='On Hold',modified=now(6),revision=revision+1 where id=?",e.get("id"));
+    }
+  }
+
   public void edit(long owner, long id, Edit a) {
+    edit(owner,id,a,false,false);
+  }
+
+  public void edit(long owner, long id, Edit a,boolean confirmed,boolean restoring) {
     if (a.revision == null) throw new IllegalArgumentException("Missing revision");
     var old = lock(owner, id, a.revision);
     checkRating(a.rating);
     if (a.status == null || !STATUSES.contains(a.status))
       throw new IllegalArgumentException("Unknown reading status");
+    if(!restoring) transition(old,a.status,confirmed,"Website");
     String title = Parser.clean(a.title);
     Parser.validate(title, "");
     Long manga = a.manga == null ? (Long) old.get("manga") : a.manga;
@@ -367,6 +446,7 @@ public class Library {
 
   public void move(long owner, Step s,String origin) {
     var e = lock(owner, s.id, s.revision);
+    checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
     String label =
         switch (s.action) {
@@ -405,11 +485,19 @@ public class Library {
   }
 
   public void change(long id, String old, String label, String source) {
+    checkProgress(db.queryForObject("select status from entries where id=? for update",String.class,id));
     change(id,old,label,source,null);
+  }
+
+  private static void checkProgress(Object status) {
+    if("Dropped".equals(status))
+      throw new IllegalArgumentException("Change Dropped to Reading before updating chapters.");
   }
 
   private void change(long id, String old, String label, String source,String origin) {
     Parser.validate("entry", label);
+    if("manual".equals(source) && !label.isEmpty())
+      db.update("update entries set status='Reading',status_since=now(6) where id=? and status in ('Unclassified','On Hold','Plan to Read')",id);
     db.update(
         "insert into history(entry_id,previous,current_label,source,origin,prior_read) select"
             + " id,chapter,?,?,?,last_read from entries where id=? and chapter=?",
@@ -446,6 +534,7 @@ public class Library {
   }
 
   public void chapter(long owner, long id, Long key, Chapter c) {
+    checkProgress(db.queryForObject("select status from entries where owner=? and id=? for update",String.class,owner,id));
     if (db.update(
             "update entries set modified=now(6),revision=revision+1 where owner=? and id=?",
             owner,

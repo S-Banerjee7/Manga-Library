@@ -16,6 +16,7 @@ type Candidate = {
   id: number;
   title: string;
   format: string;
+  provider?:string;
   authors?: string;
   year?: number;
   total?: number;
@@ -49,6 +50,7 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
         </a>
       )}
       <small>
+        <span className="editionBadge">{c.provider||"Source unknown"}</span>{" "}
         {[c.format, c.year, c.authors, c.total && c.total + " chapters"]
           .filter(Boolean)
           .join(" · ")}

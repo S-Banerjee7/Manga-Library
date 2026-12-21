@@ -116,7 +116,7 @@ public class Discovery {
     for (var c : comics) {
       var e = linked.get(((Number) c.get("id")).longValue());
       boolean bookmark = yes(c.remove("my_bookmark")), favorite = yes(c.remove("my_favorite"));
-      result.add(new Card(c, e, bookmark, e == null ? favorite : yes(e.get("favorite"))));
+      result.add(new Card(c, e, bookmark || (e!=null && yes(e.get("bookmark"))), e == null ? favorite : yes(e.get("favorite"))));
     }
     return result;
   }
@@ -291,7 +291,11 @@ public class Discovery {
     var cards = project(account,
         db.queryForList(SELECT + " where " + where + " order by r.changed desc", account));
     Set<Object> seen = new HashSet<>();
-    return cards.stream().filter(c -> c.entry()==null || seen.add(c.entry().get("id"))).toList();
+    var shelf=new ArrayList<>(cards.stream().filter(c -> c.entry()==null || seen.add(c.entry().get("id"))).toList());
+    if("bookmark".equals(kind))
+      for(var entry:library.localBookmarks(account))
+        if(seen.add(entry.get("id"))) shelf.add(new Card(null,entry,true,yes(entry.get("favorite"))));
+    return shelf;
   }
 
   public record Mark(String kind, boolean value, Long revision) {}

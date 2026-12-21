@@ -1,0 +1,342 @@
+[data-reading="Reading"] {
+  --ink: #73b3ff;
+}
+[data-reading="Completed"] {
+  --ink: #4cdbab;
+}
+[data-reading="Plan to Read"] {
+  --ink: #78dcf2;
+}
+[data-reading="On Hold"] {
+  --ink: #ffc664;
+}
+[data-reading="Dropped"] {
+  --ink: #ff725f;
+}
+[data-reading="Rereading"] {
+  --ink: #cf9aff;
+}
+.readerTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  line-height: 1.4;
+  font-size: 0.76rem;
+  font-weight: 650;
+  color: var(--ink);
+  vertical-align: middle;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent);
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  white-space: nowrap;
+  align-self: flex-start;
+}
+.readingActions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: min(100%, 164px);
+  gap: 4px;
+  align-items: center;
+  flex: none;
+  min-width: 0;
+}
+.readingActions > button.mark,
+.readingActions > button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  width: 100%;
+  height: 38px;
+  margin: 0;
+  padding: 0;
+  border-radius: 10px;
+  line-height: 1;
+  background: color-mix(in srgb, var(--sub) 8%, transparent);
+  border: 1px solid transparent;
+  transition:
+    background-color 0.13s,
+    color 0.13s,
+    transform 0.13s;
+}
+.readingActions > button svg {
+  height: 19px;
+  width: 19px;
+  stroke-width: 2;
+}
+.readingActions > button.favorite {
+  --ink: #ff679e;
+}
+.readingActions > button.bookmark {
+  --ink: var(--accent);
+}
+.readingActions > button[aria-pressed="true"] {
+  color: var(--ink);
+}
+.readingActions[data-library="false"] > button[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--ink) 14%, transparent);
+  border-color: color-mix(in srgb, var(--ink) 36%, transparent);
+}
+/* Keep the entire neutral hit area and the keyboard focus ring.
+   Scope feedback to the four top-level icons, outside the dial. */
+.readingActions[data-library="true"] > button[aria-pressed="true"] svg {
+  color: var(--ink);
+  stroke-width: 2.4;
+}
+.readingActions[data-library="true"] > button[data-reading="Dropped"][aria-pressed="true"] svg {
+  filter: drop-shadow(0 0 3px #ff594d60);
+}
+.detailName {
+  flex-wrap: wrap;
+}
+.detailName .readingActions {
+  gap: 8px;
+  width: 200px;
+}
+.detailName .readingActions > button {
+  height: 44px;
+  border-radius: 13px;
+}
+.detailName .readingActions > button svg {
+  width: 21px;
+  height: 21px;
+}
+.linebook > .readingActions {
+  max-width: 42%;
+}
+.book > .row:has(.readerTag) {
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.book > .readingActions,
+.discoveryTile > .readerTag {
+  margin-bottom: 9px;
+}
+.tileActions:has(.openEntry) {
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.tileActions:has(.openEntry) .openEntry {
+  flex-basis: 100%;
+}
+.tileActions:has(.addEntry) .readingActions {
+  grid-template-columns: repeat(2, 1fr);
+  width: min(76px, 52%);
+}
+td .readingActions {
+  width: 146px;
+  margin-top: 5px;
+}
+.progressTools {
+  min-width: 0;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.freezeNote {
+  color: #ff988a;
+  line-height: 1.45;
+}
+dialog.readingDial {
+  margin: auto;
+  width: min(336px, calc(100vw - 28px));
+  max-height: calc(100dvh - 42px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: normal;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--card);
+  color: var(--fg);
+  border-radius: 26px;
+  box-shadow: 0 22px 75px #0008;
+  text-align: left;
+}
+.readingDial::backdrop {
+  background: #06050fcc;
+}
+.readingDial > div {
+  padding: 17px;
+}
+.readingDial .dialHeading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 1.05rem;
+}
+.readingDial .dialHeading button {
+  height: 40px;
+  width: 40px;
+  justify-content: center;
+}
+.readingDial p {
+  overflow-wrap: anywhere;
+  font-size: 0.88rem;
+  color: var(--sub);
+  line-height: 1.45;
+}
+.readingDial small {
+  display: block;
+  text-align: center;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.dialOptions {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+  margin: 16px auto;
+}
+.dialOptions button[data-reading] {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  border: 1px solid color-mix(in srgb, var(--ink) 23%, transparent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  height: 110px;
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.2;
+  min-width: 0;
+  padding: 0 0 14px;
+  border-radius: 18px;
+  transition: background-color 0.12s;
+}
+.dialOptions button[data-reading]:nth-child(n + 3) {
+  padding: 14px 0 0;
+}
+.dialOptions button:nth-child(1) {
+  border-top-left-radius: 60px;
+}
+.dialOptions button:nth-child(2) {
+  border-top-right-radius: 60px;
+}
+.dialOptions button:nth-child(3) {
+  border-bottom-left-radius: 60px;
+}
+.dialOptions button:nth-child(4) {
+  border-bottom-right-radius: 60px;
+}
+.dialOptions button svg {
+  width: 24px;
+  height: 24px;
+}
+.dialOptions button.dialCenter[data-reading] {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  background: var(--card);
+  border-radius: 50%;
+  width: 56px;
+  height: 56px;
+  padding: 0;
+  box-shadow: 0 0 0 5px var(--card);
+}
+.dialOptions button[aria-pressed="true"],
+.dialOptions button[data-reading]:hover {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 19%, var(--card));
+}
+.readingActions button:focus-visible,
+.totals > a:focus-visible,
+.settingsDesk input[role="switch"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.totals > a {
+  color: var(--fg);
+  text-decoration: none;
+  transition:
+    transform 0.16s,
+    border-color 0.16s;
+}
+.totals > a:hover {
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+.totals > a:active,
+.readingActions > button:active {
+  transform: scale(0.97);
+}
+@media (max-width: 680px) {
+  .linebook > .readingActions {
+    max-width: 100%;
+    grid-column: 3;
+    grid-row: 1;
+    width: clamp(140px, calc(100vw - 180px), 180px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .readingActions button,
+  .totals > a,
+  .settingsDesk input[role="switch"],
+  .settingsDesk input[role="switch"]::after {
+    transition: none !important;
+  }
+  .totals > a:is(:hover, :active),
+  .readingActions > button:active {
+    transform: none;
+  }
+}
+:root[data-theme="light"] [data-reading="Reading"] {
+  --ink: #1457ae;
+}
+:root[data-theme="light"] [data-reading="Completed"] {
+  --ink: #00694e;
+}
+:root[data-theme="light"] [data-reading="Plan to Read"] {
+  --ink: #00627e;
+}
+:root[data-theme="light"] [data-reading="On Hold"] {
+  --ink: #8f5100;
+}
+:root[data-theme="light"] [data-reading="Dropped"] {
+  --ink: #b82c18;
+}
+:root[data-theme="light"] [data-reading="Rereading"] {
+  --ink: #6d33ac;
+}
+:root[data-theme="light"] .freezeNote {
+  color: #a12b1b;
+}
+:root[data-theme="light"] .readingActions button.favorite[aria-pressed="true"] {
+  --ink: #bd165a;
+  color: var(--ink);
+}
+.dialHeading {
+  margin-bottom: 4px;
+}
+.dialOptions button[data-reading][aria-pressed="true"] {
+  border-color: var(--ink);
+  background: color-mix(in srgb, var(--ink) 19%, var(--card));
+}
+
+.tileActions .readingActions > button.mark {
+  width: 100%;
+  height: 38px;
+}
+.tileActions .readingActions > button {
+  min-height: 40px;
+}
+.tileActions .readingActions > button svg {
+  width: 18px;
+  height: 18px;
+}
+.readingDial .dialOptions button svg {
+  width: 24px;
+  height: 24px;
+}
+.readingDial .dialHeading button {
+  width: 40px;
+  height: 40px;
+}
+@media (max-width: 680px) {
+  .linebook .readingActions {
+    justify-self: end;
+  }
+}

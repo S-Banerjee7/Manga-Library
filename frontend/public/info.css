@@ -10,3 +10,14 @@ a {color:#ceb1ff;text-underline-offset:4px}
 .brand {gap:9px;font-weight:700;font-size:1.4rem;text-decoration:none}
 .cta {display:inline-block;margin-top:12px;border-radius:12px;background:#713ace;color:white;padding:12px 20px;text-decoration:none}
 footer {margin-top:48px;padding-top:24px;border-top:1px solid #403451;font-size:.9rem}
+nav {display:flex;align-items:center;gap:12px 20px;flex-wrap:wrap;font-size:.92rem}
+nav .brand {margin-right:auto}
+main {overflow-wrap:anywhere}
+h1 {margin-bottom:16px}
+.intro {margin-top:0;color:#e2d5f9;font-size:1.25rem;line-height:1.45}
+ol,ul {padding-left:1.4em}
+li {padding-left:.3em;margin-bottom:.85em}
+li::marker {color:#c79bff;font-weight:bold}
+strong {color:#f5efff}
+a:focus-visible {outline:2px solid #e4c6ff;outline-offset:5px}
+@media(max-width:520px){nav .brand{width:100%}h1{margin-top:30px}}

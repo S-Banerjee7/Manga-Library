@@ -3,6 +3,12 @@
 <p align="center">A private reading library for manga, manhwa, manhua and novels.</p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="GUIDE.md">User guide</a> · <a href="START-HERE.md">Without Docker</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
+## Reading controls · V20
+
+Bookmark, Favorite, Completed and Change status work from the library and title page. The status selector offers Plan to Read, On Hold, Dropped and Rereading. Select the open book to return to Reading. Edit title still offers the complete list. Use `/status` in a linked private Telegram chat to browse or add a title name to search.
+
+Chapter Manager skips Completed and Dropped. Only Dropped locks chapter changes and pauses title alerts. See the [reader guide](GUIDE.md) and [hosted upgrade procedure](RENDER.md) before upgrading.
+
 ## V19 upgrade
 
 Administrators can see the Flyway version directly in Database & Backup. Use Admin → Gmail to check Google authentication or send a test to your linked mailbox. The application never needs permission to read your inbox.

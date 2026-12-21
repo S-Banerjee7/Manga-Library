@@ -54,12 +54,14 @@ public class LilyNews {
     long id=num(user,"id"),note=num(user,"email_notice_id"),release=num(user,"email_release_id");
     String recipient=(String)user.get("verified_email"),scope=(String)user.get("email_chapters");
     var content=new StringBuilder();
+    var included=new HashSet<Long>();
     int topics=((Number)user.getOrDefault("mail_topics",0)).intValue();
     if(num(user,"general")==1||topics!=0){
-      for(var item:db.queryForList("select id,message,target,topic,mail_ok+0 permitted from notifications where owner=? and id>? order by id limit 12",id,note)){
+      for(var item:db.queryForList("select id,message,target,topic,mail_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and d.id=n.target and d.status='Dropped') and id>? order by id limit 12",id,note)){
         note=num(item,"id");
         int bit=(int)num(item,"topic");
         if(bit==0?num(user,"general")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
+        if(item.get("target")!=null)included.add(num(item,"target"));
         if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
         content.append("• ").append(safeText(item.get("message"))).append("\n");
         if(bit!=0&&bit!=64)content.append("The catalogue reports a publication change. Your reading status and progress are unchanged.\n");
@@ -73,6 +75,7 @@ public class LilyNews {
         release=num(item,"id");
         String label=(String)item.get("label");
         if(!eligible(mask,item)||Releases.compare(label,(String)item.get("chapter"))<=0)continue;
+        if(item.get("entry_id")!=null)included.add(num(item,"entry_id"));
         if(!heading){content.append("\nNEW ON YOUR SHELVES\n");heading=true;}
         content.append("• ").append(safeText(item.get("title"))).append(" · Chapter ").append(safeText(label)).append("\n");
         if(item.get("entry_id")!=null)content.append(mail.site()).append("/title/").append(item.get("entry_id")).append("\n");
@@ -84,6 +87,14 @@ public class LilyNews {
     String where=" where id=? and verified_email=? and mail_topics=? and email_general=? and email_chapters=? and email_notice_id=? and email_release_id=? and not banned";
     if(!content.isEmpty()){
       if(db.queryForObject("select count(*) from accounts"+where,Integer.class,expected)!=1)return;
+      // Retry on the next pass with a fresh item list if a reader just dropped a title.
+      if(!included.isEmpty()){
+        List<Object> args=new ArrayList<>(included);
+        args.add(id);
+        if(db.queryForObject("select count(*) from entries where id in ("+
+            String.join(",",Collections.nCopies(included.size(),"?"))+") and owner=? and status<>'Dropped'",
+            Integer.class,args.toArray())!=included.size())return;
+      }
       mail.digest(recipient,content.toString());
     }
     db.update("update accounts set email_notice_id=?,email_release_id=?,email_retry=null"+where,
@@ -109,6 +120,7 @@ public class LilyNews {
   static final String WATCH = """
       select e.owner,concat('e',e.id) item,e.id entry_id,null manga,e.chapter,
         coalesce(e.feed_override,concat('mu:',c.mu_id)) feed from entries e left join catalogue c on c.id=e.manga
+        where e.status<>'Dropped'
       union all
       select r.owner,concat('m',r.manga),null,r.manga,'',concat('mu:',c.mu_id)
         from reader_marks r join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
@@ -144,20 +156,22 @@ public class LilyNews {
 
   static final String ITEMS="""
       select n.id,n.entry_id,n.feed,n.label,n.created,n.opened+0 opened,coalesce(c.title,e.title) title,
-       coalesce(e.favorite,r.favorite,0)+0 favorite,coalesce(r.bookmark,0)+0 bookmark,
+       coalesce(e.favorite,r.favorite,0)+0 favorite,(coalesce(e.local_bookmark,0) or coalesce(r.bookmark,0))+0 bookmark,
        (t.entry_id is not null) tracked,e.chapter,c.url
       from lily_inbox n left join entries e on e.id=n.entry_id and e.owner=n.owner
       left join catalogue c on c.id=coalesce(e.manga,n.manga)
       left join reader_marks r on r.owner=n.owner and r.manga=c.id
       left join lily_tracking t on t.entry_id=n.entry_id
-      where n.owner=? and n.feed=coalesce(e.feed_override,concat('mu:',c.mu_id))
+      where n.owner=? and not n.dismissed and (e.status is null or e.status<>'Dropped')
+        and not exists(select 1 from entries d where d.owner=n.owner and d.manga=n.manga and d.status='Dropped')
+        and n.feed=coalesce(e.feed_override,concat('mu:',c.mu_id))
       """;
 
   @GetMapping("/api/notices")
   Object notices(){
     long id=owner.id();
     var result=db.queryForMap("select general_lily+0 general,swipe+0 swipe,inbox_tab tab from accounts where id=?",id);
-    result.put("items",db.queryForList("select id,message,target,topic,departure_id,created,opened+0 opened from notifications where owner=? order by id desc limit 60",id));
+    result.put("items",db.queryForList("select id,message,target,topic,departure_id,created,opened+0 opened from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and d.id=n.target and d.status='Dropped') order by id desc limit 60",id));
     return result;
   }
   @PostMapping("/api/notices")
@@ -181,7 +195,7 @@ public class LilyNews {
     return db.queryForList(ITEMS+"""
       and n.entry_id is not null and not n.dismissed and
       (select case when p.alerts between 1 and 7 then
-        ((p.alerts & 1)>0 and e.favorite or (p.alerts & 2)>0 and r.bookmark or (p.alerts & 4)>0 and t.entry_id is not null)
+        ((p.alerts & 1)>0 and e.favorite or (p.alerts & 2)>0 and (r.bookmark or e.local_bookmark) or (p.alerts & 4)>0 and t.entry_id is not null)
         else true end from accounts a left join lily_preferences p on p.owner=a.id where a.id=n.owner)
       order by n.opened,favorite desc,n.id desc limit 60
       """,owner.id());
@@ -249,6 +263,7 @@ public class LilyNews {
   @Scheduled(initialDelay=12000,fixedDelay=60000)
   public void sweep() {
     if(window.idle()) return;
+    holdWhenDue();
     collect();
     sendMail();
     if(gateway.username==null) return;
@@ -265,13 +280,20 @@ public class LilyNews {
     }
   }
 
+  private Instant nextHold=Instant.MIN;
+  private void holdWhenDue(){
+    if(Instant.now().isBefore(nextHold)) return;
+    library.holdInactive();
+    nextHold=Instant.now().plusSeconds(3600);
+  }
+
   void deliver(Map<String,Object> link) {
     long id=num(link,"owner"),chat=num(link,"chat_id");
     if(num(link,"ready_menu")==0 && gateway.menu(chat,Objects.toString(link.get("role"),""))) {
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
     }
     long through=num(link,"general_through");
-    for(var item:db.queryForList("select id,message,topic,chat_ok+0 permitted from notifications where owner=? and id>? order by id limit 5",id,through)){
+    for(var item:db.queryForList("select id,message,topic,chat_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and d.id=n.target and d.status='Dropped') and id>? order by id limit 5",id,through)){
       int bit=(int)num(item,"topic");
       boolean enabled=bit==0?num(link,"general")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
       if((enabled || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message"))))return;
@@ -304,6 +326,9 @@ public class LilyNews {
           buttons.add(List.of(Map.of("text","Title & source settings","url",gateway.site+"/title/"+item.get("entry_id"))));
         } else if(Objects.toString(item.get("url"),"").startsWith("https://"))
           buttons.add(List.of(Map.of("text","Series details","url",item.get("url").toString())));
+        // Reader links may have required network work. Recheck dismissal after that wait.
+        if(db.queryForObject("select count(*) from lily_inbox where owner=? and id=? and not dismissed",
+            Integer.class,id,item.get("id"))==0)continue;
         if(!send(id,chat,TelegramBot.buttons(chat,"📖 A new chapter is listed!\n"+item.get("title")+" · Ch. "+label,buttons))) return;
         sent++;
       }

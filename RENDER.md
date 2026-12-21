@@ -1,6 +1,8 @@
 # One Render service and Enzonic MySQL
 
-## Upgrading from V16, V17 or V18
+## Upgrading to V20 from V16 through V19
+
+V20 adds a bookmark flag for entries without a catalogue match and a timestamp for the inactivity rule. It refreshes linked chat menus on the next active cycle. Existing chapter labels and reading history are preserved. Back up the previous version independently and verify the encrypted download and key before any hosted change. The hosted migration preflight includes V19 and requires a verified new recovery point. Rehearse upgrades and restoration on an isolated copy. A code rollback alone does not undo schema changes.
 
 For a rolling host, use two deployments of the same tested commit. Save `VAULT_MAINTENANCE=true` before deploying that commit for the first time. This starts only a maintenance listener on PORT. GET /index.html returns 200 for the Render probe. Other requests return 503 with Retry-After. Confirm the maintenance log, wait for the old instance to terminate and check that no other writer is active. Then set `VAULT_MAINTENANCE=false` and deploy the same commit again. Monitor the TLS, grants, UTC default, recovery point, Flyway and inventory messages before testing the service. Leave the switch false for normal operation.
 
