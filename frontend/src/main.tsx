@@ -164,12 +164,13 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"],["welcome-tour","Welcome tour"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
-      <section className="panel stack">
+      <section id="welcome-tour" className="panel stack">
         <h2>Welcome tour</h2>
+        <p>Explore Glypharyn again anytime. The examples won’t change your library or reading progress.</p>
         <button onClick={()=>show(true)}>Replay welcome tour</button>
         {preview&&<Suspense fallback={null}><Welcome start={0} name={reader?.display_name||reader?.username||""} replay close={()=>show(false)}/></Suspense>}
       </section>
@@ -270,7 +271,7 @@ function Shell() {
   },[me?.reader_zone]);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
-  const { pathname,search } = useLocation(),
+  const { pathname,search,hash,key:routeKey } = useLocation(),
     menu = useUI((s) => s.menu);
   const [add, toggle] = useState(false),
     [compact, collapse] = useState(false),
@@ -279,6 +280,26 @@ function Shell() {
     useUI.setState({ menu: false });
     window.scrollTo(0, 0);
   }, [pathname]);
+  useEffect(()=>{
+    if(!["#lily","#gmail","#security","#discussion","#moderation","#database"].includes(hash))return;
+    // Lazy routes and data-backed sections can mount after navigation.
+    const locate=()=>{
+      if(hash==="#moderation"){
+        const consolePanel=document.querySelector<HTMLDetailsElement>("#adminConsole");
+        if(consolePanel)consolePanel.open=true;
+      }
+      const el=document.getElementById(hash.slice(1));
+      if(!el)return false;
+      if(hash==="#database")el.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+      el.scrollIntoView({block:"start"});
+      return true;
+    };
+    if(locate())return;
+    const observer=new MutationObserver(()=>{if(locate())observer.disconnect()});
+    observer.observe(document.body,{childList:true,subtree:true});
+    const timer=setTimeout(()=>observer.disconnect(),10000);
+    return ()=>{clearTimeout(timer);observer.disconnect()};
+  },[routeKey,hash]);
   useEffect(() => {
     const hot = (ev: KeyboardEvent) => {
       if(document.querySelector("dialog[open]"))return;

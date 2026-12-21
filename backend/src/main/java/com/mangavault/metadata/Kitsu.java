@@ -10,7 +10,7 @@ import java.util.*;
 import org.springframework.stereotype.Component;
 import tools.jackson.databind.*;
 
-/** A fixed destination, anonymous low-volume reads, no cover downloads or redirects. */
+/** A fixed destination, anonymous low-volume reads, allowlisted cover references and no redirects. */
 @Component
 class Kitsu {
   // Legacy numeric routes need a collision-free, JS-safe key. UUIDs identify editions externally.

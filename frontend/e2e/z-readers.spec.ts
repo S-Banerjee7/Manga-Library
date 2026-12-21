@@ -60,6 +60,12 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await readerPage.getByRole("button",{name:"Skip",exact:true}).click();
     await expect.poll(async()=> (await (await last.request.get("/api/me")).json()).welcome_step).toBe(6);
     await readerPage.reload();
+    await readerPage.getByRole("button",{name:"Replay welcome tour"}).click();
+    await expect(readerPage.locator(".atlas")).toContainText("Every page leaves a trail");
+    await readerPage.locator(".atlas").getByText("Next",{exact:true}).click();
+    await readerPage.keyboard.press("Escape");
+    await expect(readerPage.locator(".atlas")).toHaveCount(0);
+    expect((await (await last.request.get("/api/me")).json()).welcome_step).toBe(6);
     await readerPage.getByRole("button",{name:"Profile & password →"}).click();
     await expect(readerPage.locator("#accountProfile")).toBeVisible();
     await expect(readerPage).toHaveURL(/settings$/);
@@ -184,7 +190,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const dbPanel=page.getByRole("button",{name:/Database & Backup/});
     await dbPanel.click();
     await expect(page.locator(".databasePanel")).toContainText("Connected");
-    await expect(page.locator(".databasePanel")).toContainText("Flyway V20");
+    await expect(page.locator(".databasePanel")).toContainText("Flyway V21");
     await expect(page.locator(".databasePanel")).toContainText("Configure independent storage");
     await expect(page.getByRole("button",{name:"Create Database Backup"})).toBeDisabled();
     await dbPanel.click();

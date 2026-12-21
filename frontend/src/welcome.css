@@ -140,6 +140,7 @@ dialog.atlas button.atlasNext {
   background: var(--mint);
   width: 25px;
 }
+.atlasFrame[data-scene="1"] .atlasSky,
 .atlasFrame[data-scene="4"] .atlasSky {
   object-position: 75% center;
 }
@@ -218,13 +219,34 @@ dialog.atlas button.atlasNext {
     filter: brightness(0.78);
   }
 }
-dialog.atlas {border-radius:0}
-dialog.atlas button:not(.atlasNext):hover {color: white}
+dialog.atlas {
+  border-radius: 0;
+}
+dialog.atlas button:not(.atlasNext):hover {
+  color: white;
+}
 @media (max-height: 510px) and (min-width: 721px) {
-  .atlasFrame {gap:10px; padding:12px 5vw}
-  .atlasCopy {width:72vw; padding:0}
-  .atlasCopy p {font-size:.9rem;line-height:1.35;max-width:63ch}
-  .atlasCopy h2 {font-size:2rem; margin:4px 0}
-  .atlasCopy .atlasTry {margin-top:6px}
-  .atlasFrame:after {background:linear-gradient(90deg,#021322fa 0%,#041121de 55%,#04112133)}
+  .atlasFrame {
+    gap: 10px;
+    padding: 12px 5vw;
+  }
+  .atlasCopy {
+    width: 72vw;
+    padding: 0;
+  }
+  .atlasCopy p {
+    font-size: 0.9rem;
+    line-height: 1.35;
+    max-width: 63ch;
+  }
+  .atlasCopy h2 {
+    font-size: 2rem;
+    margin: 4px 0;
+  }
+  .atlasCopy .atlasTry {
+    margin-top: 6px;
+  }
+  .atlasFrame:after {
+    background: linear-gradient(90deg, #021322fa 0%, #041121de 55%, #04112133);
+  }
 }

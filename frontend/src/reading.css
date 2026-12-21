@@ -354,3 +354,5 @@ dialog.readingDial {
 .collectionPicker > button, .profileJump { justify-self:start; align-self:flex-start }
 #accountProfile { scroll-margin-top:9rem; min-width:0 }
 #accountProfile .panel { padding:0; background:none; border:0; box-shadow:none }
+
+#discussion, #moderation, #database, #gmail { scroll-margin-top: 8rem }

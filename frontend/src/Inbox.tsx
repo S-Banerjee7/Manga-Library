@@ -21,7 +21,28 @@ export function InboxSettings(){
       onChange={e=>update("delivery",Number(e.target.checked))}/> Get account alerts on Telegram</label>
     <small>This applies to both chats. Choose which chapter alerts to get under Telegram.</small></section>;
 }
+// Legacy general notices have no route column. Only match fixed server copy,
+// never turn a username, a title or arbitrary notification text into a URL.
+export function noticePath(i:Item, general:boolean, admin:boolean) {
+  const target=i.target||i.entry_id;
+  if(target) return "/title/"+target+(general&&i.topic===64?"#discussion":"");
+  if(!general) return "/library"; // deleted entry
+  const text=i.message||"";
+  if(admin) {
+    if(i.departure_id) return "/admin?tab=departures&focus="+i.departure_id;
+    if(text==="A new reader joined.") return "/admin?tab=readers";
+    if(text==="A reader connected a Telegram chat.") return "/admin?tab=telegram";
+    if(text==="A comment needs review.") return "/admin#moderation";
+    if(text.startsWith("Monthly backup ")) return "/backup#database";
+  }
+  if(text.startsWith("A new Telegram chat") || text.startsWith("Your permissions were updated"))return "/settings#lily";
+  if(text.startsWith("Your verified email") || text.startsWith("Gmail disconnected."))return "/settings#gmail";
+  if(text.startsWith("Your administrator changed your username"))return "/settings#security";
+  return i.topic ? "/library" : "/settings";
+}
+
 export function ReleaseInbox(){
+  const admin=useData<{role:string}>("me").data?.role==="ADMIN";
   const dialog=useRef<HTMLDialogElement>(null);
   const [favorites,show]=useState(false);
   const [tab,choose]=useState("");
@@ -64,7 +85,7 @@ export function ReleaseInbox(){
           {(general?news:feed).isError?<button onClick={()=>general?news.refetch():feed.refetch()}>Retry inbox</button>:
           !(general?news.data:feed.data)?<div className="skeleton"/>:!items.length?<p>{general?"You’re all caught up.":"No new chapters here yet."}</p>:
           items.map(i=>{
-            const target=i.target||i.entry_id;
+            const path=noticePath(i,general,admin);
             return <div key={i.id} className={"mailRow "+(i.opened?"read":"fresh")}
               onTouchStart={e=>{swiped.current=false;start.current={x:e.touches[0].clientX,y:e.touches[0].clientY}}}
               onTouchEnd={e=>{
@@ -72,8 +93,12 @@ export function ReleaseInbox(){
                 if(news.data?.swipe&&s&&s.x-t.clientX>72&&Math.abs(s.y-t.clientY)<38){swiped.current=true;void dismiss(i.id,e.currentTarget)}
                 start.current=null
               }}>
-              <Link to={i.departure_id?"/admin?tab=departures&focus="+i.departure_id:target?"/title/"+target+(general&&i.topic===64?"#discussion":""):"/settings"}
+              <Link to={path}
                 onClick={e=>{if(swiped.current){swiped.current=false;e.preventDefault();return}
+                  if(path.startsWith("/admin")) {
+                    for(const key of ["admin/readers","admin/capacity","staff","admin/operations"])
+                      void client.invalidateQueries({queryKey:[key]});
+                  }
                   if(!i.opened)void update(general?"open":"seen",i.id);dialog.current?.close()}}>
                 <strong>{!i.opened&&<i aria-label="Unread"/>}{!!i.favorite&&"♥ "}{i.message||i.title}</strong>
                 <span>{general?<MessageCircle size={14}/>:<><BookOpen size={14}/>Chapter {i.label} · </>}{date(i.created)}</span>

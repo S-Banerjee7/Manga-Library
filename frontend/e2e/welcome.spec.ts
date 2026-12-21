@@ -83,3 +83,118 @@ test("tour resumes, plays locally and stays dismissed across sessions", async ({
   await page.goto("/picks");
   await expect(page.getByText("What do you love to read?")).toBeVisible();
 });
+
+test("existing readers can always revisit the latest tour without changing account state", async ({
+  page,
+}) => {
+  const writes: string[] = [];
+  await page.route("**/api/**", async (r) => {
+    const path = new URL(r.request().url()).pathname.slice(5);
+    if (path === "me/welcome") writes.push(path);
+    const data: Record<string, unknown> = {
+      session: { authenticated: true, csrf: "fixture" },
+      me: { role: "READER", username: "Aster", welcome_step: null },
+      "account/time-zone": ["Asia/Kolkata"],
+      "access/options": {},
+      notices: { items: [] },
+      inbox: [],
+    };
+    return r.fulfill({ json: data[path] ?? {} });
+  });
+  await page.goto("/settings");
+  const dialog = page.locator(".atlas");
+  for (const width of [375, 1280]) {
+    await page.setViewportSize({ width, height: 810 });
+    await page
+      .getByRole("button", { name: "Welcome tour", exact: true })
+      .click();
+    await expect(dialog).toHaveCount(0);
+    await page.getByText("Replay welcome tour").click();
+    await expect(dialog).toContainText("Every page leaves a trail");
+    for (let i = 1; i <= 5; i++) {
+      await dialog.getByText("Next", { exact: true }).click();
+      if (i === 4 || i === 5) {
+        await expect(dialog.locator(".atlasSky")).toHaveAttribute(
+          "src",
+          i === 4 ? /lantern-hall/ : /living-gallery/,
+        );
+        await expect
+          .poll(() =>
+            dialog
+              .locator(".atlasSky")
+              .evaluate((el) => (el as HTMLImageElement).naturalWidth),
+          )
+          .toBeGreaterThan(0);
+      }
+    }
+    await dialog.getByRole("button", { name: "Done" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page).toHaveURL(/settings$/);
+    await page.reload();
+  }
+  expect(writes).toEqual([]);
+});
+
+test("new reader inbox notification opens Admin with Readers selected", async ({
+  page,
+}) => {
+  await page.route("**/api/**", async (r) => {
+    const path = new URL(r.request().url()).pathname.slice(5);
+    const data: Record<string, unknown> = {
+      session: { authenticated: true, csrf: "fixture" },
+      me: { role: "ADMIN", username: "admin", welcome_step: null },
+      "account/time-zone": ["Asia/Kolkata"],
+      "access/options": {},
+      inbox: [],
+      notices: {
+        tab: "general",
+        items: [
+          "A new reader joined.",
+          "A reader connected a Telegram chat.",
+          "Monthly backup verified.",
+          "A comment needs review.",
+          "Gmail disconnected.",
+        ].map((message, id) => ({
+          id: id + 1,
+          created: "2026-12-20T00:00:00Z",
+          message,
+          opened: 0,
+          topic: 0,
+        })),
+      },
+      library: { rows: [], total: 0 },
+      "admin/readers": [
+        {
+          id: 2,
+          username: "Aster",
+          role: "READER",
+          titles: 0,
+          posts: 0,
+          joined_via: "manual",
+        },
+      ],
+    };
+    return path in data
+      ? r.fulfill({ json: data[path] })
+      : r.fulfill({ status: 404, json: {} });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: /Release inbox/ }).click();
+  const links = page.locator(".inboxItems a");
+  await expect(links).toHaveCount(5);
+  expect(
+    await links.evaluateAll((els) => els.map((el) => el.getAttribute("href"))),
+  ).toEqual([
+    "/admin?tab=readers",
+    "/admin?tab=telegram",
+    "/backup#database",
+    "/admin#moderation",
+    "/settings#gmail",
+  ]);
+  await links.first().click();
+  await expect(page).toHaveURL(/admin\?tab=readers$/);
+  await expect(page.locator(".adminTabs [aria-current=page]")).toHaveText(
+    "Readers",
+  );
+  await expect(page.locator(".readerCard").first()).toContainText("Aster");
+});

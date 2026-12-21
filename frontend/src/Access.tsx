@@ -173,7 +173,7 @@ export function AccountSecurity(){
 }
 export function StaffPanel(){
   const {data}=useData<{bits:number;rows:{id:number;username:string;body:string}[]}>("staff");
-  return <section className="panel stack"><h2 className="row"><ShieldCheck/> Moderator panel</h2>
+  return <section id="moderation" className="panel stack"><h2 className="row"><ShieldCheck/> Moderator panel</h2>
     <ChartSettings/>
     <small>Reported comments · Oldest first</small>
     {data?.rows.length===0&&<p>No reports waiting.</p>}
@@ -207,7 +207,7 @@ export function AdminConsole(){
   const [open,toggle]=useState(false),[email,set]=useState("");
   const state=useOptions(), {data:d,refetch}=useData<Ops>("admin/operations",undefined,open);
   const providers=useData<Record<string,number>>("admin/providers",undefined,open);
-  return <details className="panel" onToggle={event=>toggle(event.currentTarget.open)}>
+  return <details id="adminConsole" className="panel" onToggle={event=>toggle(event.currentTarget.open)}>
     <summary>Registration, permissions &amp; service health</summary>
     {open&&<div className="stack">
       <h3>Registration</h3>

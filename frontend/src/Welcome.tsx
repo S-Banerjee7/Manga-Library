@@ -109,7 +109,7 @@ export default function Welcome({
           className="atlasSky"
           alt=""
           key={step}
-          src={last ? gallery : step === 4 ? lily : atlas}
+          src={last ? gallery : step === 1 || step === 4 ? lily : atlas}
           onError={(e) => {
             e.currentTarget.hidden = true;
           }}

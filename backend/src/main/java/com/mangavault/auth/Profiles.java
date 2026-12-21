@@ -129,7 +129,7 @@ select a.id,a.username,a.display_name,a.role,a.banned,a.muted,a.badges,a.last_lo
  (select count(*) from entries where owner=a.id) titles,
  (select count(*) from comments where author=a.id and removed=false) posts,
  (select max(last_read) from entries where owner=a.id) last_read
-from accounts a order by a.role,a.username
+from accounts a order by a.joined_on desc,a.id desc
 """);
   }
 }

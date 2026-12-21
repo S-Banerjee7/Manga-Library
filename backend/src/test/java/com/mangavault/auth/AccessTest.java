@@ -265,6 +265,9 @@ class AccessTest {
         profiles.configureCapacity("6");
         profiles.create(new Profiles.Create("extra-reader",secret));
         assertEquals(6,accounts.count());
+        jdbc.update("update accounts set joined_on='2035-01-01 00:00:00' where username='extra-reader'");
+        var newest=(Map<?,?>)((List<?>)profiles.readers()).getFirst();
+        assertEquals("extra-reader",newest.get("username"));
         assertEquals(0,jdbc.queryForObject("select welcome_step from accounts where username='extra-reader'",Integer.class));
         profiles.configureCapacity("2");
         assertEquals(0,profiles.capacity().remaining());
