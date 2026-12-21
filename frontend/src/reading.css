@@ -1,5 +1,5 @@
 [data-reading="Reading"] {
-  --ink: #74c5ff;
+  --ink: #73b3ff;
 }
 [data-reading="Completed"] {
   --ink: #4cdbab;
@@ -14,7 +14,7 @@
   --ink: #ff725f;
 }
 [data-reading="Rereading"] {
-  --ink: #c399ff;
+  --ink: #cf9aff;
 }
 .readerTag {
   display: inline-flex;
@@ -72,11 +72,19 @@
 }
 .readingActions > button[aria-pressed="true"] {
   color: var(--ink);
+}
+.readingActions[data-library="false"] > button[aria-pressed="true"] {
   background: color-mix(in srgb, var(--ink) 14%, transparent);
   border-color: color-mix(in srgb, var(--ink) 36%, transparent);
 }
-.readingActions > button[data-reading="Dropped"][aria-pressed="true"] {
-  box-shadow: 0 0 14px #ff594d30;
+/* Keep the entire neutral hit area and the keyboard focus ring.
+   Scope feedback to the four top-level icons, outside the dial. */
+.readingActions[data-library="true"] > button[aria-pressed="true"] svg {
+  color: var(--ink);
+  stroke-width: 2.4;
+}
+.readingActions[data-library="true"] > button[data-reading="Dropped"][aria-pressed="true"] svg {
+  filter: drop-shadow(0 0 3px #ff594d60);
 }
 .detailName {
   flex-wrap: wrap;
@@ -276,7 +284,7 @@ dialog.readingDial {
   }
 }
 :root[data-theme="light"] [data-reading="Reading"] {
-  --ink: #2053ae;
+  --ink: #1457ae;
 }
 :root[data-theme="light"] [data-reading="Completed"] {
   --ink: #00694e;
@@ -297,7 +305,8 @@ dialog.readingDial {
   color: #a12b1b;
 }
 :root[data-theme="light"] .readingActions button.favorite[aria-pressed="true"] {
-  color: #bd165a;
+  --ink: #bd165a;
+  color: var(--ink);
 }
 .dialHeading {
   margin-bottom: 4px;

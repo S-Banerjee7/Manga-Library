@@ -229,6 +229,7 @@ export function ReadingActions({
   return (
     <div
       className="readingActions"
+      data-library={!!e}
       role="group"
       aria-label={"Actions · " + title}
     >

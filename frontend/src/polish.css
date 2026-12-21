@@ -1035,10 +1035,11 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
 .secretField button:is(:hover,:focus-visible) {color:var(--accent)}
 .secretField input::-ms-reveal {display:none}
 .seriesState {
-  display:inline-flex;align-items:center;gap:6px;border-radius:999px;
-  font-size:.84rem;font-weight:600;line-height:1.4;padding:4px 10px;
-  background:color-mix(in srgb,currentColor 10%,transparent);
-  border:1px solid color-mix(in srgb,currentColor 24%,transparent);
+  display:inline-flex;align-items:center;gap:5px;color:var(--sub);
+  font-size:.84rem;font-weight:500;line-height:1.5;
+}
+.personalState {
+  display:inline-flex;align-items:center;gap:7px;color:var(--sub);font-size:.84rem;
 }
 .seriesState svg {width:15px;height:15px}
 

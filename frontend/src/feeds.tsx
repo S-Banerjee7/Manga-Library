@@ -74,7 +74,7 @@ function Publication({value}:{value?:string}){
   const key=value||"unknown";
   const Icon=key==="completed"?CircleCheck:key==="hiatus"?CirclePause:key==="cancelled"?CircleX:
     ["ongoing","releasing"].includes(key)?CirclePlay:Clock;
-  return <span className="discoverStatus" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
+  return <span className="discoverStatus" title="Series publication status" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
 }
 export function Preview({ card, close }: { card: CardData; close: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -112,7 +112,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
             {!card.entry&&<Publication value={meta.publication}/>}
             <p>
               {[
-                card.entry?(publications[meta.publication || ""] || meta.publication):"",
+                card.entry && meta.publication ? "Series · " + (publications[meta.publication] || meta.publication) : "",
                 !card.entry && meta.total
                   ? "Reported total · " + meta.total
                   : "",
@@ -255,13 +255,16 @@ export function DiscoveryTile({
       )}
       {c.community!=null && <span className="scoreTag" title="Community rating">◆ {c.community}/100</span>}
       <small className="tileGenre">
+        {e && meta.publication && <>Series · {publications[meta.publication] || meta.publication}{meta.genres && " · "}</>}
         {meta.genres && (
           <Link to={"/library?genres=" + encodeURIComponent(meta.genres)}>
             {meta.genres}
           </Link>
         )}
-        {meta.genres && " · "}
-        {publications[meta.publication || ""] || meta.publication || c.format}
+        {(!e || !meta.publication) && <>
+          {meta.genres && " · "}
+          {meta.publication ? <span title="Series publication status">{publications[meta.publication] || meta.publication}</span> : c.format}
+        </>}
       </small>
       {e&&<StatusTag e={e}/>}
       <Actions card={card} />

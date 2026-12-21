@@ -138,7 +138,7 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
             <span>
               {e.summary || e.notes || e.tags || "Open for chapter history"}
             </span>
-            <small>{e.authors || status(e)}</small>
+            <small>{e.authors || "Series · " + status(e)}</small>
           </div>
         </div>
         <h3>{e.canonical || e.title}</h3>
@@ -152,7 +152,7 @@ export function Card({ e, track=false }: { e: Entry; track?:boolean }) {
       <ReadingActions entry={e}/>
       <small className="pub">
         {e.format && <span className="editionBadge">{e.format}</span>}
-        {status(e)}{" "}
+        Series · {status(e)}{" "}
         {e.genres && (
           <>
             {" "}
@@ -749,7 +749,7 @@ export function Library({ mode }: { mode: string }) {
                   "Published",
                   "Publication",
                   "Reported total",
-                  "Status",
+                  "Your status",
                   "Rating",
                   "Last read",
                 ].map((s) => (
@@ -804,7 +804,7 @@ export function Library({ mode }: { mode: string }) {
               <p>
                 {e.format && e.format + " · "}
                 <StatusTag e={e}/> {e.chapter ? "Ch. "+e.chapter : <span className="editionBadge">Unread</span>} <Latest e={e} compact /> ·{" "}
-                {status(e)} · Last read {date(e.last_read)}
+                Series · {status(e)} · Last read {date(e.last_read)}
               </p>
               <Stars
                 value={e.rating}
@@ -907,8 +907,12 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             <ReadingActions entry={e}/>
           </div>
           <div className="row wrap">
-            <StatusTag e={e}/>
+            {e.status !== "Unclassified" && (
+              <span className="personalState">Your status <StatusTag e={e}/></span>
+            )}
             <PublicationBadge entry={e} />
+          </div>
+          <div>
             <p>{[
               e.format,
               e.authors,

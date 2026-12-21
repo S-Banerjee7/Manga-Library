@@ -2,6 +2,8 @@
 
 ## V20 · Reading controls
 
+[Restore checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50681203492) at 8866d06 passed 70 Java tests, including both encrypted restore paths. After the visual refinement, seven local frontend tests, the production build and both focused Chromium scenarios passed. The browser checks compare selected and idle backgrounds, borders and shadows, verify green completion in both themes, and distinguish personal status from a finished publication. Outside-library tiles and previews retain two marking controls.
+
 [PR 17 verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678981631) at 0ba2d89 passed 69 Java tests, 7 frontend tests and 13 browser scenarios. Two separate live-provider and gated admin scenarios were skipped. The production dependency audit reported zero vulnerabilities. The [packaged image](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50678932366) passed on disposable MySQL 8.4.
 
 A repeat Chromium check showed the selected state within two frames during a simulated 420 ms save. Three quick taps persisted the final choice. At 320 to 1440 px, checks covered touch, keyboard, delayed saves, rejected changes, provider failures, duplicate selection and navigation. These were emulated viewports. The release rehearsal now tests encrypted snapshots from both V18 and V19, preserving raw chapters, bookmarks, status and paused chat links. Consult the final PR check for the expanded run.

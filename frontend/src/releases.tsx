@@ -1,5 +1,5 @@
 import {stampAt} from "./clock";
-import { Activity, CirclePause, CircleCheck, CircleX, Clock, CircleHelp } from "lucide-react";
+import { Newspaper } from "lucide-react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
@@ -692,17 +692,10 @@ export function Releases({ e }: { e: Entry }) {
   );
 }
 
-const publicationStyles: Record<string, [typeof Activity, string]> = {
-  releasing: [Activity, "#59dfad"],
-  ongoing: [Activity, "#59dfad"],
-  completed: [CircleCheck, "#84beff"],
-  hiatus: [CirclePause, "#f5bf69"],
-  cancelled: [CircleX, "#ff8795"],
-  upcoming: [Clock, "var(--accent)"],
-};
 export function PublicationBadge({ entry }: { entry: Entry }) {
-  const [Icon, color] = publicationStyles[entry.publication || ""] ?? [CircleHelp, "var(--sub)"];
-  return <span className="seriesState" style={{ color }}>
-    <Icon aria-hidden="true" />{status(entry)}
-  </span>;
+  return (
+    <span className="seriesState" title={entry.publication_override ? "Your publication override" : "Series publication status"}>
+      <Newspaper aria-hidden="true" /> Publication · {status(entry)}
+    </span>
+  );
 }

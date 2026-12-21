@@ -106,6 +106,10 @@ test("slow saves, status confirmation, filter links and independent notification
       "access/options": { email: true },
       inbox: [],
       notices: { items: [] },
+      "discover/saved": [
+        {comic: { id: 8, title: entry.title, publication: "completed" }, entry, favorite: true, bookmark: true},
+        {comic: { id: 9, title: "River Song", publication: "ongoing", format: "manga" }, favorite: false, bookmark: true}
+      ],
       "library/7": entry,
       "library/7/chapters": [],
       history: [],
@@ -143,6 +147,16 @@ test("slow saves, status confirmation, filter links and independent notification
   await page.keyboard.press("Escape");
   await expect(buttons.last()).toBeFocused();
   await page.setViewportSize({ width: 360, height: 760 });
+  const backgrounds = () => buttons.evaluateAll((items) => items.map((el) => {
+    const css = getComputedStyle(el);
+    return [css.backgroundColor, css.borderColor, css.boxShadow];
+  }));
+  const idle = await backgrounds();
+  const icon = (index: number) => buttons.nth(index).locator("svg");
+  const personal = page.locator(".personalState .readerTag");
+  const publication = page.locator(".seriesState");
+  await expect(publication).toHaveText("Publication · Finished");
+  await expect(personal).toHaveText("Reading");
   await buttons.nth(2).tap();
   await buttons.nth(0).click();
   await buttons.nth(1).click();
@@ -153,6 +167,9 @@ test("slow saves, status confirmation, filter links and independent notification
   await expect(page.getByText("Save details", { exact: true })).toBeEnabled();
   expect(writes).toEqual([0, 1, 1]);
   expect(entry.status).toBe("Completed");
+  await expect(personal).toHaveText("Completed");
+  await expect(icon(2)).toHaveCSS("color", "rgb(76, 219, 171)");
+  expect(await backgrounds()).toEqual(idle);
   await buttons.last().tap();
   page.once("dialog", (d) => d.dismiss());
   const drop = page.getByRole("button", { name: "Dropped", exact: true });
@@ -161,6 +178,11 @@ test("slow saves, status confirmation, filter links and independent notification
   page.once("dialog", (d) => d.accept());
   await drop.tap();
   await expect(page.locator(".freezeNote")).toBeVisible();
+  await expect(personal).toHaveText("Dropped");
+  await expect(publication).toHaveText("Publication · Finished");
+  await expect(buttons.nth(2)).toHaveAttribute("aria-pressed", "false");
+  await expect(icon(3)).toHaveCSS("color", "rgb(255, 114, 95)");
+  expect(await backgrounds()).toEqual(idle);
   await expect(
     page.getByLabel("Current chapter for Winter Moon"),
   ).toBeDisabled();
@@ -211,6 +233,31 @@ test("slow saves, status confirmation, filter links and independent notification
   const box = await dial.boundingBox();
   expect(box!.x + box!.width).toBeLessThanOrEqual(1440);
   expect(box!.y + box!.height).toBeLessThanOrEqual(900);
+  await page.keyboard.press("Escape");
+  const lightIdle = await backgrounds();
+  await expect(personal).toHaveCSS("color", "rgb(20, 87, 174)");
+  fail = false;
+  await buttons.last().click();
+  await dial.getByRole("button", { name: "Rereading" }).click();
+  await expect(personal).toHaveCSS("color", "rgb(109, 51, 172)");
+  await expect(personal).toHaveText("Rereading");
+  await buttons.nth(2).click();
+  await expect(icon(2)).toHaveCSS("color", "rgb(0, 105, 78)");
+  await expect(personal).toHaveText("Completed");
+  await expect(buttons.last()).toHaveAttribute("aria-pressed", "false");
+  expect(await backgrounds()).toEqual(lightIdle);
+  await buttons.nth(2).click();
+  await expect.poll(() => entry.status).toBe("Reading");
+  await expect(page.getByText("Save details", { exact: true })).toBeEnabled();
+  await page.goto("/bookmarks");
+  const outside = page.locator(".discoveryTile").filter({ hasText: "River Song" });
+  await expect(outside.locator(".readingActions > button")).toHaveCount(2);
+  await expect(outside.locator(".readerTag")).toHaveCount(0);
+  await expect(outside.locator(".tileGenre")).toHaveText("Ongoing");
+  await outside.locator(".coverLink").click();
+  const preview = page.getByRole("dialog");
+  await expect(preview.locator(".discoverStatus")).toHaveText("Ongoing");
+  await expect(preview.locator(".readingActions > button")).toHaveCount(2);
   await page.keyboard.press("Escape");
   await page.goto("/library");
   await expect(page.locator(".readerTag")).toHaveText("Reading");

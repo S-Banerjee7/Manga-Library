@@ -28,7 +28,7 @@ test("revealing a password leaves the form and value intact", () => {
 });
 test("publication is separate from reading status", () => {
   const {rerender} = render(<PublicationBadge entry={{publication:"hiatus",status:"Reading"} as Entry} />);
-  expect(screen.getByText("Hiatus")).toBeTruthy();
+  expect(screen.getByText("Publication · Hiatus")).toBeTruthy();
   rerender(<PublicationBadge entry={{publication:"releasing"} as Entry} />);
-  expect(screen.getByText("Ongoing")).toBeTruthy();
+  expect(screen.getByText("Publication · Ongoing")).toBeTruthy();
 });
