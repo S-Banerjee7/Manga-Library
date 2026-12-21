@@ -21,3 +21,16 @@ li::marker {color:#c79bff;font-weight:bold}
 strong {color:#f5efff}
 a:focus-visible {outline:2px solid #e4c6ff;outline-offset:5px}
 @media(max-width:520px){nav .brand{width:100%}h1{margin-top:30px}}
+
+.date {color:#bbb3d1;font-size:.88rem}
+h2 {scroll-margin-top:2rem}
+main > nav[aria-label="Policy sections"] {padding:1rem 0;border-block:1px solid #483d5c}
+h1,h2 {text-wrap:balance}
+@media (prefers-color-scheme:light) {
+  html {color-scheme:light;background:#fcfbff;color:#34294a}
+  body {background:linear-gradient(#ece7fb,transparent 24rem)}
+  h1,h2,strong,.brand,.intro {color:#201634}
+  a {color:#573090}
+  .date {color:#5e5572}
+  a:focus-visible {outline-color:#573090}
+}

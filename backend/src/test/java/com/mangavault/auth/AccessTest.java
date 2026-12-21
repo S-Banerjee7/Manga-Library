@@ -261,6 +261,19 @@ class AccessTest {
       for(var result:futures)if(result.get(60,TimeUnit.SECONDS))admitted++;
       assertEquals(3,admitted);
       assertEquals(5,accounts.count());
+      try {
+        profiles.configureCapacity("6");
+        profiles.create(new Profiles.Create("extra-reader",secret));
+        assertEquals(6,accounts.count());
+        assertEquals(0,jdbc.queryForObject("select welcome_step from accounts where username='extra-reader'",Integer.class));
+        profiles.configureCapacity("2");
+        assertEquals(0,profiles.capacity().remaining());
+        assertThrows(IllegalArgumentException.class,()->profiles.create(new Profiles.Create("over-limit",secret)));
+        assertEquals(6,accounts.count());
+      } finally {
+        jdbc.update("delete from accounts where username='extra-reader'");
+        profiles.configureCapacity("5");
+      }
       var owners=jdbc.queryForList("select id from accounts",Long.class);
       var batch=new ArrayList<Object[]>();
       for(long owner:owners)for(int i=1;i<=600;i++){

@@ -154,6 +154,14 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     await expect(page.locator(".shelfPicker")).toHaveCount(0);
     await page.locator(".shelfReading .coverLink").click();
     await expect(page.getByLabel(/Current chapter for/)).toHaveValue("3");
+    const picker=page.locator(".collectionPicker");
+    await picker.getByText("+ New collection").click();
+    await picker.getByLabel("New collection name").fill(" "+user.toUpperCase()+" RENAMED ");
+    await expect(picker.getByRole("alert")).toContainText("already exists");
+    await picker.getByLabel("New collection name").fill("Aster "+Date.now());
+    await picker.getByText("Create and add title").click();
+    await expect(page.getByText(/created and title added/)).toBeVisible();
+    await expect(picker.locator("button[aria-pressed=true]")).toHaveCount(2);
     await page.goBack();
     await expect(page.locator(".shelfReading .book")).toHaveCount(1);
     await page.getByRole("button",{name:"Manage collection",exact:true}).click();

@@ -855,6 +855,7 @@ export function Details() {
   const { id } = useParams(),
     [params] = useSearchParams(),
     [match, set] = useState(params.has("match"));
+  const savingDetails=useUI(s=>s.saving);
   const { data: e, isError } = useData<Entry>("library/" + id, 9000);
   useEffect(() => {
     if (e && params.has("labels"))
@@ -1036,7 +1037,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
           Added {date(e.added)} · Modified {date(e.modified)}
         </p>
         <div className="row between">
-          <Button disabled={pending}>Save details</Button>
+          <Button disabled={pending||savingDetails}>Save details</Button>
           <button
             type="button"
             className="danger"

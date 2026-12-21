@@ -155,7 +155,7 @@ function Login() {
 }
 const Welcome=lazy(()=>import("./Welcome").catch(()=>{
   notify("The tour is unavailable. Refresh and try again in Settings.");
-  return {default:()=>null};
+  return {default:()=><></>};
 }));
 function Preferences() {
   const [preview,show]=useState(false);
@@ -438,7 +438,7 @@ function Shell() {
           <a href="https://mangadex.org/" rel="noreferrer">
             MangaDex
           </a>{" "}
-          · Artwork belongs to its respective owners.
+          · Artwork belongs to its respective owners.{" "}<a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
         </footer>
       </motion.main>
       <div className="dock">

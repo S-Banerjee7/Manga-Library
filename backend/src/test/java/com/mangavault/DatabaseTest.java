@@ -48,9 +48,6 @@ class DatabaseTest {
     var response=mvc.perform(get("/v3/api-docs").session(session)).andExpect(status().isOk()).andReturn().getResponse();
     var bytes=response.getContentAsByteArray();
     java.nio.file.Files.write(java.nio.file.Path.of("target/openapi.json"),bytes);
-    var out=new java.io.ByteArrayOutputStream();
-    try(var zip=new java.util.zip.GZIPOutputStream(out)){zip.write(bytes);}
-    System.out.println("PUBLIC_API_SPEC "+Base64.getEncoder().encodeToString(out.toByteArray()));
   }
 
   @Autowired com.mangavault.telegram.TelegramBot telegram;
