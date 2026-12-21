@@ -26,7 +26,6 @@ class AccessTest {
     r.add("spring.datasource.password",mysql::getPassword);
   }
   @Autowired JdbcTemplate jdbc;
-  @Autowired Profiles profiles;
   @Test void capacityConfiguration() throws Exception {
     var independent=new Profiles(null,jdbc,null);
     assertEquals(5,independent.capacity().limit());

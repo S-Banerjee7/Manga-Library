@@ -62,6 +62,7 @@ class Security {
       throws Exception {
     var device=new TrustedDevice(db,accounts,secure);
     http.addFilterBefore(device,org.springframework.security.web.authentication.AnonymousAuthenticationFilter.class);
+    if (limit < 0) throw new IllegalArgumentException("VAULT_LOGIN_LIMIT must be zero or a positive integer.");
     if (limit > 0)
       http.addFilterBefore(new LoginBudget(limit),
           org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter.class);

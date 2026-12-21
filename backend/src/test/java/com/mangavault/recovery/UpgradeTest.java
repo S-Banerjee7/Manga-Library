@@ -54,7 +54,7 @@ class UpgradeTest {
       var flyway=Flyway.configure().dataSource(copy.getJdbcUrl(),copy.getUsername(),copy.getPassword()).load();
       assertEquals(version,flyway.info().current().getVersion().getVersion());
       flyway.migrate();flyway.validate();
-      assertEquals("20",flyway.info().current().getVersion().getVersion());
+      assertEquals("21",flyway.info().current().getVersion().getVersion());
       if ("19".equals(version)) {
         try(var r=s.executeQuery("""
             select count(*) from entries e

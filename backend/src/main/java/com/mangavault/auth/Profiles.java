@@ -20,6 +20,16 @@ class Profiles {
     }
   }
   private int maxAccounts = 5;
+  @org.springframework.beans.factory.annotation.Value("${VAULT_WELCOME:true}")
+  private boolean welcome;
+
+  record Tour(int step) {}
+  @PutMapping("/api/me/welcome")
+  void welcome(@RequestBody Tour tour) {
+    if (tour.step < 0 || tour.step > 6) throw new IllegalArgumentException("Invalid welcome step.");
+    // A late update from another device cannot restart a finished or skipped tour.
+    db.update("update accounts set welcome_step=? where id=? and welcome_step between 0 and 5",tour.step,owner.id());
+  }
 
   record Capacity(int limit, long used, long remaining) {}
 
@@ -36,8 +46,8 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
-        owner.id());
+        "select if(?,welcome_step,null) welcome_step,username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
+        welcome,owner.id());
   }
 
   record Change(String displayName, String avatar, String password, String current) {}
@@ -107,7 +117,7 @@ class Profiles {
     // see committed rows even if that snapshot predates a competing signup.
     if (db.queryForList("select id from accounts order by id for update",Long.class).size() >= maxAccounts)
       throw new IllegalArgumentException("Account limit reached. Please try again later.");
-    db.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values(?,?,'READER','manual',now(6))", name, hash);
+    db.update("insert into accounts(username,password_hash,role,joined_via,joined_on,welcome_step) values(?,?,'READER','manual',now(6),?)", name, hash,welcome ? 0 : null);
   }
 
   @GetMapping("/api/admin/readers")
