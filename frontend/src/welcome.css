@@ -86,7 +86,7 @@ dialog.atlas {
 .atlas button:disabled {
   visibility: hidden;
 }
-.atlas .atlasNext {
+dialog.atlas button.atlasNext {
   background: var(--mint);
   color: #072228;
   font-weight: 700;
@@ -153,20 +153,20 @@ dialog.atlas {
     gap: 18px;
   }
   .atlasSky {
-    height: 58%;
+    height: 68%;
   }
   .atlasFrame:after {
     background: linear-gradient(
       #02091db5,
       transparent 16%,
       #0616282b 30%,
-      #061628 57%
+      #061628 67%
     );
   }
   .atlasCopy {
     width: 100%;
     min-width: 0;
-    padding: max(115px, 22svh) 0 0;
+    padding: max(95px, 20svh) 0 0;
   }
   .atlasCopy h2 {
     font-size: clamp(2.25rem, 10vw, 3.4rem);
@@ -217,4 +217,14 @@ dialog.atlas {
   from {
     filter: brightness(0.78);
   }
+}
+dialog.atlas {border-radius:0}
+dialog.atlas button:not(.atlasNext):hover {color: white}
+@media (max-height: 510px) and (min-width: 721px) {
+  .atlasFrame {gap:10px; padding:12px 5vw}
+  .atlasCopy {width:72vw; padding:0}
+  .atlasCopy p {font-size:.9rem;line-height:1.35;max-width:63ch}
+  .atlasCopy h2 {font-size:2rem; margin:4px 0}
+  .atlasCopy .atlasTry {margin-top:6px}
+  .atlasFrame:after {background:linear-gradient(90deg,#021322fa 0%,#041121de 55%,#04112133)}
 }

@@ -855,7 +855,6 @@ export function Details() {
   const { id } = useParams(),
     [params] = useSearchParams(),
     [match, set] = useState(params.has("match"));
-  const savingDetails=useUI(s=>s.saving);
   const { data: e, isError } = useData<Entry>("library/" + id, 9000);
   useEffect(() => {
     if (e && params.has("labels"))
@@ -870,6 +869,7 @@ export function Details() {
   return <TitleDetails key={e.id} entry={e} match={match} set={set}/>;
 }
 function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:boolean)=>void}){
+  const savingDetails=useUI(s=>s.saving);
   const e=useReading(entry),pending=usePending(entry),id=e.id,nav=useNavigate();
   return (
     <div className="stack">
