@@ -43,9 +43,15 @@ public final class TitleSearch {
   }
 
   public static void narrow(List<Map<String,Object>> rows,String q) {
+    rank(rows,q,true);
+  }
+  public static void discover(List<Map<String,Object>> rows,String q) {
+    rank(rows,q,false);
+  }
+  private static void rank(List<Map<String,Object>> rows,String q,boolean strict) {
     var scored=new IdentityHashMap<Map<String,Object>,Integer>();
     for(var row:rows) scored.put(row,score(q,row));
-    if(scored.containsValue(3)) rows.removeIf(row->scored.get(row)<3);
+    if(strict && scored.containsValue(3)) rows.removeIf(row->scored.get(row)<3);
     else rows.removeIf(row->scored.get(row)==0 && !Parser.fuzzy(row.get("genres")+" "+row.get("tags")).contains(Parser.fuzzy(q)));
     rows.sort(Comparator.comparingInt(row->-scored.get(row)));
   }

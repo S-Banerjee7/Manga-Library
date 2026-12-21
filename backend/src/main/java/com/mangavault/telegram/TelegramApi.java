@@ -77,8 +77,10 @@ class TelegramApi {
     if (tap) {
       gateway.acknowledge(callback.path("id").asString(""));
       long messageId=message.path("message_id").asLong(0);
-      if(messageId>0 && reply.containsKey("reply_markup") &&
-          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6}|trending(?: [a-z]+(?: [0-9]+)?(?: local)?)?|foryou [0-9]+)")){
+      boolean close = text.equals("/cancel") || text.equals("/dismiss");
+      if(messageId>0 && reply.containsKey("text") && (close || text.startsWith("/status ") ||
+          reply.containsKey("reply_markup") &&
+          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6}|trending(?: [a-z]+(?: [0-9]+)?(?: local)?)?|foryou [0-9]+)"))){
         reply.put("method","editMessageText");
         reply.put("message_id",messageId);
       }

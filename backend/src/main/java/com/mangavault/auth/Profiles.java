@@ -11,7 +11,23 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 class Profiles {
   @org.springframework.beans.factory.annotation.Value("${VAULT_MAX_ACCOUNTS:5}")
-  int maxAccounts;
+  void configureCapacity(String value) {
+    try {
+      maxAccounts = Integer.parseInt(value);
+      if (maxAccounts < 1) throw new NumberFormatException();
+    } catch (NumberFormatException invalid) {
+      throw new IllegalArgumentException("VAULT_MAX_ACCOUNTS must be a positive integer up to 2147483647.");
+    }
+  }
+  private int maxAccounts = 5;
+
+  record Capacity(int limit, long used, long remaining) {}
+
+  @GetMapping("/api/admin/capacity")
+  Capacity capacity() {
+    long used = db.queryForObject("select count(*) from accounts", Long.class);
+    return new Capacity(maxAccounts, used, Math.max(0L, maxAccounts - used));
+  }
 
   final Owner owner;
   final JdbcTemplate db;
@@ -65,7 +81,7 @@ class Profiles {
   }
 
   boolean full() {
-    return db.queryForObject("select count(*) from accounts", Long.class) >= (maxAccounts>0?Math.min(5,maxAccounts):5);
+    return capacity().remaining() == 0;
   }
 
   void checkCapacity(){
@@ -87,7 +103,10 @@ class Profiles {
         Long.class);
     if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
       throw new IllegalArgumentException("Username already taken. Choose another username.");
-    checkCapacity();
+    // A registration may already have a repeatable-read snapshot. Locking reads
+    // see committed rows even if that snapshot predates a competing signup.
+    if (db.queryForList("select id from accounts order by id for update",Long.class).size() >= maxAccounts)
+      throw new IllegalArgumentException("Account limit reached. Please try again later.");
     db.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values(?,?,'READER','manual',now(6))", name, hash);
   }
 

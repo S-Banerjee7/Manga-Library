@@ -30,6 +30,7 @@ class DiscoverApi {
   @GetMapping("/recommendations")
   Object recommend() {
     long id = owner.id();
+    if(!ranking.hasPreferences(id))return List.of();
     catalogue.search("");
     return ranking.recommend(id);
   }
@@ -44,6 +45,7 @@ class DiscoverApi {
         || selection.page() < 0 || selection.page() > 10000 || selection.seen() == null
         || selection.seen().size() > 6000 || selection.seen().stream().anyMatch(Objects::isNull))
       throw new IllegalArgumentException("Choose a format or refresh your picks.");
+    if(!ranking.hasPreferences(id))return Map.of("items",List.of(),"more",false,"needsPreferences",true);
     if (selection.page() == 0 && db.queryForObject(
         "select count(*) from (select id from catalogue limit 60) pool",Integer.class)<60) catalogue.search("");
     boolean remote = discovery.expandPicks(format, selection.page());

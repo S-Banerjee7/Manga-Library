@@ -59,7 +59,10 @@ class Shelves {
       db.update("delete from collection_names where owner=? and name=?",user,name);
     if (!"delete".equals(c.action))
       db.update("insert into collection_names(owner,name) values(?,?) on duplicate key update name=name",user,next);
-    if (create) return;
+    if (create) {
+      if (c.ids == null || c.ids.isEmpty()) return;
+      add = true; // Create and attach in the same transaction, including ownership checks.
+    }
     List<Map<String,Object>> rows;
     if (add || remove) {
       if (c.ids == null || c.ids.isEmpty() || c.ids.size()>100)

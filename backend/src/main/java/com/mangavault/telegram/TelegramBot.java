@@ -124,7 +124,13 @@ public class TelegramBot {
 
   public static Map<String,Object> buttons(long chat,String text,List<List<Map<String,String>>> rows) {
     var reply = message(chat,text);
-    if (!rows.isEmpty()) reply.put("reply_markup",Map.of("inline_keyboard",rows));
+    if (!rows.isEmpty()) {
+      var keyboard = new ArrayList<>(rows);
+      // Closing a browser must never cancel a separate pending confirmation.
+      if (rows.stream().flatMap(List::stream).noneMatch(b -> "/cancel".equals(b.get("callback_data")) || "/dismiss".equals(b.get("callback_data"))))
+        keyboard.add(List.of(tap("Close", "/dismiss")));
+      reply.put("reply_markup",Map.of("inline_keyboard",keyboard));
+    }
     return reply;
   }
 
@@ -339,6 +345,7 @@ public class TelegramBot {
         clearRemoval(chat);
         return message(chat,"Title removed from your library.");
       }
+      case "/dismiss" -> { return message(chat,"Menu closed."); }
       case "/cancel" -> {
         clearRemoval(chat);
         db.update("update telegram_links set backup_nonce=null,backup_until=null where chat_id=?",chat);
@@ -582,9 +589,13 @@ public class TelegramBot {
         for(var entry:found.rows())
           rows.add(List.of(tap(LilyMenu.shortTitle(entry.get("title"))+" · "+Objects.toString(entry.get("format"),"#"+entry.get("id")),
               "/status #"+entry.get("id"))));
-        if(page>0)rows.add(List.of(tap("Previous","/status page:"+(page-1))));
-        if(browse&&(page+1)*8<found.total())rows.add(List.of(tap("Next","/status page:"+(page+1))));
-        return buttons(chat,"Choose a title, or send /status followed by a more specific name.",rows);
+        var nav=new ArrayList<Map<String,String>>();
+        if(page>0)nav.add(tap("← Previous","/status page:"+(page-1)));
+        if(browse&&(page+1)*8<found.total())nav.add(tap("Next →","/status page:"+(page+1)));
+        if(!nav.isEmpty())rows.add(nav);
+        rows.add(List.of(tap("Cancel","/dismiss")));
+        return buttons(chat,"Choose a title · "+found.total()+" matches"+(browse?" · Page "+(page+1):"")+
+            "\nOr send /status followed by a more specific name.",rows);
       }
     }
     String[] parts=arg.substring(1).split(" ");
@@ -614,6 +625,7 @@ public class TelegramBot {
       if(rows.isEmpty()||rows.getLast().size()==2)rows.add(new ArrayList<>());
       rows.getLast().add(tap(icons.get(i)+" "+Library.STATUSES.get(i),"/status #"+id+" "+revision+" "+i));
     }
+    rows.add(List.of(tap("Cancel","/dismiss")));
     return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
   }
 

@@ -28,9 +28,13 @@ public class Covers {
           .followRedirects(HttpClient.Redirect.NEVER)
           .build();
 
+  static boolean kitsu(String url) {
+    return url != null && url.matches("https://media[.]kitsu[.]app/manga/poster_images/[1-9][0-9]{0,8}/(medium|large|small|original)[.]jpg");
+  }
+
   public static boolean allowed(String url) {
     return url != null
-        && (url.matches("https://(www[.])?novelupdates[.]com/wp-content/uploads/[a-zA-Z0-9_/-]+[.]jpe?g")
+        && (kitsu(url) || url.matches("https://(www[.])?novelupdates[.]com/wp-content/uploads/[a-zA-Z0-9_/-]+[.]jpe?g")
             || url.matches("https://cdn\\.mangaupdates\\.com/image/[a-zA-Z0-9_-]+\\.jpg")
             || url.matches(
                 "https://uploads\\.mangadex\\.org/covers/[a-f0-9-]{36}/[a-f0-9-]{36}\\.(jpg|png|jpeg)\\.256\\.jpg"));
@@ -70,7 +74,9 @@ public class Covers {
   }
 
   private ResponseEntity<byte[]> download(String url) {
-    String key=url.contains("mangabaka.org/")?"MB":url.contains("mangadex.org/")?"DEX":url.contains("novelupdates.com/")?"NU":"MU";
+    String key=kitsu(url)?"KITSU":url.contains("mangabaka.org/")?"MB":url.contains("mangadex.org/")?"DEX":url.contains("novelupdates.com/")?"NU":"MU";
+    if (kitsu(url) && !Boolean.TRUE.equals(db.queryForObject(
+        "select kitsu from catalogue_options where id=1", Boolean.class))) return ResponseEntity.notFound().build();
     if(!MangaBaka.allowed(key))return ResponseEntity.notFound().build();
     var hit = art.getIfPresent(url);
     if (hit != null) return jpeg(hit);

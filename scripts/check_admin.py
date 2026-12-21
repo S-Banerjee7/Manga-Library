@@ -20,6 +20,7 @@ assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_
 s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 # Requires an empty disposable database with metadata disabled.
 assert api("library")["total"]==0 and len(api("admin/readers"))==1
+assert api("admin/capacity")==dict(used=1,remaining=4,limit=5)
 assert api("admin/database/health")["migration"]=="20"
 assert api("admin/gmail/health")["configured"] is False
 robots=requests.get(url[:-4]+"robots.txt",timeout=10)
@@ -46,7 +47,7 @@ def act(action,**props):
     return api(base,dict(action=action,**props),"PUT")
 sign("testreader",pwd)
 readerSession=s
-for path in ["admin/bans","admin/log","admin/readers","admin/gmail/health",base]:
+for path in ["admin/capacity","admin/bans","admin/log","admin/readers","admin/gmail/health",base]:
     api(path,status=403)
 api("admin/gmail/test",{},status=403)
 banpath=f"admin/bans/{series}"

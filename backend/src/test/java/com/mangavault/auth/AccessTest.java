@@ -26,6 +26,21 @@ class AccessTest {
     r.add("spring.datasource.password",mysql::getPassword);
   }
   @Autowired JdbcTemplate jdbc;
+  @Autowired Profiles profiles;
+  @Test void capacityConfiguration() throws Exception {
+    var independent=new Profiles(null,jdbc,null);
+    assertEquals(5,independent.capacity().limit());
+    for(String invalid:List.of("", "0","-1","2.5","lots","2147483648"))
+      assertThrows(IllegalArgumentException.class,()->independent.configureCapacity(invalid));
+    long used=independent.capacity().used();
+    independent.configureCapacity("1");
+    assertTrue(independent.full());
+    assertEquals(used,independent.capacity().used());
+    assertEquals(0,independent.capacity().remaining());
+    independent.configureCapacity("12");
+    assertEquals(12-used,independent.capacity().remaining());
+  }
+
   @org.springframework.test.context.bean.override.mockito.MockitoBean Mail mail;
   @Autowired com.mangavault.telegram.LilyNews news;
   @Autowired com.mangavault.telegram.TelegramBot bot;

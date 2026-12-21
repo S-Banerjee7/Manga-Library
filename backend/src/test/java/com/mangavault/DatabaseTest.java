@@ -39,6 +39,17 @@ class DatabaseTest {
   }
 
   @Autowired MockMvc mvc;
+
+  @Test @org.springframework.security.test.context.support.WithMockUser(username="admin",roles="ADMIN")
+  void exportContract() throws Exception {
+    var response=mvc.perform(get("/v3/api-docs")).andExpect(status().isOk()).andReturn().getResponse();
+    var bytes=response.getContentAsByteArray();
+    java.nio.file.Files.write(java.nio.file.Path.of("target/openapi.json"),bytes);
+    var out=new java.io.ByteArrayOutputStream();
+    try(var zip=new java.util.zip.GZIPOutputStream(out)){zip.write(bytes);}
+    System.out.println("PUBLIC_API_SPEC "+Base64.getEncoder().encodeToString(out.toByteArray()));
+  }
+
   @Autowired com.mangavault.telegram.TelegramBot telegram;
 
   @Test
@@ -277,6 +288,8 @@ class DatabaseTest {
     long owner = jdbc.queryForObject("select id from accounts where username='admin'", Long.class);
     for (long id=7200;id<7235;id++)
       jdbc.update("insert into catalogue(id,title,format) values(?,?,'novel')",id,"Garden Story "+id);
+    jdbc.update("insert into catalogue(id,title,format) values(7199,'Novel seed','novel')");
+    jdbc.update("insert into feedback(owner,manga,reaction) values(?,7199,'like')",owner);
     var first = ranking.batch(owner,"novel",List.of());
     assertEquals(31,first.size());
     var seen = first.stream().limit(30).map(row->((Number)row.get("id")).longValue()).toList();
