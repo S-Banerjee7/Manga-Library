@@ -3,7 +3,7 @@ import {Inbox, X, Heart, BookOpen, MessageCircle} from "lucide-react";
 import {Link} from "react-router-dom";
 import {useData,date,request,notify,client} from "./api";
 
-type Item={id:number;created:string;opened:number;message?:string;target?:number;topic?:number;departure_id?:number;entry_id?:number;title?:string;favorite?:number;label?:string};
+type Item={reply_id?:number;reply_series?:number;id:number;created:string;opened:number;message?:string;target?:number;topic?:number;departure_id?:number;entry_id?:number;title?:string;favorite?:number;label?:string};
 type Preferences={tab:string;swipe:number;general:number;items:Item[]};
 async function update(action:string,item=0){
   try{
@@ -25,6 +25,7 @@ export function InboxSettings(){
 // never turn a username, a title or arbitrary notification text into a URL.
 export function noticePath(i:Item, general:boolean, admin:boolean) {
   const target=i.target||i.entry_id;
+  if(general && i.reply_id) return "/updates?reply="+i.reply_id+"&series="+(i.reply_series||0)+(i.reply_series?"":"&entry="+target);
   if(target) return "/title/"+target+(general&&i.topic===64?"#discussion":"");
   if(!general) return "/library"; // deleted entry
   const text=i.message||"";

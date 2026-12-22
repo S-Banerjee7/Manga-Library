@@ -7,12 +7,17 @@ import lily from "./art/lantern-hall.webp";
 import gallery from "./art/living-gallery.webp";
 import "./welcome.css";
 
-// Edition 1. Never reset completed readers when revising the copy.
+import nook from "./art/reading-nook.webp";
+import ribbon from "./art/silk-bookmark.webp";
+import bridge from "./art/wisteria-bridge.webp";
+
+const edition = 2;
+const artwork = [lily, nook, ribbon, atlas, bridge, gallery];
 const scenes = [
   [
     "Welcome",
     "Every page leaves a trail",
-    "Keep your manga, manhwa, manhua and novels together. Glypharyn remembers where each story left you.",
+    "Keep your manga, webtoons and novels together. Glypharyn remembers where each story left you.",
   ],
   [
     "My Library",
@@ -22,7 +27,7 @@ const scenes = [
   [
     "Chapter Manager",
     "Keep your place",
-    "Save the chapter you reached. Continue reading picks up there, and Reading history keeps the trail. Use the compass for Plan to Read, On Hold, Rereading or Dropped. Only Dropped locks progress and pauses title alerts.",
+    "Save the chapter you reached. Continue reading picks up there, and Reading history keeps the trail. Tap the check for Completed. Use the compass for Plan to Read, On Hold, Rereading or Dropped. Only Dropped locks progress and pauses title alerts.",
   ],
   [
     "Discover",
@@ -32,7 +37,7 @@ const scenes = [
   [
     "Lily · Optional",
     "A note from Lily",
-    "“I’ll keep your place.” If Telegram is available, link Lily in Settings to browse your library, record progress and choose chapter alerts.",
+    "“I’ll keep your place.” If Telegram is available, link Lily in Settings to browse your library, record progress, find recommendations and choose chapter alerts.",
   ],
   [
     "Your space",
@@ -72,7 +77,7 @@ export default function Welcome({
     if (!replay) {
       queue.current = queue.current.then(async () => {
         try {
-          await request("me/welcome", "PUT", { step: next });
+          await request("me/welcome", "PUT", { step: next, edition });
           client.setQueryData(["me"], (me: any) =>
             me ? { ...me, welcome_step: next } : me,
           );
@@ -109,7 +114,8 @@ export default function Welcome({
           className="atlasSky"
           alt=""
           key={step}
-          src={last ? gallery : step === 1 || step === 4 ? lily : atlas}
+          src={artwork[step]}
+          style={{objectPosition:[77,75,60,82,72,35][step]+"% center"}}
           onError={(e) => {
             e.currentTarget.hidden = true;
           }}

@@ -21,7 +21,7 @@ public class LilySettings {
 
   Map<String,Object> state(long id) {
     var prefs=db.queryForMap("""
-        select coalesce(p.alerts,0) alerts,coalesce(p.monthly,1)+0 monthly,coalesce(p.blocked,0)+0 blocked
+        select coalesce(p.alerts,0) alerts,coalesce(p.shared_lists,0)+0 shared_lists,coalesce(p.monthly,1)+0 monthly,coalesce(p.blocked,0)+0 blocked
         from accounts a left join lily_preferences p on p.owner=a.id where a.id=?
         """,id);
     prefs.put("state",gateway.state);
@@ -36,6 +36,10 @@ public class LilySettings {
         select e.id,coalesce(c.title,e.title) title,e.chapter,coalesce(c.format,e.edition) format
         from lily_tracking t join entries e on e.id=t.entry_id left join catalogue c on c.id=e.manga
         where e.owner=? order by title
+        """,id));
+    prefs.put("excluded",db.queryForList("""
+        select e.id,coalesce(c.title,e.title) title,e.status from entries e left join catalogue c on c.id=e.manga
+        where e.owner=? and e.alerts_excluded order by title,e.id
         """,id));
     prefs.put("events",db.queryForList("select slot,action,created from lily_events where owner=? order by id desc limit 30",id));
     return prefs;
@@ -72,9 +76,25 @@ public class LilySettings {
         db.update("update lily_preferences set blocked=? where owner=?",e.action().equals("block"),id);
         if(e.action().equals("block")) db.update("delete from telegram_links where owner=?",id);
       }
-      case "preferences" -> {
-        if(e.alerts()==null || e.monthly()==null || e.alerts()<0 || e.alerts()>8) throw new IllegalArgumentException("Choose full library by itself.");
-        db.update("update lily_preferences set alerts=?,monthly=? where owner=?",e.alerts(),e.monthly(),id);
+      case "toggle","preferences" -> {
+        if(e.alerts()==null) throw new IllegalArgumentException("Choose a list.");
+        int current=AlertRules.lock(db,id);
+        if(e.action().equals("toggle")) AlertRules.select(db,id,AlertRules.toggle(current,e.alerts()));
+        else {
+          if(e.monthly()==null)throw new IllegalArgumentException("Choose recap preference.");
+          if(current!=e.alerts()) AlertRules.select(db,id,e.alerts());
+          db.update("update lily_preferences set monthly=? where owner=?",e.monthly(),id);
+        }
+      }
+      case "recap" -> db.update("update lily_preferences set monthly=not monthly where owner=?",id);
+      case "exclude","include" -> {
+        boolean mute=e.action().equals("exclude");
+        if(e.entry()==null || db.update("update entries set alerts_excluded=? where owner=? and id=?",mute,id,e.entry())!=1)
+          throw new IllegalArgumentException("Choose a title from this library.");
+        if(mute){
+          db.update("update lily_inbox set dismissed=true,opened=true where owner=? and entry_id=?",id,e.entry());
+          db.update("update notifications set mail_ok=false,chat_ok=false,opened=true where owner=? and target=? and topic<>0",id,e.entry());
+        }
       }
       case "track","untrack" -> {
         if(e.entry()==null || db.queryForList("select id from entries where id=? and owner=?",Long.class,e.entry(),id).isEmpty())

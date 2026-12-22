@@ -14,6 +14,7 @@ COPY --from=ui /app/dist /app/frontend/dist
 RUN mvn -s build-settings.xml -ntp -B package -Pdesktop -DskipTests
 
 FROM eclipse-temurin:25-jre
+LABEL org.opencontainers.image.title="Glypharyn"
 COPY --from=build /app/backend/target/mangavault-*.jar /app.jar
 ENV COOKIE_SECURE=true \
     VAULT_MAINTENANCE=false \

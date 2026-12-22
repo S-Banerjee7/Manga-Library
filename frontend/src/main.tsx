@@ -1,3 +1,4 @@
+import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import { PasswordField } from "./PasswordField";
@@ -439,7 +440,7 @@ function Shell() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={me?.role==="MODERATOR"&&new URLSearchParams(search).get("panel")==="moderation"?<StaffPanel/>:<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
-            <Route path="/updates" element={<Updates />} />
+            <Route path="/updates" element={new URLSearchParams(search).has("reply")?<Conversation/>:<Updates />} />
           </Routes>
         </Suspense>
         <footer>

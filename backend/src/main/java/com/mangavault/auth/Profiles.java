@@ -23,12 +23,14 @@ class Profiles {
   @org.springframework.beans.factory.annotation.Value("${VAULT_WELCOME:true}")
   private boolean welcome;
 
-  record Tour(int step) {}
+  static final int TOUR_EDITION=2;
+  record Tour(int step,Integer edition) {}
   @PutMapping("/api/me/welcome")
   void welcome(@RequestBody Tour tour) {
+    if (tour.edition!=null && tour.edition!=TOUR_EDITION) throw new IllegalArgumentException("Refresh the tour.");
     if (tour.step < 0 || tour.step > 6) throw new IllegalArgumentException("Invalid welcome step.");
     // A late update from another device cannot restart a finished or skipped tour.
-    db.update("update accounts set welcome_step=? where id=? and welcome_step between 0 and 5",tour.step,owner.id());
+    db.update("update accounts set welcome_step=?,welcome_edition=? where id=? and welcome_step between 0 and 5 and welcome_edition<=?",tour.step,TOUR_EDITION,owner.id(),tour.edition==null?1:tour.edition);
   }
 
   record Capacity(int limit, long used, long remaining) {}
@@ -46,7 +48,7 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select if(?,welcome_step,null) welcome_step,username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
+        "select if(?,welcome_step,null) welcome_step,welcome_edition,username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
         welcome,owner.id());
   }
 

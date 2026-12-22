@@ -8,10 +8,13 @@ import { Button } from "./components/ui/button";
 type Chat = {slot:number; nickname:string; ending:string; paused:number; uses:number;
   last_used?:string; connected:string; last_report?:string; delivery_error:number};
 type Status = {state:string; bot:string; links:Chat[]; blocked:number; monthly:number;
+  shared_lists?:number; excluded?:{id:number;title:string;status:string}[];
   alerts:number; tracking:{id:number; title:string; format?:string; chapter:string}[];
   events:{slot:number; action:string; created:string}[]};
 type Pair = {url:string;code:string};
 const options = [[1,"Favorites"],[2,"Bookmarks"],[4,"Custom list"],[8,"Full library"]] as const;
+
+const statusOptions = [[16,"Reading"],[32,"Rereading"],[64,"Plan to Read"],[128,"On Hold"],[256,"Completed"],[512,"Unclassified"]] as const;
 
 export function Telegram({reader,name}:{reader?:number;name?:string}) {
   const [pair,setPair]=useState<Pair>();
@@ -19,8 +22,23 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
   const saving=useUI(s=>s.saving);
   const [query,search]=useState("");
   const [term,filter]=useState("");
+  const [advanced,expand]=useState(false);
+  const [scope,choose]=useState("Library");
+  const [page,turn]=useState(0);
+  const [find,setFind]=useState("");
+  const [match,setMatch]=useState("");
+  useEffect(()=>{
+    const timer=setTimeout(()=>{setMatch(find.trim());turn(0)},280);
+    return ()=>clearTimeout(timer);
+  },[find]);
+  const params=new URLSearchParams({size:"8",page:String(page),name:match,sort:"Title"});
+  if(scope==="Favorites")params.set("favorite","true");
+  else if(scope==="Custom")params.set("tracked","true");
+  else if(scope==="Bookmarks")params.set("alertBookmarks","true");
+  else if(scope!=="Library")params.set("status",scope);
+  const titles=useData<Page>("library?"+params,undefined,advanced && !reader);
   const path=reader?"admin/telegram/"+reader:"telegram";
-  const {data:d,refetch,isError}=useData<Status>(path,pair?5000:undefined);
+  const {data:d,refetch,isError}=useData<Status>(path,pair?5000:30000);
   const choices=useData<Page>("library?size=12&name="+encodeURIComponent(term),undefined,!reader && !!term);
   useEffect(()=>{
     const timer=setTimeout(()=>filter(query.trim()),320);
@@ -44,10 +62,18 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
   }
 
   const change=(action:string,fields:Record<string,unknown>={})=>
-    save(path+"/manage",{action,...fields},"POST","Telegram settings updated");
+    save(path+"/manage",{action,...fields},"POST","Settings updated");
   if(isError)return <button onClick={()=>refetch()}>Retry Telegram settings</button>;
   if(!d)return <div className="skeleton"/>;
   const disabled=busy||saving;
+  const excluded=d.excluded??[];
+  const muted=new Set(excluded.map(e=>e.id));
+  const lists=(items:ReadonlyArray<readonly [number,string]>)=><div className="lilyOptions">
+    {items.map(([flag,label])=><label key={flag}>
+      <input type="checkbox" checked={!!(d.alerts&flag)} disabled={disabled}
+        onChange={()=>change("toggle",{alerts:flag})}/><span>{label}</span>
+    </label>)}
+  </div>;
   return <section className="panel lily stack" aria-label="Telegram">
     <div className="row wrap between">
       <h2 className="row"><Send/> Telegram {name && "· @"+name}</h2>
@@ -101,17 +127,48 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>)}
     <div className="stack small">
       <strong className="row"><Bell/> Release notifications</strong>
-      <p>Choose one or more lists, or pick your whole library. Turn everything off to mute chapter alerts in both chats.</p>
-      <div className="lilyOptions">
-        {options.map(([flag,label])=><label key={flag}>
-          <input type="checkbox" checked={!!(d.alerts&flag)} disabled={disabled} onChange={()=>{
-            const alerts=flag===8 ? (d.alerts===8?0:8) : (d.alerts&7)^flag;
-            void change("preferences",{alerts,monthly:!!d.monthly});
-          }}/><span>{label}</span>
-        </label>)}
-      </div>
+      <p>Choose any combination of lists and reading statuses. Full library replaces all other choices. Dropped titles stay silent.</p>
+      <small>Changes apply to your website inbox, linked chats and chapter emails if enabled. Each matching title counts once.</small>
+      {lists(options)}
+      <strong>By reading status</strong>
+      {lists(statusOptions)}
+      {!d.alerts && <small>{d.shared_lists?"Chapter alerts are off.":"Your website inbox follows the library until you change a list. Existing email choices still apply."}</small>}
+      {!reader && <>
+        <div className="row between wrap">
+          <span>{excluded.length} muted across all lists</span>
+          <button aria-expanded={advanced} aria-controls="title-mutes" onClick={()=>expand(!advanced)}>{advanced?"Simple view":"Advanced · Mute titles"}</button>
+        </div>
+        <div hidden={!advanced} id="title-mutes">
+          {advanced && <div className="stack small">
+            <strong>Mute individual titles</strong>
+            <small>These filters only help you find a title. Muting stops its alerts everywhere, even if it changes status or matches another list. Switch back to Simple without losing your choices.</small>
+            <select aria-label="Find titles by list or status" value={scope} onChange={e=>{choose(e.target.value);turn(0)}}>
+              {["Library","Favorites","Bookmarks","Custom",...statusOptions.map(x=>x[1])].map(n=><option key={n}>{n}</option>)}
+            </select>
+            <input type="search" value={find} aria-label="Search titles to mute" placeholder="Search your library…" onChange={e=>setFind(e.target.value)}/>
+            {titles.isError?<button onClick={()=>titles.refetch()}>Retry titles</button>:!titles.data?<small>Finding titles…</small>:<>
+              {!titles.data.rows.length&&<small>No matching titles.</small>}
+              {titles.data.rows.map(x=><div key={x.id} className="row between wrap">
+                <span className="muteTitle">{x.title} <small>· {x.status}</small></span>
+                <button disabled={disabled} onClick={()=>change(muted.has(x.id)?"include":"exclude",{entry:x.id})}>{muted.has(x.id)?"Unmute":"Mute"}</button>
+              </div>)}
+              {(page>0||titles.data.total>8)&&<div className="row between">
+                <button disabled={!page} onClick={()=>turn(page-1)}>Previous</button>
+                <small>{page+1} / {Math.max(1,Math.ceil(titles.data.total/8))}</small>
+                <button disabled={(page+1)*8>=titles.data.total} onClick={()=>turn(page+1)}>Next</button>
+              </div>}
+            </>}
+            {!!excluded.length&&<details><summary>All muted titles · {excluded.length}</summary>
+              {excluded.map(x=><div key={x.id} className="row between wrap">
+                <span className="muteTitle">{x.title}</span>
+                <button disabled={disabled} onClick={()=>change("include",{entry:x.id})}>Unmute</button>
+              </div>)}
+            </details>}
+          </div>}
+        </div>
+      </>}
       <label className="recapChoice"><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
-        change("preferences",{alerts:d.alerts,monthly:!d.monthly})}/><span>Monthly reading recap · {readerZone.replaceAll("_"," ")}</span></label>
+        change("recap")}/><span>Monthly reading recap · {readerZone.replaceAll("_"," ")}</span></label>
       <small>Lily will alert you about chapters added after the first check. Alerts may arrive late if Glypharyn is offline.</small>
     </div>
     <details open={!!(d.alerts&4)}>

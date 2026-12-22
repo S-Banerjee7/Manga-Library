@@ -567,6 +567,11 @@ public class TelegramBot {
         List.of(List.of(tap("Change status","/status #"+entry.get("id")))));
   }
 
+  private record Search(long owner,long chat,String query,long until){}
+  private final Map<String,Search> searches=Collections.synchronizedMap(new LinkedHashMap<String,Search>(){
+    @Override protected boolean removeEldestEntry(Map.Entry<String,Search> e){return size()>256;}
+  });
+
   private Map<String,Object> status(long owner,long chat,String arg) {
     if(arg.matches("confirm [a-f0-9]{32}")) {
       var pending=db.queryForMap("""
@@ -579,9 +584,22 @@ public class TelegramBot {
       return detail(chat,e,"Dropped · Saved in reading history.\n");
     }
     if(!arg.matches("#[0-9]+( [0-9]+ [0-6])?")) {
-      boolean browse=arg.isBlank()||arg.matches("page:[0-9]{1,6}");
-      int page=browse&&!arg.isBlank()?Integer.parseInt(arg.substring(5)):0;
-      var found=library.list(owner,Map.of("name",browse?"":arg,"size","8","page",""+page,"sort","Title"));
+      String[] cursor=arg.matches("page:[0-9]{1,6}(:[a-f0-9]{32})?")?arg.split(":"):null;
+      int page=cursor==null?0:Integer.parseInt(cursor[1]);
+      String query=cursor==null?arg:"", suffix="";
+      if(cursor!=null && cursor.length==3){
+        var search=searches.get(cursor[2]);
+        if(search==null || search.owner()!=owner || search.chat()!=chat || search.until()<System.currentTimeMillis())
+          return message(chat,"Search expired. Send /status and the title again.");
+        query=search.query();
+        suffix=":"+cursor[2];
+      }
+      var found=library.list(owner,Map.of("name",query,"size","8","page",""+page,"sort","Title"));
+      if(cursor==null && !query.isBlank() && found.total()>8){
+        String key=UUID.randomUUID().toString().replace("-","");
+        searches.put(key,new Search(owner,chat,query,System.currentTimeMillis()+900000));
+        suffix=":"+key;
+      }
       if(found.total()==0)return message(chat,"No matching library title. Try /status with a shorter name.");
       if(found.total()==1 && !found.rows().isEmpty()) arg="#"+found.rows().getFirst().get("id");
       else {
@@ -590,11 +608,11 @@ public class TelegramBot {
           rows.add(List.of(tap(LilyMenu.shortTitle(entry.get("title"))+" · "+Objects.toString(entry.get("format"),"#"+entry.get("id")),
               "/status #"+entry.get("id"))));
         var nav=new ArrayList<Map<String,String>>();
-        if(page>0)nav.add(tap("← Previous","/status page:"+(page-1)));
-        if(browse&&(page+1)*8<found.total())nav.add(tap("Next →","/status page:"+(page+1)));
+        if(page>0)nav.add(tap("← Previous","/status page:"+(page-1)+suffix));
+        if((page+1)*8<found.total())nav.add(tap("Next →","/status page:"+(page+1)+suffix));
         if(!nav.isEmpty())rows.add(nav);
         rows.add(List.of(tap("Cancel","/dismiss")));
-        return buttons(chat,"Choose a title · "+found.total()+" matches"+(browse?" · Page "+(page+1):"")+
+        return buttons(chat,"Choose a title · "+found.total()+" matches"+" · Page "+(page+1)+
             "\nOr send /status followed by a more specific name.",rows);
       }
     }

@@ -72,9 +72,9 @@ test("tour resumes, plays locally and stays dismissed across sessions", async ({
   await expect(page.getByText("Replay welcome tour")).toBeVisible();
   await expect(dialog).toHaveCount(0);
   expect(
-    assets.filter((x) => /star-atlas|living-gallery|lantern-hall/.test(x)),
+    assets.filter((x) => /star-atlas|living-gallery|lantern-hall|reading-nook|silk-bookmark|wisteria-bridge/.test(x)),
   ).toHaveLength(0);
-  await page.route("**/*star-atlas*.webp", (r) => r.abort());
+  await page.route("**/*lantern-hall*.webp", (r) => r.abort());
   await page.getByText("Replay welcome tour").click();
   await expect(dialog).toBeVisible();
   await page.keyboard.press("Escape");
@@ -117,12 +117,14 @@ test("existing readers can always revisit the latest tour without changing accou
     await expect(dialog).toHaveCount(0);
     await page.getByText("Replay welcome tour").click();
     await expect(dialog).toContainText("Every page leaves a trail");
+    await expect(dialog).toContainText("manga, webtoons and novels");
+    await expect(dialog.locator(".atlasSky")).toHaveAttribute("src",/lantern-hall/);
     for (let i = 1; i <= 5; i++) {
       await dialog.getByText("Next", { exact: true }).click();
-      if (i === 4 || i === 5) {
+      {
         await expect(dialog.locator(".atlasSky")).toHaveAttribute(
           "src",
-          i === 4 ? /lantern-hall/ : /living-gallery/,
+          [/lantern-hall/,/reading-nook/,/silk-bookmark/,/star-atlas/,/wisteria-bridge/,/living-gallery/][i],
         );
         await expect
           .poll(() =>

@@ -29,7 +29,8 @@ public class Covers {
           .build();
 
   static boolean kitsu(String url) {
-    return url != null && url.matches("https://media[.]kitsu[.]app/manga/poster_images/[1-9][0-9]{0,8}/(medium|large|small|original)[.]jpg");
+    return url != null && url.matches("https://media[.]kitsu[.]app/manga/(?:poster_images/[1-9][0-9]{0,8}/(medium|large|small|original)[.]jpg|"+
+        "[1-9][0-9]{0,8}/poster_image/(medium|large|small|original)-[a-f0-9]{32}[.]jpe?g)");
   }
 
   public static boolean allowed(String url) {

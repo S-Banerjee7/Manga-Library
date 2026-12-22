@@ -149,11 +149,11 @@ export function AccountSecurity(){
       <label>New chapter emails
         <select value={chapters} disabled={!verified||(!state?.email&&chapters==="off")}
           onChange={e=>save("account/delivery",{general,chapters:e.target.value})}>
-          <option value="off">Off</option><option value="favorites">Favorites</option>
-          <option value="tracked">Use Lily’s release alert lists</option><option value="library">Full library</option>
+          <option value="off">Off</option>{chapters==="favorites"&&<option value="favorites">Favorites · existing email list</option>}
+          <option value="tracked">Use shared chapter lists</option>{chapters==="library"&&<option value="library">Full library · existing email list</option>}
         </select>
       </label>
-      {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
+      {chapters==="tracked"&&<small>Choose Release notifications under Telegram, even without a linked chat. If release alerts are off, no chapter emails will arrive.</small>}
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {stampAt(me.email_retry)}.</small>}
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable chapter and account emails</button>}
       <NotificationTopics email={verified&&!!state?.email}/>

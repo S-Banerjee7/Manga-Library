@@ -261,7 +261,7 @@ The server binds to loopback. To turn off all external metadata requests before 
 
 2. Select **Preview import**. Inspect the title and chapter columns. Correct ambiguous splits, then confirm or skip each flagged row. Keep existing chapters is the default. Duplicate policies apply to the title after editing. The server checks again at write time.
 3. Confirm. Jobs run in the background. **Cancel** stops remaining work. **Rollback** reverses unchanged entries from that job. Save the job log if you need to inspect conflicts. Review decimal labels manually if the numbers compare equal but have different text.
-4. **My Library** opens a title's details. Set a reading status, rate in half-stars, enter notes and add comma-separated collections. **Match Review** lists unresolved online lookups. Review match on any detail page can correct a link.
+4. **My Library** opens a title's details. Set a reading status, rate in half-stars, enter notes and select existing collections or create one. **Match Review** lists unresolved online lookups. Review match on any detail page can correct a link.
 5. In **Chapter Manager**, try **+1** followed by **Undo**. Progress and individual chapter records are independent. Choose several rows on one page for bulk actions.
 6. **Discover** searches the provider. **For You** ranks candidates already retrieved, including popular titles. A larger, rated shelf gives the ranker more information.
 7. **Backup & Restore** exports private JSON, CSV or text. Keep your original list and a separate database backup before importing thousands of titles.

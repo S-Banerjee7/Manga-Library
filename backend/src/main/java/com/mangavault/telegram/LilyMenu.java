@@ -22,22 +22,78 @@ class LilyMenu {
 
   private static String option(boolean selected,String name){return (selected?"✓ ":"○ ")+name;}
   Map<String,Object> alerts(long id,long chat,String arg){
-    db.update("insert ignore into lily_preferences(owner) values(?)",id);
+    int current=AlertRules.lock(db,id);
     if(arg.equals("general"))db.update("update accounts set general_lily=not general_lily where id=?",id);
     boolean general=db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id);
-    if(arg.matches("[1248]")){
+    boolean status=arg.equals("states");
+    if(arg.matches("[0-9]{1,3}")){
       int bit=Integer.parseInt(arg);
-      db.update("update lily_preferences set alerts=if(?=8,if(alerts=8,0,8),(alerts & 7) ^ ?) where owner=?",bit,bit,id);
-    } else if(arg.equals("off"))db.update("update lily_preferences set alerts=0 where owner=?",id);
+      AlertRules.select(db,id,AlertRules.toggle(current,bit));
+      status=bit>=16;
+    } else if(arg.equals("off"))AlertRules.select(db,id,0);
     else if(arg.equals("month"))db.update("update lily_preferences set monthly=not monthly where owner=?",id);
+    else if(arg.matches("details [0-9]{1,6}"))return details(id,chat,Integer.parseInt(arg.substring(8)));
     var row=db.queryForMap("select alerts,monthly+0 reports from lily_preferences where owner=?",id);
     long mask=number(row,"alerts");
-    return buttons(chat,"🔔 "+news.preferences(id)+"\nTap to toggle. Full library replaces the other lists. Both chats share settings.\nFor one title, try /latest Garden.",List.of(
+    if(status){
+      var keys=new ArrayList<List<Map<String,String>>>();
+      for(int i=0;i<AlertRules.STATES.size();i++){
+        if(i%2==0)keys.add(new ArrayList<>());
+        int bit=AlertRules.flag(i);
+        keys.getLast().add(tap(option((mask&bit)!=0,AlertRules.STATES.get(i)),"/alert "+bit));
+      }
+      keys.add(List.of(tap("← Alerts","/alerts")));
+      return buttons(chat,"🔔 "+news.preferences(id)+"\nChoose any statuses or turn all off. Dropped titles stay silent.",keys);
+    }
+    return buttons(chat,"🔔 "+news.preferences(id)+"\nChapter lists apply to the site, opted-in email and linked chats. Full library replaces the other lists. Website exclusions always win.\nFor one title, try /latest Garden.",List.of(
       List.of(tap(option(general,"💬 General notifications"),"/alert general")),
       List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2")),
       List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"),tap(option(mask==8,"Full library"),"/alert 8")),
+      List.of(tap(option(mask>=16,"By status"),"/alert states"),tap("Alert details","/alert details 0")),
       List.of(tap("Edit custom list","/tracking"),tap("Mute releases","/alert off")),
       List.of(tap(option(number(row,"reports")==1,"Monthly recap"),"/alert month"),tap("Check now","/latest"))));
+  }
+
+  private Map<String,Object> details(long id,long chat,int page){
+    var prefs=db.queryForMap("""
+        select a.email_chapters,a.mail_topics,a.chat_topics,l.paused+0 paused,p.monthly+0 monthly,
+          p.shared_lists+0 shared_lists,p.alerts
+        from accounts a join telegram_links l on l.owner=a.id join lily_preferences p on p.owner=a.id
+        where a.id=? and l.chat_id=?
+        """,id,chat);
+    var out=new StringBuilder("🔔 "+news.preferences(id));
+    if(number(prefs,"shared_lists")==0 && number(prefs,"alerts")==0)out.append("\nWebsite inbox · library until lists are changed");
+    out.append("\nChapter email · ").append("tracked".equals(prefs.get("email_chapters"))?"shared lists":prefs.get("email_chapters"))
+       .append("\nThis chat · ").append(number(prefs,"paused")==1?"paused":"active")
+       .append(" · Monthly recap ").append(number(prefs,"monthly")==1?"on":"off");
+    for(String channel:List.of("chat","mail")){
+      long bits=number(prefs,channel+"_topics");
+      var labels=List.of("Resumed","Hiatus","Cancelled","Finished","Upcoming","Year in review","Replies");
+      var selected=new ArrayList<String>();
+      for(int i=0;i<labels.size();i++)if((bits&(1<<i))!=0)selected.add(labels.get(i));
+      out.append("\n").append(channel.equals("chat")?"Telegram":"Gmail").append(" · ").append(selected.isEmpty()?"no topics":String.join(", ",selected));
+    }
+    var titles=db.queryForList("""
+        select coalesce(c.title,e.title) title,e.status,e.alerts_excluded+0 excluded,(t.entry_id is not null)+0 custom
+        from entries e left join catalogue c on c.id=e.manga left join lily_tracking t on t.entry_id=e.id
+        where e.owner=? and (e.alerts_excluded or t.entry_id is not null)
+        order by excluded desc,title,e.id limit 11 offset ?
+        """,id,page*10);
+    out.append("\n\nCustom list and website exclusions · ").append(page+1);
+    if(titles.isEmpty())out.append("\nNone");
+    for(var item:titles.stream().limit(10).toList()){
+      out.append("\n").append(number(item,"excluded")==1?"Muted":"Custom");
+      if(number(item,"excluded")==1 && number(item,"custom")==1)out.append(" · Custom");
+      out.append(" · ").append(shortTitle(item.get("title"))).append(" · ").append(item.get("status"));
+    }
+    out.append("\nMuted and Dropped titles stay silent across all lists. Edit exclusions on the website.");
+    var keys=new ArrayList<List<Map<String,String>>>();
+    var nav=new ArrayList<Map<String,String>>();
+    if(page>0)nav.add(tap("Previous","/alert details "+(page-1)));
+    if(titles.size()>10)nav.add(tap("Next","/alert details "+(page+1)));
+    if(!nav.isEmpty())keys.add(nav);
+    keys.add(List.of(tap("← Alerts","/alerts")));
+    return buttons(chat,out.toString(),keys);
   }
 
   Map<String,Object> track(long id,long chat,String arg){
@@ -90,11 +146,12 @@ class LilyMenu {
       left join reader_marks r on r.manga=c.id and r.owner=w.owner
       left join lily_tracking t on t.entry_id=e.id
       left join release_feeds f on f.feed_key=w.feed
-      where w.owner=? and ((?=8 and e.id is not null) or ((? & 1)>0 and coalesce(e.favorite,r.favorite,0))
-        or ((? & 2)>0 and (r.bookmark or e.local_bookmark)) or ((? & 4)>0 and t.entry_id is not null))
+      join lily_preferences p on p.owner=w.owner
+      where w.owner=? and
+      """+AlertRules.matches("p.alerts")+" "+"""
       order by coalesce(e.favorite,r.favorite,0) desc,title,w.item limit 9 offset ?
       """;
-    var list=db.queryForList(sql,id,mask,mask,mask,mask,p*8);
+    var list=db.queryForList(sql,id,p*8);
     var text=new StringBuilder("🔔 "+news.preferences(id)+"\nLatest saved listings · page "+(p+1)+"\n");
     int queued=0;
     for(var row:list.stream().limit(8).toList()){

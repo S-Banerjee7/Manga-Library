@@ -16,6 +16,10 @@ class SourceSafetyTest {
     assertEquals(1,rows.size());
     String cover="https://media.kitsu.app/manga/poster_images/12/medium.jpg";
     assertTrue(Covers.allowed(cover));
+    String current="https://media.kitsu.app/manga/54139/poster_image/medium-9491633b3d19666dba2e36e07413389e.jpeg";
+    assertTrue(Covers.allowed(current));
+    assertFalse(Covers.allowed(current+"?next=bad"));
+    assertFalse(Covers.allowed(current.replace("54139","..")));
     assertFalse(Covers.allowed(cover+"?next=bad"));
     assertFalse(Covers.allowed(cover.replace(".app/",".app.other/")));
     var sample=Kitsu.parse(new ObjectMapper().readTree("""

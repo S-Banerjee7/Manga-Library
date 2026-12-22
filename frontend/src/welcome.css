@@ -140,13 +140,6 @@ dialog.atlas button.atlasNext {
   background: var(--mint);
   width: 25px;
 }
-.atlasFrame[data-scene="1"] .atlasSky,
-.atlasFrame[data-scene="4"] .atlasSky {
-  object-position: 75% center;
-}
-.atlasFrame[data-scene="5"] .atlasSky {
-  object-position: 35% center;
-}
 @media (max-width: 720px) {
   .atlasFrame {
     padding: max(18px, env(safe-area-inset-top)) 5vw

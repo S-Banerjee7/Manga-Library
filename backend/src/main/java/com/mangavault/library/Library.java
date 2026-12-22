@@ -103,6 +103,7 @@ public class Library {
       }
       sql+=")";
     }
+    if ("true".equals(f.get("alertBookmarks"))) sql+=" and (e.local_bookmark or exists(select 1 from reader_marks b where b.owner=e.owner and b.manga=e.manga and b.bookmark))";
     if ("true".equals(f.get("tracked"))) sql+=" and exists(select 1 from lily_tracking lt where lt.entry_id=e.id)";
     if ("true".equals(f.get("unread"))) sql+=" and e.chapter=''";
     if ("true".equals(f.get("started"))) sql+=" and e.chapter<>''";

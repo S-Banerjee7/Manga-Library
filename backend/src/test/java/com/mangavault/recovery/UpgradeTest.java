@@ -17,7 +17,7 @@ class UpgradeTest {
   @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
   @ParameterizedTest
-  @ValueSource(strings={"18","19","20"})
+  @ValueSource(strings={"18","19","20","21"})
   void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
@@ -54,7 +54,7 @@ class UpgradeTest {
       var flyway=Flyway.configure().dataSource(copy.getJdbcUrl(),copy.getUsername(),copy.getPassword()).load();
       assertEquals(version,flyway.info().current().getVersion().getVersion());
       flyway.migrate();flyway.validate();
-      assertEquals("21",flyway.info().current().getVersion().getVersion());
+      assertEquals("22",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){
         assertTrue(r.next());assertEquals(0,r.getInt(1));
       }
