@@ -448,7 +448,8 @@ class DatabaseTest {
     String series="/api/comments/930046";
     long thread=comment(series,first,null);
     long next=comment(series,second,thread);
-    for(int i=0;i<21;i++)jdbc.update("insert into comments(topic,author,body,spoiler) values('series:930046',?,'later',false)",two);
+    // Seed older activity outside the anti-spam window. Ordering uses root IDs.
+    for(int i=0;i<21;i++)jdbc.update("insert into comments(topic,author,body,spoiler,created) values('series:930046',?,'later',false,timestampadd(minute,-10,now()))",two);
     mvc.perform(get(series+"?focus="+next).with(first)).andExpect(status().isOk()).andExpect(jsonPath("$.page").value(1));
     com.mangavault.telegram.DeliveryProbe.check(jdbc,one,884,"/updates?reply="+next+"&series=930046",true);
     jdbc.update("update accounts set mail_topics=0,chat_topics=0 where id=?",one);

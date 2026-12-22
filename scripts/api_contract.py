@@ -48,9 +48,164 @@ for name,fields in {"Capacity":["limit","remaining","used"],"Tour":["step"]}.ite
     doc["components"]["schemas"][name]={"type":"object","required":fields,"properties":{
         k:{"type":"integer","minimum":1 if k=="limit" else 0,**({"maximum":6} if k=="step" else {})}
         for k in fields}}
+# Nested Java records with the same simple name must have distinct wire schemas.
+schemas=doc["components"]["schemas"]
+def ref(name):
+    return {"$ref":"#/components/schemas/"+name}
+def shape(name):
+    if name.endswith("[]"):
+        return {"type":"array","items":shape(name[:-2])}
+    if name in ("string","boolean","number","integer"):
+        return {"type":name}
+    if name=="flag":
+        return {"oneOf":[{"type":"boolean"},{"type":"integer","enum":[0,1]}]}
+    return ref(name)
+def model(name, fields, required=""):
+    props={}
+    for field in fields.split():
+        key,_,kind=field.partition(":")
+        props[key]=shape(kind or "string")
+    schemas[name]={"type":"object","properties":props}
+    if required:
+        schemas[name]["required"]=required.split()
+def operation(path,verb):
+    return doc["paths"]["/api/"+path][verb]
+def content(name):
+    return {"application/json":{"schema":shape(name)}}
+def body(path,name,verb="post"):
+    operation(path,verb)["requestBody"]={"required":True,"content":content(name)}
+def output(path,name,verb="get"):
+    operation(path,verb)["responses"]["200"]["content"]=content(name)
+model("Error","message error status:integer path timestamp")
+model("Tour","step:integer edition:integer","step")
+schemas["Tour"]["properties"]["step"].update(minimum=0,maximum=6)
+schemas["Tour"]["properties"]["edition"].update(minimum=1,example=2)
+model("Accent","accent","accent")
+model("CatalogueSettings","combine:boolean kitsu:boolean")
+model("ChartSelection","sources:string[] previous:string[]")
+model("CollectionEdit","action name next ids:integer[]","action")
+model("LabelEdit","kind revision:integer values:string[] reset:boolean","revision kind")
+model("ReaderEdit","action username displayName password badges:string[]","action")
+model("AlertEdit","action slot:integer name alerts:integer monthly:boolean entry:integer","action")
+schemas["AlertEdit"]["properties"]["action"]["enum"]="block allow pause resume rename unlink cancel revoke toggle preferences recap track untrack exclude include".split()
+schemas["AlertEdit"]["properties"]["alerts"].update(minimum=0,maximum=1023,description="For toggle send one bit. Favorites 1, Bookmarks 2, Custom 4, Full library 8 alone, Reading 16, Rereading 32, Plan to Read 64, On Hold 128, Completed 256, Unclassified 512. Preferences accepts a whole mask and monthly.")
+model("TopicEdit","channel bit:integer enabled:boolean","channel bit enabled")
+schemas["TopicEdit"]["properties"]["bit"]["enum"]=[1,2,4,8,16,32,64]
+schemas["TopicEdit"]["properties"]["channel"]["enum"]=["mail","chat"]
+model("DeleteReader","username","username")
+model("Confirm","revision:integer","revision")
+model("Listing","text","text")
+model("Lookup","url","url")
+model("ImportRow","raw title chapter review:boolean duplicate:boolean existing decision")
+model("ImportBatch","rows:ImportRow[] policy","rows policy")
+model("TelegramUser","id:integer is_bot:boolean")
+model("TelegramChat","id:integer type")
+model("TelegramMessage","message_id:integer text caption chat:TelegramChat from:TelegramUser document:TelegramDocument")
+model("TelegramDocument","file_name")
+model("TelegramCallback","id data from:TelegramUser message:TelegramMessage")
+model("TelegramUpdate","update_id:integer message:TelegramMessage callback_query:TelegramCallback","update_id")
+for path,name in {
+    "account/appearance":"Accent","account/topics":"TopicEdit","collections":"CollectionEdit",
+    "telegram/manage":"AlertEdit","admin/telegram/{id}/manage":"AlertEdit","telegram/webhook":"TelegramUpdate",
+    "admin/catalogue-options":"CatalogueSettings","discover/chart-sources":"ChartSelection",
+    "imports":"ImportBatch","library/{id}/confirm":"Confirm","sources/listing":"Listing","sources/lookup":"Lookup",
+}.items():
+    body(path,name)
+body("admin/readers/{id}","DeleteReader","delete")
+body("admin/readers/{id}","ReaderEdit","put")
+body("library/{id}/labels","LabelEdit","put")
+model("Session","csrf authenticated:boolean","authenticated csrf")
+model("AccessOptions","mode email:boolean full:boolean")
+model("Zone","zone")
+model("Topics","linked:flag mail_topics:integer chat_topics:integer")
+model("Reader","id:integer username role display_name avatar badges muted:flag banned:flag verified_email email_retry email_general:flag email_chapters reader_zone tier permissions:integer welcome_step:integer welcome_edition:integer joined_on joined_via deleted_on last_login last_read chats:integer titles:integer posts:integer")
+model("Pair","url code")
+model("Chat","slot:integer nickname connected last_used uses:integer paused:flag last_report delivery_error:flag ending")
+model("Event","id:integer actor actor_id:integer action slot:integer subject series:integer created flag_id:integer")
+model("AlertState","state bot linked:boolean links:Chat[] alerts:integer shared_lists:flag tracking:Entry[] excluded:Entry[] events:Event[] monthly:flag blocked:flag")
+model("Notice","id:integer created opened:flag message topic:integer target:integer reply_id:integer reply_series:integer departure_id:integer")
+model("Notices","general:flag swipe:flag tab items:Notice[]")
+model("ChapterAlert","id:integer entry_id:integer feed label created opened:flag title favorite:flag bookmark:flag tracked:flag chapter status url")
+model("Comment","id:integer parent:integer body name author_role badges created edited spoiler:flag removed:flag mine:flag")
+model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
+model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
+model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
+model("Entry","id:integer title canonical format chapter edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed latest genres tags total:integer alerts_excluded:flag modified added")
+model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source")
+model("ChapterRow","id:integer label title date readerUrl read:flag sort_order:integer")
+model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] series")
+model("Update","id:integer title manga:integer label detected chapter")
+model("Metadata","title genre tags publication summary manga:integer externalCover manual")
+model("Recommendations","items:Comic[] more:boolean needsPreferences:boolean")
+model("Count","name value:number count:integer id:integer")
+model("Labels","genres:Count[] tags:Count[]")
+model("Analytics","total:integer average:number completed:integer reading:integer review:integer ratings:Count[] statuses:Count[] collections:string[]")
+model("Insights","started:integer matched:integer rated:integer favorites:integer updates:integer titles:integer activeDays:integer best:integer streak:integer zone gain:number step:number trend:Count[] gaps:Count[] genres:Count[] tags:Count[] formats:Count[] publications:Count[] leaders:Count[]")
+model("Job","id:integer created state total:integer processed:integer applied:integer skipped:integer failed:integer preserved:integer failures:integer")
+model("JobItem","id:integer job:integer raw_text title chapter state decision")
+model("Dump","available:boolean state scanned:integer matched:integer")
+model("Ops","people:Reader[] requests:integer errors:integer meanMs:number mailFailures:integer heap:number maxHeap:number jobs:integer batches:Job[] events:Event[]")
+model("TableSize","label records:integer bytes:integer")
+model("Health","online:boolean provider checked:integer schema_name mysql_version latency:number migration accounts:integer entries:integer bytes:integer records:integer quota:integer tables:TableSize[]")
+model("Point","id filename actor origin status reason created:integer duration:integer original:integer size:integer expired:integer sha")
+model("Points","points:Point[] warning")
+model("Progress","monthly:boolean running:boolean configured:boolean stage keep:integer")
+model("Target","series:integer entry:integer")
+model("Staff","bits:integer rows:Report[]")
+model("Report","id:integer body created status title")
+model("TelegramReply","method text chat_id:integer message_id:integer reply_markup:Keyboard")
+model("Keyboard","inline_keyboard:Button[][]")
+model("Button","text url callback_data")
+schemas["Counters"]={"type":"object","additionalProperties":{"type":"integer"}}
+schemas["Page"]["properties"]["rows"]=shape("Entry[]")
+schemas["Card"]["properties"].update(comic=ref("Comic"),entry=ref("Entry"))
+schemas["Backup"]["properties"].update(entries=shape("Entry[]"),history=shape("HistoryItem[]"),chapters=shape("ChapterRow[]"),marks=shape("Comic[]"))
+for path,name in {
+    "session":"Session","access/options":"AccessOptions","account/appearance":"Accent","account/topics":"Topics",
+    "me":"Reader","telegram":"AlertState","notices":"Notices","inbox":"ChapterAlert[]","comments/{series}":"Threads",
+    "library/{id}":"Entry","library/{id}/chapters":"ChapterRow[]","library/{id}/releases":"ReleasePage",
+    "history":"HistoryItem[]","labels":"Labels","analytics":"Analytics","insights":"Insights","collections":"Counters",
+    "editions/{uid}":"Comic","recommendations":"Comic[]","explore":"Comic[]","updates":"Update[]","staff":"Staff",
+    "admin/bans":"Comic[]","admin/catalogue-options":"CatalogueSettings","admin/database/health":"Health",
+    "admin/database/history":"Points","admin/database/progress":"Progress","admin/departures":"Reader[]",
+    "admin/gmail":"Reader[]","admin/log":"Event[]","admin/operations":"Ops","admin/providers":"Counters",
+    "admin/readers":"Reader[]","admin/readers/{id}":"Activity","admin/telegram/{id}":"AlertState","admin/title":"Target",
+    "catalogue/dump":"Dump","imports":"Job[]","imports/{id}":"JobItem[]",
+}.items():
+    output(path,name)
+for path,name in {
+    "telegram/link":"Pair","telegram/webhook":"TelegramReply","account/appearance":"Accent","account/time-zone":"Zone",
+    "admin/catalogue-options":"CatalogueSettings","admin/database/backup":"Progress","imports/preview":"ImportRow[]",
+    "library/{id}/readers":"ReleasePage","library/{id}/releases":"ReleasePage","recommendations/more":"Recommendations",
+    "sources/listing":"Metadata","sources/lookup":"Metadata",
+}.items():
+    output(path,name,"post")
+output("library/{id}/quick","Entry","put")
+params=operation("comments/{series}","get")["parameters"]
+if not any(p["name"]=="focus" for p in params):
+    params.append({"name":"focus","in":"query","required":False,"schema":{"type":"integer","format":"int64"}})
+for path,verbs in doc["paths"].items():
+    for method,op in verbs.items():
+        responses=op["responses"]
+        if path not in ["/api/login","/api/logout","/api/session","/api/telegram/webhook"]:
+            for code,reason in [("400","Invalid request"),("404","Resource unavailable"),("409","Duplicate or stale revision")]:
+                responses[code]={"description":reason,"content":content("Error")}
+        for code in ("401","403","429"):
+            if code in responses:
+                responses[code]["description"]=responses[code]["description"].split(". May")[0]+". May return an empty body."
+        if path.endswith(("/art","/source-cover","/covers/{id}","/export/{format}","/download/{id}")) and method=="get":
+            responses["200"]["content"]={"application/octet-stream":{"schema":{"type":"string","format":"binary"}}}
+        if "requestBody" in op and not op["requestBody"].get("content"):
+            raise SystemExit(f"Missing body {path}")
+
 dest = root / "docs/openapi.json"
 if args.check:
     if json.loads(dest.read_text()) != doc:
+        expected=json.loads(dest.read_text())
+        for group,a,b in [("path",expected["paths"],doc["paths"]),("model",expected["components"]["schemas"],schemas)]:
+            for key in sorted(a.keys()|b.keys()):
+                if a.get(key)!=b.get(key):
+                    print("Changed",group,key)
         raise SystemExit("API contract drift. Regenerate with python3 scripts/api_contract.py and review.")
 else:
     dest.write_text(json.dumps(doc, sort_keys=True, indent=2, ensure_ascii=False)+"\n")
