@@ -84,7 +84,7 @@ public class Library {
     if(!term.isBlank() || !coverage.isBlank()) {
       var matches = new ArrayList<Long>();
       var exact = new ArrayList<Long>();
-      for(var row:db.queryForList("select e.id,e.title,e.chapter,e.status,c.title canonical,c.aliases,rf.latest,rf.problem"
+      for(var row:db.queryForList("select e.id,e.title,e.original_title,e.chapter,e.status,c.title canonical,c.aliases,rf.latest,rf.problem"
           +FROM+"where e.owner=?",owner)) {
         if ("true".equals(f.get("manageable")) && Set.of("Completed","Dropped").contains(row.get("status"))) continue;
         if(!coverage.isBlank() && !Insights.coverage(row).equals(coverage)) continue;
@@ -422,7 +422,7 @@ public class Library {
     boolean relink = !Objects.equals(old.get("manga"), manga);
     db.update(
         "update entries set"
-            + " title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
+            + " original_title=coalesce(original_title,title),title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
             + " where id=?",
         title,
         Parser.key(title),

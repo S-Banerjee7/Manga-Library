@@ -57,24 +57,57 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
     var temp=Files.createTempFile("verify-",".mva");
     try{ledger.verify(latest,temp);}finally{Files.deleteIfExists(temp);}
   }
+  static boolean verifiedMode(String url){
+    // Require a single explicit setting. Never guess which duplicate the driver used.
+    return Arrays.stream(url.split("[?&]"))
+        .filter(k->k.toLowerCase(Locale.ROOT).startsWith("sslmode=")).toList()
+        .equals(List.of("sslMode=VERIFY_IDENTITY"));
+  }
+  static String category(Exception failure){
+    String result="unclassified";
+    Throwable cause=failure;
+    for(int i=0;cause!=null && i<12;i++,cause=cause.getCause()){
+      if(cause instanceof java.security.cert.CertificateException)return "certificate";
+      if(cause instanceof javax.net.ssl.SSLException)result="handshake";
+      else if(cause instanceof java.net.SocketTimeoutException)return "network-timeout";
+      else if(cause instanceof java.net.UnknownHostException)return "name-resolution";
+      else if(cause instanceof java.net.ConnectException)return "connection-refused";
+      else if(cause instanceof SQLException sql && result.equals("unclassified")){
+        String state=Objects.toString(sql.getSQLState(),"");
+        result=switch(state.length()<2?"":state.substring(0,2)){
+          case "08" -> "connection";
+          case "28" -> "authentication";
+          case "42" -> "statement-or-permission";
+          default -> "database";
+        };
+      }
+    }
+    return result;
+  }
   public void migrate(Flyway flyway){
     if(setting("RENDER_EXTERNAL_URL").isEmpty()){
+      if(!setting("RENDER_SERVICE_ID").isEmpty() || "true".equalsIgnoreCase(setting("RENDER")))
+        throw new IllegalStateException("Hosted migration paused. Check the public service configuration.");
       flyway.migrate();
       return;
     }
     var ds=flyway.getConfiguration().getDataSource();
     List<Long> before=null;
-    String check="TLS";
-    try(var c=ds.getConnection();var s=c.createStatement()){
-      try(var rs=s.executeQuery("show session status like 'Ssl_cipher'")){
-        if(!rs.next()||rs.getString(2).isEmpty()||!Arrays.stream(setting("spring.datasource.url").split("[?&]"))
-            .filter(k->k.toLowerCase(Locale.ROOT).startsWith("sslmode=")).toList().equals(List.of("sslMode=VERIFY_IDENTITY")))
-          throw new SQLException();
+    long started=System.nanoTime();
+    String check="connection acquisition";
+    try(var c=ds.getConnection()){
+      check="session cipher query";
+      try(var s=c.createStatement();var rs=s.executeQuery("show session status like 'Ssl_cipher'")){
+        if(!rs.next())throw new SQLException();
+        check="negotiated cipher";
+        if(Objects.toString(rs.getString(2),"").isBlank())throw new SQLException();
       }
+      check="identity verification configuration";
+      if(!verifiedMode(setting("spring.datasource.url")))throw new SQLException();
       check="schema";
       var current=flyway.info().current();
       if(current==null && !setting("BACKUP_KEY").isEmpty())throw new SQLException();
-      if(current!=null && Set.of("16","17","18","19","20","21").contains(current.getVersion().getVersion())){
+      if(current!=null && Set.of("16","17","18","19","20","21","22").contains(current.getVersion().getVersion())){
         check="migration permissions";
         if(!grants(c))throw new SQLException();
         check="legacy database clock";
@@ -84,9 +117,9 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
         check="pre-upgrade recovery point";
         var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
         long admin=db.queryForObject("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
-        String outcome=new RecoveryService(db,env,null).run(admin,"Before V22");
+        String outcome=new RecoveryService(db,env,null).run(admin,"Before V23");
         if(!outcome.startsWith("Backup verified"))throw new SQLException();
-        LOG.info("Pre-V22 recovery point verified");
+        LOG.info("Pre-V23 recovery point verified");
       }
       if(current!=null && "12".equals(current.getVersion().getVersion())){
         check="migration permissions";
@@ -107,6 +140,7 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
         LOG.info("Migration gate passed TLS, grants and independent archive verification");
       }
     }catch(Exception failure){
+      LOG.error("Migration preflight stopped at {} ({}, {} ms)",check,category(failure),(System.nanoTime()-started)/1_000_000);
       throw new IllegalStateException("Migration paused during "+check+". Check the private recovery guide.");
     }
     flyway.migrate();

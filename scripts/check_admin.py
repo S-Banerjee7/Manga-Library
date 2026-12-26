@@ -21,7 +21,7 @@ s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 # Requires an empty disposable database with metadata disabled.
 assert api("library")["total"]==0 and len(api("admin/readers"))==1
 assert api("admin/capacity")==dict(used=1,remaining=4,limit=5)
-assert api("admin/database/health")["migration"]=="22"
+assert api("admin/database/health")["migration"]=="23"
 assert api("admin/gmail/health")["configured"] is False
 robots=requests.get(url[:-4]+"robots.txt",timeout=10)
 assert robots.status_code==200

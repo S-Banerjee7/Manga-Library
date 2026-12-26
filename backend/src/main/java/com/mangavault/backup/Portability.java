@@ -36,7 +36,7 @@ public class Portability {
             "select c.edition_uid,c.aliases source_aliases,c.authors source_authors,c.artists source_artists,c.published source_year,c.summary source_summary,c.publication source_publication,c.total"
                 + " source_total,c.mu_id,e.summary_override,e.publication_override,e.source_url"
                 + " reading_url,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
-                + " manual_json,e.local_bookmark,e.status_since,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
+                + " manual_json,e.original_title,e.alerts_excluded,exists(select 1 from lily_tracking t where t.entry_id=e.id)+0 custom_alert,e.local_bookmark,e.status_since,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
                 + " source_title,c.genres source_genres,c.tags source_tags,c.format"
                 + " source_format,c.url source_url,c.cover"
                 + " cover_url,coalesce(e.genre_override,c.genres)"
@@ -186,6 +186,11 @@ public class Portability {
               (String) r.get("shelves"),
               manga == null ? null : manga.longValue(),
               title),true,true);
+      String original=Parser.clean(Objects.toString(r.get("original_title"),title));
+      Parser.validate(original,"");
+      db.update("update entries set original_title=?,alerts_excluded=? where id=?",original,
+          Boolean.TRUE.equals(r.get("alerts_excluded")) || "1".equals(String.valueOf(r.get("alerts_excluded"))),id);
+      if("1".equals(String.valueOf(r.get("custom_alert"))))db.update("insert ignore into lily_tracking(entry_id) values(?)",id);
       db.update("update entries set local_bookmark=?, status_since=? where id=?",
           Boolean.TRUE.equals(r.get("local_bookmark")),r.get("status_since"),id);
       db.update(

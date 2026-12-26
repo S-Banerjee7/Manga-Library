@@ -8,7 +8,7 @@ import { Button } from "./components/ui/button";
 type Chat = {slot:number; nickname:string; ending:string; paused:number; uses:number;
   last_used?:string; connected:string; last_report?:string; delivery_error:number};
 type Status = {state:string; bot:string; links:Chat[]; blocked:number; monthly:number;
-  shared_lists?:number; excluded?:{id:number;title:string;status:string}[];
+  shared_lists?:number; alert_revision?:number; saved_alerts?:number; excluded?:{id:number;title:string;status:string}[];
   alerts:number; tracking:{id:number; title:string; format?:string; chapter:string}[];
   events:{slot:number; action:string; created:string}[]};
 type Pair = {url:string;code:string};
@@ -62,7 +62,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
   }
 
   const change=(action:string,fields:Record<string,unknown>={})=>
-    save(path+"/manage",{action,...fields},"POST","Settings updated");
+    save(path+"/manage",{action,expectedRevision:d?.alert_revision,...fields},"POST","Settings updated");
   if(isError)return <button onClick={()=>refetch()}>Retry Telegram settings</button>;
   if(!d)return <div className="skeleton"/>;
   const disabled=busy||saving;
@@ -127,8 +127,9 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>)}
     <div className="stack small">
       <strong className="row"><Bell/> Release notifications</strong>
-      <p>Choose any combination of lists and reading statuses. Full library replaces all other choices. Dropped titles stay silent.</p>
-      <small>Changes apply to your website inbox, linked chats and chapter emails if enabled. Each matching title counts once.</small>
+      <p>Choose any combination of lists and reading statuses. Full library remembers your previous choices. Turn it off to restore them, or tap a list to restore and toggle it. Dropped titles stay silent.</p>
+      <small>Your website inbox, linked chats and shared-list emails follow these choices. Older email lists stay separate until you switch in Gmail settings. Each matching title counts once.</small>
+      {d.alerts===8&&<small>Saved selection · {[...options,...statusOptions].filter(([bit])=>bit&(d.saved_alerts??0)).map(([,label])=>label).join(", ")||"None"}</small>}
       {lists(options)}
       <strong>By reading status</strong>
       {lists(statusOptions)}
@@ -141,7 +142,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
         <div hidden={!advanced} id="title-mutes">
           {advanced && <div className="stack small">
             <strong>Mute individual titles</strong>
-            <small>These filters only help you find a title. Muting stops its alerts everywhere, even if it changes status or matches another list. Switch back to Simple without losing your choices.</small>
+            <small>These filters only help you find a title. Muting only stops chapter alerts, across all lists and channels. Replies and account notices are unaffected. Switch back to Simple without losing your choices.</small>
             <select aria-label="Find titles by list or status" value={scope} onChange={e=>{choose(e.target.value);turn(0)}}>
               {["Library","Favorites","Bookmarks","Custom",...statusOptions.map(x=>x[1])].map(n=><option key={n}>{n}</option>)}
             </select>

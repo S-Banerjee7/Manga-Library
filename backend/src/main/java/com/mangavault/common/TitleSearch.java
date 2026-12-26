@@ -39,7 +39,7 @@ public final class TitleSearch {
     return best;
   }
   public static int score(String query, Map<String,Object> row) {
-    return score(query,row.get("title"),row.get("canonical"),row.get("aliases"));
+    return score(query,row.get("title"),row.get("canonical"),row.get("aliases"),row.get("original_title"));
   }
 
   public static void narrow(List<Map<String,Object>> rows,String q) {

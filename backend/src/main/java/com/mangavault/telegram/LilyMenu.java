@@ -23,46 +23,57 @@ class LilyMenu {
   private static String option(boolean selected,String name){return (selected?"✓ ":"○ ")+name;}
   Map<String,Object> alerts(long id,long chat,String arg){
     int current=AlertRules.lock(db,id);
+    long revision=db.queryForObject("select alert_revision from lily_preferences where owner=?",Long.class,id);
+    if(arg.contains("@")){
+      String[] signed=arg.split("@",-1);
+      if(signed.length!=2 || !signed[1].equals(Long.toString(revision)))arg="";
+      else arg=signed[0];
+    }
     if(arg.equals("general"))db.update("update accounts set general_lily=not general_lily where id=?",id);
     boolean general=db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id);
     boolean status=arg.equals("states");
     if(arg.matches("[0-9]{1,3}")){
       int bit=Integer.parseInt(arg);
-      AlertRules.select(db,id,AlertRules.toggle(current,bit));
+      AlertRules.toggle(db,id,current,bit);
       status=bit>=16;
     } else if(arg.equals("off"))AlertRules.select(db,id,0);
     else if(arg.equals("month"))db.update("update lily_preferences set monthly=not monthly where owner=?",id);
     else if(arg.matches("details [0-9]{1,6}"))return details(id,chat,Integer.parseInt(arg.substring(8)));
-    var row=db.queryForMap("select alerts,monthly+0 reports from lily_preferences where owner=?",id);
+    if(arg.equals("month")||arg.equals("general"))
+      db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
+    var row=db.queryForMap("select alerts,monthly+0 reports,alert_revision from lily_preferences where owner=?",id);
+    String stamp="@"+number(row,"alert_revision");
     long mask=number(row,"alerts");
     if(status){
       var keys=new ArrayList<List<Map<String,String>>>();
       for(int i=0;i<AlertRules.STATES.size();i++){
         if(i%2==0)keys.add(new ArrayList<>());
         int bit=AlertRules.flag(i);
-        keys.getLast().add(tap(option((mask&bit)!=0,AlertRules.STATES.get(i)),"/alert "+bit));
+        keys.getLast().add(tap(option((mask&bit)!=0,AlertRules.STATES.get(i)),"/alert "+bit+stamp));
       }
       keys.add(List.of(tap("← Alerts","/alerts")));
       return buttons(chat,"🔔 "+news.preferences(id)+"\nChoose any statuses or turn all off. Dropped titles stay silent.",keys);
     }
-    return buttons(chat,"🔔 "+news.preferences(id)+"\nChapter lists apply to the site, opted-in email and linked chats. Full library replaces the other lists. Website exclusions always win.\nFor one title, try /latest Garden.",List.of(
-      List.of(tap(option(general,"💬 General notifications"),"/alert general")),
-      List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2")),
-      List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"),tap(option(mask==8,"Full library"),"/alert 8")),
+    return buttons(chat,"🔔 "+news.preferences(id)+"\nShared lists apply to the site, linked chats and shared-list email. Full library remembers your previous choices. Muted titles skip chapter alerts.\nFor one title, try /latest Garden.",List.of(
+      List.of(tap(option(general,"💬 General notifications"),"/alert general"+stamp)),
+      List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"+stamp),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2"+stamp)),
+      List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"+stamp),tap(option(mask==8,"Full library"),"/alert 8"+stamp)),
       List.of(tap(option(mask>=16,"By status"),"/alert states"),tap("Alert details","/alert details 0")),
-      List.of(tap("Edit custom list","/tracking"),tap("Mute releases","/alert off")),
-      List.of(tap(option(number(row,"reports")==1,"Monthly recap"),"/alert month"),tap("Check now","/latest"))));
+      List.of(tap("Edit custom list","/tracking"),tap("Mute releases","/alert off"+stamp)),
+      List.of(tap(option(number(row,"reports")==1,"Monthly recap"),"/alert month"+stamp),tap("Check now","/latest"))));
   }
 
   private Map<String,Object> details(long id,long chat,int page){
     var prefs=db.queryForMap("""
         select a.email_chapters,a.mail_topics,a.chat_topics,l.paused+0 paused,p.monthly+0 monthly,
-          p.shared_lists+0 shared_lists,p.alerts
+          p.shared_lists+0 shared_lists,p.alerts,p.saved_alerts
         from accounts a join telegram_links l on l.owner=a.id join lily_preferences p on p.owner=a.id
         where a.id=? and l.chat_id=?
         """,id,chat);
     var out=new StringBuilder("🔔 "+news.preferences(id));
     if(number(prefs,"shared_lists")==0 && number(prefs,"alerts")==0)out.append("\nWebsite inbox · library until lists are changed");
+    if(number(prefs,"alerts")==8)out.append("\nAfter Full library · ").append(LilyNews.describe((int)number(prefs,"saved_alerts")));
+    out.append("\nMuted titles · ").append(db.queryForObject("select count(*) from entries where owner=? and alerts_excluded",Long.class,id));
     out.append("\nChapter email · ").append("tracked".equals(prefs.get("email_chapters"))?"shared lists":prefs.get("email_chapters"))
        .append("\nThis chat · ").append(number(prefs,"paused")==1?"paused":"active")
        .append(" · Monthly recap ").append(number(prefs,"monthly")==1?"on":"off");
@@ -86,7 +97,7 @@ class LilyMenu {
       if(number(item,"excluded")==1 && number(item,"custom")==1)out.append(" · Custom");
       out.append(" · ").append(shortTitle(item.get("title"))).append(" · ").append(item.get("status"));
     }
-    out.append("\nMuted and Dropped titles stay silent across all lists. Edit exclusions on the website.");
+    out.append("\nMuted titles skip chapters. Dropped titles also skip replies. Edit exclusions on the website.");
     var keys=new ArrayList<List<Map<String,String>>>();
     var nav=new ArrayList<Map<String,String>>();
     if(page>0)nav.add(tap("Previous","/alert details "+(page-1)));

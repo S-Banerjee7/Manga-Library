@@ -435,6 +435,8 @@ class DatabaseTest {
     long root=comment(url+a,first,null);
     comment(url+a,first,root);
     assertEquals(0,jdbc.queryForObject("select count(*) from notifications where owner=? and topic=64",Integer.class,one));
+    // A chapter mute must not suppress a reply to this title.
+    jdbc.update("update entries set alerts_excluded=true where id=?",a);
     long reply=comment(url+b,second,root);
     String inbox=mvc.perform(get("/api/notices").with(first)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
     assertTrue(inbox.contains("Reader "+two+" replied to your comment on Silent Garden"));
@@ -489,9 +491,65 @@ class DatabaseTest {
         .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
         .contentType("application/json").content("{\"action\":\"exclude\",\"entry\":"+entry+"}")).andExpect(status().isOk());
     assertTrue(telegram.handle(9,2220,855,"/alert details 0").toString().contains("Orchard"));
+    jdbc.update("update accounts set email_chapters='favorites' where id=?",user);
     telegram.handle(9,2221,855,"/alert 8");
     assertEquals(8,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
     assertFalse(telegram.handle(9,2222,855,"/latest").toString().contains("Orchard"));
     mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(0));
+    telegram.handle(9,2223,855,"/alert 8");
+    assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    telegram.handle(9,2224,855,"/alert 8@0");
+    assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    assertEquals("favorites",jdbc.queryForObject("select email_chapters from accounts where id=?",String.class,user));
+  }
+
+  @Test @org.springframework.transaction.annotation.Transactional
+  void clearScopeIncludesUnloadedRowsAndRetainsNewArrivals() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) select 'scope-test',password_hash,'READER' from accounts where username='admin'");
+    long user=jdbc.queryForObject("select id from accounts where username='scope-test'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("scope-test");
+    for(int i=0;i<65;i++)jdbc.update("insert into notifications(owner,message) values(?,'Old notice')",user);
+    long bound=jdbc.queryForObject("select max(id) from notifications where owner=?",Long.class,user);
+    jdbc.update("insert into notifications(owner,message) values(?,'Fresh notice')",user);
+    jdbc.update("insert into notifications(owner,message) select id,'Other account' from accounts where username='admin'");
+    long first=library.add(user,new Library.Add("A Garden","2",null));
+    long second=library.add(user,new Library.Add("Another Garden","3",null));
+    for(long entry:List.of(first,second)){
+      jdbc.update("update entries set feed_override='mu:sample',favorite=? where id=?",entry==first,entry);
+      jdbc.update("insert into lily_inbox(owner,entry_id,feed,label) values(?,?,'mu:sample','4')",user,entry);
+    }
+    long chapter=jdbc.queryForObject("select max(id) from lily_inbox where owner=?",Long.class,user);
+    for(String action:List.of("clear-general","clear-general","clear-favorites")){
+      mvc.perform(post("/api/notices").param("action",action).param("item",String.valueOf(action.equals("clear-favorites")?chapter:bound))
+          .with(reader).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+          .andExpect(status().is2xxSuccessful());
+    }
+    assertEquals("Fresh notice",jdbc.queryForObject("select message from notifications where owner=?",String.class,user));
+    assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message='Other account'",Integer.class));
+    assertEquals(second,jdbc.queryForObject("select entry_id from lily_inbox where owner=? and not dismissed",Long.class,user));
+  }
+
+  @Test @org.springframework.transaction.annotation.Transactional
+  void progressGainIsNotUniqueChaptersAndOriginalNameStaysPrivate() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) select 'counter-reader',password_hash,'READER' from accounts where username='admin'");
+    long user=jdbc.queryForObject("select id from accounts where username='counter-reader'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("counter-reader");
+    String original="The Beginning After The End";
+    long entry=library.add(user,new Library.Add(original,"0",null));
+    for(String label:List.of("50","20","21","50","51")){
+      long revision=((Number)library.one(user,entry).get("revision")).longValue();
+      library.move(user,new Library.Step(entry,revision,"set",label,null),label.equals("21")?"Telegram":"Website");
+    }
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(81)).andExpect(jsonPath("$.updates").value(5));
+    mvc.perform(get("/api/calendar").with(reader)).andExpect(jsonPath("$[0].current").value(81));
+    long revision=((Number)library.one(user,entry).get("revision")).longValue();
+    var undo=new Library.Step(entry,revision,"undo",null,null);
+    library.move(user,undo);
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(80));
+    revision=((Number)library.one(user,entry).get("revision")).longValue();
+    library.edit(user,entry,new Library.Edit(revision,"Reading",null,false,"","",null,"Private shelf name"),false,false);
+    assertEquals(1,library.list(user,Map.of("q",original)).total());
+    assertEquals("50",library.one(user,entry).get("chapter"));
+    assertThrows(IllegalStateException.class,()->library.move(user,undo));
   }
 }

@@ -12,15 +12,24 @@ final class AlertRules {
     int i=STATES.indexOf(Objects.toString(state,""));
     return i<0?0:flag(i);
   }
-  static int toggle(int current,int bit){
+  static int toggle(int current,int saved,int bit){
     if(bit<=0 || bit>ALL || Integer.bitCount(bit)!=1)throw new IllegalArgumentException("Unknown alert list.");
-    return bit==FULL?(current==FULL?0:FULL):(current&~FULL)^bit;
+    if(bit==FULL)return current==FULL?saved:FULL;
+    return (current==FULL?saved:current)^bit;
+  }
+  static void toggle(JdbcTemplate db,long owner,int current,int bit){
+    int saved=db.queryForObject("select saved_alerts from lily_preferences where owner=?",Integer.class,owner);
+    select(db,owner,toggle(current,saved,bit));
   }
   static void select(JdbcTemplate db,long owner,int mask){
     if(mask<0 || mask>ALL || ((mask&FULL)!=0 && mask!=FULL))
       throw new IllegalArgumentException("Choose full library by itself.");
-    db.update("update lily_preferences set alerts=?,shared_lists=true where owner=?",mask,owner);
-    db.update("update accounts set email_chapters='tracked' where id=? and email_chapters in ('favorites','library')",owner);
+    // MySQL evaluates assignments left to right. Save the outgoing combination first.
+    db.update("""
+        update lily_preferences set saved_alerts=if(?=8 and alerts<>8,alerts,saved_alerts),
+        alerts=?,shared_lists=true,alert_revision=alert_revision+1 where owner=?
+        """,mask,mask,owner);
+    // Legacy email scopes remain separate until explicitly changed in Gmail settings.
   }
   static int lock(JdbcTemplate db,long id){
     db.queryForObject("select id from accounts where id=? for update",Long.class,id);

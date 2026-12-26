@@ -48,3 +48,50 @@ test("shared status lists and title mutes survive Simple view and reload",async(
   await panel.locator("#title-mutes details").getByText("Unmute").click();
   await expect(panel).toContainText("0 muted across all lists");
 });
+
+test("clear only this inbox filter and keep arrivals during dismissal",async({page})=>{
+  let general=[{id:4,through_id:4,message:"Keep this reply",opened:0}];
+  let chapters=[{id:7,through_id:9,title:"Favorite story",favorite:1,label:"3"},
+                {id:9,through_id:9,title:"Other story",favorite:0,label:"6"}];
+  const actions:string[]=[];
+  await page.route("**/api/**",async r=>{
+    const req=r.request(),url=new URL(req.url()),path=url.pathname.slice(5);
+    if(path==="notices"&&req.method()==="POST"){
+      const action=url.searchParams.get("action")!;
+      if(action.startsWith("clear-")){
+        actions.push(action);
+        if(action==="clear-favorites"){
+          expect(url.searchParams.get("item")).toBe("9");
+          chapters=[{id:10,through_id:10,title:"Just arrived",favorite:1,label:"7"},chapters[1]];
+        }else if(action==="clear-general")general=[];
+        else return r.fulfill({status:500,json:{}});
+      }
+      return r.fulfill({status:204});
+    }
+    const data:Record<string,unknown>={
+      session:{authenticated:true,csrf:"fixture"},me:{username:"Aster",role:"READER",welcome_step:null},
+      "account/time-zone":req.method()==="GET"?["Asia/Kolkata"]:{zone:"Asia/Kolkata"},
+      "access/options":{},notices:{items:general,tab:"general"},inbox:chapters
+    };
+    return path in data?r.fulfill({json:data[path]}):r.fulfill({status:404,json:{}});
+  });
+  await page.setViewportSize({width:360,height:740});
+  await page.goto("/settings");
+  await page.getByRole("button",{name:/Release inbox/}).click();
+  const modal=page.getByRole("dialog",{name:"Release inbox"});
+  await modal.getByRole("button",{name:/Manga updates/}).click();
+  await modal.getByRole("button",{name:"Favorites"}).click();
+  await modal.getByRole("button",{name:"Clear all favorite updates"}).click();
+  await expect(modal.getByText("Just arrived",{exact:false}).first()).toBeVisible();
+  await modal.getByRole("button",{name:"All titles"}).click();
+  await expect(modal.getByText("Other story")).toBeVisible();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await modal.getByRole("button",{name:"Clear all chapter updates"}).click();
+  await expect(modal.getByRole("button",{name:"Clear all chapter updates"})).toBeEnabled();
+  await expect(modal.getByText("Other story")).toBeVisible();
+  await modal.getByRole("button",{name:/General/}).click();
+  await expect(modal.getByText("Keep this reply")).toBeVisible();
+  await modal.getByRole("button",{name:"Clear all general notices"}).click();
+  await expect(modal.getByText(/caught up/)).toBeVisible();
+  expect(actions).toEqual(["clear-favorites","clear-updates","clear-general"]);
+});

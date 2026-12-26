@@ -95,6 +95,9 @@
           "entry": {
             "type": "integer"
           },
+          "expectedRevision": {
+            "type": "integer"
+          },
           "monthly": {
             "type": "boolean"
           },
@@ -112,6 +115,9 @@
       },
       "AlertState": {
         "properties": {
+          "alert_revision": {
+            "type": "integer"
+          },
           "alerts": {
             "type": "integer"
           },
@@ -166,6 +172,9 @@
                 "type": "integer"
               }
             ]
+          },
+          "saved_alerts": {
+            "type": "integer"
           },
           "shared_lists": {
             "oneOf": [
@@ -464,6 +473,9 @@
           },
           "status": {
             "type": "string"
+          },
+          "through_id": {
+            "type": "integer"
           },
           "title": {
             "type": "string"
@@ -969,6 +981,20 @@
           "cover": {
             "type": "string"
           },
+          "custom_alert": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
           "edition": {
             "type": "string"
           },
@@ -1008,6 +1034,9 @@
             "type": "string"
           },
           "notes": {
+            "type": "string"
+          },
+          "original_title": {
             "type": "string"
           },
           "publication": {
@@ -1780,6 +1809,9 @@
             "type": "integer"
           },
           "target": {
+            "type": "integer"
+          },
+          "through_id": {
             "type": "integer"
           },
           "topic": {
@@ -10770,10 +10802,25 @@
             "name": "action",
             "required": true,
             "schema": {
+              "enum": [
+                "general",
+                "updates",
+                "swipe",
+                "delivery",
+                "dismiss",
+                "release",
+                "seen",
+                "read",
+                "open",
+                "clear-general",
+                "clear-updates",
+                "clear-favorites"
+              ],
               "type": "string"
             }
           },
           {
+            "description": "Use through_id from the corresponding server list for a clear action. Other actions take a notice ID or preference flag.",
             "in": "query",
             "name": "item",
             "required": false,

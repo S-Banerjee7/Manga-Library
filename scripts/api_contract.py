@@ -86,7 +86,7 @@ model("ChartSelection","sources:string[] previous:string[]")
 model("CollectionEdit","action name next ids:integer[]","action")
 model("LabelEdit","kind revision:integer values:string[] reset:boolean","revision kind")
 model("ReaderEdit","action username displayName password badges:string[]","action")
-model("AlertEdit","action slot:integer name alerts:integer monthly:boolean entry:integer","action")
+model("AlertEdit","action slot:integer name alerts:integer monthly:boolean entry:integer expectedRevision:integer","action")
 schemas["AlertEdit"]["properties"]["action"]["enum"]="block allow pause resume rename unlink cancel revoke toggle preferences recap track untrack exclude include".split()
 schemas["AlertEdit"]["properties"]["alerts"].update(minimum=0,maximum=1023,description="For toggle send one bit. Favorites 1, Bookmarks 2, Custom 4, Full library 8 alone, Reading 16, Rereading 32, Plan to Read 64, On Hold 128, Completed 256, Unclassified 512. Preferences accepts a whole mask and monthly.")
 model("TopicEdit","channel bit:integer enabled:boolean","channel bit enabled")
@@ -122,15 +122,15 @@ model("Reader","id:integer username role display_name avatar badges muted:flag b
 model("Pair","url code")
 model("Chat","slot:integer nickname connected last_used uses:integer paused:flag last_report delivery_error:flag ending")
 model("Event","id:integer actor actor_id:integer action slot:integer subject series:integer created flag_id:integer")
-model("AlertState","state bot linked:boolean links:Chat[] alerts:integer shared_lists:flag tracking:Entry[] excluded:Entry[] events:Event[] monthly:flag blocked:flag")
-model("Notice","id:integer created opened:flag message topic:integer target:integer reply_id:integer reply_series:integer departure_id:integer")
+model("AlertState","state bot linked:boolean links:Chat[] alerts:integer saved_alerts:integer alert_revision:integer shared_lists:flag tracking:Entry[] excluded:Entry[] events:Event[] monthly:flag blocked:flag")
+model("Notice","through_id:integer id:integer created opened:flag message topic:integer target:integer reply_id:integer reply_series:integer departure_id:integer")
 model("Notices","general:flag swipe:flag tab items:Notice[]")
-model("ChapterAlert","id:integer entry_id:integer feed label created opened:flag title favorite:flag bookmark:flag tracked:flag chapter status url")
+model("ChapterAlert","through_id:integer id:integer entry_id:integer feed label created opened:flag title favorite:flag bookmark:flag tracked:flag chapter status url")
 model("Comment","id:integer parent:integer body name author_role badges created edited spoiler:flag removed:flag mine:flag")
 model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
-model("Entry","id:integer title canonical format chapter edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed latest genres tags total:integer alerts_excluded:flag modified added")
+model("Entry","id:integer title original_title custom_alert:flag canonical format chapter edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed latest genres tags total:integer alerts_excluded:flag modified added")
 model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source")
 model("ChapterRow","id:integer label title date readerUrl read:flag sort_order:integer")
 model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] series")
@@ -181,6 +181,11 @@ for path,name in {
 }.items():
     output(path,name,"post")
 output("library/{id}/quick","Entry","put")
+for field in operation("notices","post")["parameters"]:
+    if field["name"]=="action":
+        field["schema"]["enum"]="general updates swipe delivery dismiss release seen read open clear-general clear-updates clear-favorites".split()
+    if field["name"]=="item":
+        field["description"]="Use through_id from the corresponding server list for a clear action. Other actions take a notice ID or preference flag."
 params=operation("comments/{series}","get")["parameters"]
 if not any(p["name"]=="focus" for p in params):
     params.append({"name":"focus","in":"query","required":False,"schema":{"type":"integer","format":"int64"}})

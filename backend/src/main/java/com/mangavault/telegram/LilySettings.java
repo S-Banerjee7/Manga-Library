@@ -21,7 +21,7 @@ public class LilySettings {
 
   Map<String,Object> state(long id) {
     var prefs=db.queryForMap("""
-        select coalesce(p.alerts,0) alerts,coalesce(p.shared_lists,0)+0 shared_lists,coalesce(p.monthly,1)+0 monthly,coalesce(p.blocked,0)+0 blocked
+        select coalesce(p.alerts,0) alerts,coalesce(p.saved_alerts,0) saved_alerts,coalesce(p.alert_revision,0) alert_revision,coalesce(p.shared_lists,0)+0 shared_lists,coalesce(p.monthly,1)+0 monthly,coalesce(p.blocked,0)+0 blocked
         from accounts a left join lily_preferences p on p.owner=a.id where a.id=?
         """,id);
     prefs.put("state",gateway.state);
@@ -48,7 +48,7 @@ public class LilySettings {
   @GetMapping("/admin/telegram/{id}")
   Map<String,Object> review(@PathVariable long id) { return state(id); }
 
-  record Edit(String action,Integer slot,String name,Integer alerts,Boolean monthly,Long entry) {}
+  record Edit(String action,Integer slot,String name,Integer alerts,Boolean monthly,Long entry,Long expectedRevision) {}
 
   @PostMapping("/telegram/manage")
   @Transactional
@@ -70,6 +70,9 @@ public class LilySettings {
     if(slot==0 && Set.of("pause","resume","rename","unlink").contains(e.action()))
       throw new IllegalArgumentException("Select a chat first.");
     if(slot<0 || slot>2) throw new IllegalArgumentException("Choose a valid connection.");
+    if(e.expectedRevision()!=null && !e.expectedRevision().equals(db.queryForObject(
+        "select alert_revision from lily_preferences where owner=? for update",Long.class,id)))
+      throw new IllegalArgumentException("Notification settings changed. Refresh and try again.");
     switch (e.action()) {
       case "block","allow" -> {
         if(!admin) throw new IllegalArgumentException("Administrator access required.");
@@ -79,7 +82,7 @@ public class LilySettings {
       case "toggle","preferences" -> {
         if(e.alerts()==null) throw new IllegalArgumentException("Choose a list.");
         int current=AlertRules.lock(db,id);
-        if(e.action().equals("toggle")) AlertRules.select(db,id,AlertRules.toggle(current,e.alerts()));
+        if(e.action().equals("toggle")) AlertRules.toggle(db,id,current,e.alerts());
         else {
           if(e.monthly()==null)throw new IllegalArgumentException("Choose recap preference.");
           if(current!=e.alerts()) AlertRules.select(db,id,e.alerts());
@@ -93,7 +96,7 @@ public class LilySettings {
           throw new IllegalArgumentException("Choose a title from this library.");
         if(mute){
           db.update("update lily_inbox set dismissed=true,opened=true where owner=? and entry_id=?",id,e.entry());
-          db.update("update notifications set mail_ok=false,chat_ok=false,opened=true where owner=? and target=? and topic<>0",id,e.entry());
+          db.update("delete from lily_milestones where owner=? and item=concat('e',?)",id,e.entry());
         }
       }
       case "track","untrack" -> {
@@ -113,6 +116,8 @@ public class LilySettings {
       case "revoke" -> db.update("delete from telegram_links where owner=?",id);
       default -> throw new IllegalArgumentException("Unknown control.");
     }
+    if(!Set.of("toggle","preferences").contains(e.action()))
+      db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
     event(id,slot,(admin?"Admin · ":"Settings · ")+e.action());
   }
 }

@@ -140,7 +140,7 @@ public class Discussion {
       left join entries e on e.owner=c.author and (e.manga=k.id or
         (e.manga is null and concat('name:',sha2(concat(coalesce(e.edition,'null'),'|',e.title_key),256))=c.topic))
       where c.id=? and c.author<>? and (e.id is not null or k.id is not null)
-        and (e.id is null or (e.status<>'Dropped' and not e.alerts_excluded))
+        and (e.id is null or e.status<>'Dropped')
       """,sent,uid,series==0?0:Long.parseLong(key.substring(7)),message.parent,uid);
     return sent;
   }

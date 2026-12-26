@@ -190,7 +190,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const dbPanel=page.getByRole("button",{name:/Database & Backup/});
     await dbPanel.click();
     await expect(page.locator(".databasePanel")).toContainText("Connected");
-    await expect(page.locator(".databasePanel")).toContainText("Flyway V22");
+    await expect(page.locator(".databasePanel")).toContainText("Flyway V23");
     await expect(page.locator(".databasePanel")).toContainText("Configure independent storage");
     await expect(page.getByRole("button",{name:"Create Database Backup"})).toBeDisabled();
     await dbPanel.click();
@@ -262,9 +262,12 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     for(const width of [360,1280]){
       await page.setViewportSize({width,height:760});
       const options=page.locator(".lilyOptions");
-      await expect(options).toBeVisible();
-      expect(await options.locator("label").first().evaluate(el=>el.clientHeight)).toBeLessThan(88);
-      expect(await options.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+      await expect(options).toHaveCount(2);
+      for(const group of await options.all()){
+        await expect(group).toBeVisible();
+        expect(await group.locator("label").evaluateAll(labels=>labels.every(el=>el.clientHeight<88))).toBeTruthy();
+        expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+      }
     }
     await page.goto("/admin");
     await page.getByText("Registration, permissions & service health").click();
