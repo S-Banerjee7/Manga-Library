@@ -17,7 +17,7 @@ class UpgradeTest {
   @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
   @ParameterizedTest
-  @ValueSource(strings={"18","19"})
+  @ValueSource(strings={"18","19","20","21","22"})
   void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
@@ -35,9 +35,9 @@ class UpgradeTest {
         }
         p.executeBatch();
       }
-      if ("19".equals(version)) {
+      if (!"18".equals(version)) {
         Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword())
-            .target("19").load().migrate();
+            .target(version).load().migrate();
         s.executeUpdate("update entries set status='Dropped',favorite=true where id=1");
         s.executeUpdate("insert into reader_marks(owner,manga,bookmark) values(2,123,true)");
         s.executeUpdate("insert into telegram_links(owner,chat_id,paused,menu_set) values(2,9001,true,true)");
@@ -54,7 +54,10 @@ class UpgradeTest {
       var flyway=Flyway.configure().dataSource(copy.getJdbcUrl(),copy.getUsername(),copy.getPassword()).load();
       assertEquals(version,flyway.info().current().getVersion().getVersion());
       flyway.migrate();flyway.validate();
-      assertEquals("20",flyway.info().current().getVersion().getVersion());
+      assertEquals("23",flyway.info().current().getVersion().getVersion());
+      try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){
+        assertTrue(r.next());assertEquals(0,r.getInt(1));
+      }
       if ("19".equals(version)) {
         try(var r=s.executeQuery("""
             select count(*) from entries e

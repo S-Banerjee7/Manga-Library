@@ -5,7 +5,7 @@ import {TrendingUp,TrendingDown,Minus,CalendarDays,CalendarRange,CalendarCheck} 
 import {useData,client,request,notify} from "./api";
 
 type Board={name:string;start:string;prior:string;current:number;previous:number};
-const format=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:6});
+const format=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:12});
 const date=(d:string)=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
 
 export function CalendarBoards({releases=false}:{releases?:boolean}){

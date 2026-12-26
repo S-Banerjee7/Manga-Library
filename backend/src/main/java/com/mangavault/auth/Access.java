@@ -271,6 +271,10 @@ class Access {
     if(!mail.ready() && (f.general||!f.chapters.equals("off")))
       throw new IllegalArgumentException("Email unavailable. Disable both options together.");
     long id=owner.id();
+    db.queryForObject("select id from accounts where id=? for update",Long.class,id);
+    if(Set.of("library","favorites").contains(f.chapters) &&
+        db.queryForObject("select count(*) from lily_preferences where owner=? and shared_lists",Integer.class,id)>0)
+      throw new IllegalArgumentException("Refresh Settings and choose the shared lists.");
     if(db.update("""
         update accounts set
           email_notice_id=if(email_general=? or mail_topics<>0,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),

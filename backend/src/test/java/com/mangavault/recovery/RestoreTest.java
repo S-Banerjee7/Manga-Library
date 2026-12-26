@@ -86,6 +86,8 @@ class RestoreTest {
       assertEquals(inventory,MigrationGate.counts(c));
       var jdbc=new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
           source.getJdbcUrl(),source.getUsername(),source.getPassword()));
+      assertEquals(1,jdbc.queryForObject("select count(*) from accounts where id=444 and welcome_step is null",Integer.class));
+      jdbc.update("update accounts set welcome_step=6 where id=444");
       int[] runs={0};
       var scheduler=new RecoveryService(jdbc,null,null){
         @Override public boolean configured(){return true;}
@@ -127,9 +129,10 @@ class RestoreTest {
         assertTrue(r.next());assertEquals("fixture",r.getString(1));assertEquals("Telegram",r.getString(2));
         assertEquals("aGk=",r.getString(3));
       }
-      try(var profile=s.executeQuery("select display_name,avatar,body from accounts join comments on author=accounts.id where accounts.id=444")){
+      try(var profile=s.executeQuery("select display_name,avatar,body,welcome_step from accounts join comments on author=accounts.id where accounts.id=444")){
         assertTrue(profile.next());assertEquals("Test Reader",profile.getString(1));
         assertEquals("aGk=",profile.getString(2));assertEquals("Synthetic reply",profile.getString(3));
+        assertEquals(6,profile.getInt(4));
       }
       try(var view=s.executeQuery("select count(*) from reading_sources")){assertTrue(view.next());}
       try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){

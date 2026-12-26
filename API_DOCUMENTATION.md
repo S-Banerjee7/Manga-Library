@@ -1,5 +1,17 @@
 # REST API
 
+## Current contract
+
+The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticated Spring context and augmented with the authentication filters. Run the Maven verification suite with Docker, then run python3 scripts/api_contract.py and review the diff. Use the examples below for dynamic map responses.
+
+| Method and path | Access and result |
+| --- | --- |
+| GET /api/admin/capacity | Admin only. Returns limit, used and nonnegative remaining. Counts every account. |
+| GET /api/me | Includes welcome_step. Null indicates no automatic tour, 0–5 a pending step and 6 dismissal or completion. |
+| PUT /api/me/welcome | Signed-in reader with CSRF. Send {"step":2}. Only pending state changes. A completed reader cannot be re-enrolled this way. |
+| POST /api/collections | Send {"action":"create","name":"Weekend","ids":[42]} to create and attach owned titles atomically. Missing or empty ids creates an empty collection. |
+| POST /api/recommendations/more | A reader without usable positive preferences receives an empty items array, more false and needsPreferences true. |
+
 ## V19 additions
 
 Admin-only Gmail diagnostics use GET `/api/admin/gmail/health` for sender configuration, linked status, account-mail error count and the last manual checks since startup. POST `/api/admin/gmail/check` refreshes the OAuth grant. POST `/api/admin/gmail/test` sends a fixed message to the signed-in administrator's verified mailbox. Both POSTs require CSRF, allow one attempt each per two minutes per instance and return a result with `ok`, `message` and `at`. A positive send result means provider acceptance. Confirm arrival in the mailbox.
@@ -46,10 +58,10 @@ Paths below are relative to `/api`. Mutations require the session CSRF header ex
 | GET `/admin/operations` and `/admin/providers` | Restricted runtime counters, recent staff actions, jobs and provider attempts |
 | POST `/flags/{id}` | Report a Reader comment once |
 | GET `/staff` and POST `/staff/{id}/{action}` | Restricted queue and per-action permission checks for resolve, remove or mute |
-| GET and POST `/notices` | Read general items and preferences. Actions include general, updates, swipe, delivery, open, read, seen, dismiss and release |
+| GET and POST `/notices` | Read general items and preferences. Actions include general, updates, swipe, delivery, open, read, seen, dismiss, release and the scoped clear actions below |
 | Lily `/export` | Personal file only, bound to the current private chat, two-minute confirmation |
 
-See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend after authentication. Only /api is proxied by the web container. The snapshot describes controller routes. Spring Security handles login and logout through filters.
+See [the OpenAPI snapshot](docs/openapi.json). Native development exposes /v3/api-docs and /swagger-ui/index.html on the backend for signed-in administrators. Only /api is proxied by the web container. The snapshot includes controller routes and the two session filters. Spring Security handles login and logout through filters.
 
 ## Administrator disaster recovery
 
@@ -72,7 +84,9 @@ History rows from progress edits can now include origin (Website or Telegram). T
 3. Fetch /api/session again to get the new token. Include it in X-CSRF-TOKEN for all subsequent writes. Use the same site and session cookie.
 4. POST /api/logout with the token. Refresh session state before the next login.
 
-Telegram alert values are 0 for off, 1 for favorites, 2 for bookmarks and 4 for custom tracking. Add selected values to combine them or send 8 alone for the full library. Preferences are shared by both chats. Set monthly separately in the same request.
+Chapter tracking accepts a mask of Favorites 1, Bookmarks 2, Custom 4, Reading 16, Rereading 32, Plan to Read 64, On Hold 128, Completed 256 and Unclassified 512. Use Full library 8 alone, or 0 for none. The toggle action takes one bit. Use the returned alert_revision as expectedRevision to reject stale actions. Full library keeps saved_alerts until switched off. Custom membership and website exclusions are independent. Only chapter alerts use ordinary exclusions. Older email scopes remain separate until explicitly changed.
+
+For example, POST /api/telegram/manage with {"action":"toggle","alerts":16,"expectedRevision":3} toggles Reading. For a title use {"action":"exclude","entry":42} or include. Fetch settings again after saving. An invalid bit, another reader’s title or stale selection requires a refresh. A reply notice uses reply_id and reply_series or a personal target. Use focus on the authorized comment route to locate an older thread.
 
 All paths below use the /api prefix. Send JSON unless a route specifies otherwise. Responses for writes are often empty. The browser refreshes affected queries after saving.
 
@@ -85,8 +99,9 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /admin/telegram/{id} | GET | Administrator only. Review a reader’s Telegram settings and activity |
 | /admin/telegram/{id}/manage | POST | Administrator only. Same actions for a reader, plus block (revokes all) and allow |
 | /inbox | GET | Up to 60 library release notices, favorites first |
+| /notices | POST | Query action clear-general, clear-updates or clear-favorites. Supply item from through_id of the corresponding GET result. A positive ID is required. Only the signed-in reader’s qualifying rows up to that server boundary are dismissed. Retrying with the same boundary preserves later arrivals. |
 | /inbox/read | POST | Query through (inclusive notice ID) and optional favorites boolean to mark notices seen |
-| /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns a sendMessage response or an empty acknowledgement |
+| /telegram/webhook | POST | Telegram Update JSON with X-Telegram-Bot-Api-Secret-Token. This route uses webhook authentication instead of browser CSRF. Returns an editMessageText or sendMessage response, or an empty acknowledgement after handling the edit directly |
 | /profile | GET | Username and role |
 | /library | GET | Use manageable=true for Chapter Manager to omit Completed and Dropped before pagination. q, name (titles and aliases only), coverage (exact insights category), unread, started, status, favorite, rating, format, shelves, genres, tags, sync_state, sort, minPublished, maxPublished, recent, page and size. Published chapters sorts descending by the larger of the numeric release and catalogue total while tracking is on. The latest field retains the feed label. catalogue_ahead indicates that the badge displays total. Bounds are inclusive and optional. Page starts at zero and size is capped at 100. Returns rows and total. |
 | /library | POST | title, chapter and optional manga ID already in catalogue. Returns ID. |
@@ -139,7 +154,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /admin/bans | GET | Admin only. List hidden catalogue titles. |
 | /admin/bans/{id} | PUT, DELETE | Admin only. Hide from Discover or restore by catalogue ID. |
 | /admin/log | GET | Admin only. Latest 80 moderation actions. |
-| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS counts all accounts and defaults to five for absent or nonpositive values. |
+| /admin/readers | GET, POST | Administrator only. List accounts or create a reader with username and password. VAULT_MAX_ACCOUNTS counts all accounts and defaults to five when absent. Invalid values prevent startup. |
 | /titles | POST | Only title required. Optional chapter, manga, genre, tags, summary, publication, url, disabled, manual, externalCover, art and readerPattern. This optional HTTPS pattern has exactly one {chapter} in its path or query. The details endpoint accepts the same field. Send an empty string to clear it. Entry and JSON exports use reader_pattern. |
 | /sources/lookup | POST | Read provider details from a supported HTTPS series URL in url. |
 | /library/{id}/details | PUT | Save source and metadata fields with the current revision. Omit art to keep it. Send an empty string to reset it. |

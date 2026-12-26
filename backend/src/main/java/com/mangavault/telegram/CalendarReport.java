@@ -47,9 +47,7 @@ class CalendarReport {
   }
   record Comparison(Period period,Totals now,Totals before){}
   static BigDecimal gain(String from,String to){
-    var first=Releases.order(from);
-    var last=Releases.order(to);
-    return first.signum()>=0&&last.compareTo(first)>0?last.subtract(first):BigDecimal.ZERO;
+    return Releases.forwardGain(from,to);
   }
   // Each event is read once. Ignore undos, imports and unknown chapter positions.
   List<Comparison> read(long user,List<Period> periods,LocalDate until,boolean releases){

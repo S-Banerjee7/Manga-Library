@@ -84,7 +84,7 @@ public class Library {
     if(!term.isBlank() || !coverage.isBlank()) {
       var matches = new ArrayList<Long>();
       var exact = new ArrayList<Long>();
-      for(var row:db.queryForList("select e.id,e.title,e.chapter,e.status,c.title canonical,c.aliases,rf.latest,rf.problem"
+      for(var row:db.queryForList("select e.id,e.title,e.original_title,e.chapter,e.status,c.title canonical,c.aliases,rf.latest,rf.problem"
           +FROM+"where e.owner=?",owner)) {
         if ("true".equals(f.get("manageable")) && Set.of("Completed","Dropped").contains(row.get("status"))) continue;
         if(!coverage.isBlank() && !Insights.coverage(row).equals(coverage)) continue;
@@ -103,6 +103,7 @@ public class Library {
       }
       sql+=")";
     }
+    if ("true".equals(f.get("alertBookmarks"))) sql+=" and (e.local_bookmark or exists(select 1 from reader_marks b where b.owner=e.owner and b.manga=e.manga and b.bookmark))";
     if ("true".equals(f.get("tracked"))) sql+=" and exists(select 1 from lily_tracking lt where lt.entry_id=e.id)";
     if ("true".equals(f.get("unread"))) sql+=" and e.chapter=''";
     if ("true".equals(f.get("started"))) sql+=" and e.chapter<>''";
@@ -421,7 +422,7 @@ public class Library {
     boolean relink = !Objects.equals(old.get("manga"), manga);
     db.update(
         "update entries set"
-            + " title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
+            + " original_title=coalesce(original_title,title),title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
             + " where id=?",
         title,
         Parser.key(title),
@@ -466,8 +467,9 @@ public class Library {
           case "undo" -> {
             var h =
                 db.queryForMap(
-                    "select * from history where entry_id=? and undone=0 and source='manual' order"
-                        + " by id desc limit 1",
+                    "select h.* from history h where h.entry_id=? and not h.undone and h.source='manual' "+
+                    "and not exists(select 1 from history newer where newer.entry_id=h.entry_id and newer.id>h.id "+
+                    "and newer.source not in ('manual','undo','status')) order by h.id desc limit 1",
                     s.id);
             if (!old.equals(h.get("current_label")))
               throw new IllegalArgumentException("Progress has since changed");

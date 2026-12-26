@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## Candidate · Verification in progress
+
+The approved baseline is V20. The candidate includes V21 for welcome progress, V22 for shared alerts and conversation destinations, and V23 for saved selections, stale menu detection and original personal titles. The version of the next software release is undecided. See [changes](CHANGELOG.md), [verification](TESTING.md) and [go-live checks](docs/RELEASE.md). Older entries are historical. No live account limits or integrations should be edited by this branch.
+
 ## V20 · Reading controls
 
 In-library icons change colour on neutral buttons. Title details label personal status and series publication separately. Reading uses blue, Rereading violet and Completed green. Reader controls use immediate feedback and ordered writes per title. Chapter Manager filters before counting or pagination. Progress checks cover manual, bulk, undo, chapter records, imports and Telegram. Status events are distinct from chapter activity and survive personal backups. Dropped suppresses release and publication notices and comment alerts for that entry. Existing channel preferences and tracking remain intact.
@@ -61,7 +65,7 @@ Flyway V13 adds progress origin and expiring confirmations. Lily supports paged 
 
 Unread filters preserve explicit chapter zero. Analytics release groups link to the matching shelf. The dashboard shows a personal greeting and a compact inbox. Library and discovery searches use title and alias matching, and For You includes saved title signals. Cache reuse reduces repeated requests. First loads still depend on remote availability.
 
-Flyway V12 keeps existing Telegram links and supports two connections per reader. Progress notes from text, captions and filenames need confirmation. Notifications can use favorites, bookmarks, custom titles or the entire library. Monthly activity reports use chapter gains, and administrator tools support connection review and revocation. See [setup](RENDER.md#telegram-setup), [instructions](README.md#telegram) and [verification](TESTING.md).
+Flyway V12 keeps existing Telegram links and supports two connections per reader. Progress notes from text, captions and filenames need confirmation. Notifications can use favorites, bookmarks, custom titles or the entire library. Monthly activity reports use chapter gains, and administrator tools support connection review and revocation. See [setup](RENDER.md#telegram-setup), [instructions](GUIDE.md#project-lily--telegram) and [verification](TESTING.md).
 
 ## Published counts and recommendations · 17 December 2026
 
@@ -69,7 +73,7 @@ The badge, Telegram progress and published ranges distinguish a higher catalogue
 
 ## Telegram · 17 December 2026
 
-A webhook in the existing Spring service supports private chat linking, progress lookup and edits, undo, recent titles, release checks, linked chapters and confirmed removal. Each installation needs a dedicated token. See [setup](RENDER.md#telegram-setup), [commands](README.md#telegram) and [verification](TESTING.md). Live delivery requires a configured bot.
+A webhook in the existing Spring service supports private chat linking, progress lookup and edits, undo, recent titles, release checks, linked chapters and confirmed removal. Each installation needs a dedicated token. See [setup](RENDER.md#telegram-setup), [commands](GUIDE.md#project-lily--telegram) and [verification](TESTING.md). Live delivery requires a configured bot.
 
 ## Saved titles and chapter links
 

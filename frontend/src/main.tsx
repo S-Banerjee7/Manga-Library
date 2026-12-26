@@ -1,3 +1,4 @@
+import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import { PasswordField } from "./PasswordField";
@@ -153,15 +154,27 @@ function Login() {
     </div>
   );
 }
+const Welcome=lazy(()=>import("./Welcome").catch(()=>{
+  notify("The tour is unavailable. Refresh and try again in Settings.");
+  return {default:()=><></>};
+}));
 function Preferences() {
+  const [preview,show]=useState(false);
+  const reader=useData<{display_name?:string;username:string}>("me").data;
   const [theme, set] = useState(localStorage.theme || "dark");
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"],["welcome-tour","Welcome tour"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
+      <section id="welcome-tour" className="panel stack">
+        <h2>Welcome tour</h2>
+        <p>Explore Glypharyn again anytime. The examples won’t change your library or reading progress.</p>
+        <button onClick={()=>show(true)}>Replay welcome tour</button>
+        {preview&&<Suspense fallback={null}><Welcome start={0} name={reader?.display_name||reader?.username||""} replay close={()=>show(false)}/></Suspense>}
+      </section>
       <div id="inbox"><InboxSettings/></div>
       <div id="lily"><Telegram /></div>
       <TimeZone/>
@@ -249,7 +262,8 @@ function Traffic(){
 }
 function Shell() {
   useAccent();
-  const { data: me } = useData<{ role: string; reader_zone?:string }>("me", 60000);
+  const [dismissed,dismiss]=useState(false);
+  const { data: me } = useData<{ role: string; reader_zone?:string; welcome_step?:number|null; display_name?:string; username:string }>("me", 60000);
   useEffect(()=>{
     if(me?.reader_zone&&readerZone!==me.reader_zone&&supported(me.reader_zone)){
       applyZone(me.reader_zone);
@@ -258,7 +272,7 @@ function Shell() {
   },[me?.reader_zone]);
   const admin = me?.role === "ADMIN";
   const saving = useUI((s) => s.saving);
-  const { pathname,search } = useLocation(),
+  const { pathname,search,hash,key:routeKey } = useLocation(),
     menu = useUI((s) => s.menu);
   const [add, toggle] = useState(false),
     [compact, collapse] = useState(false),
@@ -267,8 +281,29 @@ function Shell() {
     useUI.setState({ menu: false });
     window.scrollTo(0, 0);
   }, [pathname]);
+  useEffect(()=>{
+    if(!["#lily","#gmail","#security","#discussion","#moderation","#database"].includes(hash))return;
+    // Lazy routes and data-backed sections can mount after navigation.
+    const locate=()=>{
+      if(hash==="#moderation"){
+        const consolePanel=document.querySelector<HTMLDetailsElement>("#adminConsole");
+        if(consolePanel)consolePanel.open=true;
+      }
+      const el=document.getElementById(hash.slice(1));
+      if(!el)return false;
+      if(hash==="#database")el.querySelector<HTMLButtonElement>('button[aria-expanded="false"]')?.click();
+      el.scrollIntoView({block:"start"});
+      return true;
+    };
+    if(locate())return;
+    const observer=new MutationObserver(()=>{if(locate())observer.disconnect()});
+    observer.observe(document.body,{childList:true,subtree:true});
+    const timer=setTimeout(()=>observer.disconnect(),10000);
+    return ()=>{clearTimeout(timer);observer.disconnect()};
+  },[routeKey,hash]);
   useEffect(() => {
     const hot = (ev: KeyboardEvent) => {
+      if(document.querySelector("dialog[open]"))return;
       if ((ev.metaKey || ev.ctrlKey) && ev.key === "k") {
         ev.preventDefault();
         field.current?.focus();
@@ -283,6 +318,8 @@ function Shell() {
     <div
       className={"shell " + (compact ? "compact " : "") + (menu ? "menu" : "")}
     >
+      {!dismissed&&typeof me?.welcome_step==="number"&&me.welcome_step>=0&&me.welcome_step<6&&
+        <Suspense fallback={null}><Welcome start={me.welcome_step} name={me.display_name||me.username} replay={false} close={()=>dismiss(true)}/></Suspense>}
       {menu && (
         <button
           aria-label="Close navigation"
@@ -403,7 +440,7 @@ function Shell() {
             <Route path="/profile" element={<Profile />} />
             <Route path="/settings" element={me?.role==="MODERATOR"&&new URLSearchParams(search).get("panel")==="moderation"?<StaffPanel/>:<Preferences />} />
             <Route path="*" element={<Link to="/">Back to dashboard</Link>} />
-            <Route path="/updates" element={<Updates />} />
+            <Route path="/updates" element={new URLSearchParams(search).has("reply")?<Conversation/>:<Updates />} />
           </Routes>
         </Suspense>
         <footer>
@@ -423,7 +460,7 @@ function Shell() {
           <a href="https://mangadex.org/" rel="noreferrer">
             MangaDex
           </a>{" "}
-          · Artwork belongs to its respective owners.
+          · Artwork belongs to its respective owners.{" "}<a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
         </footer>
       </motion.main>
       <div className="dock">

@@ -390,6 +390,7 @@ export default function Admin() {
   const focus=Number(params.get("focus"))||0;
   const departures=useData<Departure[]>("admin/departures?focus="+focus,undefined,tab==="departures");
   const log = useData<Event[]>("admin/log", undefined, tab === "log");
+  useEffect(()=>{set("")},[tab,user]);
   if (!people)
     return isError ? (
       <button onClick={() => refetch()}>Retry reader list</button>

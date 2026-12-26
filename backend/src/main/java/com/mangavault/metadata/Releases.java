@@ -48,6 +48,12 @@ public class Releases {
     return position(s).base;
   }
 
+  /** Recorded movement only. Blank is unknown and literal zero is a valid baseline. */
+  public static BigDecimal forwardGain(String from,String to) {
+    BigDecimal first=order(from), last=order(to);
+    return first.signum()>=0 && last.compareTo(first)>0 ? last.subtract(first) : BigDecimal.ZERO;
+  }
+
   public static int compare(String a, String b) {
     return position(a).compareTo(position(b));
   }

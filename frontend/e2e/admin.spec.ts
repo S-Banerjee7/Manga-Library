@@ -99,6 +99,8 @@ test("reader moderation, staff badges, Discover bans and lettered releases", asy
   });
   try {
     await login(guest, "/admin", user, password);
+    await guest.getByRole("button",{name:"Skip",exact:true}).click();
+    await expect.poll(async()=> (await (await guest.request.get("/api/me")).json()).welcome_step).toBe(6);
     await expect(
       guest.getByRole("heading", { name: "Dashboard" }),
     ).toBeVisible();

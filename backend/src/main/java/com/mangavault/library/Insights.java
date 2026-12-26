@@ -104,10 +104,7 @@ public class Insights {
       Long id = ((Number) row.get("entry_id")).longValue();
       active.merge(id, 1, Integer::sum);
       names.put(id, (String) row.get("title"));
-      var before = Releases.order((String) row.get("previous"));
-      var after = Releases.order((String) row.get("current_label"));
-      if (before.signum() >= 0 && after.compareTo(before) > 0)
-        gain = gain.add(after.subtract(before));
+      gain=gain.add(Releases.forwardGain((String)row.get("previous"),(String)row.get("current_label")));
     }
     var trend = new LinkedHashMap<LocalDate, Integer>();
     int step = days == 365 ? 14 : days == 90 ? 3 : 1;

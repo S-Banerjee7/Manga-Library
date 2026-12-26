@@ -1,7 +1,8 @@
 import {Jump} from "./BrowseControls";
 import {stampAt} from "./clock";
 import { Badges } from "./badges";
-import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
+import { useEffect, useState } from "react";
 import { MessageCircle, Reply, Send } from "lucide-react";
 import { type Entry, save, useData, useUI } from "./api";
 import { Button } from "./components/ui/button";
@@ -19,10 +20,16 @@ type Comment = {
   created: string;
   edited?: string;
 };
-type Result = { rows: Comment[]; threads: number; admin: boolean };
-export function Comments({ series, entry }: { series: number; entry?: Entry }) {
+type Result = { page:number; rows: Comment[]; threads: number; admin: boolean };
+export function Conversation(){
+  const [params]=useSearchParams();
+  const series=Number(params.get("series")), entry=Number(params.get("entry")), focus=Number(params.get("reply"));
+  if(!focus || (!series && !entry))return <p>This conversation is unavailable.</p>;
+  return <Comments key={focus} series={series} entry={{id:entry}} focus={focus}/>;
+}
+export function Comments({ series, entry, focus }: { series: number; entry?: Pick<Entry,"id">; focus?:number }) {
   const muted = !!useData<{ muted: boolean }>("me").data?.muted;
-  const [page, go] = useState(0),
+  const [selected, go] = useState<number|undefined>(undefined),
     [edit, editing] = useState<Comment>(),
     [reply, replyTo] = useState<Comment>(),
     [body, write] = useState(""),
@@ -30,9 +37,13 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
   const path = "comments/" + series,
     query = series ? "" : "entry=" + entry?.id + "&";
   const { data, isError, refetch } = useData<Result>(
-    path + "?" + query + "page=" + page,
+    path + "?" + query + (focus && selected===undefined ? "focus="+focus : "page="+(selected??0)),
     30000,
   );
+  const page=selected??data?.page??0;
+  useEffect(()=>{
+    if(focus && selected===undefined && data)document.getElementById("reply-"+focus)?.scrollIntoView({block:"center"});
+  },[focus,selected,!!data]);
   const busy = useUI((s) => s.saving);
   const clear = () => {
     write("");
@@ -43,7 +54,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
   const item = (c: Comment) => {
     const stamp = stampAt(c.created);
     return (
-      <article key={c.id} className={"comment" + (c.parent ? " response" : "")}>
+      <article id={"reply-"+c.id} style={c.id===focus?{outline:"2px solid var(--accent)",outlineOffset:3}:undefined} key={c.id} className={"comment" + (c.parent ? " response" : "")}>
         {c.removed ? (
           <small>Comment removed</small>
         ) : (
@@ -126,6 +137,7 @@ export function Comments({ series, entry }: { series: number; entry?: Entry }) {
         </h2>
         <button onClick={() => refetch()}>Refresh posts</button>
       </div>
+      {focus && isError && <p>This conversation may have moved or been removed.</p>}
       <small>
         Shared with signed-in readers under your display name or reader number.{" "}
         {series === 0

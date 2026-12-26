@@ -26,6 +26,20 @@ class AccessTest {
     r.add("spring.datasource.password",mysql::getPassword);
   }
   @Autowired JdbcTemplate jdbc;
+  @Test void capacityConfiguration() throws Exception {
+    var independent=new Profiles(null,jdbc,null);
+    assertEquals(5,independent.capacity().limit());
+    for(String invalid:List.of("", "0","-1","2.5","lots","2147483648"))
+      assertThrows(IllegalArgumentException.class,()->independent.configureCapacity(invalid));
+    long used=independent.capacity().used();
+    independent.configureCapacity("1");
+    assertTrue(independent.full());
+    assertEquals(used,independent.capacity().used());
+    assertEquals(0,independent.capacity().remaining());
+    independent.configureCapacity("12");
+    assertEquals(12-used,independent.capacity().remaining());
+  }
+
   @org.springframework.test.context.bean.override.mockito.MockitoBean Mail mail;
   @Autowired com.mangavault.telegram.LilyNews news;
   @Autowired com.mangavault.telegram.TelegramBot bot;
@@ -247,6 +261,22 @@ class AccessTest {
       for(var result:futures)if(result.get(60,TimeUnit.SECONDS))admitted++;
       assertEquals(3,admitted);
       assertEquals(5,accounts.count());
+      try {
+        profiles.configureCapacity("6");
+        profiles.create(new Profiles.Create("extra-reader",secret));
+        assertEquals(6,accounts.count());
+        jdbc.update("update accounts set joined_on='2035-01-01 00:00:00' where username='extra-reader'");
+        var newest=(Map<?,?>)((List<?>)profiles.readers()).getFirst();
+        assertEquals("extra-reader",newest.get("username"));
+        assertEquals(0,jdbc.queryForObject("select welcome_step from accounts where username='extra-reader'",Integer.class));
+        profiles.configureCapacity("2");
+        assertEquals(0,profiles.capacity().remaining());
+        assertThrows(IllegalArgumentException.class,()->profiles.create(new Profiles.Create("over-limit",secret)));
+        assertEquals(6,accounts.count());
+      } finally {
+        jdbc.update("delete from accounts where username='extra-reader'");
+        profiles.configureCapacity("5");
+      }
       var owners=jdbc.queryForList("select id from accounts",Long.class);
       var batch=new ArrayList<Object[]>();
       for(long owner:owners)for(int i=1;i<=600;i++){

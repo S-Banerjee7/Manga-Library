@@ -4,7 +4,9 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ .
-RUN npm run build && test -s dist/about.html && test -s dist/privacy.html && test -s dist/terms.html
+RUN npm run build && grep -Fq 'Allow: /privacy.html' dist/robots.txt && test -s dist/index.html && for scene in lantern-hall reading-nook silk-bookmark star-atlas wisteria-bridge living-gallery; do \
+      test -s "$(find dist/assets -name "$scene-*.webp" -print -quit)" || exit 1; \
+    done && test -s dist/glyph.svg && test -s dist/robots.txt && test -s dist/info.css && test -s dist/about.html && test -s dist/privacy.html && test -s dist/terms.html
 
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /app/backend
@@ -14,6 +16,7 @@ COPY --from=ui /app/dist /app/frontend/dist
 RUN mvn -s build-settings.xml -ntp -B package -Pdesktop -DskipTests
 
 FROM eclipse-temurin:25-jre
+LABEL org.opencontainers.image.title="Glypharyn"
 COPY --from=build /app/backend/target/mangavault-*.jar /app.jar
 ENV COOKIE_SECURE=true \
     VAULT_MAINTENANCE=false \

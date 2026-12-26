@@ -209,7 +209,7 @@ public class Discovery {
       args.add(account);
       if (!term.isEmpty()) {
         var matches=db.queryForList("select id,title,aliases,genres,tags from catalogue where format=? order by refreshed desc limit 3000",format);
-        TitleSearch.narrow(matches,term);
+        TitleSearch.discover(matches,term);
         if(matches.isEmpty()) return new Shelf(List.of(),sources.names,false);
         sql+=" and c.id in ("+slots(matches.size())+")";
         for(var candidate:matches) args.add(candidate.get("id"));
@@ -237,8 +237,7 @@ public class Discovery {
       if (more) rows = rows.subList(0,24);
     }
     if (!local && !term.isEmpty()) {
-      TitleSearch.narrow(rows,term);
-      if(!rows.isEmpty() && TitleSearch.score(term,rows.getFirst())==3) more=false;
+      TitleSearch.discover(rows,term);
     }
     return new Shelf(project(account, rows), sources.names, more);
   }

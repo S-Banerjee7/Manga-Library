@@ -32,7 +32,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
   async function write(action:string) {
     const next = draft.trim();
     if (await save("collections",{action, name:action==="create"?next:name,next,ids},"POST",
-      action==="delete"?"Collection removed. Titles kept.":"Collection saved")) {
+      action==="delete"?"Collection removed. Titles kept.":action==="create"?"Collection “"+next+"” created.":action==="rename"?"Collection renamed.":"Collection updated.")) {
       if(action==="create" || action==="rename") choose(next);
       else if(action==="delete") choose("");
       else { select([]); turn(0); }
@@ -54,7 +54,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
       </form></>}
       <div className="shelfGrid">
         {Object.entries(data).map(([key,n])=>
-          <div key={key} className="collectionTile"><button className="shelfChip" aria-pressed={name===key} disabled={busy} onClick={()=>{toggle(false);choose(key);}}>
+          <div key={key} className="collectionTile"><button className="shelfChip" aria-pressed={name===key} disabled={busy} onClick={()=>{toggle(false);choose(name===key?"":key);}}>
             <Folder size={21}/><span>{key}</span><small>{n} {n===1?"title":"titles"}</small>
           </button>
           <button className="removeShelf" disabled={busy} title={"Delete "+key} aria-label={"Remove shelf "+key}

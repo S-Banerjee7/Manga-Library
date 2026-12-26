@@ -94,8 +94,10 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
     <button type="button" disabled={busy||clock.busy} onClick={back}>Back to sign in</button>
   </form>
 }
+import { Profile } from "./controls";
 import {NotificationTopics} from "./CalendarBoards";
 export function AccountSecurity(){
+  const [profile,showProfile]=useState(false);
   const state=useOptions(), me=useData<{email_chapters:string;email_general:number;email_retry?:string;verified_email?:string;role:string;username:string}>("me").data;
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
   const clock=useCode();
@@ -109,7 +111,15 @@ export function AccountSecurity(){
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Only an admin can change your username</small>
-    <a href="/profile">Profile &amp; password →</a>
+    <button className="profileJump" aria-expanded={profile} aria-controls="accountProfile" onClick={()=>{
+      showProfile(!profile);
+      if(!profile) requestAnimationFrame(()=>{
+        const panel=document.getElementById("accountProfile");
+        panel?.focus({preventScroll:true});
+        panel?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+      });
+    }}>{profile?"Hide profile":"Profile & password →"}</button>
+    <div hidden={!profile} id="accountProfile" tabIndex={-1}>{profile&&<Profile embedded/>}</div>
     <div id="gmail" className="stack gmailBox">
     <div className="row between wrap"><h2 className="row"><Mail/> Gmail</h2><small className="deliveryBadge">{verified?"Verified":"Not connected"}</small></div>
     {verified?<><strong>{me?.verified_email}</strong><small>Used for password recovery and the email updates you choose.</small>
@@ -139,11 +149,11 @@ export function AccountSecurity(){
       <label>New chapter emails
         <select value={chapters} disabled={!verified||(!state?.email&&chapters==="off")}
           onChange={e=>save("account/delivery",{general,chapters:e.target.value})}>
-          <option value="off">Off</option><option value="favorites">Favorites</option>
-          <option value="tracked">Use Lily’s release alert lists</option><option value="library">Full library</option>
+          <option value="off">Off</option>{chapters==="favorites"&&<option value="favorites">Favorites · existing email list</option>}
+          <option value="tracked">Use shared chapter lists</option>{chapters==="library"&&<option value="library">Full library · existing email list</option>}
         </select>
       </label>
-      {chapters==="tracked"&&<small>Choose lists under Telegram. If release alerts are off, no chapter emails will arrive.</small>}
+      {chapters==="tracked"&&<small>Choose Release notifications under Telegram, even without a linked chat. If release alerts are off, no chapter emails will arrive.</small>}
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {stampAt(me.email_retry)}.</small>}
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable chapter and account emails</button>}
       <NotificationTopics email={verified&&!!state?.email}/>
@@ -163,7 +173,7 @@ export function AccountSecurity(){
 }
 export function StaffPanel(){
   const {data}=useData<{bits:number;rows:{id:number;username:string;body:string}[]}>("staff");
-  return <section className="panel stack"><h2 className="row"><ShieldCheck/> Moderator panel</h2>
+  return <section id="moderation" className="panel stack"><h2 className="row"><ShieldCheck/> Moderator panel</h2>
     <ChartSettings/>
     <small>Reported comments · Oldest first</small>
     {data?.rows.length===0&&<p>No reports waiting.</p>}
@@ -197,7 +207,7 @@ export function AdminConsole(){
   const [open,toggle]=useState(false),[email,set]=useState("");
   const state=useOptions(), {data:d,refetch}=useData<Ops>("admin/operations",undefined,open);
   const providers=useData<Record<string,number>>("admin/providers",undefined,open);
-  return <details className="panel" onToggle={event=>toggle(event.currentTarget.open)}>
+  return <details id="adminConsole" className="panel" onToggle={event=>toggle(event.currentTarget.open)}>
     <summary>Registration, permissions &amp; service health</summary>
     {open&&<div className="stack">
       <h3>Registration</h3>

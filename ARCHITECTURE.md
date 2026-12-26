@@ -1,5 +1,27 @@
 # Architecture
 
+## Reader state across clients
+
+The Spring application owns eligibility. AlertRules combines list and status flags, LilySettings and LilyMenu serialize preference changes per reader, and LilyNews reads release milestones, inbox rows and independent delivery positions. Keep Full library exclusive, ordinary exclusions chapter-only and channel consent independent. Discussion records a direct reply reference and a public display label. Never share a reader’s original_title as a catalogue alias.
+
+Library records raw events. Insights, CalendarReport and LilyNews use Releases.forwardGain for movement between known numbers. Streaks count active edit days. Publication totals remain a separate feed. Preserve this distinction when changing statistics, personal exports and restore logic.
+
+## Maintainer map
+
+Use [operations](docs/OPERATIONS.md) to run independently and [the release checklist](docs/RELEASE.md) to ship changes. Paths start at backend/src/main/java/com/mangavault unless indicated.
+
+| Responsibility | Entry points and invariants |
+| --- | --- |
+| Identity | auth/Security, Profiles, Access, Operations and LoginBudget. Every new reader uses the same serialized creation transaction. The signed-in owner scopes reader data. Admin controls account grants, moderation permissions and capacity visibility. Keep CSRF, session version checks and account boundaries. |
+| Library | library/Library and Shelves. Accounts own entries and collections. Entries optionally reference a catalogue edition. Preserve raw chapter strings, local marks, notes, revision conflicts, history and distinct publication state. |
+| Discovery | metadata/Discovery, SourceOptions, Kitsu and Covers. Discover keeps partial and exact matches. Matching uses stricter identity rules. Provider requests stay on the server with explicit source switches. |
+| For You | recommendation/Ranking and DiscoverApi. Owner-specific preferences use genres, tags, authors and format. Empty positive profiles stop before remote expansion. Score is a ranking heuristic, never a probability. |
+| Messaging | auth/Mail and Access handle Gmail delivery. telegram/TelegramApi validates incoming updates and edits callback messages. TelegramBot routes linked chats to reader operations. Preserve cancellation, deduplication and revalidation on writes. |
+| Recovery | recovery/MigrationGate, RecoveryService, BackupLedger, MysqlSnapshot and VaultArchive. Flyway SQL lives under backend/src/main/resources/db/migration. Personal exports and operator archives have different scopes. |
+| Web client | frontend/src/main.tsx mounts authenticated routes. api.ts handles CSRF and query state. ReadingActions.tsx queues optimistic quick writes. Welcome.tsx is lazy loaded. Keep the original logo and reader themes. See [onboarding](docs/ONBOARDING.md). |
+
+Glypharyn owns the application. Lily shares its library, notification preferences and permissions through Telegram. Moriarty is a future project without a runtime, provider grant or production data feed. See [decisions](DECISIONS.md), [roadmap](ROADMAP.md), [provider policy](PROVIDERS.md) and [tests](TESTING.md).
+
 ## V19 edition identity and clocks
 
 Each catalogue row has a unique edition UUID. A deterministic namespace covers signed legacy IDs. New app writes allocate random UUIDs. The old numeric foreign keys and API routes remain compatible. A separate edition_sources row maps each supported provider to its remote key. Refresh follows these keys and verifies identity and format. A secondary lookup can supply missing fields. It cannot replace a preferred title or silently overwrite a known total. Failed refreshes retain the last successful version and wait six hours before retrying in the background.

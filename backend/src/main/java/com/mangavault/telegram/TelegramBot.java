@@ -124,7 +124,13 @@ public class TelegramBot {
 
   public static Map<String,Object> buttons(long chat,String text,List<List<Map<String,String>>> rows) {
     var reply = message(chat,text);
-    if (!rows.isEmpty()) reply.put("reply_markup",Map.of("inline_keyboard",rows));
+    if (!rows.isEmpty()) {
+      var keyboard = new ArrayList<>(rows);
+      // Closing a browser must never cancel a separate pending confirmation.
+      if (rows.stream().flatMap(List::stream).noneMatch(b -> "/cancel".equals(b.get("callback_data")) || "/dismiss".equals(b.get("callback_data"))))
+        keyboard.add(List.of(tap("Close", "/dismiss")));
+      reply.put("reply_markup",Map.of("inline_keyboard",keyboard));
+    }
     return reply;
   }
 
@@ -295,7 +301,7 @@ public class TelegramBot {
           +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
-      case "/weekly","/week" -> {return message(chat,"📖 "+news.calendar.weekly(owner));}
+      case "/weekly","/week" -> {return message(chat,"📖 "+news.weekly(owner));}
       case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(ReaderTime.zone(db,owner))));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
       case "/find" -> {
@@ -339,6 +345,7 @@ public class TelegramBot {
         clearRemoval(chat);
         return message(chat,"Title removed from your library.");
       }
+      case "/dismiss" -> { return message(chat,"Menu closed."); }
       case "/cancel" -> {
         clearRemoval(chat);
         db.update("update telegram_links set backup_nonce=null,backup_until=null where chat_id=?",chat);
@@ -560,6 +567,11 @@ public class TelegramBot {
         List.of(List.of(tap("Change status","/status #"+entry.get("id")))));
   }
 
+  private record Search(long owner,long chat,String query,long until){}
+  private final Map<String,Search> searches=Collections.synchronizedMap(new LinkedHashMap<String,Search>(){
+    @Override protected boolean removeEldestEntry(Map.Entry<String,Search> e){return size()>256;}
+  });
+
   private Map<String,Object> status(long owner,long chat,String arg) {
     if(arg.matches("confirm [a-f0-9]{32}")) {
       var pending=db.queryForMap("""
@@ -572,9 +584,22 @@ public class TelegramBot {
       return detail(chat,e,"Dropped · Saved in reading history.\n");
     }
     if(!arg.matches("#[0-9]+( [0-9]+ [0-6])?")) {
-      boolean browse=arg.isBlank()||arg.matches("page:[0-9]{1,6}");
-      int page=browse&&!arg.isBlank()?Integer.parseInt(arg.substring(5)):0;
-      var found=library.list(owner,Map.of("name",browse?"":arg,"size","8","page",""+page,"sort","Title"));
+      String[] cursor=arg.matches("page:[0-9]{1,6}(:[a-f0-9]{32})?")?arg.split(":"):null;
+      int page=cursor==null?0:Integer.parseInt(cursor[1]);
+      String query=cursor==null?arg:"", suffix="";
+      if(cursor!=null && cursor.length==3){
+        var search=searches.get(cursor[2]);
+        if(search==null || search.owner()!=owner || search.chat()!=chat || search.until()<System.currentTimeMillis())
+          return message(chat,"Search expired. Send /status and the title again.");
+        query=search.query();
+        suffix=":"+cursor[2];
+      }
+      var found=library.list(owner,Map.of("name",query,"size","8","page",""+page,"sort","Title"));
+      if(cursor==null && !query.isBlank() && found.total()>8){
+        String key=UUID.randomUUID().toString().replace("-","");
+        searches.put(key,new Search(owner,chat,query,System.currentTimeMillis()+900000));
+        suffix=":"+key;
+      }
       if(found.total()==0)return message(chat,"No matching library title. Try /status with a shorter name.");
       if(found.total()==1 && !found.rows().isEmpty()) arg="#"+found.rows().getFirst().get("id");
       else {
@@ -582,9 +607,13 @@ public class TelegramBot {
         for(var entry:found.rows())
           rows.add(List.of(tap(LilyMenu.shortTitle(entry.get("title"))+" · "+Objects.toString(entry.get("format"),"#"+entry.get("id")),
               "/status #"+entry.get("id"))));
-        if(page>0)rows.add(List.of(tap("Previous","/status page:"+(page-1))));
-        if(browse&&(page+1)*8<found.total())rows.add(List.of(tap("Next","/status page:"+(page+1))));
-        return buttons(chat,"Choose a title, or send /status followed by a more specific name.",rows);
+        var nav=new ArrayList<Map<String,String>>();
+        if(page>0)nav.add(tap("← Previous","/status page:"+(page-1)+suffix));
+        if((page+1)*8<found.total())nav.add(tap("Next →","/status page:"+(page+1)+suffix));
+        if(!nav.isEmpty())rows.add(nav);
+        rows.add(List.of(tap("Cancel","/dismiss")));
+        return buttons(chat,"Choose a title · "+found.total()+" matches"+" · Page "+(page+1)+
+            "\nOr send /status followed by a more specific name.",rows);
       }
     }
     String[] parts=arg.substring(1).split(" ");
@@ -614,6 +643,7 @@ public class TelegramBot {
       if(rows.isEmpty()||rows.getLast().size()==2)rows.add(new ArrayList<>());
       rows.getLast().add(tap(icons.get(i)+" "+Library.STATUSES.get(i),"/status #"+id+" "+revision+" "+i));
     }
+    rows.add(List.of(tap("Cancel","/dismiss")));
     return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
   }
 
@@ -639,7 +669,8 @@ public class TelegramBot {
         rows.add(List.of(tap("Open chapter "+next,"/chapter "+key+" "+next)));
       }
     }
-    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id"))));
+    long stamp=db.queryForObject("select coalesce(max(alert_revision),0) from lily_preferences where owner=?",Long.class,e.get("owner"));
+    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id")+"@"+stamp)));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
     return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);

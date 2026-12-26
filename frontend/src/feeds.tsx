@@ -5,7 +5,7 @@ import { Latest } from "./releases";
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useSearchParams, useNavigate } from "react-router-dom";
 import {
-  CirclePlay, CircleCheck, CirclePause, CircleX, Clock, Bookmark,
+  CirclePlay, FlagTriangleRight, CirclePause, CircleX, Clock, Bookmark,
   Ban,
   Check,
   Plus,
@@ -72,7 +72,7 @@ function Actions({
 }
 function Publication({value}:{value?:string}){
   const key=value||"unknown";
-  const Icon=key==="completed"?CircleCheck:key==="hiatus"?CirclePause:key==="cancelled"?CircleX:
+  const Icon=key==="completed"?FlagTriangleRight:key==="hiatus"?CirclePause:key==="cancelled"?CircleX:
     ["ongoing","releasing"].includes(key)?CirclePlay:Clock;
   return <span className="discoverStatus" title="Series publication status" data-state={key}><Icon size={16}/>{publications[key]||key}</span>
 }

@@ -1,5 +1,29 @@
 # Database backup and disaster recovery
 
+## Current recovery boundary
+
+For the upgrade through Flyway 23, check the encrypted snapshot on an isolated MySQL 8.4 server before cutover. The full database includes welcome_step, welcome_edition, per-entry exclusions and original names, saved lists and delivery positions when those columns exist in the source schema. Personal JSON excludes this server preference. Older accounts migrate with NULL and stay exempt. Follow [restore without the original database](#recover-without-the-original-database) and the [cutover checklist](docs/OPERATIONS.md). Earlier version headings describe historical changes.
+
+With only a downloaded snapshot and its corresponding key, skip decoding the ledger if it is unavailable. Authenticate the snapshot with the matching decoder, compare any independently retained checksum and inspect the dump completion marker and version before importing. Without the ledger you cannot independently establish which revision was most recent. A ledger alone contains no library. A missing key cannot be recovered from the repository.
+
+### Private rehearsal before upgrading V20
+
+Docker is optional for manual recovery. A separate, initially empty MySQL server with no outbound integrations also works. A DBeaver export of a single table or a statement count cannot establish a complete restore. If the initial state or import errors are uncertain, leave that database alone and repeat in a new isolated instance. Use the table counts in the authenticated snapshot, its final completion marker, the application checks below and a source inventory.
+
+Use [the local verifier](scripts/rehearse_restore.py) with a fresh encrypted snapshot on a trusted computer. Install Python 3.10+, a full JDK 21 or newer for the standalone decoder, Git and local Docker. Keep a private working folder on encrypted storage outside the checkout. Confirm the hash of the source deployment and build its image before copying any backup files. These commands assume the repository root, a Bash terminal and the recorded V20 deployment. Stop if production has changed.
+
+```bash
+git archive --format=tar 7ab3e1297623a4ff38aba563d2e85f2e025eb2d1 | docker build -t glypharyn-rehearsal:v20 -
+docker pull mysql:8.4
+verifier="$PWD/scripts/rehearse_restore.py"
+cd /path/to/private/folder
+python3 "$verifier" snapshot.sql.mva --app-image glypharyn-rehearsal:v20
+```
+
+Enter the key only at the decoder prompt. This script accepts no production DB target. It uses a fresh MySQL container with no external network or published ports. It compares authenticated per-table row counts, selected foreign keys and the view, then checks application health and anonymous API denial over isolated loopback. A database-only run omits the last checks. On interruption check for remaining temporary files and rehearsal containers. A mismatch blocks cutover.
+
+Compare the private inventory from the same point in time. Cover roles, series links, chapter labels and artwork, history, collections, saved marks, chat and mail settings and available welcome fields. A successful health check alone does not confirm reader-level behavior. Follow the full procedure below for a private application review. Never use personal data as a development test fixture.
+
 ## V19 checks
 
 The encrypted database snapshot includes uploaded artwork, edition keys and redirects, time zones, delivery settings and the self-deletion log. Personal JSON exports carry the saved JPEG under art and include edition identity and metadata for linked entries. CSV and text exports are reading lists. Remote cover URLs depend on their providers. Keep the original artwork separately if you want the original file at full resolution.

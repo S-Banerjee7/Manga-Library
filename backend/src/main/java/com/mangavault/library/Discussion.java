@@ -59,15 +59,20 @@ public class Discussion {
   Object list(
       @PathVariable long series,
       @RequestParam(required = false) Long entry,
-      @RequestParam(defaultValue = "0") int page) {
+      @RequestParam(defaultValue = "0") int page,
+      @RequestParam(required = false) Long focus) {
     long uid = owner.id();
     String key = topic(series, entry);
+    if(focus!=null) {
+      Long root=db.queryForObject("select coalesce(parent,id) from comments where topic=? and id=?",Long.class,key,focus);
+      page=db.queryForObject("select count(*) from comments where topic=? and parent is null and id>?",Integer.class,key,root)/20;
+    }
     if (page < 0) throw new IllegalArgumentException("Invalid page");
     var rows =
         db.queryForList(
             """
             select c.id,c.parent,c.body,c.spoiler,c.removed,c.created,c.edited,
-            if(c.removed,null,coalesce(nullif(a.display_name,''),concat('Reader ',a.id))) name,
+            if(c.removed,null,coalesce(nullif(nullif(trim(a.display_name),''),a.username),concat('Reader ',a.id))) name,
             if(c.removed,null,a.role) author_role,if(c.removed,null,a.badges) badges,c.author=? mine
             from (select id from comments where topic=? and parent is null order by id desc limit 20 offset ?) roots
             join comments c on (c.id=roots.id or c.parent=roots.id)
@@ -83,6 +88,7 @@ public class Discussion {
         rows,
         "admin",
         admin(uid),
+        "page",page,
         "threads",
         db.queryForObject(
             "select count(*) from comments where topic=? and parent is null", Long.class, key));
@@ -125,14 +131,17 @@ public class Discussion {
         message.spoiler);
     long sent=db.queryForObject("select last_insert_id()", Long.class);
     if(message.parent!=null)db.update("""
-      insert into notifications(owner,topic,message,target)
-      select c.author,64,concat(coalesce(nullif(a.display_name,''),a.username),' replied to your comment'),
-        (select min(e.id) from entries e where e.owner=c.author and
-        (concat('series:',e.manga)=c.topic or (e.manga is null and concat('name:',sha2(concat(e.edition,'|',e.title_key),256))=c.topic)))
-      from comments c join accounts a on a.id=? where c.id=? and c.author<>?
-        and not exists(select 1 from entries d where d.owner=c.author and d.status='Dropped' and
-          (concat('series:',d.manga)=c.topic or (d.manga is null and concat('name:',sha2(concat(d.edition,'|',d.title_key),256))=c.topic)))
-      """,uid,message.parent,uid);
+      insert into notifications(owner,topic,message,target,reply_id,reply_series)
+      select c.author,64,concat(coalesce(nullif(nullif(trim(a.display_name),''),a.username),concat('Reader ',a.id)),
+        ' replied to your comment on ',left(coalesce(k.title,e.title,'a shared title'),100)),
+        e.id,?,k.id
+      from comments c join accounts a on a.id=?
+      left join catalogue k on c.topic=concat('series:',k.id) and k.id=?
+      left join entries e on e.owner=c.author and (e.manga=k.id or
+        (e.manga is null and concat('name:',sha2(concat(coalesce(e.edition,'null'),'|',e.title_key),256))=c.topic))
+      where c.id=? and c.author<>? and (e.id is not null or k.id is not null)
+        and (e.id is null or e.status<>'Dropped')
+      """,sent,uid,series==0?0:Long.parseLong(key.substring(7)),message.parent,uid);
     return sent;
   }
 

@@ -62,6 +62,8 @@ class TelegramApi {
         || sender.path("is_bot").asBoolean(false)
         || !"private".equals(message.path("chat").path("type").asString(""))
         || text.isEmpty() || text.length()>4096) return ResponseEntity.ok().build();
+    // Mutations from pre-upgrade keyboards have no revision. Refresh instead of replaying them.
+    if(tap && text.matches("/(alert ([0-9]+|general|month|off)|track [0-9]+)"))text="/alerts";
     Map<String,Object> reply;
     try {
       reply = tap&&text.startsWith("/trending ")
@@ -77,10 +79,16 @@ class TelegramApi {
     if (tap) {
       gateway.acknowledge(callback.path("id").asString(""));
       long messageId=message.path("message_id").asLong(0);
-      if(messageId>0 && reply.containsKey("reply_markup") &&
-          text.matches("/(?:(?:library|tracking) [0-9]{1,6}|latest page:[0-9]{1,6}|trending(?: [a-z]+(?: [0-9]+)?(?: local)?)?|foryou [0-9]+)")){
+      // Inline text menus replace their source. Keep attachments and separate file deliveries intact.
+      if(messageId>0 && !message.has("photo") && !message.has("document") && !message.has("caption")
+          && reply.containsKey("text") && "sendMessage".equals(reply.get("method"))){
         reply.put("method","editMessageText");
         reply.put("message_id",messageId);
+        if(gateway.username!=null){
+          if(gateway.editMenu(reply))return ResponseEntity.ok().build();
+          reply.remove("message_id");
+          reply.put("method","sendMessage");
+        }
       }
     }
     return ResponseEntity.ok(reply);

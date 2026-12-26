@@ -39,6 +39,17 @@ class DatabaseTest {
   }
 
   @Autowired MockMvc mvc;
+
+  @Test
+  void exportContract() throws Exception {
+    var auth=mvc.perform(post("/api/login").with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+        .param("username","admin").param("password","integration-test-only")).andExpect(status().isNoContent()).andReturn();
+    var session=(org.springframework.mock.web.MockHttpSession)auth.getRequest().getSession(false);
+    var response=mvc.perform(get("/v3/api-docs").session(session)).andExpect(status().isOk()).andReturn().getResponse();
+    var bytes=response.getContentAsByteArray();
+    java.nio.file.Files.write(java.nio.file.Path.of("target/openapi.json"),bytes);
+  }
+
   @Autowired com.mangavault.telegram.TelegramBot telegram;
 
   @Test
@@ -69,6 +80,11 @@ class DatabaseTest {
     for(int i=0;i<9;i++)library.add(owner,new Library.Add("Book "+i,"",null));
     assertTrue(telegram.handle(1,562,876,"/library").toString().contains("Next →"));
     assertTrue(telegram.handle(1,563,876,"/library 1").toString().contains("Previous"));
+    var listing=telegram.handle(1,674,876,"/status").toString();
+    assertTrue(listing.contains("Cancel")&&listing.contains("/status page:1"));
+    assertTrue(telegram.handle(1,675,876,"/status page:1").toString().contains("Page 2"));
+    assertTrue(telegram.handle(1,676,876,"/status #"+row.get("id")).toString().contains("Cancel"));
+    assertTrue(telegram.handle(1,677,876,"/dismiss").toString().contains("Menu closed"));
     assertTrue(telegram.handle(1,564,876,"/export").toString().contains("JSON"));
     assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
     assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
@@ -277,6 +293,8 @@ class DatabaseTest {
     long owner = jdbc.queryForObject("select id from accounts where username='admin'", Long.class);
     for (long id=7200;id<7235;id++)
       jdbc.update("insert into catalogue(id,title,format) values(?,?,'novel')",id,"Garden Story "+id);
+    jdbc.update("insert into catalogue(id,title,format) values(7199,'Novel seed','novel')");
+    jdbc.update("insert into feedback(owner,manga,reaction) values(?,7199,'like')",owner);
     var first = ranking.batch(owner,"novel",List.of());
     assertEquals(31,first.size());
     var seen = first.stream().limit(30).map(row->((Number)row.get("id")).longValue()).toList();
@@ -397,5 +415,153 @@ class DatabaseTest {
     assertThrows(IllegalArgumentException.class,()->library.chapter(user,id,null,new Library.Chapter("1",true,1)));
     assertEquals("0",library.one(user,id).get("chapter"));
     assertEquals(1,library.history(user,id).size());
+  }
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void twoReaderRepliesArePrivateAndReachTheRightConversation()throws Exception{
+    for(String user:List.of("garden-reader","secret-login")){
+      jdbc.update("insert into accounts(username,password_hash,role) select ?,password_hash,'READER' from accounts where username='admin'",user);
+    }
+    var first=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("garden-reader");
+    var second=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("secret-login");
+    long one=jdbc.queryForObject("select id from accounts where username='garden-reader'",Long.class);
+    long two=jdbc.queryForObject("select id from accounts where username='secret-login'",Long.class);
+    long a=library.add(one,new Library.Add("Silent Garden","12",null));
+    long b=library.add(two,new Library.Add("Silent Garden","",null));
+    jdbc.update("update entries set edition=null where id in (?,?)",a,b);
+    telegram.handle(9,4001,884,"/start "+telegram.issue(one));
+    jdbc.update("update accounts set verified_email='reader@example.org',mail_topics=64,chat_topics=64,email_general=false,email_chapters='off' where id=?",one);
+    String url="/api/comments/0?entry=";
+    long root=comment(url+a,first,null);
+    comment(url+a,first,root);
+    assertEquals(0,jdbc.queryForObject("select count(*) from notifications where owner=? and topic=64",Integer.class,one));
+    // A chapter mute must not suppress a reply to this title.
+    jdbc.update("update entries set alerts_excluded=true where id=?",a);
+    long reply=comment(url+b,second,root);
+    String inbox=mvc.perform(get("/api/notices").with(first)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertTrue(inbox.contains("Reader "+two+" replied to your comment on Silent Garden"));
+    assertFalse(inbox.contains("secret-login"));
+    assertEquals(a,jdbc.queryForObject("select target from notifications where reply_id=?",Long.class,reply));
+    com.mangavault.telegram.DeliveryProbe.check(jdbc,one,884,"/updates?reply="+reply+"&series=0&entry="+a,true);
+    jdbc.update("update entries set status='Dropped' where id=?",a);
+    comment(url+b,second,root);
+    assertEquals(1,jdbc.queryForObject("select count(*) from notifications where owner=? and topic=64",Integer.class,one));
+    jdbc.update("insert into catalogue(id,title,format) values(930046,'Glass Garden','manga')");
+    String series="/api/comments/930046";
+    long thread=comment(series,first,null);
+    long next=comment(series,second,thread);
+    // Seed older activity outside the anti-spam window. Ordering uses root IDs.
+    for(int i=0;i<21;i++)jdbc.update("insert into comments(topic,author,body,spoiler,created) values('series:930046',?,'later',false,timestampadd(minute,-10,now()))",two);
+    mvc.perform(get(series+"?focus="+next).with(first)).andExpect(status().isOk()).andExpect(jsonPath("$.page").value(1));
+    com.mangavault.telegram.DeliveryProbe.check(jdbc,one,884,"/updates?reply="+next+"&series=930046",true);
+    jdbc.update("update accounts set mail_topics=0,chat_topics=0 where id=?",one);
+    comment(series,second,thread);
+    com.mangavault.telegram.DeliveryProbe.check(jdbc,one,884,"",false);
+  }
+
+  long comment(String url,org.springframework.test.web.servlet.request.RequestPostProcessor reader,Long parent)throws Exception{
+    return Long.parseLong(mvc.perform(post(url).with(reader)
+        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+        .contentType("application/json").content("{\"body\":\"A note\",\"spoiler\":false,\"parent\":"+parent+"}"))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void sharedListsAndFilteredPagination()throws Exception{
+    jdbc.update("insert into accounts(username,password_hash,role) values('list-reader','fixture','READER')");
+    long user=jdbc.queryForObject("select id from accounts where username='list-reader'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("list-reader");
+    telegram.handle(9,2001,855,"/start "+telegram.issue(user));
+    for(int i=0;i<10;i++)library.add(user,new Library.Add("Garden "+i,"",null));
+    long entry=library.add(user,new Library.Add("Orchard","3",null));
+    jdbc.update("update entries set status='Reading',favorite=true,feed_override='mu:orchard' where id=?",entry);
+    jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values('mu:orchard','3','3',true)");
+    news.collect();
+    jdbc.update("update release_feeds set listed_label='4' where feed_key='mu:orchard'");
+    news.collect();
+    var cursor=java.util.regex.Pattern.compile("/status page:1:[0-9a-f]{32}").matcher(telegram.handle(9,2002,855,"/status Garden").toString());
+    assertTrue(cursor.find());
+    var next=telegram.handle(9,2003,855,cursor.group()).toString();
+    assertTrue(next.contains("Previous")&&!next.contains("Orchard"));
+    for(int bit:List.of(16,32,64,1,4))telegram.handle(9,2100+bit,855,"/alert "+bit);
+    assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
+    mvc.perform(post("/api/telegram/manage").with(reader)
+        .with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf())
+        .contentType("application/json").content("{\"action\":\"exclude\",\"entry\":"+entry+"}")).andExpect(status().isOk());
+    assertTrue(telegram.handle(9,2220,855,"/alert details 0").toString().contains("Orchard"));
+    jdbc.update("update accounts set email_chapters='favorites' where id=?",user);
+    telegram.handle(9,2221,855,"/alert 8");
+    assertEquals(8,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    assertFalse(telegram.handle(9,2222,855,"/latest").toString().contains("Orchard"));
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(0));
+    telegram.handle(9,2223,855,"/alert 8");
+    assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    telegram.handle(9,2224,855,"/alert 8@0");
+    assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
+    assertEquals("favorites",jdbc.queryForObject("select email_chapters from accounts where id=?",String.class,user));
+    telegram.handle(9,2225,855,"/alert off");
+    jdbc.update("update accounts set email_chapters='off' where id=?",user);
+    jdbc.update("update entries set alerts_excluded=false where id=?",entry);
+    jdbc.update("update release_feeds set listed_label='5' where feed_key='mu:orchard'");
+    news.collect();
+    telegram.handle(9,2226,855,"/alert 16");
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(0));
+    jdbc.update("update release_feeds set listed_label='6' where feed_key='mu:orchard'");
+    news.collect();
+    news.collect();
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].label").value("6"));
+  }
+
+  @Test @org.springframework.transaction.annotation.Transactional
+  void clearScopeIncludesUnloadedRowsAndRetainsNewArrivals() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) select 'scope-test',password_hash,'READER' from accounts where username='admin'");
+    long user=jdbc.queryForObject("select id from accounts where username='scope-test'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("scope-test");
+    for(int i=0;i<65;i++)jdbc.update("insert into notifications(owner,message) values(?,'Old notice')",user);
+    long bound=jdbc.queryForObject("select max(id) from notifications where owner=?",Long.class,user);
+    jdbc.update("insert into notifications(owner,message) values(?,'Fresh notice')",user);
+    jdbc.update("insert into notifications(owner,message) select id,'Other account' from accounts where username='admin'");
+    long first=library.add(user,new Library.Add("A Garden","2",null));
+    long second=library.add(user,new Library.Add("Another Garden","3",null));
+    for(long entry:List.of(first,second)){
+      jdbc.update("update entries set feed_override='mu:sample',favorite=? where id=?",entry==first,entry);
+      jdbc.update("insert into lily_inbox(owner,entry_id,feed,label) values(?,?,'mu:sample','4')",user,entry);
+    }
+    long chapter=jdbc.queryForObject("select max(id) from lily_inbox where owner=?",Long.class,user);
+    for(String action:List.of("clear-general","clear-general","clear-favorites")){
+      mvc.perform(post("/api/notices").param("action",action).param("item",String.valueOf(action.equals("clear-favorites")?chapter:bound))
+          .with(reader).with(org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf()))
+          .andExpect(status().is2xxSuccessful());
+    }
+    assertEquals("Fresh notice",jdbc.queryForObject("select message from notifications where owner=?",String.class,user));
+    assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message='Other account'",Integer.class));
+    assertEquals(second,jdbc.queryForObject("select entry_id from lily_inbox where owner=? and not dismissed",Long.class,user));
+  }
+
+  @Test @org.springframework.transaction.annotation.Transactional
+  void progressGainIsNotUniqueChaptersAndOriginalNameStaysPrivate() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) select 'counter-reader',password_hash,'READER' from accounts where username='admin'");
+    long user=jdbc.queryForObject("select id from accounts where username='counter-reader'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("counter-reader");
+    String original="The Beginning After The End";
+    long entry=library.add(user,new Library.Add(original,"0",null));
+    for(String label:List.of("50","20","21","50","51")){
+      long revision=((Number)library.one(user,entry).get("revision")).longValue();
+      library.move(user,new Library.Step(entry,revision,"set",label,null),label.equals("21")?"Telegram":"Website");
+    }
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(81)).andExpect(jsonPath("$.updates").value(5));
+    mvc.perform(get("/api/calendar").with(reader)).andExpect(jsonPath("$[0].current").value(81));
+    long revision=((Number)library.one(user,entry).get("revision")).longValue();
+    var undo=new Library.Step(entry,revision,"undo",null,null);
+    library.move(user,undo);
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(80));
+    revision=((Number)library.one(user,entry).get("revision")).longValue();
+    library.edit(user,entry,new Library.Edit(revision,"Reading",null,false,"","",null,"Private shelf name"),false,false);
+    assertEquals(1,library.list(user,Map.of("q",original)).total());
+    assertEquals("50",library.one(user,entry).get("chapter"));
+    assertThrows(IllegalStateException.class,()->library.move(user,undo));
   }
 }

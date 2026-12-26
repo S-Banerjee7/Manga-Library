@@ -1121,3 +1121,7 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
  .calendarBoards button span{font-size:.75rem}
  .topicMatrix{grid-template-columns:minmax(0,1fr) 3.6rem 4.5rem;font-size:.8rem}
 }
+
+#title-mutes .muteTitle {flex:1;min-width:min(9rem,100%);overflow-wrap:anywhere}
+#title-mutes select,#title-mutes input {width:100%;min-width:0}
+#title-mutes .row {padding-block:.35rem;border-bottom:1px solid var(--border)}

@@ -11,7 +11,35 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 class Profiles {
   @org.springframework.beans.factory.annotation.Value("${VAULT_MAX_ACCOUNTS:5}")
-  int maxAccounts;
+  void configureCapacity(String value) {
+    try {
+      maxAccounts = Integer.parseInt(value);
+      if (maxAccounts < 1) throw new NumberFormatException();
+    } catch (NumberFormatException invalid) {
+      throw new IllegalArgumentException("VAULT_MAX_ACCOUNTS must be a positive integer up to 2147483647.");
+    }
+  }
+  private int maxAccounts = 5;
+  @org.springframework.beans.factory.annotation.Value("${VAULT_WELCOME:true}")
+  private boolean welcome;
+
+  static final int TOUR_EDITION=2;
+  record Tour(int step,Integer edition) {}
+  @PutMapping("/api/me/welcome")
+  void welcome(@RequestBody Tour tour) {
+    if (tour.edition!=null && tour.edition!=TOUR_EDITION) throw new IllegalArgumentException("Refresh the tour.");
+    if (tour.step < 0 || tour.step > 6) throw new IllegalArgumentException("Invalid welcome step.");
+    // A late update from another device cannot restart a finished or skipped tour.
+    db.update("update accounts set welcome_step=?,welcome_edition=? where id=? and welcome_step between 0 and 5 and welcome_edition<=?",tour.step,TOUR_EDITION,owner.id(),tour.edition==null?1:tour.edition);
+  }
+
+  record Capacity(int limit, long used, long remaining) {}
+
+  @GetMapping("/api/admin/capacity")
+  Capacity capacity() {
+    long used = db.queryForObject("select count(*) from accounts", Long.class);
+    return new Capacity(maxAccounts, used, Math.max(0L, maxAccounts - used));
+  }
 
   final Owner owner;
   final JdbcTemplate db;
@@ -20,8 +48,8 @@ class Profiles {
   @GetMapping("/api/me")
   Object details() {
     return db.queryForMap(
-        "select username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
-        owner.id());
+        "select if(?,welcome_step,null) welcome_step,welcome_edition,username,reader_zone,display_name,role,avatar,badges,muted,verified_email,tier,email_general+0 email_general,email_chapters,email_retry from accounts where id=?",
+        welcome,owner.id());
   }
 
   record Change(String displayName, String avatar, String password, String current) {}
@@ -65,7 +93,7 @@ class Profiles {
   }
 
   boolean full() {
-    return db.queryForObject("select count(*) from accounts", Long.class) >= (maxAccounts>0?Math.min(5,maxAccounts):5);
+    return capacity().remaining() == 0;
   }
 
   void checkCapacity(){
@@ -87,8 +115,11 @@ class Profiles {
         Long.class);
     if (db.queryForObject("select count(*) from accounts where username=?", Long.class, name) > 0)
       throw new IllegalArgumentException("Username already taken. Choose another username.");
-    checkCapacity();
-    db.update("insert into accounts(username,password_hash,role,joined_via,joined_on) values(?,?,'READER','manual',now(6))", name, hash);
+    // A registration may already have a repeatable-read snapshot. Locking reads
+    // see committed rows even if that snapshot predates a competing signup.
+    if (db.queryForList("select id from accounts order by id for update",Long.class).size() >= maxAccounts)
+      throw new IllegalArgumentException("Account limit reached. Please try again later.");
+    db.update("insert into accounts(username,password_hash,role,joined_via,joined_on,welcome_step) values(?,?,'READER','manual',now(6),?)", name, hash,welcome ? 0 : null);
   }
 
   @GetMapping("/api/admin/readers")
@@ -100,7 +131,7 @@ select a.id,a.username,a.display_name,a.role,a.banned,a.muted,a.badges,a.last_lo
  (select count(*) from entries where owner=a.id) titles,
  (select count(*) from comments where author=a.id and removed=false) posts,
  (select max(last_read) from entries where owner=a.id) last_read
-from accounts a order by a.role,a.username
+from accounts a order by a.joined_on desc,a.id desc
 """);
   }
 }
