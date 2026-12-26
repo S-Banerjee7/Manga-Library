@@ -501,6 +501,18 @@ class DatabaseTest {
     telegram.handle(9,2224,855,"/alert 8@0");
     assertEquals(117,jdbc.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,user));
     assertEquals("favorites",jdbc.queryForObject("select email_chapters from accounts where id=?",String.class,user));
+    telegram.handle(9,2225,855,"/alert off");
+    jdbc.update("update accounts set email_chapters='off' where id=?",user);
+    jdbc.update("update entries set alerts_excluded=false where id=?",entry);
+    jdbc.update("update release_feeds set listed_label='5' where feed_key='mu:orchard'");
+    news.collect();
+    telegram.handle(9,2226,855,"/alert 16");
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(0));
+    jdbc.update("update release_feeds set listed_label='6' where feed_key='mu:orchard'");
+    news.collect();
+    news.collect();
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$.length()").value(1))
+        .andExpect(jsonPath("$[0].label").value("6"));
   }
 
   @Test @org.springframework.transaction.annotation.Transactional

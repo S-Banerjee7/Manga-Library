@@ -143,6 +143,24 @@ public class LilyNews {
   static final String WATCHED=" from ("+WATCH+") w join release_feeds f on f.feed_key=w.feed ";
   static final String VALID=" f.listed_label is not null and f.problem is null and w.feed not like 'local:%' ";
 
+  // Keep learning the feed baseline even when all shared lists are off. Do not enqueue
+  // old releases for a later opt-in. Legacy mail lists remain independent until converted.
+  static final String INCLUDED="(case when coalesce(p.alerts,0)=0 and not coalesce(p.shared_lists,0) "+
+      "then e.id is not null else "+AlertRules.matches("p.alerts")+" end)";
+  static final String RECORD="""
+      insert into lily_inbox(owner,entry_id,manga,feed,label)
+      select a.id,e.id,?,?,? from accounts a
+      left join entries e on e.owner=a.id and e.id=?
+      left join lily_preferences p on p.owner=a.id
+      left join lily_tracking t on t.entry_id=e.id
+      left join reader_marks r on r.owner=a.id and r.manga=coalesce(e.manga,?)
+      where a.id=? and (e.id is not null or ? is not null)
+        and (e.id is null or (e.status<>'Dropped' and not e.alerts_excluded))
+        and ( (a.email_chapters='library' and e.id is not null)
+           or (a.email_chapters='favorites' and coalesce(e.favorite,r.favorite,0))
+           or
+      """+INCLUDED+")";
+
   public void collect() {
     tx.executeWithoutResult(status->{
       db.update("insert ignore into lily_milestones(owner,item,feed,label) select w.owner,w.item,w.feed,f.listed_label"
@@ -157,8 +175,8 @@ public class LilyNews {
         int changed=db.update("update lily_milestones set label=?,feed=? where owner=? and item=? and label=? and feed=?",
             label,row.get("feed"),row.get("owner"),row.get("item"),prior,row.get("oldfeed"));
         if(changed==0 || !same || Releases.compare(label,(String)row.get("chapter"))<=0) continue;
-        db.update("insert into lily_inbox(owner,entry_id,manga,feed,label) values(?,?,?,?,?)",
-            row.get("owner"),row.get("entry_id"),row.get("manga"),row.get("feed"),label);
+        db.update(RECORD,row.get("manga"),row.get("feed"),label,row.get("entry_id"),
+            row.get("manga"),row.get("owner"),row.get("manga"));
       }
       db.update("delete b from lily_milestones b left join ("+WATCH+") w on w.owner=b.owner and w.item=b.item where w.item is null");
       db.update("delete from lily_inbox where created<timestampadd(day,-45,now())");
@@ -204,8 +222,7 @@ public class LilyNews {
     }
   }
 
-  static final String VISIBLE=ITEMS+" and (select case when coalesce(p.alerts,0)=0 and not coalesce(p.shared_lists,0) "+
-      "then e.id is not null else "+AlertRules.matches("p.alerts")+" end from accounts a left join lily_preferences p "+
+  static final String VISIBLE=ITEMS+" and (select "+INCLUDED+" from accounts a left join lily_preferences p "+
       "on p.owner=a.id where a.id=n.owner) ";
 
   @GetMapping("/api/inbox")
@@ -222,7 +239,10 @@ public class LilyNews {
           "(select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped')"
         :"select id from ("+VISIBLE+" and n.id<=?) visible_items"+(scope.equals("clear-favorites")?" where favorite=1":"");
     var ids=db.queryForList(snapshot,Long.class,id,through);
-    String change=general?"delete from notifications":"update lily_inbox set dismissed=true,opened=true";
+    applyToSnapshot(id,ids,general?"delete from notifications":"update lily_inbox set dismissed=true,opened=true");
+  }
+
+  private void applyToSnapshot(long id,List<Long> ids,String change){
     for(int i=0;i<ids.size();i+=500){
       List<Object> args=new ArrayList<>(ids.subList(i,Math.min(i+500,ids.size())));
       String marks=String.join(",",Collections.nCopies(args.size(),"?"));
@@ -233,8 +253,12 @@ public class LilyNews {
 
   @PostMapping("/api/inbox/read")
   void read(@RequestParam long through,@RequestParam(defaultValue="false") boolean favorites) {
-    db.update("update lily_inbox n join entries e on e.id=n.entry_id set n.opened=true where n.owner=? and n.id<=?"+
-        (favorites?" and e.favorite=true":""),owner.id(),through);
+    tx.executeWithoutResult(status->{
+      long id=owner.id();
+      var ids=db.queryForList("select id from ("+VISIBLE+" and n.id<=?) reader_items"+
+          (favorites?" where favorite=1":""),Long.class,id,through);
+      applyToSnapshot(id,ids,"update lily_inbox set opened=true");
+    });
   }
 
   String weekly(long id) {return calendar.weekly(id);}
@@ -289,11 +313,7 @@ public class LilyNews {
 
   static long num(Map<String,Object> row,String key) {Object v=row.get(key); return v instanceof Boolean b ? (b?1:0) : ((Number)v).longValue();}
   static boolean eligible(int mask,Map<String,Object> row) {
-    if("Dropped".equals(row.get("status")) || Boolean.TRUE.equals(row.get("alerts_excluded")))return false;
-    if((mask&AlertRules.stateBit(row.get("status")))!=0)return true;
-    if(mask==8) return row.get("entry_id")!=null;
-    return (mask&1)!=0 && num(row,"favorite")==1 || (mask&2)!=0 && num(row,"bookmark")==1
-        || (mask&4)!=0 && num(row,"tracked")==1;
+    return AlertRules.eligible(mask,row);
   }
 
   @Scheduled(initialDelay=12000,fixedDelay=60000)

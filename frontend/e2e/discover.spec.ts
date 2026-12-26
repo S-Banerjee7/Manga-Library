@@ -131,6 +131,9 @@ test("Discover keeps bookmarks and favorites separate, then follows library prog
   await expect(telegram.getByLabel("Bookmarks",{exact:true})).not.toBeChecked();
   await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(8);
   await telegram.getByLabel("Full library").click();
+  await expect(telegram.getByLabel("Bookmarks",{exact:true})).toBeChecked();
+  await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(2);
+  await telegram.getByLabel("Bookmarks",{exact:true}).click();
   await expect.poll(async()=> (await (await page.request.get("/api/telegram")).json()).alerts).toBe(0);
   await page.goto("/discover/manhwa?q=Orchid");
   await expect(card.locator(".readingPill")).toContainText("41.5");

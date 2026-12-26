@@ -2,15 +2,15 @@
 
 Every signed-in reader has **Settings → Welcome tour → Replay welcome tour**. Use the shortcut at the top of Settings. The latest approved tour starts on its first scene each time. Close, Escape or Done returns to Settings. A replay works equally for an older account, a reader who skipped or finished and an administrator previewing the experience. It makes no progress requests and changes no titles, settings or history.
 
-## Edition 1
+## Edition 2
 
-The approved Cinema layout uses midnight mint, editorial headings and short instructions. The atlas opens the journey. Lily's lantern hall introduces the library and returns for her optional Telegram scene. The Living Gallery brings daylight to the final screen. A consistent dark gradient and mint controls carry across the changes in colour. The images are original project artwork. Keep the master artwork outside the production bundle. Use the optimized copies under [art](../frontend/src/art) and preserve the logo and login artwork.
+The approved Cinema layout uses midnight mint, editorial headings and short instructions. Lantern Hall opens the journey. Reading Nook introduces My Library. Silk Bookmark marks the chapter screen. Star Atlas appears once in Discover. Wisteria Bridge accompanies Lily's optional Telegram scene. Living Gallery brings daylight to the final screen. A consistent dark gradient and mint controls carry across the changes in colour. The images are original project artwork. Keep the master artwork outside the production bundle. Use the optimized copies under [art](../frontend/src/art) and preserve the logo and login artwork.
 
 | Scene | What to check in the product |
 | --- | --- |
 | Welcome | Display name or username, supported reading formats |
 | My Library | Add, import, collections, bookmark and favourite |
-| Chapter Manager | Progress, history, status options and the Dropped warning |
+| Chapter Manager | Progress, history, Completed versus publication Finished, status options and the Dropped warning |
 | Discover | Search, Trending, reader links and For You prerequisites |
 | Lily | Connection through Settings and optional alerts |
 | Your space | Appearance, email, Telegram and personal export |
@@ -30,4 +30,4 @@ Review the six rows above for every release. Keep minor copy changes in the same
 
 When Moriarty actually ships, seek approval on original art and layout options, distinguish Lily’s Telegram tools from Moriarty’s available capabilities and explain data use, opt-in, limits and revocation. Until then, leave it out of the reader experience.
 
-Use [the browser tests](../frontend/e2e/welcome.spec.ts) and [the account test](../frontend/e2e/z-readers.spec.ts). Check small phones, landscape and widescreen, long names, keyboard focus, reduced motion, zoom and missing images. In the network panel confirm no tour images load on a dismissed reader’s normal visit. Edition 1 adds 463,442 bytes of WebP across all three assets, a separate roughly 2 KB gzipped script and 1.5 KB gzipped CSS. Recheck after changing assets. Record the edition, changes and test results in the release notes.
+Use [the browser tests](../frontend/e2e/welcome.spec.ts) and [the account test](../frontend/e2e/z-readers.spec.ts). Check small phones, landscape and widescreen, long names, keyboard focus, reduced motion, zoom and missing images. In the network panel confirm no tour images load on a dismissed reader’s normal visit. Edition 2 uses 872,014 bytes of WebP across six assets. Recheck after changing assets. Record the edition, changes and test results in the release notes.

@@ -1,5 +1,11 @@
 # Architecture
 
+## Reader state across clients
+
+The Spring application owns eligibility. AlertRules combines list and status flags, LilySettings and LilyMenu serialize preference changes per reader, and LilyNews reads release milestones, inbox rows and independent delivery positions. Keep Full library exclusive, ordinary exclusions chapter-only and channel consent independent. Discussion records a direct reply reference and a public display label. Never share a reader’s original_title as a catalogue alias.
+
+Library records raw events. Insights, CalendarReport and LilyNews use Releases.forwardGain for movement between known numbers. Streaks count active edit days. Publication totals remain a separate feed. Preserve this distinction when changing statistics, personal exports and restore logic.
+
 ## Maintainer map
 
 Use [operations](docs/OPERATIONS.md) to run independently and [the release checklist](docs/RELEASE.md) to ship changes. Paths start at backend/src/main/java/com/mangavault unless indicated.

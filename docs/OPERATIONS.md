@@ -34,6 +34,33 @@ For offline use, prepare the application, database, dependencies and images onli
 4. Use [Dropbox setup](../BACKUP_AND_RECOVERY.md#first-time-configuration) to configure a dedicated app folder and independent offline key. From Database & Backup check schema, table sizes, remaining storage, prior errors and the last verified recovery point. Run a manual backup before relying on the monthly schedule. Download the encrypted copy and rehearse restoration. A successful upload alone is insufficient.
 5. Keep one release record with the tested commit, database version, source and target counts, UTC clock check, backup verification time, last restore drill and outstanding issues. Keep credentials and identities out of that record. Review capacity, storage and delivery after each change.
 
+## Transfer one integration at a time
+
+Keep a private record of the old configuration, last successful action and rollback checkpoint. Never copy live credentials into test installations. A credential rotation on the same provider and moving to a different account have different consequences. Test only with explicitly authorized destinations.
+
+### Gmail sender
+
+1. Confirm control of the destination mailbox and Google project. Record the authorized sender, app name, verified domain, approved scopes and callback settings privately. Keep private addresses out of the repository.
+2. Prepare the sender's authorized Gmail credentials in the private environment. Use the provider authorization flow for the new sender. Verify the account and send permission. An old account's refresh token cannot identify the new mailbox.
+3. Quiesce the old sender before changing MAIL_PROVIDER, MAIL_FROM, GMAIL_CLIENT_ID, GMAIL_CLIENT_SECRET and GMAIL_REFRESH_TOKEN together. Keep PUBLIC_URL on the reader-facing HTTPS origin. Do not change reader verification or delivery preferences.
+4. After a controlled restart check Admin → Gmail. Send one approved test and check sender name, purpose, destination links and delivery. Do not resubmit uncertain deliveries automatically.
+5. If this fails, stop the new sender and restore the entire old credential set if it is still valid. Otherwise leave optional mail off and preserve administrator access. Revoke superseded credentials after acceptance.
+
+### Telegram
+
+1. For the same bot, record the previous origin, pending webhook state and active service. Keep the previous writer stopped while transferring the webhook. Preserve linked chats, opt-ins, pause settings and delivery positions.
+2. Set TELEGRAM_PUBLIC_URL and TELEGRAM_BOT_TOKEN privately on the single destination. Restart, inspect webhook registration and test /alerts, Back, Close and /status in an approved chat. Check that alerts edit the same message.
+3. A different bot needs separate reader enrollment. Disable the old bot first. Readers must initiate and verify their links with the new bot. Do not carry a previous bot's permission over by assuming that a matching numeric chat ID is sufficient.
+4. To revert, stop the new webhook consumer, restore the old valid token and origin, and verify registration once. For a revoked token obtain a replacement from the bot owner. Check for queued updates before accepting writes.
+
+### Dropbox and keys
+
+1. Verify and download an independent encrypted snapshot, its corresponding history and the matching key held separately. Record the last snapshot identity privately. Rehearse recovery before changing storage.
+2. Prepare a new restricted app folder and authorize it using [the recovery procedure](../BACKUP_AND_RECOVERY.md). Keep the source intact. Avoid copying or editing the encrypted rotation ledger into a different provider history.
+3. With scheduled writes paused, set DROPBOX_APP_KEY, DROPBOX_APP_SECRET and DROPBOX_REFRESH_TOKEN as one set. Keep BACKUP_KEY unchanged for an ordinary storage move. A new encryption key requires retaining older keys privately with their archive generations.
+4. Start a fresh backup on the destination. Confirm the verified receipt, download and run the private rehearsal. Inspect both the new archive and availability of older copies before enabling the monthly schedule.
+5. If the new folder or token fails, stop new backup jobs, revert the storage settings with the matching key and verify the last independent point. Never run retention or deletion experiments on the source folder.
+
 ## Move your Codespaces library
 
 For a personal move, use Backup & Restore and download your JSON locally before deleting or rebuilding a Codespace. Open the destination as the intended reader. Restore into an empty library or use Merge for an existing library after previewing conflicts. Check the title count, raw chapter labels, uploaded covers, ratings and history. Keep the old copy until verified. A spreadsheet or Git push cannot restore the server. To preserve all accounts, roles, messages and integrations, use the full migration below.

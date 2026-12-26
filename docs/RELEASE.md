@@ -1,6 +1,6 @@
 # Release verification
 
-Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The next schema is 21. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
+Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 23. Production V20 needs V21, V22 and V23 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
 
 ## Review the candidate
 
@@ -27,6 +27,16 @@ Use [verify](../.github/workflows/verify.yml) for the disposable Compose browser
 3. For the single-service rolling host, follow [the maintenance sequence](../RENDER.md). Deploy the approved commit with VAULT_MAINTENANCE=true. Confirm /index.html returns 200, ordinary routes report maintenance and all prior writers have stopped. Deploy that same commit with VAULT_MAINTENANCE=false. Watch preflight, a verified final snapshot, Flyway and inventory comparison. Stop on any discrepancy.
 4. Verify the served commit, authentication, role boundaries, sign-up policy, newest-first Readers view, inbox destinations, progress, exports and settings. Test both public pages and private routes without cookies. Confirm one active scheduler and webhook. Check only authorized test mail and chat destinations. Review logs privately. Save a new recovery point before retiring the isolated source.
 5. If the schema changed, do not redeploy an older writer blindly. Stay in maintenance, preserve evidence and follow [migration and rollback](OPERATIONS.md#move-the-server-or-restore-after-a-failure). Reconcile intervening writes before restoring traffic. Record the actual deployment date, revision and remaining work only after confirmation.
+
+## Anonymous reachability check
+
+Run the following twice, including after a real idle period, from an independent connection. The probe uses anonymous GETs, expects the ownership file and public policy links, rejects redirects and checks that the library stays private.
+
+```sh
+python3 scripts/check_public.py https://YOUR-PUBLIC-ORIGIN
+```
+
+If the first pass fails, record latency and correlate the origin startup logs. A later success cannot establish reliable cold-start access. Compare robots.txt to frontend/public/robots.txt. A response generated before the application starts needs a hosting-layer solution. Keep Google review paused until both passes are consistently successful, the property is verified, and the configured URLs and application name are confirmed.
 
 ## Google branding review
 

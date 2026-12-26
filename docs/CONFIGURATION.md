@@ -40,6 +40,10 @@ All rows take effect at process startup. In Compose, edit the private .env and r
 | Lily | TELEGRAM_BOT_TOKEN is a private BotFather token. Default empty disables the bot. Use a unique bot and public origin per environment. Never start two deployments with one token. |
 | Recovery | Private DROPBOX_APP_KEY, DROPBOX_APP_SECRET, DROPBOX_REFRESH_TOKEN and BACKUP_KEY default empty. Use the setup tool and key format in [recovery](../BACKUP_AND_RECOVERY.md). All four are needed. Wrong keys make existing archives unreadable. BACKUP_DB_USER and BACKUP_DB_PASSWORD optionally select a dedicated snapshot login. Keep them paired or leave both unset to use the application connection. Missing backup access blocks protected upgrades. |
 
+## Hosted identity checks
+
+Render supplies RENDER, RENDER_SERVICE_ID and RENDER_EXTERNAL_URL. The hosted migration preflight requires the public service marker when a Render instance is detected. Check it in the service dashboard if startup stops before connection acquisition. Keep the database URL private. Configure one sslMode=VERIFY_IDENTITY parameter, a trusted certificate chain and the database certificate hostname. Leave the user cap at five on the existing host.
+
 ## Small-host defaults
 
 The [root Dockerfile](../Dockerfile) sets JAVA_TOOL_OPTIONS for a 164 MB heap, a 512 KB thread stack and one active processor. It sets SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=4, SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0, SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT=30000 milliseconds and SERVER_TOMCAT_THREADS_MAX=24. SPRINGDOC_API_DOCS_ENABLED=false and SPRINGDOC_SWAGGER_UI_ENABLED=false keep runtime API pages off in this image. Native builds use framework defaults unless overridden. Observe memory, connection limits and latency on an isolated load test before raising capacity. An invalid JVM option can stop boot. Increasing accounts does not increase host resources.

@@ -86,7 +86,7 @@ public class LilySettings {
         else {
           if(e.monthly()==null)throw new IllegalArgumentException("Choose recap preference.");
           if(current!=e.alerts()) AlertRules.select(db,id,e.alerts());
-          db.update("update lily_preferences set monthly=? where owner=?",e.monthly(),id);
+          db.update("update lily_preferences set monthly=?,alert_revision=alert_revision+1 where owner=?",e.monthly(),id);
         }
       }
       case "recap" -> db.update("update lily_preferences set monthly=not monthly where owner=?",id);
@@ -105,7 +105,12 @@ public class LilySettings {
         if(e.action().equals("track")) db.update("insert ignore into lily_tracking values(?)",e.entry());
         else db.update("delete from lily_tracking where entry_id=?",e.entry());
       }
-      case "pause","resume" -> db.update("update telegram_links set paused=? where owner=? and slot=?",e.action().equals("pause"),id,slot);
+      case "pause" -> db.update("update telegram_links set paused=true where owner=? and slot=?",id,slot);
+      case "resume" -> db.update("""
+          update telegram_links set delivered=greatest(delivered,(select coalesce(max(id),0) from lily_inbox where owner=?)),
+            general_through=greatest(general_through,(select coalesce(max(id),0) from notifications where owner=?)),
+            paused=false where owner=? and slot=? and paused
+          """,id,id,id,slot);
       case "rename" -> {
         String name=Objects.toString(e.name(),"").strip();
         if(name.length()>40) throw new IllegalArgumentException("Use up to 40 characters.");

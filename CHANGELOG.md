@@ -3,7 +3,9 @@
 ## Unreleased · Reader experience
 
 - Distinct completion feedback, publication flag, simpler page choices, inline profile, collection creation with a title and collection deselection.
-- Star Atlas first-login tour, permanent replay in Settings and progress saved per reader. Flyway 21 adds a nullable column. Existing accounts stay exempt.
+- Six-scene first-login tour with Lantern Hall as the opening, permanent replay in Settings and progress saved per reader. Flyway 21 adds a nullable column. Existing accounts stay exempt.
+- Shared status and category tracking, saved choices under Full Library, website chapter exclusions, paged Lily details, private direct replies and per-section inbox clearing. V22 and V23 carry the new fields.
+- Original private names remain searchable after a rename. Shared forward progress calculations preserve raw chapter history. Hosted startup reports safe failure categories.
 - Admin signup notices open Readers in newest-first order. General alerts link to the corresponding account, chat, moderation, deletion or recovery section.
 - In-place Telegram status pages, dismissal controls, richer Kitsu records, broader title matching and personalized results only after positive signals.
 - Validated account capacity, admin counts, Compose login budget, revised public notices, API and independent operating guides. See [upgrade requirements](docs/RELEASE.md).

@@ -7,6 +7,14 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 class PagingTest {
+  @Test void duplicateAndStaleAlertActions(){
+    assertEquals(117,AlertRules.toggle(8,117,8));
+    assertEquals(116,AlertRules.toggle(8,117,1));
+    assertEquals(0,AlertRules.toggle(8,0,8));
+    assertEquals(8,AlertRules.toggle(117,0,8));
+    assertThrows(IllegalArgumentException.class,()->AlertRules.toggle(117,0,3));
+    assertEquals(0,AlertRules.stateBit("Dropped"));
+  }
   @Test void pageButtonsEditOnlyTheTappedMessage(){
     var gateway=mock(TelegramGateway.class);
     var bot=mock(TelegramBot.class);

@@ -53,7 +53,7 @@ The dashboard uses local browser time. Open the inbox to switch between General 
 
 ### Lily’s updates
 
-In Settings, verify a Gmail address with your current Glypharyn password and the code sent to the requested Gmail inbox. Enter the code in Settings. Telegram is separate. Each mailbox maps to one account, including dotted names and plus labels. In **Settings → Gmail**, confirm your password to unlink your address. Recovery by email will stop. Admins can review connections and unlink a reader with their own administrator password in **Admin → Gmail**. Replacing a verified address switches off optional emails. Choose replies and account activity separately from chapter updates. Choose favorites, the full library or the same alert lists you selected for Lily. New selections start from the current inbox so older updates stay quiet. Delivery can wait while the host sleeps. If a delivery fails, the next attempt waits 30 minutes. An ambiguous timeout may cause a duplicate.
+In Settings, verify a Gmail address with your current Glypharyn password and the code sent to the requested Gmail inbox. Enter the code in Settings. Telegram is separate. Each mailbox maps to one account, including dotted names and plus labels. In **Settings → Gmail**, confirm your password to unlink your address. Recovery by email will stop. Admins can review connections and unlink a reader with their own administrator password in **Admin → Gmail**. Replacing a verified address switches off optional emails. Choose replies and account activity separately from chapter updates. Choose Off or Use shared chapter lists. An existing favorites-only or full-library email preference remains separate until you explicitly switch it. New selections start from the current inbox so older updates stay quiet. Delivery can wait while the host sleeps. If a delivery fails, the next attempt waits 30 minutes. An ambiguous timeout may cause a duplicate.
 
 ## Recovery for administrators
 
@@ -94,15 +94,19 @@ When a forwarded title is missing, Lily previews its name and chapter. Check bot
 
 Administrator chats also support `/unlink` to disconnect their own chat, `/dbstatus`, `/backup` with confirmation, `/backupstatus` and `/backups`. Other readers disconnect in Settings.
 
-Use **Settings → Telegram** to rename, pause, resume or disconnect chats. **Release notifications** start off. Combine **Favorites**, **Bookmarks** and **Custom list**, or choose **Full library** alone. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
+Use **Settings → Telegram** to rename, pause, resume or disconnect chats. Combine **Favorites**, **Bookmarks**, **Custom list** and any number of reading statuses. Turn **Full library** off to restore your saved choices. Tapping another option while Full library is on restores those choices and toggles that option. In **Advanced**, mute chapters for a title across lists. Comments and account notices remain separate. Dropped also pauses replies. Completed can still receive chapter alerts. Use **Alert details** in Lily to see the active selection, exclusions and chat state. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
-The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity.
+The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity. For example 0 → 50 → 20 → 21 → 50 → 51 gives 81 forward steps and ends at 51. Edits include backward moves. A correction can overlap an earlier jump, so this figure cannot tell you how many distinct chapters you have read.
 
 **Admin → Telegram** lets administrators inspect masked connections, activity, alert preferences and tracked titles. They can pause, disconnect, cancel pending links, block access or allow fresh verification. In an admin-linked chat use `/admin` for service statistics and `/admin username` to pause a reader’s chat. A paused chat can be resumed by the reader. Blocking revokes both links. Activity shows action names and times, without chat text or files.
 
+### Clear one part of your inbox
+
+Use **Clear all** in General to dismiss notices without deleting conversations. In Manga updates use **Clear favorites** for that filter or **Clear all** for all matching chapter notices. This includes older matching notices outside the visible page. Later arrivals are retained. Mark as read keeps the notices visible.
+
 ## Finding titles
 
-Library and Discover searches tolerate missing articles such as “the” in “Ode of the Brave”. Discover also tries a provider query with “of the” when needed. The source must have the title or an alias. Empty results hide page controls. Click outside the search filters or press Escape to close them.
+Your library keeps the first known personal title searchable when you rename an entry. Review Match changes the catalogue link. A name that was already overwritten before this upgrade cannot be reconstructed. Library and Discover searches tolerate missing articles such as “the” in “Ode of the Brave”. Discover also tries a provider query with “of the” when needed. The source must have the title or an alias. Empty results hide page controls. Click outside the search filters or press Escape to close them.
 
 ## Reading dashboard
 
@@ -284,7 +288,7 @@ In **Reading History**, Recently updated shows recorded forward reading progress
 
 Use **Settings → Updates** to enable individual publication changes, replies or the yearly recap for Gmail and Telegram separately. Each annual recap covers the last completed calendar year and is sent on an active check after New Year. A sleeping service can delay delivery. Keep the chapter and monthly options in the channel sections.
 
-## Finding titles
+## Sorting and chapter labels
 
 Use the arrow beside a sort field to reverse it. Choose a page number or enter it and press Go. Discover sorts its current page. For You builds recommendations incrementally. The completion check marks your personal reading status. Tap again to resume Reading. It leaves chapter numbers intact. Use the Completed filter or the dashboard count to find finished books. Deleting a collection removes only the grouping.
 

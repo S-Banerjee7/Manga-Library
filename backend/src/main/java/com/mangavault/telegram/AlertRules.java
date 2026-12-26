@@ -24,6 +24,9 @@ final class AlertRules {
   static void select(JdbcTemplate db,long owner,int mask){
     if(mask<0 || mask>ALL || ((mask&FULL)!=0 && mask!=FULL))
       throw new IllegalArgumentException("Choose full library by itself.");
+    // An inactive chat subscription must not replay the legacy website inbox on opt-in.
+    if(mask!=0 && db.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,owner)==0)
+      db.update("update telegram_links set delivered=greatest(delivered,(select coalesce(max(id),0) from lily_inbox where owner=?)) where owner=?",owner,owner);
     // MySQL evaluates assignments left to right. Save the outgoing combination first.
     db.update("""
         update lily_preferences set saved_alerts=if(?=8 and alerts<>8,alerts,saved_alerts),
@@ -36,6 +39,14 @@ final class AlertRules {
     db.update("insert ignore into lily_preferences(owner) values(?)",id);
     return db.queryForObject("select alerts from lily_preferences where owner=? for update",Integer.class,id);
   }
+  static boolean eligible(int mask,Map<String,Object> row) {
+    if("Dropped".equals(row.get("status")) || Boolean.TRUE.equals(row.get("alerts_excluded")))return false;
+    if((mask&AlertRules.stateBit(row.get("status")))!=0)return true;
+    if(mask==8) return row.get("entry_id")!=null;
+    return (mask&1)!=0 && LilyNews.num(row,"favorite")==1 || (mask&2)!=0 && LilyNews.num(row,"bookmark")==1
+        || (mask&4)!=0 && LilyNews.num(row,"tracked")==1;
+  }
+
   // Only application constants are interpolated. Used for both inbox and /latest, before LIMIT.
   static String matches(String mask){
     StringBuilder states=new StringBuilder("case e.status ");

@@ -15,12 +15,15 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
   static List<Long> counts(Connection c)throws SQLException{
     try(var s=c.createStatement();var rs=s.executeQuery("""
         select count(*),count(display_name),count(avatar),(select count(*) from comments),
-        (select count(*) from entries),(select count(*) from history),(select count(*) from telegram_links)
+        (select count(*) from entries),(select count(*) from history),(select count(*) from telegram_links),
+        (select count(*) from collection_names),(select count(*) from chapters),
+        (select count(*) from artwork),(select count(*) from lily_tracking),
+        (select count(*) from entries where favorite),(select count(*) from reader_marks where bookmark)
         from accounts
         """)){
       rs.next();
       List<Long> result=new ArrayList<>();
-      for(int i=1;i<=7;i++)result.add(rs.getLong(i));
+      for(int i=1;i<=rs.getMetaData().getColumnCount();i++)result.add(rs.getLong(i));
       return result;
     }
   }

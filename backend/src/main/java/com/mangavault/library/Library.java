@@ -467,8 +467,9 @@ public class Library {
           case "undo" -> {
             var h =
                 db.queryForMap(
-                    "select * from history where entry_id=? and undone=0 and source='manual' order"
-                        + " by id desc limit 1",
+                    "select h.* from history h where h.entry_id=? and not h.undone and h.source='manual' "+
+                    "and not exists(select 1 from history newer where newer.entry_id=h.entry_id and newer.id>h.id "+
+                    "and newer.source not in ('manual','undo','status')) order by h.id desc limit 1",
                     s.id);
             if (!old.equals(h.get("current_label")))
               throw new IllegalArgumentException("Progress has since changed");

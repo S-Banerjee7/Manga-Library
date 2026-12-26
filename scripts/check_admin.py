@@ -14,6 +14,9 @@ for path,needle in [("about.html",'<a href="/privacy.html">Privacy Policy</a>'),
                     ("info.css","body"),("glyph.svg","<svg"),("google0ba1f8e18047e69f.html","google-site-verification")]:
     response=requests.get(url[:-4]+path,timeout=10,allow_redirects=False)
     assert response.status_code==200 and needle in response.text,path
+robots=requests.get(url[:-4]+"robots.txt",timeout=10,allow_redirects=False)
+assert robots.status_code==200 and robots.headers["Content-Type"].startswith("text/plain")
+assert "Allow: /privacy.html" in robots.text and "Disallow: /api/" in robots.text
 assert s.post(url+"login").status_code==403
 s.headers['X-CSRF-TOKEN']=api("session")["csrf"]
 assert s.post(url+"login",data=dict(username="admin",password=os.environ["ADMIN_PASSWORD"])).status_code==204
