@@ -12,7 +12,7 @@ class PagingTest {
     var bot=mock(TelegramBot.class);
     var api=new TelegramApi(gateway,bot,null,null,null);
     when(gateway.accepts("test")).thenReturn(true);
-    for(String command:List.of("/library 1","/library 0","/tracking 3","/latest page:2","/progress #8","/alert 16","/alert states","/alert details 0","/alert month","/alerts","/track 8","/cancel","/dismiss")){
+    for(String command:List.of("/library 1","/library 0","/tracking 3","/latest page:2","/progress #8","/alert 16@4","/alert states","/alert details 0","/alert month@5","/alerts","/track 8@5","/cancel","/dismiss")){
       when(bot.handle(0,4,7,command)).thenReturn(TelegramBot.buttons(7,"Page",List.of(List.of(TelegramBot.tap("Next","/library 1")))));
       var update=new ObjectMapper().readTree("""
         {"update_id":4,"callback_query":{"id":"tap","from":{"id":7},"data":"%s",

@@ -62,6 +62,8 @@ class TelegramApi {
         || sender.path("is_bot").asBoolean(false)
         || !"private".equals(message.path("chat").path("type").asString(""))
         || text.isEmpty() || text.length()>4096) return ResponseEntity.ok().build();
+    // Mutations from pre-upgrade keyboards have no revision. Refresh instead of replaying them.
+    if(tap && text.matches("/(alert ([0-9]+|general|month|off)|track [0-9]+)"))text="/alerts";
     Map<String,Object> reply;
     try {
       reply = tap&&text.startsWith("/trending ")
@@ -82,6 +84,11 @@ class TelegramApi {
           && reply.containsKey("text") && "sendMessage".equals(reply.get("method"))){
         reply.put("method","editMessageText");
         reply.put("message_id",messageId);
+        if(gateway.username!=null){
+          if(gateway.editMenu(reply))return ResponseEntity.ok().build();
+          reply.remove("message_id");
+          reply.put("method","sendMessage");
+        }
       }
     }
     return ResponseEntity.ok(reply);

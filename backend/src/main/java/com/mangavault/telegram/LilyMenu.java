@@ -108,11 +108,19 @@ class LilyMenu {
   }
 
   Map<String,Object> track(long id,long chat,String arg){
+    AlertRules.lock(db,id);
+    long revision=db.queryForObject("select alert_revision from lily_preferences where owner=?",Long.class,id);
+    if(arg.contains("@")){
+      String[] parts=arg.split("@",-1);
+      if(parts.length!=2 || !parts[1].equals(Long.toString(revision)))return details(id,chat,0);
+      arg=parts[0];
+    }
     if(!arg.matches("[0-9]{1,18}"))return message(chat,"Use /library and open a title to change tracking.");
     long entry=Long.parseLong(arg);
     var row=library.one(id,entry);
     boolean added=db.update("delete from lily_tracking where entry_id=?",entry)==0;
     if(added)db.update("insert into lily_tracking values(?)",entry);
+    db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
     return buttons(chat,(added?"⭐ Added to":"Removed from")+" custom list · "+row.get("title")+
         "\n"+news.preferences(id),List.of(List.of(tap("Custom list","/tracking"),tap("Alerts","/alerts"))));
   }

@@ -119,12 +119,32 @@ class TelegramGateway {
     }
   }
 
+  private static final class Uneditable extends RuntimeException {}
+
+  // Only a definite rejection permits a replacement. A timeout may mean the edit succeeded.
+  boolean editMenu(Map<String,Object> reply) {
+    var body=new HashMap<>(reply);
+    body.remove("method");
+    try {
+      call("editMessageText",body);
+      return true;
+    } catch(Uneditable gone) {
+      return false;
+    } catch(RuntimeException ambiguous) {
+      return true;
+    }
+  }
+
   private JsonNode call(String method, Object body) {
     var req = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/"+method))
         .timeout(Duration.ofSeconds(6)).header("Content-Type","application/json")
         .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body))).build();
     try {
       var response = http.send(req, HttpResponse.BodyHandlers.ofString());
+      if (response.statusCode()==400 && method.equals("editMessageText")){
+        String error=mapper.readTree(response.body()).path("description").asString("").toLowerCase(Locale.ROOT);
+        if(error.contains("message to edit not found")||error.contains("message can't be edited"))throw new Uneditable();
+      }
       if (response.statusCode()!=200) throw new IllegalStateException();
       var json = mapper.readTree(response.body());
       if (!json.path("ok").asBoolean(false)) throw new IllegalStateException();

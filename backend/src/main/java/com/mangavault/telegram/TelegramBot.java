@@ -301,7 +301,7 @@ public class TelegramBot {
           +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
-      case "/weekly","/week" -> {return message(chat,"📖 "+news.calendar.weekly(owner));}
+      case "/weekly","/week" -> {return message(chat,"📖 "+news.weekly(owner));}
       case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(ReaderTime.zone(db,owner))));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
       case "/find" -> {
@@ -669,7 +669,8 @@ public class TelegramBot {
         rows.add(List.of(tap("Open chapter "+next,"/chapter "+key+" "+next)));
       }
     }
-    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id"))));
+    long stamp=db.queryForObject("select coalesce(max(alert_revision),0) from lily_preferences where owner=?",Long.class,e.get("owner"));
+    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id")+"@"+stamp)));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
     return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);

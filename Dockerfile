@@ -4,7 +4,7 @@ WORKDIR /app
 COPY frontend/package*.json ./
 RUN npm ci --no-audit --no-fund
 COPY frontend/ .
-RUN npm run build && for scene in lantern-hall reading-nook silk-bookmark star-atlas wisteria-bridge living-gallery; do \
+RUN npm run build && test -s dist/index.html && for scene in lantern-hall reading-nook silk-bookmark star-atlas wisteria-bridge living-gallery; do \
       test -s "$(find dist/assets -name "$scene-*.webp" -print -quit)" || exit 1; \
     done && test -s dist/glyph.svg && test -s dist/robots.txt && test -s dist/info.css && test -s dist/about.html && test -s dist/privacy.html && test -s dist/terms.html
 

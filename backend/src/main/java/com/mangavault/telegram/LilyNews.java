@@ -187,12 +187,11 @@ public class LilyNews {
     result.put("items",db.queryForList("select id,message,reply_id,reply_series,target,topic,departure_id,created,opened+0 opened,max(id) over() as through_id from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') order by id desc limit 60",id));
     return result;
   }
-  @org.springframework.transaction.annotation.Transactional
   @PostMapping("/api/notices")
   void changeNotice(@RequestParam String action,@RequestParam(defaultValue="0") long item){
     long id=owner.id();
     switch(action){
-      case "clear-general","clear-updates","clear-favorites" -> clear(id,action,item);
+      case "clear-general","clear-updates","clear-favorites" -> tx.executeWithoutResult(ignored->clear(id,action,item));
       case "general","updates" -> db.update("update accounts set inbox_tab=? where id=?",action,id);
       case "swipe" -> db.update("update accounts set swipe=? where id=?",item==1,id);
       case "delivery" -> db.update("update accounts set general_lily=? where id=?",item==1,id);
@@ -237,6 +236,8 @@ public class LilyNews {
     db.update("update lily_inbox n join entries e on e.id=n.entry_id set n.opened=true where n.owner=? and n.id<=?"+
         (favorites?" and e.favorite=true":""),owner.id(),through);
   }
+
+  String weekly(long id) {return calendar.weekly(id);}
 
   String preferences(long id) {
     int mask=db.queryForObject("select coalesce(max(alerts),0) from lily_preferences where owner=?",Integer.class,id);
@@ -367,7 +368,7 @@ public class LilyNews {
         if(!send(id,chat,TelegramBot.buttons(chat,"📖 A new chapter is listed!\n"+item.get("title")+" · Ch. "+label,buttons))) return;
         sent++;
       }
-      db.update("update telegram_links set delivered=? where owner=? and chat_id=?",item.get("id"),id,chat);
+      db.update("update telegram_links set delivered=greatest(delivered,?) where owner=? and chat_id=?",item.get("id"),id,chat);
       if(sent>=3) break;
     }
   }
