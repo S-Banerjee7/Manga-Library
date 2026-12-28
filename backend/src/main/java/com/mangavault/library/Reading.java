@@ -21,6 +21,10 @@ public class Reading {
   public record Command(long revision,String action,String uid,String label,String target,
                         boolean full,boolean confirm,String requestId) {}
 
+  static java.time.LocalDate reportDay(long epochSecond,java.time.ZoneId zone){
+    return Instant.ofEpochSecond(epochSecond).atZone(zone).toLocalDate();
+  }
+
   // Called immediately after a single history insert on the same transactional connection.
   static void stamp(JdbcTemplate db,Object entry,String event,String session,String reversal) {
     var h=db.queryForMap("""
@@ -28,7 +32,7 @@ public class Reading {
         join entries e on e.id=h.entry_id where h.id=last_insert_id() and e.id=?
         """,entry);
     var zone=ReaderTime.zone(db,((Number)h.get("owner")).longValue());
-    var day=Instant.ofEpochSecond(((Number)h.get("stamp")).longValue()).atZone(zone).toLocalDate();
+    var day=reportDay(((Number)h.get("stamp")).longValue(),zone);
     db.update("update history set report_day=?,report_zone=?,event_uid=?,session_uid=?,reverses=? where id=?",
         day,zone.getId(),event==null?UUID.randomUUID().toString():event,session,reversal,h.get("id"));
   }

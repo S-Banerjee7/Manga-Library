@@ -9,6 +9,3 @@ CREATE TABLE source_versions (
  INDEX(source_key,id), FOREIGN KEY(source_key) REFERENCES source_registry(source_key)
 ) ENGINE=InnoDB;
 ALTER TABLE catalogue ADD managed_feed VARCHAR(65), ADD managed_link VARCHAR(1024);
-CREATE OR REPLACE VIEW reading_sources AS
- SELECT e.id entry_id,e.owner account_id,COALESCE(e.feed_override,c.managed_feed,CONCAT('mu:',c.mu_id)) feed
- FROM entries e LEFT JOIN catalogue c ON c.id=e.manga;

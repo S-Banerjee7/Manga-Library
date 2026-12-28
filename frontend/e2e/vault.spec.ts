@@ -69,6 +69,15 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   page.on("dialog", (d) => d.accept());
   await item.getByTitle("Remove chapter").click();
   await expect(item.getByText("Chapter records (0)")).toBeVisible();
+  await item.getByRole("heading", { name: title }).click();
+  await page.getByText("Start a separate reread", {exact:true}).click();
+  await page.getByLabel("Read through chapter").fill("121");
+  await button("Start reread").click();
+  await page.getByLabel("Reread chapter").fill("12.5a");
+  await button("Save reread progress").click();
+  await expect(page.getByText("Reread · 12.5a of 121",{exact:true})).toBeVisible();
+  await button("Pause reread").click();
+  await expect(button("Resume reread")).toBeEnabled();
   const response = await page.request.get("/api/export/json");
   const backup = await response.json();
   expect(backup.entries.find((x: any) => x.title === title)).toMatchObject({
@@ -76,7 +85,7 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
     rating: 4.5,
     notes: "Keep this note",
   });
-  await item.getByRole("heading", { name: title }).click();
+  expect(backup.version).toBe(5);
   await button("Remove").click();
   await expect(page.getByRole("heading", { name: "My Library" })).toBeVisible();
   if (backup.entries.length === 1) {
@@ -96,7 +105,11 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
       status: "Reading",
       notes: "Keep this note",
     });
-    expect(restored.history.length).toBe(2);
+    expect(restored.history.length).toBe(5);
+    expect(restored.sessions[0]).toMatchObject({uid:backup.sessions[0].uid,current_label:"12.5a",phase:"paused"});
+    expect(restored.history.map((h:any)=>[h.event_uid,h.session_uid,h.report_day,h.reverses]))
+      .toEqual(backup.history.map((h:any)=>[h.event_uid,h.session_uid,h.report_day,h.reverses]));
+    expect((await (await page.request.get("/api/reading")).json()).activity.reread).toBe(12.5);
   }
 });
 test("phone navigation, file import preview and correction", async ({

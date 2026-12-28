@@ -42,7 +42,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
   }
   return <section className="panel stack">
     <h2>Reading progress</h2>
-    <span>Ordinary · {e.chapter||"Unread"}</span>
+    <span>Ordinary · {e.chapter||"Unread"}{e.highest_position&&" · Highest recorded "+e.highest_position}</span>
     {isError && <button onClick={()=>refetch()}>Retry loading rereads</button>}
     {dropped && <small>Change Dropped to resume progress. A paused reread stays paused until you resume it.</small>}
     <details>

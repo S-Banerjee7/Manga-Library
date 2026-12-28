@@ -1094,6 +1094,9 @@
           "genres": {
             "type": "string"
           },
+          "highest_position": {
+            "type": "string"
+          },
           "id": {
             "type": "integer"
           },

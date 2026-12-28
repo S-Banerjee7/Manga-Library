@@ -200,7 +200,21 @@ public class Library {
   }
 
   public Map<String, Object> one(long owner, long id) {
-    return releaseState(db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id));
+    var entry=releaseState(db.queryForMap(COLUMNS + FROM + "where e.owner=? and e.id=?", owner, id));
+    var high=new java.util.concurrent.atomic.AtomicReference<>(Objects.toString(entry.get("chapter"),""));
+    db.query("""
+        select previous,current_label from history where entry_id=? and session_uid is null
+        and not undone and source not in ('undo','status')
+        """,rs->{
+      for(int col=1;col<=2;col++){
+        String value=rs.getString(col);
+        if(com.mangavault.metadata.Releases.ahead(value,high.get()) ||
+            (com.mangavault.metadata.Releases.order(high.get()).signum()<0 &&
+             com.mangavault.metadata.Releases.order(value).signum()>=0)) high.set(value);
+      }
+    },id);
+    if(com.mangavault.metadata.Releases.order(high.get()).signum()>=0) entry.put("highest_position",high.get());
+    return entry;
   }
 
   public List<Map<String,Object>> localBookmarks(long owner) {

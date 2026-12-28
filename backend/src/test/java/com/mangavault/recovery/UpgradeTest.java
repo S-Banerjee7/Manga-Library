@@ -17,7 +17,7 @@ class UpgradeTest {
   @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
   @ParameterizedTest
-  @ValueSource(strings={"18","19","20","21","22","23","24","25"})
+  @ValueSource(strings={"18","19","20","21","22","23","24","25","26"})
   void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
@@ -42,6 +42,12 @@ class UpgradeTest {
         s.executeUpdate("insert into reader_marks(owner,manga,bookmark) values(2,123,true)");
         s.executeUpdate("insert into telegram_links(owner,chat_id,paused,menu_set) values(2,9001,true,true)");
       }
+      if("26".equals(version)){
+        s.executeUpdate("insert into rereads(entry_id,uid,edition_key,start_label,current_label,original_target,target,full_pass,phase) values(2,uuid(),'local/','0','12.5a','20','22',1,'paused')");
+        s.executeUpdate("insert into history(entry_id,previous,current_label,source,session_uid,event_uid,report_day,report_zone) select entry_id,'0',current_label,'reread',uid,uuid(),'2026-12-28','Asia/Kolkata' from rereads");
+        s.executeUpdate("insert into source_registry(source_key,edition_uid,revision) select 'fixture',edition_uid,1 from catalogue where id=123");
+        s.executeUpdate("insert into source_versions(source_key,config_json) values('fixture','{}')");
+      }
       before=MigrationGate.counts(c);
       try(var out=VaultArchive.encode(archive,key)){MysqlSnapshot.write(c,out,stage->{});}
     }
@@ -54,6 +60,14 @@ class UpgradeTest {
       var flyway=Flyway.configure().dataSource(copy.getJdbcUrl(),copy.getUsername(),copy.getPassword()).load();
       assertEquals(version,flyway.info().current().getVersion().getVersion());
       flyway.migrate();flyway.validate();
+      if("26".equals(version)){
+        try(var r=s.executeQuery("select count(*) from history h join rereads p on h.entry_id=p.entry_id and h.session_uid=p.uid where p.phase='paused' and p.current_label='12.5a' and p.open_slot=1 and p.original_target='20' and p.target='22' and h.report_day='2026-12-28' and h.report_zone='Asia/Kolkata'")){
+          assertTrue(r.next());assertEquals(1,r.getInt(1));
+        }
+        try(var r=s.executeQuery("select count(*) from source_versions v join source_registry r using(source_key) join catalogue c on c.edition_uid=r.edition_uid where c.id=123 and r.revision=1")){
+          assertTrue(r.next());assertEquals(1,r.getInt(1));
+        }
+      }
       assertEquals("26",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){
         assertTrue(r.next());assertEquals(0,r.getInt(1));

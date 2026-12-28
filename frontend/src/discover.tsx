@@ -274,7 +274,8 @@ export function Backup() {
                 if (file.current?.files?.[0] !== f) return;
                 const b = JSON.parse(raw);
                 if (
-                  ![1, 2, 3, 4].includes(b.version) ||
+                  ![1, 2, 3, 4, 5].includes(b.version) ||
+                  (b.version===5 && !Array.isArray(b.sessions)) ||
                   ![b.entries, b.history, b.chapters].every(Array.isArray)
                 )
                   throw Error();
