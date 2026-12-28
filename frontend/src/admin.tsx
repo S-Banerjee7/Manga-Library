@@ -1,3 +1,4 @@
+import {SourceManager} from "./SourceManager";
 import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
 import {Preview, type CardData} from "./feeds";
@@ -423,6 +424,7 @@ export default function Admin() {
         {(
           [
             ["readers", "Readers", UsersRound],
+            ["sources","Sources",BookOpen],
             ["bans", "Banned titles", Ban],
             ["telegram", "Telegram", MessagesSquare],
             ["gmail","Gmail",Mail],
@@ -441,7 +443,7 @@ export default function Admin() {
           </Link>
         ))}
       </nav>
-      {selected ? (
+      {tab==="sources" ? <SourceManager/> : selected ? (
         tab==="telegram" ? <><Link to="/admin?tab=telegram">← All connections</Link>
           <Telegram key={selected.id} reader={selected.id} name={selected.username}/></> :
         <Manage key={selected.id} r={selected} />

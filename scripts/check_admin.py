@@ -34,6 +34,26 @@ series=918001
 mark=dict(manga=series,source_title="Lily Field",source_format="manhwa",source_genres="Adventure",source_tags="Magic",source_summary="Journey",bookmark=True,favorite=False)
 api("restore",dict(version=4,entries=[],history=[],chapters=[],marks=[mark]))
 uid=api("library",dict(title="Lily Field",chapter="40.1",manga=series))
+record=api(f"library/{uid}")
+config=dict(key="preview",remote="book",edition=record["edition_uid"],format="manhwa",language="en",
+            method="link",endpoint="https://example.org/series/{id}",chapter="",rows="",label="",identity="",
+            title="",permission="",pages=1,hours=12,priority=50,bearer=False)
+assert len(api("admin/sources",dict(action="preview",key="preview",config=config,data="",revision=0,version=0,reviewed=False)))==2
+for rev,action in enumerate(("draft","test","activate","disable")):
+    version=api("admin/sources")[0]["id"] if rev else 0
+    api("admin/sources",dict(action=action,key="preview",config=config,data="",revision=rev,version=version,reviewed=True))
+    source=api("admin/sources")[0]
+    assert source["revision"]==rev+1
+    if action=="activate":
+        assert api(f"library/{uid}")["managed_link"]=="https://example.org/series/book"
+assert not api(f"library/{uid}").get("managed_link")
+session=str(uuid.uuid4())
+for action,label in (("start","0"),("read","10"),("pause",""),("resume",""),("read","20"),("full","")):
+    api(f"reading/{uid}",dict(action=action,revision=api(f"library/{uid}")["revision"],uid=session,
+        label=label,target="20",full=True,confirm=True,requestId=session if action=="start" else str(uuid.uuid4())))
+assert api(f"reading/{uid}")[0]["phase"]=="full"
+assert api(f"library/{uid}")["chapter"]=="40.1"
+assert api("reading")["activity"]["reread"]==20
 root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
 assert api(f"comments/{series}")["rows"][0]["author_role"]=="ADMIN"
 pwd="A1!"+uuid.uuid4().hex
@@ -59,6 +79,8 @@ api(banpath,method="DELETE",status=403)
 api(base,dict(action="unban"),"PUT",403)
 api("me",dict(displayName="Explorer",badges=["Staff"],role="ADMIN"),"PUT")
 assert api("me")["role"]=="READER" and not api("me")["badges"]
+api("admin/sources",status=403)
+assert not api(f"reading/{uid}")
 entry=api("library",dict(title="Lily field",manga=series,chapter="3"))
 revision=api("library/"+str(entry))["revision"]
 api("progress",[dict(id=entry,revision=revision,action="add",amount=1)])

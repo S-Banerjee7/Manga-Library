@@ -41,7 +41,7 @@ class SourceManager {
   private List<Release> fetch(SourceMapping m) {
     m.validate();
     if(m.manual())return m.parse(json,"");
-    check(provider.enabled() && !m.permission.isBlank(),"Enable permitted metadata access and record the permission first.");
+    check(provider.enabled() && !m.permission().isBlank(),"Enable permitted metadata access and record the permission first.");
     var rows=new ArrayList<Release>();
     try {
       for(int page=1;page<=m.pages();page++){

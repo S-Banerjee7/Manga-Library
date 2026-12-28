@@ -871,6 +871,7 @@ export function Details() {
 }
 function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:boolean)=>void}){
   const savingDetails=useUI(s=>s.saving);
+  const admin=useData<{role:string}>("me").data?.role==="ADMIN";
   const e=useReading(entry),pending=usePending(entry),id=e.id,nav=useNavigate();
   return (
     <div className="stack">
@@ -972,6 +973,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             >
               <RefreshCw /> Refresh
             </button>
+            {admin && e.edition_uid && <details><summary>Edition UUID</summary><code style={{overflowWrap:"anywhere"}}>{e.edition_uid}</code></details>}
             {e.managed_link && <a href={e.managed_link} target="_blank" rel="noreferrer">Edition source ↗</a>}
             {e.url && (
               <a href={e.url} target="_blank" rel="noreferrer">

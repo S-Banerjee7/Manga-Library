@@ -5,6 +5,8 @@ on:
     paths:
       - '.github/workflows/host.yml'
       - 'Dockerfile'
+      - 'scripts/check_admin.py'
+      - 'backend/src/main/resources/db/migration/**'
       - '.dockerignore'
 permissions:
   contents: read
