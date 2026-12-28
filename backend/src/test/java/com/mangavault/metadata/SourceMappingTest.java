@@ -12,7 +12,7 @@ class SourceMappingTest {
   SourceMapping mapping(String method,String rows,String label) {
     return new SourceMapping("test",method,UUID.randomUUID().toString(),"manga","en","alpha",
         "https://example.org/series/{id}?page={page}","https://example.org/read/{chapter}",
-        rows,label,"","","synthetic test",2,8,10,false);
+        rows,label,"","","","synthetic test",2,8,10,false);
   }
 
   @Test void boundedMappings(){

@@ -71,13 +71,35 @@ public class RecoveryService {
   @PostMapping("/monthly")
   void schedule(@RequestParam boolean enabled){
     if(enabled&&!configured())throw new IllegalArgumentException("Configure backup storage first.");
-    db.update("update backup_schedule set enabled=? where id=1",enabled);
+    db.update("update backup_schedule set observed_month=if(enabled=?,observed_month,?),enabled=? where id=1",
+        enabled,enabled?YearMonth.now(IST).toString():null,enabled);
   }
 
   @org.springframework.scheduling.annotation.Scheduled(initialDelay=45000,fixedDelay=900000)
   public void monthly(){
-    if(!configured()||busy.get())return;
-    runDue(LocalDate.now(IST));
+    if(busy.get())return;
+    var today=LocalDate.now(IST);
+    observeSchedule(YearMonth.from(today));
+    if(configured())runDue(today);
+  }
+  void observeSchedule(YearMonth current){
+    var schedules=db.queryForList("select observed_month,completed_month from backup_schedule where id=1 and enabled");
+    if(schedules.isEmpty())return;
+    var row=schedules.getFirst();
+    if(row.get("observed_month")==null){
+      db.update("update backup_schedule set observed_month=? where id=1 and enabled and observed_month is null",current.toString());
+      return;
+    }
+    YearMonth prior=YearMonth.parse((String)row.get("observed_month"));
+    if(!prior.isBefore(current))return;
+    YearMonth first=prior.toString().equals(row.get("completed_month"))?prior.plusMonths(1):prior;
+    String gap=first.isBefore(current)?first+" through "+current.minusMonths(1):null;
+    if(db.update("""
+        update backup_schedule set observed_month=?,last_gap=coalesce(?,last_gap)
+        where id=1 and enabled and observed_month=? and completed_month <=> ?
+        """,current.toString(),gap,prior.toString(),row.get("completed_month"))==1 && gap!=null)
+      db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
+          "Dropbox backup · No scheduled verification recorded for "+gap+". Check the latest verified recovery point.");
   }
   void runDue(LocalDate today){
     String month=YearMonth.from(today).toString();

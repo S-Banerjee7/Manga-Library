@@ -25,3 +25,5 @@ Keep one modular Spring Boot 4 / Java 25 application and a Vite React client. Al
 - Use engineering judgment to improve maintainability and administrator control within the cost and security constraints. A release is incomplete if a human cannot administer or recover it using the repository alone.
 
 Keep the root README concise. Show the purpose, current features, quick start and links to maintained guides. Put release history in CHANGELOG.md, deployment state in DEVELOPMENT_STATUS.md and detailed procedures in the relevant guides. Check all examples and remove private addresses before publication.
+
+See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions. Keep the 81-count regression, legacy dates and archive relationships intact. Exercise migration from the deployed baseline and restore a populated target. Keep live provider access off in fixtures. Record skips and failed checks separately from passes.

@@ -5,6 +5,8 @@
 
 ## Your library
 
+[Track a reread, correct a chapter or configure an edition source](docs/READING_AND_SOURCES.md).
+
 - **Pick up where you stopped.** Save chapter numbers, including extras and decimals. Open a matching reader link when available.
 - **Bring your list.** Import titles, review alternative names in batches and organize your shelves with collections, ratings and tags.
 - **Find your next read.** Browse global charts, switch to local chapter activity, or get personal suggestions in For You.

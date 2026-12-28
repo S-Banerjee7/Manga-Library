@@ -244,3 +244,9 @@ JDK 25 passed 37 tests locally. The 22 Docker-dependent cases require the GitHub
 ## Channel and discussion regression checks
 
 Use the disposable MySQL suite. DatabaseTest and DeliveryProbe exercise reply recipients, pagination, self replies, chapter exclusions and channel toggles with fake transports. RestoreTest uses a synthetic schedule and verifies sanitized admin notices. UpgradeTest includes V23. Exercise both screen sizes, disconnect the last chat and try a stale preference revision. Check that shared list choices remain available. Real transport acceptance requires separate opt-in accounts and evidence.
+
+## Reading sessions and source registry
+
+The synthetic upgrade matrix restores separate archives from schemas 18 through 26. Its target case has a paused pass, dated movement and a source revision. Run the workflow against disposable MySQL. The package check covers the admin source lifecycle, reader isolation and independent chapter cursors. The browser suite exercises the phone preview and personal JSON v5 restoration. A green release requires results from the intended commit. Report skipped external tests separately.
+
+The first V25 run passed 87 backend tests and stopped on the API contract check. The next run passed that check and exposed a browser restore rejection of v5. The first V26 package passed in 512 MiB, with a single 248.2 MiB sample. Its browser run reproduced the file-picker issue. These intermediate results do not certify later changes.

@@ -114,6 +114,8 @@ public class Discovery {
     var linked = library.linked(account, comics);
     var result = new ArrayList<Card>();
     for (var c : comics) {
+      if(c.get("managed_summary")!=null && Objects.toString(c.get("summary"),"").isBlank())
+        c.put("summary",c.get("managed_summary"));
       var e = linked.get(((Number) c.get("id")).longValue());
       boolean bookmark = yes(c.remove("my_bookmark")), favorite = yes(c.remove("my_favorite"));
       result.add(new Card(c, e, bookmark || (e!=null && yes(e.get("bookmark"))), e == null ? favorite : yes(e.get("favorite"))));
@@ -131,7 +133,7 @@ public class Discovery {
   public List<Map<String,Object>> trending(String format,int page){
     if(!FORMATS.contains(format)||page<1||page>10000)throw new IllegalArgumentException("Choose a format.");
     return db.queryForList("""
-        select c.id,c.title,c.community,c.total,c.cover,c.url,c.format,c.authors,c.genres,c.tags,c.summary,c.publication
+        select c.id,c.title,c.community,c.total,c.cover,c.url,c.format,c.authors,c.genres,c.tags,coalesce(nullif(c.summary,''),c.managed_summary) summary,c.publication
         from discover_pool p join catalogue c on c.id=p.manga
         left join (select manga,count(*) gains from updates_feed
           where detected>=timestampadd(day,-30,now()) and after_total>before_total group by manga) u on u.manga=c.id

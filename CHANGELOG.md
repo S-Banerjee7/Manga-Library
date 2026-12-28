@@ -2,6 +2,8 @@
 
 ## Unreleased · Reader experience
 
+- V26 adds revisioned links and release mappings with offline previews and controlled activation. Backup scheduling records gaps prospectively.
+- V25 separates reread sessions, stores local reporting dates for new changes, adds correction controls and exports personal JSON v5.
 - V24 keeps nested replies on their original page, adds independent Telegram chapter delivery and supports bulk channel settings. Backup outcomes go to the admin inbox and eligible linked chats.
 
 - Distinct completion feedback, publication flag, simpler page choices, inline profile, collection creation with a title and collection deselection.

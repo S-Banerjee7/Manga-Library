@@ -110,6 +110,12 @@ class RestoreTest {
       assertEquals(2,runs[0]);
       scheduler.schedule(false);
       assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      jdbc.update("update backup_schedule set enabled=1,observed_month='2027-01',completed_month='2027-01'");
+      scheduler.observeSchedule(java.time.YearMonth.of(2027,3));
+      scheduler.observeSchedule(java.time.YearMonth.of(2027,3));
+      assertEquals("2027-02 through 2027-02",jdbc.queryForObject("select last_gap from backup_schedule",String.class));
+      assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like '%No scheduled verification%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      scheduler.schedule(false);
       scheduler.announce("Website","Stopped during Checking remote copy. secret");
       assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %uploaded but verification failed%' and message not like '%secret%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
       jdbc.update("delete from accounts where username='scheduleadmin'");

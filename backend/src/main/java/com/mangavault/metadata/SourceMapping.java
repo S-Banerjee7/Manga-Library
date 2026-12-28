@@ -12,7 +12,7 @@ import tools.jackson.databind.ObjectMapper;
 
 /** A fixed set of fields and selectors. No expression evaluator or linked-resource fetching. */
 record SourceMapping(String key,String method,String edition,String format,String language,String remote,
-    String endpoint,String chapter,String rows,String label,String title,String identity,String permission,
+    String endpoint,String chapter,String rows,String label,String title,String synopsis,String identity,String permission,
     int pages,int hours,int priority,boolean bearer) {
 
   static void check(boolean ok,String message){
@@ -42,7 +42,7 @@ record SourceMapping(String key,String method,String edition,String format,Strin
     if(manual())return;
     check(!rows.isBlank() && !label.isBlank() && (!identity.isBlank() || endpoint.contains("{id}")),
         "Specify a series identifier in the endpoint or map it from each row.");
-    for(String field:List.of(rows,label,title,identity)) if(!field.isEmpty()){
+    for(String field:List.of(rows,label,title,synopsis,identity)) if(!field.isEmpty()){
       check(field.length()<=80 && (method.equals("json")?field.matches("[A-Za-z0-9_-]+(\\.[A-Za-z0-9_-]+){0,5}"):
           field.matches("[.#]?[A-Za-z_][A-Za-z0-9_-]*( [.#]?[A-Za-z_][A-Za-z0-9_-]*){0,2}")),
           "Use simple selectors or dotted JSON keys.");
@@ -67,6 +67,13 @@ record SourceMapping(String key,String method,String edition,String format,Strin
     check(!value.isBlank() && value.length()<=100 && name.length()<=240 && !value.contains("\0"),
         "Invalid or missing chapter label.");
     return new Release(value,null,name,chapter.isBlank()?null:expand(chapter,1,value));
+  }
+  String summary(ObjectMapper mapper,String data) {
+    if(manual() || synopsis.isEmpty())return "";
+    String value=method.equals("json")?at(mapper.readTree(data),synopsis).asString(""):
+        text(Jsoup.parse(data,"",method.equals("html")?Parser.htmlParser():Parser.xmlParser()),synopsis);
+    check(!value.isBlank() && value.length()<=4000 && !value.contains("\0"),"Check the mapped series synopsis.");
+    return value.strip();
   }
   List<Release> parse(ObjectMapper mapper,String data) {
     check(data!=null && data.length()<=SourceTransport.MAX,"Check sample size.");

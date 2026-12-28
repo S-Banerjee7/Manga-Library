@@ -2685,7 +2685,24 @@
           "rows": {
             "type": "string"
           },
+          "synopsis": {
+            "type": "string"
+          },
           "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SourcePreview": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Release"
+            },
+            "type": "array"
+          },
+          "synopsis": {
             "type": "string"
           }
         },
@@ -6236,10 +6253,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Release"
-                  },
-                  "type": "array"
+                  "$ref": "#/components/schemas/SourcePreview"
                 }
               }
             },

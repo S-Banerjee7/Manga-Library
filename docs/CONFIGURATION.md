@@ -49,3 +49,15 @@ Render supplies RENDER, RENDER_SERVICE_ID and RENDER_EXTERNAL_URL. The hosted mi
 The [root Dockerfile](../Dockerfile) sets JAVA_TOOL_OPTIONS for a 164 MB heap, a 512 KB thread stack and one active processor. It sets SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE=4, SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE=0, SPRING_DATASOURCE_HIKARI_IDLE_TIMEOUT=30000 milliseconds and SERVER_TOMCAT_THREADS_MAX=24. SPRINGDOC_API_DOCS_ENABLED=false and SPRINGDOC_SWAGGER_UI_ENABLED=false keep runtime API pages off in this image. Native builds use framework defaults unless overridden. Observe memory, connection limits and latency on an isolated load test before raising capacity. An invalid JVM option can stop boot. Increasing accounts does not increase host resources.
 
 Configure registration mode, catalogue sources, charts and backup scheduling through authorized controls. Keep integrity validation, five-point retention, token expiry and input size guards enforced on the server. Do not tune these through guessed environment keys. Use explicit true or false for switches and decimal integers for counts. Check startup and health for parsing errors. If a change fails, restore the previous configuration before retrying.
+
+## Source operator controls
+
+Existing adapters continue to work without registry settings. Each additional automated binding uses a dedicated environment prefix matching its key in uppercase. For the example key north_42_en the service expects the following names.
+
+| Name | Operator action |
+| --- | --- |
+| GLYPH_SOURCE_NORTH_42_EN_ROOT | Set the exact permitted public HTTPS root ending in a slash, scoped to this series where possible. |
+| GLYPH_SOURCE_NORTH_42_EN_IP | Pin a reviewed public IPv4 address for that host. Recheck when the provider changes infrastructure. |
+| GLYPH_SOURCE_NORTH_42_EN_TOKEN | Optional server-side bearer credential for this binding and origin only. Never put it in templates, samples, repository files or logs. |
+
+Leave these unset until access, storage, attribution and sharing are approved. Recreate the application with the approved runtime environment after a change. For Docker Compose, explicitly map just the permitted names into the application service with a private override file. Operator approval for new origins is intentional. A failed pin or TLS check stops the request. Review [mapping and fallback](READING_AND_SOURCES.md).

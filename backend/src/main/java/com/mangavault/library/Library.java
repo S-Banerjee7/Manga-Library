@@ -39,7 +39,7 @@ public class Library {
   static final String COLUMNS =
       "select e.*, (e.local_bookmark or exists(select 1 from reader_marks rm where rm.owner=e.owner"
           + " and rm.manga=e.manga and rm.bookmark)) bookmark, c.edition_uid,c.managed_link,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
-          + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
+          + " has_art,coalesce(e.summary_override,nullif(c.summary,''),c.managed_summary) summary,rf.latest"
           + " source_label,rf.listed_label"
           + " latest,rf.checked,rf.problem,coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))"
           + " feed,coalesce(e.genre_override,c.genres,'') genres,coalesce(e.tag_override,c.tags,'')"

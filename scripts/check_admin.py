@@ -37,8 +37,8 @@ uid=api("library",dict(title="Lily Field",chapter="40.1",manga=series))
 record=api(f"library/{uid}")
 config=dict(key="preview",remote="book",edition=record["edition_uid"],format="manhwa",language="en",
             method="link",endpoint="https://example.org/series/{id}",chapter="",rows="",label="",identity="",
-            title="",permission="",pages=1,hours=12,priority=50,bearer=False)
-assert len(api("admin/sources",dict(action="preview",key="preview",config=config,data="",revision=0,version=0,reviewed=False)))==2
+            title="",synopsis="",permission="",pages=1,hours=12,priority=50,bearer=False)
+assert len(api("admin/sources",dict(action="preview",key="preview",config=config,data="",revision=0,version=0,reviewed=False))["items"])==2
 for rev,action in enumerate(("draft","test","activate","disable")):
     version=api("admin/sources")[0]["id"] if rev else 0
     api("admin/sources",dict(action=action,key="preview",config=config,data="",revision=rev,version=version,reviewed=True))

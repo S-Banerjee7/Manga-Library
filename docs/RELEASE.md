@@ -1,6 +1,6 @@
 # Release verification
 
-Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 24. Production V20 needs V21, V22, V23 and V24 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
+Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 26. Production V20 needs V21, V22, V23, V24, V25 and V26 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
 
 ## Review the candidate
 
@@ -23,7 +23,7 @@ Use [verify](../.github/workflows/verify.yml) for the disposable Compose browser
 ## Hosted cutover
 
 1. Confirm explicit release and deployment approval, exact tested revision, target, owner, rollback plan, verified UTC history, TLS identity, database grants, storage headroom and the retained five-account configuration. Record the active commit and schema. Disable other deployments, duplicate webhook consumers and scheduled writers.
-2. Obtain a fresh independent verified encrypted recovery point. Keep its key separately. Restore to a new isolated MySQL 8.4 database and check counts, roles, library history, artwork, connections, raw labels, migrations and welcome preferences. See [the recovery guide](../BACKUP_AND_RECOVERY.md). Stop on a failed or missing check.
+2. Obtain a fresh independent verified encrypted recovery point. Keep its key separately. Use the recorded private V20 rehearsal for the baseline and the isolated upgrade matrix for migration coverage. Record any missing hosted-copy upgrade evidence separately. For a new rehearsal restore to isolated MySQL 8.4 and check counts, roles, library history, artwork, connections, raw labels, migrations and welcome preferences. See [the recovery guide](../BACKUP_AND_RECOVERY.md). Stop on a failed or missing check.
 3. For the single-service rolling host, follow [the maintenance sequence](../RENDER.md). Deploy the approved commit with VAULT_MAINTENANCE=true. Confirm /index.html returns 200, ordinary routes report maintenance and all prior writers have stopped. Deploy that same commit with VAULT_MAINTENANCE=false. Watch preflight, a verified final snapshot, Flyway and inventory comparison. Stop on any discrepancy.
 4. Verify the served commit, authentication, role boundaries, sign-up policy, newest-first Readers view, inbox destinations, progress, exports and settings. Test both public pages and private routes without cookies. Confirm one active scheduler and webhook. Check only authorized test mail and chat destinations. Review logs privately. Save a new recovery point before retiring the isolated source.
 5. If the schema changed, do not redeploy an older writer blindly. Stay in maintenance, preserve evidence and follow [migration and rollback](OPERATIONS.md#move-the-server-or-restore-after-a-failure). Reconcile intervening writes before restoring traffic. Record the actual deployment date, revision and remaining work only after confirmation.

@@ -130,3 +130,5 @@ The optional RecommendationReranker and EmbeddingProvider contracts reserve futu
 ## Client
 
 React Router handles navigation, TanStack Query manages REST data and invalidation, Zustand holds transient session and save status, TanStack Table paginates previews, and Recharts displays personal distributions. Tailwind, CSS tokens, a local shadcn-style button using Radix Slot and CVA, self-hosted Inter, Lucide and Motion form the interface. Analytics and import tools load on demand. The theme preference is browser-local. Application records live in MySQL.
+
+See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions.

@@ -198,7 +198,7 @@ git pull --ff-only origin main
 bash scripts/preview.sh
 ```
 
-Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3 or 4 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Choose **Merge** to add missing titles or **Replace** to rebuild the personal library. Keep backups and reading lists outside Git.
+Flyway migrates the current schema. On port 8088, sign in again. **Backup & Restore → Apply metadata** accepts a trusted version 3, 4 or 5 JSON file for an existing library. It fills compatible catalogue records using normalized title names. Conflicting links and missing titles are skipped. Progress, ratings, notes and personal label overrides stay in place. Choose **Merge** to add missing titles or **Replace** to rebuild the personal library. Keep backups and reading lists outside Git.
 
 ## Readers and release tracking
 
@@ -311,3 +311,5 @@ In Settings, verify Gmail or connect a Telegram chat before choosing delivery. U
 Reply under any visible comment. The reply stays in the original conversation. Use the author reference above the reply to return to its immediate parent. Only the person you answered is eligible for a reply alert. A chapter mute leaves replies available. Dropped suppresses them.
 
 Administrators can check the general inbox for Dropbox results. Select a result to open Database & Backup. Telegram follows the account activity setting. If delivery is interrupted, inspect backup history before retrying.
+
+See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions.

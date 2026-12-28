@@ -194,3 +194,9 @@ ORDER BY e.owner, e.title_key, e.id;
 ```
 
 Approved links and the last individual undo record are database data. Pending previews and batch receipts live in memory and disappear after a restart. If MangaBaka is unavailable, retain the catalogue rows and existing links. Manual reading progress and stored metadata remain usable. Fresh searches, updates from that provider and covers hosted there may fail. Keep a copy of custom artwork and the original list. Never clear all links to switch providers. Verify each replacement by edition, author and a stable external ID where available.
+
+## After the V20 baseline
+
+V25 preserves legacy rows without inferred reporting dates. V26 also records source versions. The personal v5 JSON export can restore sessions and linked event IDs to a new library. Versions 1 through 4 remain readable. Whole-server archives also preserve administrator bindings and the schedule. External credentials and the recovery key must remain separate. A month without a verified scheduled result produces a gap notice after rollover once monitoring is active. A later manual copy cannot fill that earlier window.
+
+On a failed migration stop writes and retain both the failed installation and the last verified archive. Restore into another empty database using an application compatible with that archive. Compare the inventory, comments, histories, open sessions and source revisions. Keep all messaging and jobs isolated. Reconcile newer writes under review using event IDs and account and edition relationships before switching a single writer. Never run a V20 writer against V26.

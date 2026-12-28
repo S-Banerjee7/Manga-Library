@@ -12,6 +12,19 @@ test.beforeEach(async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
+test("admin previews a source offline on a phone",async({page})=>{
+  await page.setViewportSize({width:360,height:780});
+  await page.goto("/admin?tab=sources");
+  await expect(page.getByRole("heading",{name:"Source Manager"})).toBeVisible();
+  await page.getByLabel("Source key",{exact:true}).fill("fixture");
+  await page.getByLabel("Edition UUID",{exact:true}).fill("00000000-0000-4000-8000-000000000111");
+  await page.getByLabel("Provider series ID",{exact:true}).fill("series42");
+  await page.getByLabel("Series link",{exact:true}).fill("https://example.org/books/{id}");
+  await page.getByRole("button",{name:"Preview offline"}).click();
+  await expect(page.getByText(/12.5a · Link preview/)).toBeVisible();
+  await expect(page.getByText(/Prologue · Link preview/)).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
 test("admin can inspect Gmail without sending on page load",async({page})=>{
   await page.setViewportSize({width:360,height:780});
   await page.goto("/admin?tab=gmail");

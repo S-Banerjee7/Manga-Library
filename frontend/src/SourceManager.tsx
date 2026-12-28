@@ -3,7 +3,7 @@ import {notify,request,useData} from "./api";
 
 const initial={
   key:"",method:"link",edition:"",format:"manga",language:"en",remote:"",
-  endpoint:"",chapter:"",rows:"",label:"",title:"",identity:"",permission:"",
+  endpoint:"",chapter:"",rows:"",label:"",title:"",synopsis:"",identity:"",permission:"",
   pages:1,hours:12,priority:50,bearer:false,
 };
 type Config=typeof initial;
@@ -21,14 +21,15 @@ export function SourceManager(){
   const registry=useData<Revision[]>("admin/sources?before="+pages[pages.length-1]);
   const [item,setItem]=useState<Revision>(),[config,set]=useState(initial);
   const [data,sample]=useState(""),[results,show]=useState<Sample[]>([]);
+  const [synopsis,describe]=useState("");
   const [busy,working]=useState(false),[reviewed,review]=useState(false);
   const manual=config.method==="link";
   function choose(row?:Revision){
-    setItem(row);set(row?JSON.parse(row.config_json):initial);show([]);review(false);sample("");
+    setItem(row);set(row?JSON.parse(row.config_json):initial);show([]);describe("");review(false);sample("");
   }
   const dirty=!item || JSON.stringify(config)!==JSON.stringify(JSON.parse(item.config_json));
   function edit(patch:Partial<Config>){
-    set({...config,...patch});show([]);review(false);
+    set({...config,...patch});show([]);describe("");review(false);
   }
   async function submit(action:string){
     if(busy)return;
@@ -36,10 +37,11 @@ export function SourceManager(){
       action+" · "+config.key+" · "+item?.title+"? This can change the default source for "+item?.affected+" library entries. Personal source choices stay in place."))return;
     working(true);
     try{
-      const rows=await request<Sample[]>("admin/sources","POST",{
+      const preview=await request<{items:Sample[];synopsis:string}>("admin/sources","POST",{
         action,key:config.key,revision:item?.revision||0,version:item?.id||0,
         config,data:action==="preview"?data:"",reviewed,
       });
+      const rows=preview.items;describe(preview.synopsis);
       if(action==="preview"){show(rows);return;}
       const latest=await registry.refetch();
       if(action==="draft"){
@@ -58,6 +60,9 @@ export function SourceManager(){
     <section className="panel stack">
       <div className="row wrap between"><h2>Source Manager</h2>
         <button disabled={busy} onClick={()=>choose()}>New source</button></div>
+      <details><summary>Built-in sources</summary>
+        <p>MangaBaka and Kitsu provide catalogue details. MangaUpdates supplies catalogue and release data. MangaDex supplies release lists. Built-in adapters retain their own attribution and availability rules.</p>
+      </details>
       <p>Built-in catalogue and chart settings stay above. Register an edition link or test a release feed here. A draft leaves the current revision running.</p>
       {registry.isError&&<button onClick={()=>registry.refetch()}>Retry loading sources</button>}
       {!registry.data?.length&&<small>No revisions on this page.</small>}
@@ -77,7 +82,7 @@ export function SourceManager(){
       {field("key","Source key","north_press",!!item)}
       <label>Method<select value={config.method} onChange={ev=>{
         const method=ev.target.value,[rows,label,title]=presets[method];
-        edit({method,rows,label,title,identity:"",bearer:false,pages:1});
+        edit({method,rows,label,title,synopsis:"",identity:"",bearer:false,pages:1});
       }}>{Object.keys(presets).map(m=><option key={m} value={m}>{m==="link"?"Browser link only":m.toUpperCase()}</option>)}</select></label>
       {field("edition","Edition UUID","Copy from the matched title",!!item)}
       <label>Format<select value={config.format} onChange={ev=>edit({format:ev.target.value})}>
@@ -88,7 +93,7 @@ export function SourceManager(){
       {!manual&&<>
         {field("chapter","Optional chapter link","https://example.org/read/{id}/{chapter}")}
         <small>JSON uses dotted field names. HTML and XML support simple selectors. Link each row to this series or use a dedicated endpoint containing {"{id}"}.</small>
-        {field("rows","Release rows")}{field("label","Chapter field")}{field("title","Optional release title")}{field("identity","Optional series ID field")}
+        {field("synopsis","Optional series synopsis · document level")}{field("rows","Release rows")}{field("label","Chapter field")}{field("title","Optional release title")}{field("identity","Optional series ID field")}
         <details><summary>Schedule and credentials</summary><div className="stack">
           {field("pages","Pages per check · 1 to 3, use {page} for pagination")}
           {field("hours","Hours between checks · 6 to 168")}
@@ -114,6 +119,7 @@ export function SourceManager(){
       </>}
       <div aria-live="polite" className="stack">
         {busy&&<small>Checking source…</small>}
+        {synopsis&&<p>{synopsis}</p>}
         {results.map(r=><small key={r.label} style={{overflowWrap:"anywhere"}}>{r.label} · {r.title} {r.readerUrl}</small>)}
       </div>
     </section>

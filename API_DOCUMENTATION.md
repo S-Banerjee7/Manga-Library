@@ -6,6 +6,11 @@ The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticat
 
 | Method and path | Access and result |
 | --- | --- |
+| GET /api/reading | Reader lifetime activity and pass counts. |
+| GET /api/reading/{id} | Latest 100 passes for an owned entry, open pass first. |
+| POST /api/reading/{id} | Send revision, action, requestId and the applicable session UID, label, target, full and confirm fields. Use a new UUID per action. Refresh on conflict. |
+| GET /api/admin/sources | Admin revision history, 25 per page. Pass the last version ID as before for older rows. |
+| POST /api/admin/sources | Admin preview, draft, test, activate, disable or archive. Preview is offline. Test uses the saved version and operator restrictions. |
 | GET /api/admin/capacity | Admin only. Returns limit, used and nonnegative remaining. Counts every account. |
 | GET /api/me | Includes welcome_step. Null indicates no automatic tour, 0–5 a pending step and 6 dismissal or completion. |
 | PUT /api/me/welcome | Signed-in reader with CSRF. Send {"step":2}. Only pending state changes. A completed reader cannot be re-enrolled this way. |
@@ -140,13 +145,13 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /feedback/{id} | POST | reaction query parameter like, dislike or hide |
 | /analytics, /updates | GET | Personal aggregates and observed provider total increases |
 | /export/{format} | GET | JSON personal backup, CSV with match state and source links, or alphabetical TXT with personal names and current chapter labels |
-| /restore | POST | Legacy synchronous restore for administrators. Personal JSON v1–4 into an empty library. |
+| /restore | POST | Legacy synchronous restore for administrators. Personal JSON v1–5 into an empty library. |
 | /admin/restoration | POST | Start a personal JSON job with mode=restore, merge or replace. Replacement requires confirm=REPLACE. One running job per server. |
 | /admin/restoration | GET | Current administrator’s last job on this process. Returns id, stage, percent, added and message. |
 | /admin/readers/{id} | DELETE | Administrator only. Supply the exact username in a JSON username field. Only standard reader accounts can be removed. |
 | /collections | GET, POST | Read personal collection counts. Write action, name and next for rename or ids for add/remove. Actions include create, rename, add, remove and delete. |
 | /sources/listing | POST | Parse copied public chapter rows from the text field. Returns manual labels and available details. |
-| /enrich | POST | Administrator only. Apply a trusted v3 or v4 catalogue to matching entries. Returns the count. |
+| /enrich | POST | Administrator only. Apply a trusted v3, v4 or v5 catalogue to matching entries. Returns the count. |
 | /me | GET, PUT | Own profile. Save displayName and JPEG avatar. A password change requires current and password. |
 | /admin/readers/{id} | GET | Admin only. Up to 30 recent updates, chapter changes and visible comments per category. |
 | /admin/readers/{id} | PUT | Admin only, standard targets. Send action `profile` with unchanged username, displayName and badges (up to three, 24 characters each), `reset password` with password, or `remove photo`, `sign out`, `ban`, `unban`, `mute` or `unmute`. |
