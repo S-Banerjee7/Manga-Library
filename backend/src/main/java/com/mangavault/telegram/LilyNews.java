@@ -288,12 +288,12 @@ public class LilyNews {
   Summary stats(long id,YearMonth month) {
     ZoneId zone=ReaderTime.zone(db,id);
     var rows=db.queryForList("""
-        select h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
+        select h.report_day,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
         from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-        where e.owner=? and h.source='manual' and h.undone=false and h.happened>=from_unixtime(?)
-        and h.happened<from_unixtime(?) order by h.happened
+        where e.owner=? and h.source in ('manual','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)
+        and h.happened<from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
         """,id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
-        month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond());
+        month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond(),month.atDay(1),month.atEndOfMonth());
     BigDecimal gain=BigDecimal.ZERO;
     var titles=new LinkedHashMap<Object,String>();
     Set<LocalDate> days=new HashSet<>();
@@ -301,7 +301,7 @@ public class LilyNews {
       gain=gain.add(Releases.forwardGain((String)row.get("previous"),(String)row.get("current_label")));
       String title=(String)row.get("title");
       titles.put(row.get("id"),title.substring(0,Math.min(title.length(),90))+" · "+row.get("current_label"));
-      days.add(Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(zone).toLocalDate());
+      days.add(row.get("report_day")!=null?LocalDate.parse(row.get("report_day").toString()):Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(zone).toLocalDate());
     }
     return new Summary(gain,rows.size(),new ArrayList<>(titles.values()),days.size());
   }

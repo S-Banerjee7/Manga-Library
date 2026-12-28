@@ -27,7 +27,7 @@ public class Portability {
       List<Map<String, Object>> entries,
       List<Map<String, Object>> chapters,
       List<Map<String, Object>> history,
-      List<Map<String, Object>> marks, List<String> collections) {}
+      List<Map<String, Object>> marks, List<String> collections,List<Map<String,Object>> sessions) {}
 
   @Transactional(readOnly = true)
   public String export(long owner, String format) throws IOException {
@@ -50,7 +50,7 @@ public class Portability {
       case "json" -> {
         return mapper.writeValueAsString(
             new Backup(
-                4,
+                5,
                 rows,
                 db.queryForList(
                     "select h.* from chapters h join entries e on e.id=h.entry_id where e.owner=?"
@@ -68,7 +68,8 @@ public class Portability {
                     from reader_marks m join catalogue c on m.manga=c.id where m.owner=? and (m.favorite or m.bookmark)
                     """,
                     owner),
-                db.queryForList("select name from collection_names where owner=?", String.class, owner)));
+                db.queryForList("select name from collection_names where owner=?", String.class, owner),
+                db.queryForList("select r.* from rereads r join entries e on e.id=r.entry_id where e.owner=?",owner)));
       }
       case "txt" -> {
         rows = new ArrayList<>(rows);
@@ -122,7 +123,7 @@ public class Portability {
   public int restoreMode(long owner, Backup b, String mode, java.util.function.IntConsumer progress) {
     boolean merge = "merge".equals(mode), replace = "replace".equals(mode);
     if (!merge && !replace && !"restore".equals(mode)) throw new IllegalArgumentException("Unknown mode");
-    if ((b.version < 1 || b.version > 4)
+    if ((b.version < 1 || b.version > 5)
         || b.entries == null
         || b.entries.size() > 50000
         || b.chapters == null
@@ -246,13 +247,30 @@ public class Portability {
           c.get("is_read"),
           c.get("sort_no"));
     }
+    var sessions=new HashSet<String>();
+    if(b.sessions!=null) for(var pass:b.sessions) {
+      Object prior=pass.get("entry_id");
+      if(!seen.contains(prior)) throw new IllegalArgumentException("Unknown session owner");
+      if(!ids.containsKey(prior)) continue;
+      String uid=UUID.fromString((String)pass.get("uid")).toString();
+      sessions.add(prior+"/"+uid);
+      db.update("""
+          insert into rereads(entry_id,uid,edition_key,start_label,current_label,original_target,target,
+          full_pass,eligible,phase,started,closed,open_slot) values(?,?,?,?,?,?,?,?,?,?,?,?,?)
+          """,ids.get(prior),uid,pass.get("edition_key"),pass.get("start_label"),pass.get("current_label"),
+          pass.get("original_target"),pass.get("target"),pass.get("full_pass"),pass.get("eligible"),pass.get("phase"),
+          pass.get("started"),pass.get("closed"),pass.get("open_slot"));
+    }
     for (var h : b.history) {
       progress.accept((int)(processed++ * 99L / total));
       if (!seen.contains(h.get("entry_id"))) throw new IllegalArgumentException("Unknown history owner");
       if (!ids.containsKey(h.get("entry_id"))) continue;
+      if((h.get("session_uid")!=null || "reread".equals(h.get("source"))) &&
+          !sessions.contains(h.get("entry_id")+"/"+h.get("session_uid")))
+        throw new IllegalArgumentException("Unknown rereading session");
       db.update(
-          "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone,origin)"
-              + " values(?,?,?,?,?,?,?,?)",
+          "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone,origin,"
+              + "report_day,report_zone,event_uid,session_uid,reverses) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",
           ids.get(h.get("entry_id")),
           h.get("previous"),
           h.get("current_label"),
@@ -260,7 +278,7 @@ public class Portability {
           h.get("happened"),
           h.get("prior_read"),
           h.get("undone"),
-          h.get("origin"));
+          h.get("origin"),h.get("report_day"),h.get("report_zone"),h.get("event_uid"),h.get("session_uid"),h.get("reverses"));
     }
     if (b.version >= 4 && b.marks != null) {
       if (b.marks.size() > 50000) throw new IllegalArgumentException("Invalid marks");
@@ -329,7 +347,7 @@ public class Portability {
 
   @Transactional
   public int enrich(long owner, Backup b) {
-    if ((b.version != 3 && b.version != 4) || b.entries == null || b.entries.size() > 50000)
+    if ((b.version != 3 && b.version != 4 && b.version != 5) || b.entries == null || b.entries.size() > 50000)
       throw new IllegalArgumentException("Select a v3 or newer backup.");
     int count = 0;
     for (var r : b.entries) {

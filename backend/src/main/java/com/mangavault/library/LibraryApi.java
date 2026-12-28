@@ -13,6 +13,18 @@ import org.springframework.web.bind.annotation.*;
 class LibraryApi {
   private final Library service;
   private final Owner owner;
+  private final Reading reading;
+
+  @GetMapping("/reading")
+  Object lifetime() { return reading.lifetime(owner.id()); }
+
+  @GetMapping("/reading/{id}")
+  Object passes(@PathVariable long id) { return reading.passes(owner.id(),id); }
+
+  @PostMapping("/reading/{id}")
+  void session(@PathVariable long id,@RequestBody Reading.Command change) {
+    reading.apply(owner.id(),id,change,"Website");
+  }
 
   @GetMapping("/library")
   Page list(@RequestParam Map<String, String> f) {

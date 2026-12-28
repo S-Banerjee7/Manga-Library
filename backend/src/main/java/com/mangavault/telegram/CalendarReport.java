@@ -59,17 +59,18 @@ class CalendarReport {
         from updates_feed u join entries e on e.manga=u.manga
         where e.owner=? and e.status<>'Dropped' and u.detected>=e.added and u.detected>=from_unixtime(?) and u.detected<from_unixtime(?)
         """:"""
-        select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label
+        select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label,h.report_day
         from history h join entries e on e.id=h.entry_id
-        where e.owner=? and h.source='manual' and not h.undone
+        where e.owner=? and h.source in ('manual','reread') and not h.undone
         and h.happened>=from_unixtime(?) and h.happened<from_unixtime(?)
         """;
     db.query(source,rs->{
-      LocalDate day=Instant.ofEpochSecond(rs.getLong(1)).atZone(zone).toLocalDate();
+      LocalDate day=!releases && rs.getDate(6)!=null?rs.getDate(6).toLocalDate():Instant.ofEpochSecond(rs.getLong(1)).atZone(zone).toLocalDate();
+      if(!day.isBefore(until)) return;
       var delta=gain(rs.getString(4),rs.getString(5));
       for(var c:totals)if(!day.isBefore(c.period.prior))
         (day.isBefore(c.period.start)?c.before:c.now).add(day,rs.getLong(2),rs.getString(3),delta);
-    },user,earliest,until.atStartOfDay(zone).toEpochSecond());
+    },user,earliest-(releases?0:172800),until.atStartOfDay(zone).toEpochSecond()+(releases?0:172800));
     return totals;
   }
   @GetMapping("/api/calendar")

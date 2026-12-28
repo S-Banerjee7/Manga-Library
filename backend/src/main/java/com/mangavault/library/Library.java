@@ -370,6 +370,7 @@ public class Library {
     if(drop && !confirmed) throw new IllegalArgumentException("Confirm dropping this title first.");
     Object id=old.get("id"), owner=old.get("owner");
     db.update("update entries set status_since=now(6) where id=?",id);
+    if(drop) db.update("update rereads set phase='paused' where entry_id=? and phase='active'",id);
     if(resume) event(id,"Dropped","Resumed",origin);
     if(drop || "On Hold".equals(next)) event(id,old.get("chapter"),next,origin);
     if(drop || resume) {
@@ -391,6 +392,7 @@ public class Library {
   private void event(Object id,Object before,String after,String origin) {
     db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,?,?,'status',?)",
         id,before,after,origin);
+    Reading.stamp(db,id,null,null,null);
   }
 
   public void holdInactive() {
@@ -449,9 +451,10 @@ public class Library {
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
+    String reversal=null;
     String label =
         switch (s.action) {
-          case "set" -> Parser.clean(s.label);
+          case "set","correct" -> Parser.clean(s.label);
           case "reset" -> "";
           case "add" -> {
             if(old.isEmpty() && s.amount!=null && s.amount<=0)
@@ -469,17 +472,18 @@ public class Library {
                 db.queryForMap(
                     "select h.* from history h where h.entry_id=? and not h.undone and h.source='manual' "+
                     "and not exists(select 1 from history newer where newer.entry_id=h.entry_id and newer.id>h.id "+
-                    "and newer.source not in ('manual','undo','status')) order by h.id desc limit 1",
+                    "and newer.session_uid is null and newer.source not in ('manual','undo','status')) order by h.id desc limit 1",
                     s.id);
             if (!old.equals(h.get("current_label")))
               throw new IllegalArgumentException("Progress has since changed");
-            db.update("update history set undone=1 where id=?", h.get("id"));
+            reversal=Objects.toString(h.get("event_uid"),UUID.randomUUID().toString());
+            db.update("update history set undone=1,event_uid=? where id=?",reversal,h.get("id"));
             db.update("update entries set last_read=? where id=?", h.get("prior_read"), s.id);
             yield (String) h.get("previous");
           }
           default -> throw new IllegalArgumentException("Unknown action");
         };
-    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : "manual",origin);
+    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal);
   }
 
   public void bulk(long owner, List<Step> steps) {
@@ -488,7 +492,7 @@ public class Library {
 
   public void change(long id, String old, String label, String source) {
     checkProgress(db.queryForObject("select status from entries where id=? for update",String.class,id));
-    change(id,old,label,source,null);
+    change(id,old,label,source,null,null);
   }
 
   private static void checkProgress(Object status) {
@@ -496,7 +500,7 @@ public class Library {
       throw new IllegalArgumentException("Change Dropped to Reading before updating chapters.");
   }
 
-  private void change(long id, String old, String label, String source,String origin) {
+  private void change(long id, String old, String label, String source,String origin,String reversal) {
     Parser.validate("entry", label);
     if("manual".equals(source) && !label.isEmpty())
       db.update("update entries set status='Reading',status_since=now(6) where id=? and status in ('Unclassified','On Hold','Plan to Read')",id);
@@ -508,6 +512,7 @@ public class Library {
         origin,
         id,
         old);
+    Reading.stamp(db,id,null,null,reversal);
     db.update(
         "update entries set"
             + " chapter=?,position_num=?,last_read=if(?='manual',now(6),last_read),modified=now(6),revision=revision+1"

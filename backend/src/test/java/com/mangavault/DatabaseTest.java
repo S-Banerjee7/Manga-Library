@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.mangavault.importer.Imports;
 import com.mangavault.library.Library;
+import com.mangavault.library.Reading;
 import java.util.*;
 import org.junit.jupiter.api.*;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,6 +40,35 @@ class DatabaseTest {
   }
 
   @Autowired MockMvc mvc;
+  @Autowired Reading reading;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void frozenDatesAndSeparateSessions() {
+    long user=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.add(user,new Library.Add("Quiet Gate","0",null));
+    java.util.function.LongSupplier revision=()->jdbc.queryForObject("select revision from entries where id=?",Long.class,id);
+    java.util.function.Supplier<java.math.BigDecimal> activity=()->new java.math.BigDecimal(
+        ((Map<?,?>)reading.lifetime(user).get("activity")).get("total").toString());
+    var baseline=activity.get();
+    for(String next:List.of("50","20","21","50","51"))
+      library.move(user,new Library.Step(id,revision.getAsLong(),"set",next,null),"Website");
+    assertEquals(81,activity.get().subtract(baseline).intValueExact());
+    library.move(user,new Library.Step(id,revision.getAsLong(),"undo","",null),"Telegram");
+    assertEquals(80,activity.get().subtract(baseline).intValueExact());
+    assertNotNull(library.history(user,id).getFirst().get("reverses"));
+    library.move(user,new Library.Step(id,revision.getAsLong(),"correct","200",null),"Website");
+    String uid=UUID.randomUUID().toString();
+    reading.apply(user,id,new Reading.Command(revision.getAsLong(),"start",null,"0","200",true,true,uid),"Website");
+    for(String action:List.of("read","pause","resume","extend","read","full"))
+      reading.apply(user,id,new Reading.Command(revision.getAsLong(),action,uid,
+          revision.getAsLong()<10?"75":"210","210",true,true,UUID.randomUUID().toString()),"Telegram");
+    assertEquals(290,activity.get().subtract(baseline).intValueExact());
+    assertEquals("full",reading.passes(user,id).getFirst().get("phase"));
+    assertEquals("200",reading.passes(user,id).getFirst().get("original_target"));
+    assertEquals("200",library.one(user,id).get("chapter"));
+    assertEquals(0,jdbc.queryForObject("select count(*) from history where entry_id=? and report_day is null",Integer.class,id));
+  }
 
   @Test
   void exportContract() throws Exception {
