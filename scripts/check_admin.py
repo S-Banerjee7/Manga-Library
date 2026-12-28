@@ -54,6 +54,19 @@ for action,label in (("start","0"),("read","10"),("pause",""),("resume",""),("re
 assert api(f"reading/{uid}")[0]["phase"]=="full"
 assert api(f"library/{uid}")["chapter"]=="40.1"
 assert api("reading")["activity"]["reread"]==20
+backup=api("export/json")
+assert backup["version"]==5 and backup["sessions"][0]["phase"]=="full"
+job=api("admin/restoration?mode=replace&confirm=REPLACE",backup)
+for _ in range(100):
+    result=api("admin/restoration")
+    assert result["id"]==job["id"]
+    if result["stage"]!="running":break
+    time.sleep(.1)
+assert result["stage"]=="done",result["message"]
+second=api("export/json")
+uid=second["entries"][0]["id"]
+assert second["sessions"][0]["uid"]==session and api("reading")["activity"]["reread"]==20
+assert [x["report_day"] for x in second["history"]]==[x["report_day"] for x in backup["history"]]
 root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
 assert api(f"comments/{series}")["rows"][0]["author_role"]=="ADMIN"
 pwd="A1!"+uuid.uuid4().hex

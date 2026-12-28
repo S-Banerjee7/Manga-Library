@@ -41,6 +41,40 @@ class DatabaseTest {
 
   @Autowired MockMvc mvc;
   @Autowired Reading reading;
+  @Autowired com.mangavault.backup.Portability portability;
+  @Autowired tools.jackson.databind.ObjectMapper jsonMapper;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void personalJsonPreservesPausedAndClosedSessions() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) select 'pass-reader',password_hash,'READER' from accounts where username='admin'");
+    long owner=jdbc.queryForObject("select id from accounts where username='pass-reader'",Long.class);
+    long id=library.add(owner,new Library.Add("Hidden Sea","121",null));
+    java.util.function.LongSupplier rev=()->jdbc.queryForObject("select revision from entries where id=?",Long.class,id);
+    library.move(owner,new Library.Step(id,rev.getAsLong(),"set","122",null),"Website");
+    library.move(owner,new Library.Step(id,rev.getAsLong(),"undo","",null),"Website");
+    for(String end:List.of("partial","pause")){
+      String uid=UUID.randomUUID().toString();
+      reading.apply(owner,id,new Reading.Command(rev.getAsLong(),"start",null,"0","121",true,true,uid),"Website");
+      for(String action:List.of("read",end))
+        reading.apply(owner,id,new Reading.Command(rev.getAsLong(),action,uid,"12.5a","121",true,true,UUID.randomUUID().toString()),"Website");
+    }
+    var b=jsonMapper.readValue(portability.export(owner,"json"),com.mangavault.backup.Portability.Backup.class);
+    assertEquals(2,b.sessions().size());
+    var totals=reading.lifetime(owner).get("activity");
+    library.remove(owner,id,rev.getAsLong());
+    assertEquals(1,portability.restore(owner,b));
+    long restored=jdbc.queryForObject("select id from entries where owner=?",Long.class,owner);
+    var sessions=reading.passes(owner,restored);
+    assertEquals("paused",sessions.getFirst().get("phase"));
+    assertEquals("partial",sessions.getLast().get("phase"));
+    assertEquals(totals,reading.lifetime(owner).get("activity"));
+    var copy=jsonMapper.readValue(portability.export(owner,"json"),com.mangavault.backup.Portability.Backup.class);
+    for(var key:List.of("event_uid","session_uid","report_day","report_zone","reverses","undone","current_label"))
+      assertEquals(b.history().stream().map(h->h.get(key)).toList(),copy.history().stream().map(h->h.get(key)).toList());
+    for(var key:List.of("uid","phase","current_label","started","closed"))
+      assertEquals(b.sessions().stream().map(h->h.get(key)).toList(),copy.sessions().stream().map(h->h.get(key)).toList());
+  }
 
   @Test
   @org.springframework.transaction.annotation.Transactional
@@ -60,9 +94,10 @@ class DatabaseTest {
     library.move(user,new Library.Step(id,revision.getAsLong(),"correct","200",null),"Website");
     String uid=UUID.randomUUID().toString();
     reading.apply(user,id,new Reading.Command(revision.getAsLong(),"start",null,"0","200",true,true,uid),"Website");
+    var labels=List.of("75","210").iterator();
     for(String action:List.of("read","pause","resume","extend","read","full"))
       reading.apply(user,id,new Reading.Command(revision.getAsLong(),action,uid,
-          revision.getAsLong()<10?"75":"210","210",true,true,UUID.randomUUID().toString()),"Telegram");
+          "read".equals(action)?labels.next():"","210",true,true,UUID.randomUUID().toString()),"Telegram");
     assertEquals(290,activity.get().subtract(baseline).intValueExact());
     assertEquals("full",reading.passes(user,id).getFirst().get("phase"));
     assertEquals("200",reading.passes(user,id).getFirst().get("original_target"));

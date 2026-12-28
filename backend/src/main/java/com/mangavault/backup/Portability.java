@@ -22,7 +22,7 @@ public class Portability {
   final Releases releases;
   final ObjectMapper mapper;
 
-  record Backup(
+  public record Backup(
       int version,
       List<Map<String, Object>> entries,
       List<Map<String, Object>> chapters,
@@ -57,7 +57,9 @@ public class Portability {
                         + " order by h.id",
                     owner),
                 db.queryForList(
-                    "select h.* from history h join entries e on e.id=h.entry_id where e.owner=?"
+                    "select h.id,h.entry_id,h.previous,h.current_label,h.source,h.happened,h.prior_read,h.undone,h.origin,"
+                        + "date_format(h.report_day,'%Y-%m-%d') report_day,h.report_zone,h.event_uid,h.session_uid,h.reverses "
+                        + "from history h join entries e on e.id=h.entry_id where e.owner=?"
                         + " order by h.id",
                     owner),
                 db.queryForList(
@@ -69,7 +71,12 @@ public class Portability {
                     """,
                     owner),
                 db.queryForList("select name from collection_names where owner=?", String.class, owner),
-                db.queryForList("select r.* from rereads r join entries e on e.id=r.entry_id where e.owner=?",owner)));
+                db.queryForList("""
+                    select r.entry_id,r.uid,r.edition_key,r.start_label,r.current_label,r.original_target,r.target,
+                      r.full_pass,r.eligible,r.phase,date_format(r.started,'%Y-%m-%d %H:%i:%s.%f') started,
+                      date_format(r.closed,'%Y-%m-%d %H:%i:%s.%f') closed
+                    from rereads r join entries e on e.id=r.entry_id where e.owner=? order by r.entry_id,r.started,r.uid
+                    """,owner)));
       }
       case "txt" -> {
         rows = new ArrayList<>(rows);
@@ -124,6 +131,7 @@ public class Portability {
     boolean merge = "merge".equals(mode), replace = "replace".equals(mode);
     if (!merge && !replace && !"restore".equals(mode)) throw new IllegalArgumentException("Unknown mode");
     if ((b.version < 1 || b.version > 5)
+        || (b.version==5 && b.sessions==null)
         || b.entries == null
         || b.entries.size() > 50000
         || b.chapters == null
@@ -259,7 +267,7 @@ public class Portability {
           full_pass,eligible,phase,started,closed,open_slot) values(?,?,?,?,?,?,?,?,?,?,?,?,?)
           """,ids.get(prior),uid,pass.get("edition_key"),pass.get("start_label"),pass.get("current_label"),
           pass.get("original_target"),pass.get("target"),pass.get("full_pass"),pass.get("eligible"),pass.get("phase"),
-          pass.get("started"),pass.get("closed"),pass.get("open_slot"));
+          pass.get("started"),pass.get("closed"),Set.of("active","paused").contains(pass.get("phase")) ? 1 : null);
     }
     for (var h : b.history) {
       progress.accept((int)(processed++ * 99L / total));

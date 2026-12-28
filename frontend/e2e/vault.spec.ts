@@ -108,7 +108,11 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
       mimeType: "application/json",
       buffer: Buffer.from(JSON.stringify(backup)),
     });
+    const completion=page.waitForResponse(async r=>r.url().endsWith("/api/admin/restoration") &&
+        r.request().method()==="GET" && ["failed","done"].includes((await r.json()).stage),{timeout:15000});
     await button("Restore library").click();
+    const result=await (await completion).json();
+    expect(result.stage,result.message).toBe("done");
     await expect(page.getByRole("status")).toHaveText("Library restored");
     const restored = await (await page.request.get("/api/export/json")).json();
     expect(restored.entries[0]).toMatchObject({
