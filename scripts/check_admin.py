@@ -128,7 +128,9 @@ command("resume")
 command("correct","40")
 command("full",status=400)
 command("partial")
-assert api("reading")["activity"]["reread"]==30
+totals=api("reading")
+assert totals["activity"]==dict(ordinary=0,legacy=0,reread=30,total=30)
+assert {row["phase"]:row["amount"] for row in totals["sessions"]}==dict(full=1,partial=1)
 assert api(f"library/{uid}")["chapter"]=="40.1"
 print("Personal restore rollback, merge, source rollback, concurrent requests, paused and corrected sessions passed")
 root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
