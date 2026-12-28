@@ -103,7 +103,8 @@ class SourceManager {
             json.writeValueAsString(items),m.key(),request.version);
       } else if(activate) {
         String sample=db.queryForObject("""
-            select sample from source_versions where id=? and source_key=? and tested>=timestampadd(hour,-1,now())
+            select case when tested>=timestampadd(hour,-1,now()) then sample end
+            from source_versions where id=? and source_key=?
             """,String.class,request.version,m.key());
         check(sample!=null,"Test this revision again before activation.");
         var verified=json.readValue(sample,SourcePreview.class);

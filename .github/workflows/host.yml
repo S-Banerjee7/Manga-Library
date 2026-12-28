@@ -6,7 +6,12 @@ on:
       - '.github/workflows/host.yml'
       - 'Dockerfile'
       - 'scripts/check_admin.py'
-      - 'backend/src/main/resources/db/migration/**'
+      - 'backend/src/main/**'
+      - 'backend/pom.xml'
+      - 'frontend/src/**'
+      - 'frontend/public/**'
+      - 'frontend/e2e/admin.spec.ts'
+      - 'frontend/package*.json'
       - '.dockerignore'
 permissions:
   contents: read
@@ -74,6 +79,6 @@ jobs:
           TEST_DISPOSABLE=yes TEST_ADMIN=yes TEST_URL="$base" npx playwright test admin.spec.ts
       - if: always() && hashFiles('.env') != ''
         run: |
-          docker rm -f packaged clean-admin || true
+          docker rm -f packaged clean-admin 2>/dev/null || true
           docker compose -p adminfresh down
           docker compose down
