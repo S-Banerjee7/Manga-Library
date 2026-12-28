@@ -21,6 +21,7 @@ export type Comic = {
   reason?: string;
 };
 export type Entry = Comic & {
+  managed_link?:string;
   chapter: string;
   edition?: string;
   can_undo_match?: boolean;

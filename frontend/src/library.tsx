@@ -972,6 +972,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             >
               <RefreshCw /> Refresh
             </button>
+            {e.managed_link && <a href={e.managed_link} target="_blank" rel="noreferrer">Edition source ↗</a>}
             {e.url && (
               <a href={e.url} target="_blank" rel="noreferrer">
                 {e.url?.startsWith("https://kitsu.app/")?"Kitsu":e.manga && e.manga < 0 ? "MangaUpdates" : "MangaBaka"} ↗

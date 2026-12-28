@@ -132,10 +132,10 @@ public class LilyNews {
   // Watch listed numeric releases. Totals alone can include extras, so never announce them.
   static final String WATCH = """
       select e.owner,concat('e',e.id) item,e.id entry_id,null manga,e.chapter,
-        coalesce(e.feed_override,concat('mu:',c.mu_id)) feed from entries e left join catalogue c on c.id=e.manga
+        coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) feed from entries e left join catalogue c on c.id=e.manga
         where e.status<>'Dropped' and not e.alerts_excluded
       union all
-      select r.owner,concat('m',r.manga),null,r.manga,'',concat('mu:',c.mu_id)
+      select r.owner,concat('m',r.manga),null,r.manga,'',coalesce(c.managed_feed,concat('mu:',c.mu_id))
         from reader_marks r join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
         where ((r.favorite and (p.alerts & 1)>0) or (r.bookmark and (p.alerts & 2)>0))
         and not exists(select 1 from entries e where e.owner=r.owner and e.manga=r.manga)
@@ -195,7 +195,7 @@ public class LilyNews {
       left join lily_tracking t on t.entry_id=n.entry_id
       where n.owner=? and not n.dismissed and (e.id is null or (e.status<>'Dropped' and not e.alerts_excluded))
         and not exists(select 1 from entries d where d.owner=n.owner and d.manga=n.manga)
-        and n.feed=coalesce(e.feed_override,concat('mu:',c.mu_id))
+        and n.feed=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
       """;
 
   @GetMapping("/api/notices")

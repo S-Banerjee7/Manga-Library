@@ -181,7 +181,7 @@ public class Releases {
             """
              select s.feed, max(f.priority_at) priority_at,max(s.fav) fav,min(f.due) due
              from (
-               select coalesce(e.feed_override,concat('mu:',c.mu_id)) feed,e.favorite fav
+               select coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) feed,e.favorite fav
                  from entries e left join catalogue c on c.id=e.manga
                union all
                select concat('mu:',c.mu_id),r.favorite from reader_marks r

@@ -34,14 +34,14 @@ public class Library {
 
   static final String FROM =
       " from entries e left join catalogue c on c.id=e.manga left join release_feeds rf on"
-          + " rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id)) left join artwork a on"
+          + " rf.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) left join artwork a on"
           + " a.entry_id=e.id ";
   static final String COLUMNS =
       "select e.*, (e.local_bookmark or exists(select 1 from reader_marks rm where rm.owner=e.owner"
-          + " and rm.manga=e.manga and rm.bookmark)) bookmark, c.edition_uid,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
+          + " and rm.manga=e.manga and rm.bookmark)) bookmark, c.edition_uid,c.managed_link,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
           + " has_art,coalesce(e.summary_override,c.summary) summary,rf.latest"
           + " source_label,rf.listed_label"
-          + " latest,rf.checked,rf.problem,coalesce(e.feed_override,concat('mu:',c.mu_id))"
+          + " latest,rf.checked,rf.problem,coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))"
           + " feed,coalesce(e.genre_override,c.genres,'') genres,coalesce(e.tag_override,c.tags,'')"
           + " tags,c.genres source_genres,c.tags source_tags,coalesce(c.format,e.edition)"
           + " format,exists(select 1 from prior_matches pm where pm.entry_id=e.id and"
@@ -333,7 +333,7 @@ public class Library {
           ),'.label','.readerUrl'))) chapter_url
         from updates_feed u join entries e on e.manga=u.manga
         join catalogue c on c.id=e.manga
-        left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
+        left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
         where e.owner=? and e.status<>'Dropped' and u.detected>=e.added order by u.detected desc limit 100
         """,
         owner);
@@ -383,7 +383,7 @@ public class Library {
           insert into lily_milestones(owner,item,feed,label)
           select e.owner,concat('e',e.id),f.feed_key,f.listed_label from entries e
           left join catalogue c on c.id=e.manga
-          join release_feeds f on f.feed_key=coalesce(e.feed_override,concat('mu:',c.mu_id))
+          join release_feeds f on f.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
           where e.id=? and f.listed_label is not null and f.problem is null
           """,id);
     }

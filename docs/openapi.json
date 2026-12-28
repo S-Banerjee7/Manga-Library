@@ -1100,6 +1100,9 @@
           "latest": {
             "type": "string"
           },
+          "managed_link": {
+            "type": "string"
+          },
           "manga": {
             "type": "integer"
           },
@@ -2447,6 +2450,23 @@
         },
         "type": "object"
       },
+      "Release": {
+        "properties": {
+          "date": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "readerUrl": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ReleasePage": {
         "properties": {
           "enabled": {
@@ -2577,6 +2597,140 @@
               "type": "string"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "SourceAction": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "config": {
+            "$ref": "#/components/schemas/SourceMapping"
+          },
+          "data": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "reviewed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "version": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "action",
+          "key",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "SourceMapping": {
+        "properties": {
+          "bearer": {
+            "type": "boolean"
+          },
+          "chapter": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "endpoint": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "hours": {
+            "type": "integer"
+          },
+          "identity": {
+            "type": "string"
+          },
+          "key": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "pages": {
+            "type": "integer"
+          },
+          "permission": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "remote": {
+            "type": "string"
+          },
+          "rows": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "SourceRevision": {
+        "properties": {
+          "affected": {
+            "type": "integer"
+          },
+          "checked": {
+            "type": "string"
+          },
+          "config_json": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "due": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "live_id": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          },
+          "tested": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -5982,6 +6136,157 @@
         ],
         "tags": [
           "restore-jobs"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/sources": {
+      "get": {
+        "operationId": "registry",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SourceRevision"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "source-manager"
+        ],
+        "x-access": "administrator"
+      },
+      "post": {
+        "operationId": "manageSource",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SourceAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Release"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "source-manager"
         ],
         "x-access": "administrator"
       }
