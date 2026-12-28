@@ -50,6 +50,8 @@ test("tour resumes, plays locally and stays dismissed across sessions", async ({
   await expect(dialog).toContainText("Give a story a home");
   await page.keyboard.press("ArrowRight");
   await expect(dialog).toContainText("Keep your place");
+  for (const guidance of ["Fix a mistake", "separate reread", "Completed", "Finished", "Dropped"])
+    await expect(dialog).toContainText(guidance);
   await dialog.locator(".atlasTry").tap();
   await expect(dialog).toContainText("Ch. 13");
   await page.emulateMedia({ reducedMotion: "reduce" });

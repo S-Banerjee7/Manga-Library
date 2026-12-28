@@ -10,7 +10,7 @@ The approved Cinema layout uses midnight mint, editorial headings and short inst
 | --- | --- |
 | Welcome | Display name or username, supported reading formats |
 | My Library | Add, import, collections, bookmark and favourite |
-| Chapter Manager | Progress, history, Completed versus publication Finished, status options and the Dropped warning |
+| Chapter Manager | Progress, Fix a mistake, Rereading status versus a separate reread, Completed versus publication Finished and the Dropped warning |
 | Discover | Search, Trending, reader links and For You prerequisites |
 | Lily | Connection through Settings and optional alerts |
 | Your space | Appearance, email, Telegram and personal export |

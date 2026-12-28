@@ -27,7 +27,7 @@ const scenes = [
   [
     "Chapter Manager",
     "Keep your place",
-    "Save the chapter you reached. Continue reading picks up there, and Reading history keeps the trail. Tap the check for Completed when you finish reading. Finished describes publication. Use the compass for Plan to Read, On Hold, Rereading or Dropped. Only Dropped locks progress and pauses title alerts.",
+    "Save your chapter or use Fix a mistake to correct it without adding activity. Choose Rereading from the compass, or start a separate reread to keep your original place. Completed marks your own finish. Finished describes publication. Dropped pauses progress and title alerts.",
   ],
   [
     "Discover",
