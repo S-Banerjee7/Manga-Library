@@ -164,6 +164,8 @@ public class TelegramBot {
             """,chat,TelegramGateway.digest(arg));
         if(linked==0) return message(chat,CONNECT);
         long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
+        db.update("insert ignore into lily_preferences(owner) values(?)",linkedOwner);
+        db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",linkedOwner);
         var currentMonth=java.time.YearMonth.now(ReaderTime.zone(db,linkedOwner));
         db.update("update telegram_links set chat_year=?,last_report=? where chat_id=?",currentMonth.getYear()-1,currentMonth.minusMonths(1).toString(),chat);
         settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");

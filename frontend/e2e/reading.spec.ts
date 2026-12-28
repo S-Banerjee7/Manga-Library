@@ -49,7 +49,7 @@ test("slow saves, status confirmation, filter links and independent notification
     manga: 8,
   };
   const writes: number[] = [];
-  const topics = { mail_topics: 0, chat_topics: 0, chat_ready: true, mail_ready: true, revision: 0 };
+  const topics = { mail_general: 0, mail_chapters: 0, mail_topics: 0, chat_topics: 0, chat_ready: true, mail_ready: true, revision: 0 };
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {
     release = resolve;
@@ -79,6 +79,10 @@ test("slow saves, status confirmation, filter links and independent notification
       if (r.request().method() === "POST") {
         const { channel, bit, enabled } = r.request().postDataJSON();
         const k = channel === "mail" ? "mail_topics" : "chat_topics";
+        if(channel==="mail"&&bit===127){
+          topics.mail_general=topics.mail_chapters=Number(enabled);
+        }
+        topics.revision++;
         topics[k] = enabled ? topics[k] | bit : topics[k] & ~bit;
         return r.fulfill({ status: 204 });
       }
@@ -227,6 +231,13 @@ test("slow saves, status confirmation, filter links and independent notification
   await page.reload();
   await expect(switches.nth(0)).toBeChecked();
   await expect(switches.nth(1)).not.toBeChecked();
+  await expect(switches.nth(3)).toBeChecked();
+  const bulk=page.getByRole("checkbox",{name:"All optional Gmail notifications"});
+  await expect(bulk).toHaveAttribute("aria-checked","mixed");
+  await bulk.tap();
+  await expect(bulk).toHaveAttribute("aria-checked","true");
+  await bulk.tap();
+  await expect(bulk).toHaveAttribute("aria-checked","false");
   await expect(switches.nth(3)).toBeChecked();
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/title/7");

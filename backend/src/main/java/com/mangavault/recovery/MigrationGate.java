@@ -120,7 +120,7 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
         check="pre-upgrade recovery point";
         var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
         long admin=db.queryForObject("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
-        String outcome=new RecoveryService(db,env,null).run(admin,"Before V24");
+        String outcome=new RecoveryService(db,env,null).administrativeBackup(admin,"Before V24");
         if(!outcome.startsWith("Backup verified"))throw new SQLException();
         LOG.info("Pre-V24 recovery point verified");
       }

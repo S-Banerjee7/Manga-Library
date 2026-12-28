@@ -67,7 +67,7 @@ public class LilyNews {
       for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,mail_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 12",id,note)){
         note=num(item,"id");
         int bit=(int)num(item,"topic");
-        if(bit==0?num(user,"general")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
+        if(bit==0?num(user,"general")==0||num(item,"permitted")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
         if(item.get("target")!=null)included.add(num(item,"target"));
         if(content.isEmpty())content.append("FROM THE LIBRARY DESK\n");
         content.append("• ").append(safeText(item.get("message"))).append("\n");
@@ -215,6 +215,7 @@ public class LilyNews {
       case "delivery" -> tx.executeWithoutResult(ignored->{
         AlertRules.lock(db,id);
         Topics.requireChat(db,gateway,id);
+        if(item==1)db.update("update notifications set chat_ok=false where owner=? and topic=0",id);
         db.update("update accounts set general_lily=? where id=?",item==1,id);
         db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
       });
@@ -356,7 +357,7 @@ public class LilyNews {
     long through=num(link,"general_through");
     for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,chat_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 5",id,through)){
       int bit=(int)num(item,"topic");
-      boolean enabled=bit==0?num(link,"general")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
+      boolean enabled=bit==0?num(link,"general")==1&&num(item,"permitted")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
       if(enabled && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message")+(item.get("reply_id")==null?"":"\n"+gateway.site+conversation(item)))))return;
       db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
     }

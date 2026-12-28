@@ -11,6 +11,8 @@
 - **Follow new chapters.** Combine reading statuses and lists, mute individual chapter alerts, and choose email or Telegram delivery.
 - **Keep a copy.** Export your library as JSON for recovery or use CSV and text for a readable list.
 
+Built with Java 25, Spring Boot, MySQL 8.4 and React.
+
 ## Quick start
 
 Install Docker with Compose v2 and Python 3. From a fresh checkout, run the following commands.

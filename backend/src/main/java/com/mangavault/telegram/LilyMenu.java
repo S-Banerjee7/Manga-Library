@@ -31,6 +31,7 @@ class LilyMenu {
     }
     boolean chapters=db.queryForObject("select chat_chapters from accounts where id=?",Boolean.class,id);
     if(arg.equals("chapters"))Topics.chapters(db,id,chapters=!chapters);
+    if(arg.equals("general"))db.update("update notifications set chat_ok=false where owner=? and topic=0",id);
     if(arg.equals("general"))db.update("update accounts set general_lily=not general_lily where id=?",id);
     boolean general=db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id);
     boolean status=arg.equals("states");

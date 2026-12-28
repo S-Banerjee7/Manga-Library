@@ -160,6 +160,17 @@ public class RecoveryService {
     public void write(int value)throws IOException{out.write(value);size++;}
     public void write(byte[] data,int off,int len)throws IOException{out.write(data,off,len);size+=len;}
   }
+  // Invoked outside the web controller for a hosted pre-upgrade recovery point.
+  String administrativeBackup(long id,String origin)throws Exception{
+    String result="Backup failed";
+    try{
+      result=run(id,origin);
+      return result;
+    }finally{
+      try {announce(origin,result);}catch(RuntimeException ignored){/* outcome belongs to the archive */}
+    }
+  }
+
   String run(long id,String origin)throws Exception{
     var point=new BackupLedger.Point();
     point.origin=origin;

@@ -23,7 +23,11 @@ public class DeliveryProbe {
     var all=new Topics.Change("chat",127,true,revision);
     assertThrows(IllegalArgumentException.class,()->controller.change(all));
     db.update("update telegram_links set paused=false where owner=?",reader);
+    db.update("update accounts set general_lily=false,chat_topics=64 where id=?",reader);
+    db.update("insert into notifications(owner,message,topic) values(?,'old activity',0),(?,'eligible reply',64)",reader,reader);
     controller.change(all);
+    assertFalse(db.queryForObject("select chat_ok from notifications where owner=? and message='old activity'",Boolean.class,reader));
+    assertTrue(db.queryForObject("select chat_ok from notifications where owner=? and message='eligible reply'",Boolean.class,reader));
     assertThrows(IllegalArgumentException.class,()->controller.change(all));
     controller.change(new Topics.Change("mail",127,true,revision+1));
     controller.change(new Topics.Change("chat",127,false,revision+2));

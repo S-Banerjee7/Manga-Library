@@ -74,25 +74,33 @@ class Topics {
         !change.expectedRevision.equals(db.queryForObject("select alert_revision from lily_preferences where owner=?",Long.class,id))))
       throw new IllegalArgumentException("Preferences changed. Refresh and try again.");
     boolean on=change.enabled;
+    // Re-enabling a channel should not replay general activity from a previous identity.
+    // Preserve the other topic cursors, including pending eligible replies.
+    int previous=db.queryForObject("select "+(email?"mail_topics":"chat_topics")+" from accounts where id=?",Integer.class,id);
+    int changedBits=on?(bit & ~previous):(bit & previous);
     if(bit==ALL){
       var zone=ReaderTime.zone(db,id);
       if(email){
+        if(!db.queryForObject("select email_general from accounts where id=?",Boolean.class,id))
+          db.update("update notifications set mail_ok=false where owner=? and topic=0",id);
         db.update("""
-            update accounts set email_general=?,email_chapters=if(?,'tracked','off'),
-            email_notice_id=(select coalesce(max(id),0) from notifications where owner=?),
-            email_release_id=(select coalesce(max(id),0) from lily_inbox where owner=?)
+            update accounts set
+            email_notice_id=if(mail_topics=0 and not email_general,(select coalesce(max(id),0) from notifications where owner=?),email_notice_id),
+            email_release_id=if(email_chapters='tracked',email_release_id,(select coalesce(max(id),0) from lily_inbox where owner=?)),
+            email_general=?,email_chapters=if(?,'tracked','off')
             where id=?
-            """,on,on,id,id,id);
+            """,id,id,on,on,id);
       }else{
+        if(!db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id))
+          db.update("update notifications set chat_ok=false where owner=? and topic=0",id);
         db.update("update accounts set general_lily=? where id=?",on,id);
         db.update("update lily_preferences set monthly=? where owner=?",on,id);
         db.update("""
-            update telegram_links set last_report=?,general_through=
-            (select coalesce(max(id),0) from notifications where owner=?) where owner=?
-            """,YearMonth.now(zone).minusMonths(1).toString(),id,id);
+            update telegram_links set last_report=? where owner=?
+            """,YearMonth.now(zone).minusMonths(1).toString(),id);
       }
     }
-    if(!email && (bit==ALL||bit==CHAPTERS))chapters(db,id,on);
+    if(!email && (bit==ALL||bit==CHAPTERS) && db.queryForObject("select chat_chapters from accounts where id=?",Boolean.class,id)!=on)chapters(db,id,on);
     if(bit!=CHAPTERS){
       String field=email?"mail_topics":"chat_topics";
       db.update("update accounts set "+field+"=("+field+" & ~?) | ? where id=?",bit,on?bit:0,id);
@@ -100,7 +108,7 @@ class Topics {
         int prior=Year.now(ReaderTime.zone(db,id)).getValue()-1;
         db.update(email?"update accounts set mail_year=greatest(mail_year,?) where id=?":"update telegram_links set chat_year=greatest(chat_year,?) where owner=?",prior,id);
       }
-      db.update("update notifications set "+(email?"mail_ok":"chat_ok")+"=false where owner=? and (topic & ?)<>0",id,bit);
+      db.update("update notifications set "+(email?"mail_ok":"chat_ok")+"=false where owner=? and (topic & ?)<>0",id,changedBits);
     }
     db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
   }

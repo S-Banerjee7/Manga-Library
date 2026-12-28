@@ -880,12 +880,25 @@
       "Delivery": {
         "properties": {
           "chapters": {
+            "enum": [
+              "library",
+              "favorites",
+              "off",
+              "tracked"
+            ],
             "type": "string"
+          },
+          "expectedRevision": {
+            "type": "integer"
           },
           "general": {
             "type": "boolean"
           }
         },
+        "required": [
+          "general",
+          "chapters"
+        ],
         "type": "object"
       },
       "Dump": {

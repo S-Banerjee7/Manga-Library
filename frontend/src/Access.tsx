@@ -107,7 +107,8 @@ export function AccountSecurity(){
     if(await clock.send("account/email",{email:email.trim(),password},"Verification email sent. Check your Gmail inbox."))c("");
   }
   const verified=!!me?.verified_email, chapters=me?.email_chapters||"off", general=!!me?.email_general;
-  const extraMail=useData<{mail_topics:number}>("account/topics").data?.mail_topics;
+  const delivery=useData<{mail_topics:number;revision:number}>("account/topics").data;
+  const extraMail=delivery?.mail_topics, expectedRevision=delivery?.revision;
   return <><section className="panel stack" id="security">
     <h2 className="row"><KeyRound/> Account security</h2>
     <small>@{me?.username} · Only an admin can change your username</small>
@@ -144,18 +145,18 @@ export function AccountSecurity(){
       </div>
       <p>{verified?"We’ll group new activity into one email. Delivery may take a little while.":"Verify your Gmail above to receive updates."}</p>
       <label className="mailControl"><span>Account activity<small>General notices from your inbox</small></span>
-        <input type="checkbox" role="switch" checked={general} disabled={!verified||(!state?.email&&!general)}
-          onChange={e=>save("account/delivery",{general:e.target.checked,chapters})}/></label>
+        <input type="checkbox" role="switch" checked={!!state?.email&&verified&&general} disabled={!verified||!state?.email||expectedRevision==null}
+          onChange={e=>save("account/delivery",{expectedRevision,general:e.target.checked,chapters})}/></label>
       <label>New chapter emails
-        <select value={chapters} disabled={!verified||(!state?.email&&chapters==="off")}
-          onChange={e=>save("account/delivery",{general,chapters:e.target.value})}>
+        <select value={verified&&state?.email?chapters:"off"} disabled={!verified||!state?.email||expectedRevision==null}
+          onChange={e=>save("account/delivery",{expectedRevision,general,chapters:e.target.value})}>
           <option value="off">Off</option>{chapters==="favorites"&&<option value="favorites">Favorites · existing email list</option>}
           <option value="tracked">Use shared chapter lists</option>{chapters==="library"&&<option value="library">Full library · existing email list</option>}
         </select>
       </label>
       {chapters==="tracked"&&<small>Choose Release notifications under Telegram, even without a linked chat. If release alerts are off, no chapter emails will arrive.</small>}
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {stampAt(me.email_retry)}.</small>}
-      {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{general:false,chapters:"off"})}>Disable chapter and account emails</button>}
+      {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{expectedRevision,general:false,chapters:"off"})}>Disable chapter and account emails</button>}
       <NotificationTopics email={verified&&!!state?.email}/>
       <small>You’ll still get verification and password reset emails when you request them.</small>
     </section>

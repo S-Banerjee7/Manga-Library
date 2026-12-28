@@ -89,6 +89,8 @@ model("ReaderEdit","action username displayName password badges:string[]","actio
 model("AlertEdit","action slot:integer name alerts:integer monthly:boolean entry:integer expectedRevision:integer","action")
 schemas["AlertEdit"]["properties"]["action"]["enum"]="block allow pause resume rename unlink cancel revoke toggle preferences recap track untrack exclude include".split()
 schemas["AlertEdit"]["properties"]["alerts"].update(minimum=0,maximum=1023,description="For toggle send one bit. Favorites 1, Bookmarks 2, Custom 4, Full library 8 alone, Reading 16, Rereading 32, Plan to Read 64, On Hold 128, Completed 256, Unclassified 512. Preferences accepts a whole mask and monthly.")
+model("Delivery","general:boolean chapters expectedRevision:integer","general chapters")
+schemas["Delivery"]["properties"]["chapters"]["enum"]=["library","favorites","off","tracked"]
 model("TopicEdit","channel bit:integer enabled:boolean expectedRevision:integer","channel bit enabled")
 schemas["TopicEdit"]["properties"]["bit"]["enum"]=[1,2,4,8,16,32,64,127,128]
 schemas["TopicEdit"]["properties"]["bit"]["description"]="127 applies all optional channel settings with expectedRevision. 128 controls only Telegram chapters."

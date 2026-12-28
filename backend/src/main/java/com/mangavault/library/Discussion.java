@@ -72,7 +72,7 @@ public class Discussion {
         db.queryForList(
             """
             select c.id,c.parent,coalesce(c.reply_to,c.parent) reply_to,c.body,c.spoiler,c.removed,c.created,c.edited,
-            if(c.removed,null,coalesce(nullif(nullif(trim(a.display_name),''),a.username),concat('Reader ',a.id))) name,
+            if(c.removed,null,coalesce(if(instr(a.display_name,'@')>0,null,nullif(nullif(trim(a.display_name),''),a.username)),concat('Reader ',a.id))) name,
             if(c.removed,null,a.role) author_role,if(c.removed,null,a.badges) badges,c.author=? mine
             from (select id from comments where topic=? and parent is null order by id desc limit 20 offset ?) roots
             join comments c on (c.id=roots.id or c.parent=roots.id)
@@ -134,7 +134,7 @@ public class Discussion {
     long sent=db.queryForObject("select last_insert_id()", Long.class);
     if(message.parent!=null)db.update("""
       insert into notifications(owner,topic,message,target,reply_id,reply_series)
-      select c.author,64,concat(coalesce(nullif(nullif(trim(a.display_name),''),a.username),concat('Reader ',a.id)),
+      select c.author,64,concat(coalesce(if(instr(a.display_name,'@')>0,null,nullif(nullif(trim(a.display_name),''),a.username)),concat('Reader ',a.id)),
         ' replied to your comment on ',left(coalesce(k.title,e.title,'a shared title'),100)),
         e.id,?,k.id
       from comments c join accounts a on a.id=?
