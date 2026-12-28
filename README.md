@@ -1,6 +1,6 @@
 <h1 align="center"><img src="frontend/public/glyph.svg" width="30" height="30" align="absmiddle" alt=""> Glypharyn</h1>
 
-<p align="center">A private reading library for manga, manhwa, manhua and novels.</p>
+<p align="center">A private reading library for manga, webtoons and novels.</p>
 <p align="center"><a href="#quick-start">Quick start</a> · <a href="GUIDE.md">User guide</a> · <a href="START-HERE.md">Without Docker</a> · <a href="CHANGELOG.md">Changelog</a></p>
 
 ## Your library

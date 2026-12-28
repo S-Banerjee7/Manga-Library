@@ -333,7 +333,8 @@ class AccessTest {
     String path="/api/account/topics";
     var actor=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN");
     mvc.perform(post(path).servletPath(path).with(actor).with(csrf()).contentType("application/json")
-        .content("{\"channel\":\"chat\",\"bit\":2,\"enabled\":true}")).andExpect(status().isOk());
+        .content("{\"channel\":\"chat\",\"bit\":2,\"enabled\":true}")).andExpect(status().isBadRequest());
+    jdbc.update("update accounts set chat_topics=2 where id=?",id);
     java.util.function.BiFunction<String,String,com.mangavault.metadata.MetadataProvider.Comic> make=(format,status)->
         new com.mangavault.metadata.MetadataProvider.Comic(717181,"Test tale","Other",format,"","","","","","","",2024,status,null,20,"tale");
     catalogue.save(make.apply("manhwa","ongoing"));

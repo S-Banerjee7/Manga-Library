@@ -8,6 +8,30 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /** Run real delivery selection against the disposable server. Neither transport can reach the network. */
 public class DeliveryProbe {
+  public static void bulk(JdbcTemplate db,long reader){
+    Mail mail=mock(Mail.class);
+    when(mail.ready()).thenReturn(true);
+    var owner=mock(com.mangavault.auth.Owner.class);
+    when(owner.id()).thenReturn(reader);
+    var gateway=new TelegramGateway(new tools.jackson.databind.ObjectMapper(),"","https://example.org");
+    gateway.state="ready";
+    var controller=new Topics(db,owner,mail,gateway);
+    AlertRules.lock(db,reader);
+    AlertRules.select(db,reader,17);
+    long revision=db.queryForObject("select alert_revision from lily_preferences where owner=?",Long.class,reader);
+    db.update("update telegram_links set paused=true where owner=?",reader);
+    var all=new Topics.Change("chat",127,true,revision);
+    assertThrows(IllegalArgumentException.class,()->controller.change(all));
+    db.update("update telegram_links set paused=false where owner=?",reader);
+    controller.change(all);
+    assertThrows(IllegalArgumentException.class,()->controller.change(all));
+    controller.change(new Topics.Change("mail",127,true,revision+1));
+    controller.change(new Topics.Change("chat",127,false,revision+2));
+    assertEquals(17,db.queryForObject("select alerts from lily_preferences where owner=?",Integer.class,reader));
+    assertEquals(1,db.queryForObject("select count(*) from entries where owner=? and alerts_excluded",Integer.class,reader));
+    assertEquals(1,db.queryForObject("select count(*) from accounts where id=? and mail_topics=127 and email_general and email_chapters='tracked' and chat_topics=0 and not general_lily and not chat_chapters",Integer.class,reader));
+    assertNotNull(controller.get());
+  }
   public static void check(JdbcTemplate db,long reader,long chat,String expected,boolean enabled)throws Exception{
     Mail mail=mock(Mail.class);
     when(mail.site()).thenReturn("https://example.org");

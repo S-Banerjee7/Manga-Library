@@ -1,6 +1,6 @@
 # Release verification
 
-Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 23. Production V20 needs V21, V22 and V23 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
+Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 24. Production V20 needs V21, V22, V23 and V24 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
 
 ## Review the candidate
 
@@ -54,3 +54,5 @@ The earlier verification attempt reported eight issues. Check the exact HTTPS or
 | Name mismatch | Glypharyn in the heading, page title and navigation | Match the exact spelling on the consent screen and linked pages. |
 
 After deployment check /robots.txt again in Search Console, including the prior 401 report. Check that the configured Terms URL points to /terms.html and that private APIs still reject anonymous requests. Follow the waiting period in the ownership notice before retrying. Select the fixed-issues option only when all checks pass. A verified property does not establish approval of the OAuth brand.
+
+Review README branding, quick start and links. Remove duplicate versions, development notes and personal details. Keep older release history in the changelog.

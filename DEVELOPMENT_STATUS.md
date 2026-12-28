@@ -2,7 +2,7 @@
 
 ## Candidate · Verification in progress
 
-The approved baseline is V20. The candidate includes V21 for welcome progress, V22 for shared alerts and conversation destinations, and V23 for saved selections, stale menu detection and original personal titles. The version of the next software release is undecided. See [changes](CHANGELOG.md), [verification](TESTING.md) and [go-live checks](docs/RELEASE.md). Older entries are historical. No live account limits or integrations should be edited by this branch.
+The approved baseline is V20. The candidate includes V21 for welcome progress, V22 for shared alerts and conversation destinations, V23 for saved selections, stale menu detection and original personal titles, and V24 for reply targets and Telegram chapter delivery. The version of the next software release is undecided. See [changes](CHANGELOG.md), [verification](TESTING.md) and [go-live checks](docs/RELEASE.md). Older entries are historical. No live account limits or integrations should be edited by this branch.
 
 ## V20 · Reading controls
 

@@ -71,7 +71,7 @@ public class Discussion {
     var rows =
         db.queryForList(
             """
-            select c.id,c.parent,c.body,c.spoiler,c.removed,c.created,c.edited,
+            select c.id,c.parent,coalesce(c.reply_to,c.parent) reply_to,c.body,c.spoiler,c.removed,c.created,c.edited,
             if(c.removed,null,coalesce(nullif(nullif(trim(a.display_name),''),a.username),concat('Reader ',a.id))) name,
             if(c.removed,null,a.role) author_role,if(c.removed,null,a.badges) badges,c.author=? mine
             from (select id from comments where topic=? and parent is null order by id desc limit 20 offset ?) roots
@@ -108,9 +108,10 @@ public class Discussion {
     checkPosting();
     String key = topic(series, entry);
     long uid = owner.id();
+    Long root=null;
     if (message.parent != null) {
-      db.queryForObject(
-          "select id from comments where id=? and topic=? and parent is null and removed=false for"
+      root=db.queryForObject(
+          "select coalesce(parent,id) from comments where id=? and topic=? and removed=false for"
               + " update",
           Long.class,
           message.parent,
@@ -123,9 +124,10 @@ public class Discussion {
             uid)
         >= 15) throw new IllegalArgumentException("Take a short break before posting again.");
     db.update(
-        "insert into comments(topic,author,parent,body,spoiler) values(?,?,?,?,?)",
+        "insert into comments(topic,author,parent,reply_to,body,spoiler) values(?,?,?,?,?,?)",
         key,
         uid,
+        root,
         message.parent,
         validate(message),
         message.spoiler);
@@ -140,7 +142,7 @@ public class Discussion {
       left join entries e on e.owner=c.author and (e.manga=k.id or
         (e.manga is null and concat('name:',sha2(concat(coalesce(e.edition,'null'),'|',e.title_key),256))=c.topic))
       where c.id=? and c.author<>? and (e.id is not null or k.id is not null)
-        and (e.id is null or e.status<>'Dropped')
+        and (e.id is null or e.status<>'Dropped') order by e.id limit 1
       """,sent,uid,series==0?0:Long.parseLong(key.substring(7)),message.parent,uid);
     return sent;
   }

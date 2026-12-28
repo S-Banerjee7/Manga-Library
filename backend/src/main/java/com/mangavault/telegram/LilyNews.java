@@ -212,7 +212,12 @@ public class LilyNews {
       case "clear-general","clear-updates","clear-favorites" -> tx.executeWithoutResult(ignored->clear(id,action,item));
       case "general","updates" -> db.update("update accounts set inbox_tab=? where id=?",action,id);
       case "swipe" -> db.update("update accounts set swipe=? where id=?",item==1,id);
-      case "delivery" -> db.update("update accounts set general_lily=? where id=?",item==1,id);
+      case "delivery" -> tx.executeWithoutResult(ignored->{
+        AlertRules.lock(db,id);
+        Topics.requireChat(db,gateway,id);
+        db.update("update accounts set general_lily=? where id=?",item==1,id);
+        db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
+      });
       case "dismiss" -> db.update("delete from notifications where id=? and owner=?",item,id);
       case "release" -> db.update("update lily_inbox set dismissed=true,opened=true where id=? and owner=?",item,id);
       case "read" -> db.update("update notifications set opened=true where id<=? and owner=?",item,id);
@@ -324,7 +329,7 @@ public class LilyNews {
     sendMail();
     if(gateway.username==null) return;
     var links=db.queryForList("""
-        select l.*,a.chat_topics,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
+        select l.*,a.chat_chapters+0 chapter_delivery,a.chat_topics,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
         from telegram_links l join accounts a on a.id=l.owner left join lily_preferences p on p.owner=l.owner
         where l.chat_id is not null and not l.paused and not a.banned and coalesce(p.blocked,0)=0
         """);
@@ -352,7 +357,7 @@ public class LilyNews {
     for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,chat_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 5",id,through)){
       int bit=(int)num(item,"topic");
       boolean enabled=bit==0?num(link,"general")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
-      if((enabled || ("ADMIN".equals(link.get("role")) && item.get("message").toString().startsWith("Monthly backup "))) && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message")+(item.get("reply_id")==null?"":"\n"+gateway.site+conversation(item)))))return;
+      if(enabled && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message")+(item.get("reply_id")==null?"":"\n"+gateway.site+conversation(item)))))return;
       db.update("update telegram_links set general_through=greatest(general_through,?) where owner=? and chat_id=?",item.get("id"),id,chat);
     }
     int year=Year.now(ReaderTime.zone(db,id)).getValue()-1;
@@ -365,6 +370,7 @@ public class LilyNews {
       if(link.get("last_report")!=null && !send(id,chat,TelegramBot.message(chat,recap(id,month)))) return;
       db.update("update telegram_links set last_report=? where owner=? and chat_id=?",month.toString(),id,chat);
     }
+    if(link.containsKey("chapter_delivery") && num(link,"chapter_delivery")==0)return;
     int sent=0;
     for(var item:db.queryForList(ITEMS+" and n.id>? and n.created>=? order by n.id limit 40",
           id,link.get("delivered"),link.get("connected"))) {

@@ -29,6 +29,8 @@ class LilyMenu {
       if(signed.length!=2 || !signed[1].equals(Long.toString(revision)))arg="";
       else arg=signed[0];
     }
+    boolean chapters=db.queryForObject("select chat_chapters from accounts where id=?",Boolean.class,id);
+    if(arg.equals("chapters"))Topics.chapters(db,id,chapters=!chapters);
     if(arg.equals("general"))db.update("update accounts set general_lily=not general_lily where id=?",id);
     boolean general=db.queryForObject("select general_lily from accounts where id=?",Boolean.class,id);
     boolean status=arg.equals("states");
@@ -39,7 +41,7 @@ class LilyMenu {
     } else if(arg.equals("off"))AlertRules.select(db,id,0);
     else if(arg.equals("month"))db.update("update lily_preferences set monthly=not monthly where owner=?",id);
     else if(arg.matches("details [0-9]{1,6}"))return details(id,chat,Integer.parseInt(arg.substring(8)));
-    if(arg.equals("month")||arg.equals("general"))
+    if(arg.equals("month")||arg.equals("general")||arg.equals("chapters"))
       db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
     var row=db.queryForMap("select alerts,monthly+0 reports,alert_revision from lily_preferences where owner=?",id);
     String stamp="@"+number(row,"alert_revision");
@@ -55,6 +57,7 @@ class LilyMenu {
       return buttons(chat,"🔔 "+news.preferences(id)+"\nChoose any statuses or turn all off. Dropped titles stay silent.",keys);
     }
     return buttons(chat,"🔔 "+news.preferences(id)+"\nShared lists apply to the site, linked chats and shared-list email. Full library remembers your previous choices. Muted titles skip chapter alerts.\nFor one title, try /latest Garden.",List.of(
+      List.of(tap(option(chapters,"Telegram chapters"),"/alert chapters"+stamp)),
       List.of(tap(option(general,"💬 General notifications"),"/alert general"+stamp)),
       List.of(tap(option((mask&1)!=0,"Favorites"),"/alert 1"+stamp),tap(option((mask&2)!=0,"Bookmarks"),"/alert 2"+stamp)),
       List.of(tap(option((mask&4)!=0,"Custom"),"/alert 4"+stamp),tap(option(mask==8,"Full library"),"/alert 8"+stamp)),
@@ -65,7 +68,7 @@ class LilyMenu {
 
   private Map<String,Object> details(long id,long chat,int page){
     var prefs=db.queryForMap("""
-        select a.email_chapters,a.mail_topics,a.chat_topics,l.paused+0 paused,p.monthly+0 monthly,
+        select a.email_chapters,a.chat_chapters+0 chapter_delivery,a.mail_topics,a.chat_topics,l.paused+0 paused,p.monthly+0 monthly,
           p.shared_lists+0 shared_lists,p.alerts,p.saved_alerts
         from accounts a join telegram_links l on l.owner=a.id join lily_preferences p on p.owner=a.id
         where a.id=? and l.chat_id=?
@@ -76,6 +79,7 @@ class LilyMenu {
     out.append("\nMuted titles · ").append(db.queryForObject("select count(*) from entries where owner=? and alerts_excluded",Long.class,id));
     out.append("\nChapter email · ").append("tracked".equals(prefs.get("email_chapters"))?"shared lists":prefs.get("email_chapters"))
        .append("\nThis chat · ").append(number(prefs,"paused")==1?"paused":"active")
+       .append(" · Telegram chapters ").append(number(prefs,"chapter_delivery")==1?"on":"off")
        .append(" · Monthly recap ").append(number(prefs,"monthly")==1?"on":"off");
     for(String channel:List.of("chat","mail")){
       long bits=number(prefs,channel+"_topics");
@@ -207,10 +211,10 @@ class LilyMenu {
             if(db.queryForObject("select count(*) from accounts where id=? and role='ADMIN' and not banned",Integer.class,id)==1)
               news.send(id,chat,message(chat,result));
           };
-          if(!recovery.start(id,"Telegram",reply))reply.accept("Backup already running or unavailable. Try /backupstatus.");
+          if(!recovery.start(id,"Telegram",unused->{}))reply.accept("Backup already running or unavailable. Try /backupstatus.");
         });
       }
     });
-    return message(chat,"🗄 Backup requested. I’ll send the result here. Check /backupstatus for progress.");
+    return message(chat,"🗄 Backup requested. See the admin inbox for the result. Check /backupstatus for progress.");
   }
 }

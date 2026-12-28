@@ -303,3 +303,11 @@ In **Match Review**, choose **Review in batches**. This list covers all your unl
 Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Use **Compare & choose** to pick a specific result in the dialog. **Search manually** opens a full editor in place. Its **Use match** action saves that one entry immediately. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
 
 Use **Undo batch** before moving on. Previews and batch undo expire after 30 minutes or earlier if the server restarts or its cache fills up. An unchanged entry also has individual undo in Match Review. If a later edit blocks batch undo, use the individual controls for the others. Reload the list after changes in another tab or an interrupted save. Reloading drops unsaved selections.
+
+## Delivery and conversations
+
+In Settings, verify Gmail or connect a Telegram chat before choosing delivery. Use the All optional row to turn a whole column on or off. Some means only part of the column is on. Turning everything on uses the shared chapter lists. Review these lists separately, even if you only use the website. Turning a delivery channel off keeps the lists and title mutes. Password recovery and verification remain available.
+
+Reply under any visible comment. The reply stays in the original conversation. Use the author reference above the reply to return to its immediate parent. Only the person you answered is eligible for a reply alert. A chapter mute leaves replies available. Dropped suppresses them.
+
+Administrators can check the general inbox for Dropbox results. Select a result to open Database & Backup. Telegram follows the account activity setting. If delivery is interrupted, inspect backup history before retrying.

@@ -92,7 +92,7 @@ class RestoreTest {
       var scheduler=new RecoveryService(jdbc,null,null){
         @Override public boolean configured(){return true;}
         @Override public boolean start(long owner,String origin,java.util.function.Consumer<String> done){
-          runs[0]++; done.accept("Backup verified");return true;
+          runs[0]++; announce(origin,"Backup verified"); done.accept("Backup verified");return true;
         }
       };
       var seventh=java.time.LocalDate.of(2026,12,7);
@@ -109,7 +109,9 @@ class RestoreTest {
       scheduler.runDue(seventh.plusMonths(1).plusDays(2));
       assertEquals(2,runs[0]);
       scheduler.schedule(false);
-      assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Monthly backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      scheduler.announce("Website","Stopped during Checking remote copy. secret");
+      assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %uploaded but verification failed%' and message not like '%secret%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
       jdbc.update("delete from accounts where username='scheduleadmin'");
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
       try(var writer=VaultArchive.encode(encrypted,key)){

@@ -93,8 +93,6 @@ public class RecoveryService {
     start(admins.getFirst(),"Monthly",message->{
       boolean verified=message.startsWith("Backup verified");
       if(verified)db.update("update backup_schedule set completed_month=?,retry_after=null where id=1",month);
-      db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
-          "Monthly backup "+month+(verified?" verified and saved to Dropbox.":" failed. Check Database & Backup. We’ll retry in six hours."));
     });
   }
   @GetMapping("/history")
@@ -136,11 +134,26 @@ public class RecoveryService {
       String message;
       try {message=run(id,origin);}
       catch(Exception failure){message="Backup could not start. Check database access, storage and key configuration.";}
-      stage=message;busy.set(false);
+      stage=message;
+      try {announce(origin,message);}catch(RuntimeException ignored){/* separate from archive integrity */}
+      finally {busy.set(false);}
       try {notify.accept(message);}catch(RuntimeException ignored){/* status remains available */}
     });
     return true;
   }
+  void announce(String origin,String outcome){
+    String kind=switch(origin){
+      case "Monthly" -> "Scheduled";
+      case "Website","Telegram" -> origin;
+      default -> "Administrative";
+    };
+    String status=outcome.startsWith("Backup verified")?"uploaded and verified":
+        outcome.contains("Stopped during Checking remote copy.")?"uploaded but verification failed":
+        "failed or could not be verified";
+    db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
+        "Dropbox backup · "+kind+" · "+status+". See Database & Backup.");
+  }
+
   static class Counter extends FilterOutputStream {
     long size;
     Counter(OutputStream target){super(target);}

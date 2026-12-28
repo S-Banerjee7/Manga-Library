@@ -84,12 +84,16 @@ public class LilySettings {
         int current=AlertRules.lock(db,id);
         if(e.action().equals("toggle")) AlertRules.toggle(db,id,current,e.alerts());
         else {
+          if(e.monthly()!=null && !e.monthly().equals(db.queryForObject("select monthly from lily_preferences where owner=?",Boolean.class,id))) Topics.requireChat(db,gateway,id);
           if(e.monthly()==null)throw new IllegalArgumentException("Choose recap preference.");
           if(current!=e.alerts()) AlertRules.select(db,id,e.alerts());
           db.update("update lily_preferences set monthly=?,alert_revision=alert_revision+1 where owner=?",e.monthly(),id);
         }
       }
-      case "recap" -> db.update("update lily_preferences set monthly=not monthly where owner=?",id);
+      case "recap" -> {
+        Topics.requireChat(db,gateway,id);
+        db.update("update lily_preferences set monthly=not monthly where owner=?",id);
+      }
       case "exclude","include" -> {
         boolean mute=e.action().equals("exclude");
         if(e.entry()==null || db.update("update entries set alerts_excluded=? where owner=? and id=?",mute,id,e.entry())!=1)

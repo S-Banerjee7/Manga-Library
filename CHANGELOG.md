@@ -2,6 +2,8 @@
 
 ## Unreleased · Reader experience
 
+- V24 keeps nested replies on their original page, adds independent Telegram chapter delivery and supports bulk channel settings. Backup outcomes go to the admin inbox and eligible linked chats.
+
 - Distinct completion feedback, publication flag, simpler page choices, inline profile, collection creation with a title and collection deselection.
 - Six-scene first-login tour with Lantern Hall as the opening, permanent replay in Settings and progress saved per reader. Flyway 21 adds a nullable column. Existing accounts stay exempt.
 - Shared status and category tracking, saved choices under Full Library, website chapter exclusions, paged Lily details, private direct replies and per-section inbox clearing. V22 and V23 carry the new fields.

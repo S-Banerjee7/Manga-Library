@@ -49,7 +49,7 @@ test("slow saves, status confirmation, filter links and independent notification
     manga: 8,
   };
   const writes: number[] = [];
-  const topics = { mail_topics: 0, chat_topics: 0 };
+  const topics = { mail_topics: 0, chat_topics: 0, chat_ready: true, mail_ready: true, revision: 0 };
   let release!: () => void;
   const wait = new Promise<void>((resolve) => {
     release = resolve;

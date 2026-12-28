@@ -89,8 +89,9 @@ model("ReaderEdit","action username displayName password badges:string[]","actio
 model("AlertEdit","action slot:integer name alerts:integer monthly:boolean entry:integer expectedRevision:integer","action")
 schemas["AlertEdit"]["properties"]["action"]["enum"]="block allow pause resume rename unlink cancel revoke toggle preferences recap track untrack exclude include".split()
 schemas["AlertEdit"]["properties"]["alerts"].update(minimum=0,maximum=1023,description="For toggle send one bit. Favorites 1, Bookmarks 2, Custom 4, Full library 8 alone, Reading 16, Rereading 32, Plan to Read 64, On Hold 128, Completed 256, Unclassified 512. Preferences accepts a whole mask and monthly.")
-model("TopicEdit","channel bit:integer enabled:boolean","channel bit enabled")
-schemas["TopicEdit"]["properties"]["bit"]["enum"]=[1,2,4,8,16,32,64]
+model("TopicEdit","channel bit:integer enabled:boolean expectedRevision:integer","channel bit enabled")
+schemas["TopicEdit"]["properties"]["bit"]["enum"]=[1,2,4,8,16,32,64,127,128]
+schemas["TopicEdit"]["properties"]["bit"]["description"]="127 applies all optional channel settings with expectedRevision. 128 controls only Telegram chapters."
 schemas["TopicEdit"]["properties"]["channel"]["enum"]=["mail","chat"]
 model("DeleteReader","username","username")
 model("Confirm","revision:integer","revision")
@@ -117,7 +118,7 @@ body("library/{id}/labels","LabelEdit","put")
 model("Session","csrf authenticated:boolean","authenticated csrf")
 model("AccessOptions","mode email:boolean full:boolean")
 model("Zone","zone")
-model("Topics","linked:flag mail_topics:integer chat_topics:integer")
+model("Topics","linked:flag mail_topics:integer chat_topics:integer chat_ready:boolean mail_ready:boolean revision:integer chat_general:flag mail_general:flag chat_chapters:flag mail_chapters:flag monthly:flag")
 model("Reader","id:integer username role display_name avatar badges muted:flag banned:flag verified_email email_retry email_general:flag email_chapters reader_zone tier permissions:integer welcome_step:integer welcome_edition:integer joined_on joined_via deleted_on last_login last_read chats:integer titles:integer posts:integer")
 model("Pair","url code")
 model("Chat","slot:integer nickname connected last_used uses:integer paused:flag last_report delivery_error:flag ending")
@@ -126,7 +127,7 @@ model("AlertState","state bot linked:boolean links:Chat[] alerts:integer saved_a
 model("Notice","through_id:integer id:integer created opened:flag message topic:integer target:integer reply_id:integer reply_series:integer departure_id:integer")
 model("Notices","general:flag swipe:flag tab items:Notice[]")
 model("ChapterAlert","through_id:integer id:integer entry_id:integer feed label created opened:flag title favorite:flag bookmark:flag tracked:flag chapter status url")
-model("Comment","id:integer parent:integer body name author_role badges created edited spoiler:flag removed:flag mine:flag")
+model("Comment","id:integer parent:integer reply_to:integer body name author_role badges created edited spoiler:flag removed:flag mine:flag")
 model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")

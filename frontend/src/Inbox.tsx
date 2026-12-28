@@ -9,15 +9,17 @@ async function update(action:string,item=0){
   try{
     await request("notices?action="+action+"&item="+item,"POST",{});
     await client.invalidateQueries({queryKey:["notices"]});
+    if(action==="delivery")await client.invalidateQueries({queryKey:["account/topics"]});
     if(action==="release"||action==="seen")await client.invalidateQueries({queryKey:["inbox"]});
   }catch{notify("Could not update the inbox. Please retry.")}
 }
 export function InboxSettings(){
+  const ready=useData<{chat_ready:boolean}>("account/topics",30000).data?.chat_ready;
   const {data}=useData<Preferences>("notices",30000);
   return <section className="panel stack"><h2>Inbox</h2>
     <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.swipe}
       onChange={e=>update("swipe",Number(e.target.checked))}/> Swipe left to dismiss</label>
-    <label className="row"><input type="checkbox" disabled={!data} checked={!!data?.general}
+    <label className="row"><input type="checkbox" disabled={!data||!ready} checked={!!ready&&!!data?.general}
       onChange={e=>update("delivery",Number(e.target.checked))}/> Get account alerts on Telegram</label>
     <small>This applies to both chats. Choose which chapter alerts to get under Telegram.</small></section>;
 }
@@ -34,7 +36,7 @@ export function noticePath(i:Item, general:boolean, admin:boolean) {
     if(text==="A new reader joined.") return "/admin?tab=readers";
     if(text==="A reader connected a Telegram chat.") return "/admin?tab=telegram";
     if(text==="A comment needs review.") return "/admin#moderation";
-    if(text.startsWith("Monthly backup ")) return "/backup#database";
+    if(text.startsWith("Monthly backup ") || text.startsWith("Dropbox backup ")) return "/backup#database";
   }
   if(text.startsWith("A new Telegram chat") || text.startsWith("Your permissions were updated"))return "/settings#lily";
   if(text.startsWith("Your verified email") || text.startsWith("Gmail disconnected."))return "/settings#gmail";

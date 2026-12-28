@@ -240,3 +240,7 @@ The Settings browser test checks the short privacy notice, expandable provider d
 ### Assisted matching · 20 December 2026
 
 JDK 25 passed 37 tests locally. The 22 Docker-dependent cases require the GitHub workflow, including a new MySQL 8.4 transaction test with a simulated provider. Matching tests cover intact comma-containing aliases, ambiguous adaptations, format and chapter conflicts, short and numeric names and incomplete results. The frontend build and four Vitest tests passed. Synthetic Chromium checks at 360 and 1366 px verified selection, duplicate exclusion, separate confirmation and batch undo without horizontal overflow. No personal data or live catalogue answers are used as test fixtures.
+
+## Channel and discussion regression checks
+
+Use the disposable MySQL suite. DatabaseTest and DeliveryProbe exercise reply recipients, pagination, self replies, chapter exclusions and channel toggles with fake transports. RestoreTest uses a synthetic schedule and verifies sanitized admin notices. UpgradeTest includes V23. Exercise both screen sizes, disconnect the last chat and try a stale preference revision. Check that shared list choices remain available. Real transport acceptance requires separate opt-in accounts and evidence.

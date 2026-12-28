@@ -23,3 +23,5 @@ Keep one modular Spring Boot 4 / Java 25 application and a Vite React client. Al
 - Require explicit scope for production changes and a verified independent backup before migrations. Allow one writer. Never reset applied Flyway history.
 - Before each release check onboarding descriptions, demonstrations, artwork, availability, navigation and help against the actual app. Test both screen sizes and record changes. Reuse approved originals. Introduce Moriarty only after it works, with separate design approval, permissions and privacy guidance.
 - Use engineering judgment to improve maintainability and administrator control within the cost and security constraints. A release is incomplete if a human cannot administer or recover it using the repository alone.
+
+Keep the root README concise. Show the purpose, current features, quick start and links to maintained guides. Put release history in CHANGELOG.md, deployment state in DEVELOPMENT_STATUS.md and detailed procedures in the relevant guides. Check all examples and remove private addresses before publication.

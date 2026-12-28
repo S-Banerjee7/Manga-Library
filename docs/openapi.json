@@ -768,6 +768,9 @@
               }
             ]
           },
+          "reply_to": {
+            "type": "integer"
+          },
           "spoiler": {
             "oneOf": [
               {
@@ -2658,6 +2661,7 @@
       "TopicEdit": {
         "properties": {
           "bit": {
+            "description": "127 applies all optional channel settings with expectedRevision. 128 controls only Telegram chapters.",
             "enum": [
               1,
               2,
@@ -2665,7 +2669,9 @@
               8,
               16,
               32,
-              64
+              64,
+              127,
+              128
             ],
             "type": "integer"
           },
@@ -2678,6 +2684,9 @@
           },
           "enabled": {
             "type": "boolean"
+          },
+          "expectedRevision": {
+            "type": "integer"
           }
         },
         "required": [
@@ -2689,6 +2698,37 @@
       },
       "Topics": {
         "properties": {
+          "chat_chapters": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "chat_general": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "chat_ready": {
+            "type": "boolean"
+          },
           "chat_topics": {
             "type": "integer"
           },
@@ -2706,7 +2746,55 @@
               }
             ]
           },
+          "mail_chapters": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "mail_general": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "mail_ready": {
+            "type": "boolean"
+          },
           "mail_topics": {
+            "type": "integer"
+          },
+          "monthly": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "revision": {
             "type": "integer"
           }
         },

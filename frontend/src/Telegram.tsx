@@ -66,6 +66,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
   if(isError)return <button onClick={()=>refetch()}>Retry Telegram settings</button>;
   if(!d)return <div className="skeleton"/>;
   const disabled=busy||saving;
+  const active=d.state==="ready"&&!d.blocked&&d.links.some(chat=>!chat.paused);
   const excluded=d.excluded??[];
   const muted=new Set(excluded.map(e=>e.id));
   const lists=(items:ReadonlyArray<readonly [number,string]>)=><div className="lilyOptions">
@@ -122,7 +123,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
           <p>Send this once to @{d.bot} in private.</p><code>/link {pair.code}</code>
         </details>
       </div> : <div className="row wrap">
-        {count<2 && <Button disabled={disabled} onClick={connect}><Send/>{count?"Connect second account":"Connect Telegram"}</Button>}
+        {count<2 && <Button disabled={disabled} onClick={()=>{if(confirm("Link this chat and use your saved Telegram preferences for future notifications?"))void connect()}}><Send/>{count?"Connect second account":"Connect Telegram"}</Button>}
         {!!count && <a href={"https://t.me/"+d.bot} target="_blank" rel="noreferrer">Open Telegram ↗</a>}
       </div>)}
     <div className="stack small">
@@ -168,7 +169,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
           </div>}
         </div>
       </>}
-      <label className="recapChoice"><input type="checkbox" checked={!!d.monthly} disabled={disabled} onChange={()=>
+      <label className="recapChoice"><input type="checkbox" checked={!!active&&!!d.monthly} disabled={disabled||!active} onChange={()=>
         change("recap")}/><span>Monthly reading recap · {readerZone.replaceAll("_"," ")}</span></label>
       <small>Lily will alert you about chapters added after the first check. Alerts may arrive late if Glypharyn is offline.</small>
     </div>

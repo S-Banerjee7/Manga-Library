@@ -10,6 +10,7 @@ import { Button } from "./components/ui/button";
 type Comment = {
   id: number;
   parent?: number;
+  reply_to?: number;
   body: string;
   spoiler: boolean;
   mine: boolean;
@@ -54,13 +55,18 @@ export function Comments({ series, entry, focus }: { series: number; entry?: Pic
   const item = (c: Comment) => {
     const stamp = stampAt(c.created);
     return (
-      <article id={"reply-"+c.id} style={c.id===focus?{outline:"2px solid var(--accent)",outlineOffset:3}:undefined} key={c.id} className={"comment" + (c.parent ? " response" : "")}>
+      <article tabIndex={-1} id={"reply-"+c.id} style={c.id===focus?{outline:"2px solid var(--accent)",outlineOffset:3}:undefined} key={c.id} className={"comment" + (c.parent ? " response" : "")}>
         {c.removed ? (
           <small>Comment removed</small>
         ) : (
           <>
             <div className="row wrap">
               <strong>{c.name}</strong>
+              {c.reply_to && <button type="button" className="link" onClick={()=>{
+                const target=document.getElementById("reply-"+c.reply_to);
+                target?.focus({preventScroll:true});
+                target?.scrollIntoView({block:"center"});
+              }}>↳ In reply to {data?.rows.find(row=>row.id===c.reply_to)?.name || "removed comment"}</button>}
               <Badges role={c.author_role} badges={c.badges} />
               <small>
                 {stamp}
@@ -77,7 +83,7 @@ export function Comments({ series, entry, focus }: { series: number; entry?: Pic
             )}
             <div className="row wrap">
               {!c.mine && c.author_role==="READER" && <button onClick={()=>confirm("Report this comment for review?")&&save("flags/"+c.id,{},"POST","Reported for review")}>Report</button>}
-              {!muted && !c.parent && (
+              {!muted && (
                 <button
                   onClick={() => {
                     editing(undefined);

@@ -283,6 +283,8 @@ class Access {
         where id=? and verified_email is not null and not banned
         """,f.general,id,f.chapters,id,f.general,f.chapters,id)!=1)
       throw new IllegalArgumentException("Verify a Gmail address first.");
+    db.update("insert ignore into lily_preferences(owner) values(?)",id);
+    db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
   }
   @PostMapping("/account/delete")
   @Transactional

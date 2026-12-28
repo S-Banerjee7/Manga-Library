@@ -169,7 +169,7 @@ public class TelegramBot {
         settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");
         db.update("insert into notifications(owner,message) values(?,'A new Telegram chat was connected. Review your connections in Settings.')",linkedOwner);
         db.update("insert into notifications(owner,message) select id,'A reader connected a Telegram chat.' from accounts where role='ADMIN' and id<>?",linkedOwner);
-        db.update("update telegram_links set general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,chat);
+        db.update("update telegram_links set delivered=(select coalesce(max(id),0) from lily_inbox where owner=?),general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,linkedOwner,chat);
         return welcome(chat,linkedOwner,"✨ You’re connected!\n");
       }
       return message(chat,CONNECT);
