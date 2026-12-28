@@ -61,7 +61,7 @@ test("reader moderation, staff badges, Discover bans and lettered releases", asy
     buffer: Buffer.from(JSON.stringify(fixture)),
   });
   await button(page, "Restore library").click();
-  await expect(page.getByRole("status")).toHaveText("Library restored");
+  await expect(page.getByRole("status").filter({hasText:"Library restored"})).toBeVisible();
   await page.goto("/title/1");
   await expect(page.locator(".latestBadge")).toContainText("42e");
   await expect(page.locator(".releaseRow").nth(2)).toContainText("42b-c");

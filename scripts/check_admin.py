@@ -1,5 +1,6 @@
 """Against a disposable local instance with metadata disabled. Requires requests."""
-import os,time,uuid,requests
+import os,time,uuid,requests,statistics
+from concurrent.futures import ThreadPoolExecutor
 if os.getenv("TEST_DISPOSABLE")!="yes":
     raise SystemExit("Requires a disposable server. See TESTING.md")
 url="http://127.0.0.1:"+str(int(os.getenv("API_PORT","8080")))+"/api/"
@@ -67,6 +68,69 @@ second=api("export/json")
 uid=second["entries"][0]["id"]
 assert second["sessions"][0]["uid"]==session and api("reading")["activity"]["reread"]==20
 assert [x["report_day"] for x in second["history"]]==[x["report_day"] for x in backup["history"]]
+# A bad replacement cannot delete the already restored library.
+bad=dict(second,history=[dict(second["history"][0],session_uid=str(uuid.uuid4()))])
+api("admin/restoration?mode=replace&confirm=REPLACE",bad)
+for _ in range(100):
+    result=api("admin/restoration")
+    if result["stage"]!="running":break
+    time.sleep(.1)
+assert result["stage"]=="failed"
+assert api(f"reading/{uid}")[0]["uid"]==session
+api("admin/restoration?mode=merge",second)
+for _ in range(100):
+    result=api("admin/restoration")
+    if result["stage"]!="running":break
+    time.sleep(.1)
+assert result["stage"]=="done" and result["added"]==0
+assert api("reading")["activity"]["reread"]==20
+
+def position():
+    return api(f"library/{uid}")["revision"]
+def command(action,label="",status=200):
+    api(f"reading/{uid}",dict(action=action,revision=position(),uid=another,label=label,target="40",
+        full=True,confirm=True,requestId=another if action=="start" else str(uuid.uuid4())),status=status)
+another=str(uuid.uuid4())
+command("start","0")
+# Test a replacement source while a reread is open. No remote request.
+v1=api("admin/sources")[0]["id"]
+def change(action,version,settings=config,status=200):
+    rev=api("admin/sources")[0]["revision"]
+    api("admin/sources",dict(action=action,key="preview",config=settings,data="",revision=rev,
+        version=version,reviewed=True),status=status)
+change("test",v1)
+change("activate",v1)
+change("draft",0,dict(config,endpoint="https://example.org/second/{id}"))
+v2=api("admin/sources")[0]["id"]
+assert v2!=v1
+change("activate",v2,status=400)
+assert api(f"library/{uid}")["managed_link"]=="https://example.org/series/book"
+for v,route in [(v2,"second"),(v1,"series")]:
+    change("test",v)
+    change("activate",v)
+    assert api(f"library/{uid}")["managed_link"]==f"https://example.org/{route}/book"
+    assert api(f"reading/{uid}")[0]["uid"]==another
+change("disable",v1)
+# Identical requests race on one revision. Exactly one can commit.
+payload=dict(action="read",revision=position(),uid=another,label="10",target="40",
+    full=True,confirm=True,requestId=str(uuid.uuid4()))
+def duplicate(_):
+    return requests.post(url+f"reading/{uid}",cookies=s.cookies.copy(),headers=dict(s.headers),
+        json=payload,timeout=30).status_code
+with ThreadPoolExecutor(2) as pool:
+    assert sorted(pool.map(duplicate,range(2)))==[200,409]
+assert api("reading")["activity"]["reread"]==30
+api(f"library/{uid}/quick",dict(revision=position(),status="Dropped",confirmed=True),"PUT")
+command("read","11",400)
+api(f"library/{uid}/quick",dict(revision=position(),status="Reading",confirmed=True),"PUT")
+assert api(f"reading/{uid}")[0]["phase"]=="paused"
+command("resume")
+command("correct","40")
+command("full",status=400)
+command("partial")
+assert api("reading")["activity"]["reread"]==30
+assert api(f"library/{uid}")["chapter"]=="40.1"
+print("Personal restore rollback, merge, source rollback, concurrent requests, paused and corrected sessions passed")
 root=api(f"comments/{series}",dict(body="Welcome",spoiler=False))
 assert api(f"comments/{series}")["rows"][0]["author_role"]=="ADMIN"
 pwd="A1!"+uuid.uuid4().hex
@@ -144,3 +208,29 @@ api("library",status=401)
 sign("testreader",newpwd)
 assert api("me")["badges"]=="Collector"
 print("Admin isolation, progress, badges, mute, removal, title bans, session expiry, permanent username and reset passed")
+
+# Each identity gets its own session and library. Use only the disposable API.
+readers=[(admin,uid),(s,entry)]
+for i in range(3):
+    s=admin
+    name="sample"+str(i)
+    password="A1!"+uuid.uuid4().hex
+    api("admin/readers",dict(username=name,password=password))
+    sign(name,password)
+    key=api("library",dict(title="Reader "+str(i),chapter=str(i)))
+    readers.append((s,key))
+def mixed(item):
+    client,key=item
+    times=[]
+    for path in [f"library/{key}","reading","library",f"reading/{key}","export/json"]*3:
+        start=time.perf_counter()
+        response=client.get(url+path,timeout=30)
+        assert response.status_code==200,(path,response.status_code)
+        if path=="export/json":
+            assert [e["id"] for e in response.json()["entries"]]==[key]
+        times.append((time.perf_counter()-start)*1000)
+    return times
+with ThreadPoolExecutor(5) as pool:
+    times=sorted(t for group in pool.map(mixed,readers) for t in group)
+print("Five authenticated readers, %d mixed requests, median %.1f ms, p95 %.1f ms" %
+      (len(times),statistics.median(times),times[71]))
