@@ -49,6 +49,23 @@
         },
         "type": "object"
       },
+      "ActivityTotals": {
+        "properties": {
+          "legacy": {
+            "type": "number"
+          },
+          "ordinary": {
+            "type": "number"
+          },
+          "reread": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "Add": {
         "properties": {
           "chapter": {
@@ -269,6 +286,12 @@
           "marks": {
             "items": {
               "$ref": "#/components/schemas/Comic"
+            },
+            "type": "array"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/ReadingPass"
             },
             "type": "array"
           },
@@ -712,6 +735,40 @@
             "type": "string"
           }
         },
+        "type": "object"
+      },
+      "Command": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "confirm": {
+            "type": "boolean"
+          },
+          "full": {
+            "type": "boolean"
+          },
+          "label": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "target": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "revision",
+          "action",
+          "requestId"
+        ],
         "type": "object"
       },
       "Comment": {
@@ -1288,6 +1345,9 @@
           "entry_id": {
             "type": "integer"
           },
+          "event_uid": {
+            "type": "string"
+          },
           "happened": {
             "type": "string"
           },
@@ -1298,6 +1358,18 @@
             "type": "string"
           },
           "previous": {
+            "type": "string"
+          },
+          "report_day": {
+            "type": "string"
+          },
+          "report_zone": {
+            "type": "string"
+          },
+          "reverses": {
+            "type": "string"
+          },
+          "session_uid": {
             "type": "string"
           },
           "source": {
@@ -1688,6 +1760,20 @@
         },
         "type": "object"
       },
+      "Lifetime": {
+        "properties": {
+          "activity": {
+            "$ref": "#/components/schemas/ActivityTotals"
+          },
+          "sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PassCount"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Listing": {
         "properties": {
           "text": {
@@ -1960,6 +2046,17 @@
             "type": "string"
           },
           "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "PassCount": {
+        "properties": {
+          "amount": {
+            "type": "integer"
+          },
+          "phase": {
             "type": "string"
           }
         },
@@ -2256,6 +2353,72 @@
         "required": [
           "action"
         ],
+        "type": "object"
+      },
+      "ReadingPass": {
+        "properties": {
+          "closed": {
+            "type": "string"
+          },
+          "current_label": {
+            "type": "string"
+          },
+          "edition_key": {
+            "type": "string"
+          },
+          "eligible": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "full_pass": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "open_slot": {
+            "type": "integer"
+          },
+          "original_target": {
+            "type": "string"
+          },
+          "phase": {
+            "type": "string"
+          },
+          "start_label": {
+            "type": "string"
+          },
+          "started": {
+            "type": "string"
+          },
+          "target": {
+            "type": "string"
+          },
+          "uid": {
+            "type": "string"
+          }
+        },
         "type": "object"
       },
       "Receipt": {
@@ -11124,6 +11287,219 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/Ratings"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/reading": {
+      "get": {
+        "operationId": "lifetime",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Lifetime"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/reading/{id}": {
+      "get": {
+        "operationId": "passes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ReadingPass"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      },
+      "post": {
+        "operationId": "changePass",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Command"
               }
             }
           },

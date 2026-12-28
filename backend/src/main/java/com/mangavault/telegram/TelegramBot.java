@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TelegramBot {
   final JdbcTemplate db;
   final Library library;
+  final com.mangavault.library.Reading reading;
   final Releases releases;
   final WorkWindow window;
   final TelegramGateway gateway;
@@ -63,6 +64,7 @@ public class TelegramBot {
       /trending — Global or local charts by format
       /foryou — Picks from your reading preferences
       /dex title — Search MangaDex in chat
+      /reread #id — Separate progress and corrections
       /status title — Choose a reading status or browse with /status
       /progress title — See progress, next chapter and tracking
       /recent — Pick up where you left off
@@ -181,7 +183,7 @@ public class TelegramBot {
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
     String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
-        "/progress","/status","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
+        "/progress","/status","/reread","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
     if(command.equals("/cancel")||command.equals("/export"))
@@ -220,6 +222,7 @@ public class TelegramBot {
       return message(chat,"📖 Try "+command+" Garden or "+command+" Solo Leveling."+
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
+      case "/reread" -> {return reread(owner,chat,arg);}
       case "/status" -> {return status(owner,chat,arg);}
       case "/library","/tracking" -> {return menu.browse(owner,chat,command,arg);}
       case "/track" -> {return menu.track(owner,chat,arg);}
@@ -649,6 +652,54 @@ public class TelegramBot {
     return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
   }
 
+  private Map<String,Object> reread(long owner,long chat,String arg) {
+    String[] parts=arg.split(" ",3);
+    if(!parts[0].matches("#[0-9]{1,17}(@[0-9]{1,17})?"))
+      return message(chat,"Choose a title in /library, then tap Reread.");
+    String[] key=parts[0].substring(1).split("@");
+    long id=Long.parseLong(key[0]);
+    var entry=library.one(owner,id);
+    long revision=number(entry,"revision");
+    String cmd="/reread #"+id+"@"+revision+" ";
+    var open=reading.passes(owner,id).stream().filter(p->p.get("open_slot")!=null).findFirst();
+    String action=parts.length>1?parts[1]:"";
+    String value=parts.length>2?parts[2]:"";
+    if(!action.isEmpty()){
+      if(key.length!=2 || revision!=Long.parseLong(key[1]))
+        return detail(chat,entry,"Your title changed. Open the controls again.\n");
+      if(action.equals("fix") && !value.isBlank())
+        library.move(owner,new Library.Step(id,revision,"correct",value,null),"Telegram");
+      else {
+        boolean start=action.equals("start")||action.equals("begin");
+        String[] bounds=value.split(" / ",2);
+        if(start && bounds.length!=2) return message(chat,"Use "+cmd+"start 0 / 200");
+        if(!start && open.isEmpty()) return detail(chat,entry,"No open pass.\n");
+        reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,start?"start":action,
+            open.map(p->(String)p.get("uid")).orElse(null),bounds[0],start?bounds[1]:value,
+            action.equals("begin"),start || "confirm".equals(value),UUID.randomUUID().toString()),"Telegram");
+      }
+      return reread(owner,chat,"#"+id);
+    }
+    String info=name(entry)+" · Ordinary "+Objects.toString(entry.get("chapter"),"")+
+        "\nFix ordinary position without activity\n"+cmd+"fix 20";
+    var rows=new ArrayList<List<Map<String,String>>>();
+    if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
+        "\nConfirm this edition’s beginning and endpoint for a full pass\n"+cmd+"begin 0 / 200";
+    else {
+      var p=open.get();
+      info+="\nReread · "+p.get("current_label")+" / "+p.get("target")+" · "+p.get("phase");
+      if("active".equals(p.get("phase"))){
+        info+="\nUpdate · "+cmd+"read 75\nFix without activity · "+cmd+"correct 70\nExtend · "+cmd+"extend 210";
+        rows.add(List.of(tap("Pause",cmd+"pause"),tap("Undo reread update",cmd+"undo")));
+        if(Boolean.TRUE.equals(p.get("eligible")) && Boolean.TRUE.equals(p.get("full_pass")))
+          rows.add(List.of(tap("Confirm full pass",cmd+"full confirm")));
+      } else rows.add(List.of(tap("Resume",cmd+"resume")));
+      rows.add(List.of(tap("Confirm partial",cmd+"partial confirm"),tap("Abandon pass",cmd+"abandon confirm")));
+    }
+    rows.add(List.of(tap("Back to title","/progress #"+id)));
+    return buttons(chat,info,rows);
+  }
+
   private Map<String,Object> detail(long chat,Map<String,Object> e,String prefix) {
     String key = "#"+e.get("id");
     var rows = new ArrayList<List<Map<String,String>>>();
@@ -661,6 +712,9 @@ public class TelegramBot {
     actions.add(tap("Refresh","/progress "+key));
     rows.add(actions);
     String hint="";
+    if(!dropped) rows.add(List.of(tap("Reread · Fix a mistake","/reread "+key)));
+    String pass=reading.passes(number(e,"owner"),number(e,"id")).stream().filter(p->p.get("open_slot")!=null)
+        .map(p->"\nReread · "+p.get("current_label")+" / "+p.get("target")+" · "+p.get("phase")).findFirst().orElse("");
     String latest=Objects.toString(e.get("latest"),"");
     if(Parser.number(current)!=null && Parser.number(latest)!=null) {
       var gap=Parser.number(latest).subtract(Parser.number(current));
@@ -675,6 +729,6 @@ public class TelegramBot {
     rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id")+"@"+stamp)));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
-    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);
+    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+pass+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);
   }
 }

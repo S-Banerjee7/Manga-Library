@@ -22,7 +22,7 @@ class LibraryApi {
   Object passes(@PathVariable long id) { return reading.passes(owner.id(),id); }
 
   @PostMapping("/reading/{id}")
-  void session(@PathVariable long id,@RequestBody Reading.Command change) {
+  void changePass(@PathVariable long id,@RequestBody Reading.Command change) {
     reading.apply(owner.id(),id,change,"Website");
   }
 

@@ -1,3 +1,4 @@
+import { ReadingPass } from "./ReadingPass";
 import {hourHere} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
@@ -1058,6 +1059,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
           </button>
         </div>
       </form>
+      <ReadingPass entry={e} pending={!!pending}/>
       <h2>Reading history</h2>
       <HistoryPage id={e.id} />
     </div>
@@ -1074,6 +1076,7 @@ export function HistoryPage({ id }: { id?: number }) {
       origin?: string;
       source: string;
       happened: string;
+      report_day?:string; undone?:boolean;
     }[]
   >("history" + (id ? "?id=" + id : ""));
   return (
@@ -1087,7 +1090,7 @@ export function HistoryPage({ id }: { id?: number }) {
             </span>
             <small>{h.origin || (h.source === "manual" ? "Source unknown" : h.source)}
               {h.origin && h.source !== "manual" && " · " + h.source}</small>
-            <time dateTime={h.happened}>{date(h.happened)}</time>
+            <time dateTime={h.happened}>{h.report_day || date(h.happened)}{h.undone ? " · Undone" : ""}</time>
           </div>
         ))
       ) : (
