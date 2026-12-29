@@ -39,6 +39,8 @@ public class LilySources {
     int page=number.matches("[0-9]{1,3}")?Integer.parseInt(number):0;
     int offset=picks?page*8:(page%3)*8;
     var chart=picks?null:discovery.chartPage(format,1+page/3,local);
+    if(picks && !ranking.hasPreferences(owner))return TelegramBot.message(chat,
+        "✨ For You\nRate or favorite a story, save a bookmark or record your reading progress to get personal picks.");
     var items=picks?ranking.recommend(owner):chart.rows();
     for(var item:items.stream().skip(offset).limit(8).toList()){
       String title=item.get("title").toString();

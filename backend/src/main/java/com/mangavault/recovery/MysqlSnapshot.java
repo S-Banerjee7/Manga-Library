@@ -30,6 +30,14 @@ final class MysqlSnapshot {
             "feedback","artwork","release_feeds","discover_pool","reader_marks","discovery_bans","moderation_log",
             "telegram_links","telegram_updates","lily_preferences","lily_tracking","lily_events","lily_milestones","lily_inbox")))
           throw new SQLException("Incomplete application schema");
+        try(var schema=s.executeQuery("select version from flyway_schema_history where success=1 and version is not null order by installed_rank desc limit 1")){
+          if(schema.next()){
+            int v=Integer.parseInt(schema.getString(1));
+            if((v>=25 && !tables.contains("rereads")) ||
+                (v>=26 && !tables.containsAll(List.of("source_registry","source_versions"))))
+              throw new SQLException("Incomplete recovery inventory");
+          }
+        }
         out.write("SET NAMES utf8mb4;\nSET time_zone='+00:00';\nSET sql_mode='NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES';\nSET FOREIGN_KEY_CHECKS=0;\n");
         int i=0;
         for(String table:tables){

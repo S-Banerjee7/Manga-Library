@@ -86,7 +86,8 @@ test("correct an edition on mobile, undo, discuss and inspect activity", async (
   await button("+1").click();
   await expect(page.getByLabel(/Current chapter for/)).toHaveValue("86.5");
   await page.goto("/analytics");
-  await expect(page.getByText("Reading activity")).toBeVisible();
+  for (const name of ["Reading activity", "All-time reading activity"])
+    await expect(page.getByRole("heading", { name, exact: true })).toBeVisible();
   await expect(page.getByText(/1 progress update/)).toBeVisible();
   await page.getByLabel("Activity period").selectOption("7");
   await expect(page.getByText(/1 progress update/)).toBeVisible();

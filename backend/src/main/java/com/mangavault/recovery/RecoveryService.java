@@ -71,13 +71,35 @@ public class RecoveryService {
   @PostMapping("/monthly")
   void schedule(@RequestParam boolean enabled){
     if(enabled&&!configured())throw new IllegalArgumentException("Configure backup storage first.");
-    db.update("update backup_schedule set enabled=? where id=1",enabled);
+    db.update("update backup_schedule set observed_month=if(enabled=?,observed_month,?),enabled=? where id=1",
+        enabled,enabled?YearMonth.now(IST).toString():null,enabled);
   }
 
   @org.springframework.scheduling.annotation.Scheduled(initialDelay=45000,fixedDelay=900000)
   public void monthly(){
-    if(!configured()||busy.get())return;
-    runDue(LocalDate.now(IST));
+    if(busy.get())return;
+    var today=LocalDate.now(IST);
+    observeSchedule(YearMonth.from(today));
+    if(configured())runDue(today);
+  }
+  void observeSchedule(YearMonth current){
+    var schedules=db.queryForList("select observed_month,completed_month from backup_schedule where id=1 and enabled");
+    if(schedules.isEmpty())return;
+    var row=schedules.getFirst();
+    if(row.get("observed_month")==null){
+      db.update("update backup_schedule set observed_month=? where id=1 and enabled and observed_month is null",current.toString());
+      return;
+    }
+    YearMonth prior=YearMonth.parse((String)row.get("observed_month"));
+    if(!prior.isBefore(current))return;
+    YearMonth first=prior.toString().equals(row.get("completed_month"))?prior.plusMonths(1):prior;
+    String gap=first.isBefore(current)?first+" through "+current.minusMonths(1):null;
+    if(db.update("""
+        update backup_schedule set observed_month=?,last_gap=coalesce(?,last_gap)
+        where id=1 and enabled and observed_month=? and completed_month <=> ?
+        """,current.toString(),gap,prior.toString(),row.get("completed_month"))==1 && gap!=null)
+      db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
+          "Dropbox backup · No scheduled verification recorded for "+gap+". Check the latest verified recovery point.");
   }
   void runDue(LocalDate today){
     String month=YearMonth.from(today).toString();
@@ -93,8 +115,6 @@ public class RecoveryService {
     start(admins.getFirst(),"Monthly",message->{
       boolean verified=message.startsWith("Backup verified");
       if(verified)db.update("update backup_schedule set completed_month=?,retry_after=null where id=1",month);
-      db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
-          "Monthly backup "+month+(verified?" verified and saved to Dropbox.":" failed. Check Database & Backup. We’ll retry in six hours."));
     });
   }
   @GetMapping("/history")
@@ -136,17 +156,43 @@ public class RecoveryService {
       String message;
       try {message=run(id,origin);}
       catch(Exception failure){message="Backup could not start. Check database access, storage and key configuration.";}
-      stage=message;busy.set(false);
+      stage=message;
+      try {announce(origin,message);}catch(RuntimeException ignored){/* separate from archive integrity */}
+      finally {busy.set(false);}
       try {notify.accept(message);}catch(RuntimeException ignored){/* status remains available */}
     });
     return true;
   }
+  void announce(String origin,String outcome){
+    String kind=switch(origin){
+      case "Monthly" -> "Scheduled";
+      case "Website","Telegram" -> origin;
+      default -> "Administrative";
+    };
+    String status=outcome.startsWith("Backup verified")?"uploaded and verified":
+        outcome.contains("Stopped during Checking remote copy.")?"uploaded but verification failed":
+        "failed or could not be verified";
+    db.update("insert into notifications(owner,message) select id,? from accounts where role='ADMIN' and not banned",
+        "Dropbox backup · "+kind+" · "+status+". See Database & Backup.");
+  }
+
   static class Counter extends FilterOutputStream {
     long size;
     Counter(OutputStream target){super(target);}
     public void write(int value)throws IOException{out.write(value);size++;}
     public void write(byte[] data,int off,int len)throws IOException{out.write(data,off,len);size+=len;}
   }
+  // Invoked outside the web controller for a hosted pre-upgrade recovery point.
+  String administrativeBackup(long id,String origin)throws Exception{
+    String result="Backup failed";
+    try{
+      result=run(id,origin);
+      return result;
+    }finally{
+      try {announce(origin,result);}catch(RuntimeException ignored){/* outcome belongs to the archive */}
+    }
+  }
+
   String run(long id,String origin)throws Exception{
     var point=new BackupLedger.Point();
     point.origin=origin;

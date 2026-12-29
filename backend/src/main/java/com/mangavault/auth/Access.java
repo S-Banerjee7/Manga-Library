@@ -155,6 +155,7 @@ class Access {
     var row=redeem(f.code);
     if((f.email!=null&&!address(f.email).equals(row.get("mailbox")))||!"bind".equals(row.get("purpose"))||!Objects.equals(row.get("account_id"),id))throw invalid();
     db.update("update accounts set verified_email=?,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=?",address((String)row.get("mailbox")),id);
+    bumpDeliveryRevision(id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Your verified email was updated.')",id);
   }
@@ -259,10 +260,15 @@ class Access {
   private void unlink(long id,String email){
     if(db.update("update accounts set verified_email=null,email_general=false,email_chapters='off',mail_topics=0,email_retry=null,email_notice_id=(select coalesce(max(id),0) from notifications where owner=accounts.id) where id=? and verified_email=?",id,address(email))!=1)
       throw new IllegalArgumentException("The address changed. Refresh and try again.");
+    bumpDeliveryRevision(id);
     db.update("delete from access_tokens where account_id=?",id);
     db.update("insert into notifications(owner,message) values(?,'Gmail disconnected. Email updates and password recovery are off until you verify a new address.')",id);
   }
-  record Delivery(boolean general,String chapters){}
+  private void bumpDeliveryRevision(long id){
+    db.update("insert ignore into lily_preferences(owner) values(?)",id);
+    db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",id);
+  }
+  record Delivery(boolean general,String chapters,Long expectedRevision){}
   @PostMapping("/account/delivery")
   @Transactional
   void delivery(@RequestBody Delivery f){
@@ -271,6 +277,15 @@ class Access {
     if(!mail.ready() && (f.general||!f.chapters.equals("off")))
       throw new IllegalArgumentException("Email unavailable. Disable both options together.");
     long id=owner.id();
+    db.queryForObject("select id from accounts where id=? for update",Long.class,id);
+    if(f.expectedRevision!=null && !f.expectedRevision.equals(db.queryForObject(
+        "select coalesce(max(alert_revision),0) from lily_preferences where owner=?",Long.class,id)))
+      throw new IllegalArgumentException("Delivery settings changed. Refresh and try again.");
+    if(Set.of("library","favorites").contains(f.chapters) &&
+        db.queryForObject("select count(*) from lily_preferences where owner=? and shared_lists",Integer.class,id)>0)
+      throw new IllegalArgumentException("Refresh Settings and choose the shared lists.");
+    if(f.general && !db.queryForObject("select email_general from accounts where id=?",Boolean.class,id))
+      db.update("update notifications set mail_ok=false where owner=? and topic=0",id);
     if(db.update("""
         update accounts set
           email_notice_id=if(email_general=? or mail_topics<>0,email_notice_id,(select coalesce(max(id),0) from notifications where owner=?)),
@@ -279,6 +294,7 @@ class Access {
         where id=? and verified_email is not null and not banned
         """,f.general,id,f.chapters,id,f.general,f.chapters,id)!=1)
       throw new IllegalArgumentException("Verify a Gmail address first.");
+    bumpDeliveryRevision(id);
   }
   @PostMapping("/account/delete")
   @Transactional

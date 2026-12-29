@@ -340,3 +340,19 @@ dialog.readingDial {
     justify-self: end;
   }
 }
+
+/* Keep the check legible and the unselected state neutral, even after a touch hover. */
+.readingActions[data-library="true"] > button.finishTitle[aria-pressed="false"] svg {
+  color: var(--sub);
+  transition: none;
+}
+.readingActions > .finishTitle[aria-pressed="true"] circle { fill: currentColor }
+.readingActions > .finishTitle[aria-pressed="true"] path { stroke: #07291f; stroke-width: 3 }
+:root[data-theme="light"] .finishTitle[aria-pressed="true"] path { stroke: white }
+.collectionPicker button { overflow-wrap:anywhere; white-space:normal; max-width:100%; height:auto; min-height:42px }
+.collectionPicker button[aria-pressed=true] { color:var(--accent); border-color: currentColor }
+.collectionPicker > button, .profileJump { justify-self:start; align-self:flex-start }
+#accountProfile { scroll-margin-top:9rem; min-width:0 }
+#accountProfile .panel { padding:0; background:none; border:0; box-shadow:none }
+
+#discussion, #moderation, #database, #gmail { scroll-margin-top: 8rem }

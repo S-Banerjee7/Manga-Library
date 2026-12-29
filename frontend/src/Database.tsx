@@ -32,7 +32,7 @@ function Metrics({values}:{values:Record<string,string|number>}) {
 
 export function DatabasePanel(){
   const [open,setOpen]=useState(false);
-  return <section className="panel databasePanel">
+  return <section id="database" className="panel databasePanel">
     <button className="row between" aria-expanded={open} onClick={()=>setOpen(!open)}>
       <span className="row"><Database/> Database &amp; Backup</span>
       <small>Admin · {open?"Hide":"View"}</small>

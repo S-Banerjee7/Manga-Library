@@ -5,6 +5,13 @@ on:
     paths:
       - '.github/workflows/host.yml'
       - 'Dockerfile'
+      - 'scripts/check_admin.py'
+      - 'backend/src/main/**'
+      - 'backend/pom.xml'
+      - 'frontend/src/**'
+      - 'frontend/public/**'
+      - 'frontend/e2e/admin.spec.ts'
+      - 'frontend/package*.json'
       - '.dockerignore'
 permissions:
   contents: read
@@ -45,7 +52,33 @@ jobs:
           python3 -m pip install --quiet requests
           TEST_DISPOSABLE=yes API_PORT=10000 python3 scripts/check_admin.py
           docker stats packaged --no-stream --format '{{.MemUsage}}'
+          docker exec packaged sh -c 'for f in memory.peak cpu.stat pids.current; do if [ -r /sys/fs/cgroup/$f ]; then echo $f; cat /sys/fs/cgroup/$f; fi; done'
+          docker rm -f packaged
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Run the clean-install administrator browser scenario in a second disposable project
+        run: |
+          set -eu
+          docker compose -p adminfresh up -d --wait mysql
+          set -a
+          . ./.env
+          set +a
+          export DB_URL='jdbc:mysql://mysql:3306/mangavault?allowPublicKeyRetrieval=true'
+          docker run -d --name clean-admin --network adminfresh_default --memory=512m \
+            -p 127.0.0.1:10001:10000 -e SERVER_PORT=10000 -e DB_URL -e DB_PASSWORD \
+            -e ADMIN_PASSWORD -e COOKIE_SECURE=false -e VAULT_MAX_ACCOUNTS=5 \
+            -e VAULT_LOGIN_LIMIT=15 -e METADATA_ENABLED=false vault-test
+          cd frontend
+          npm ci
+          npx playwright install --with-deps chromium
+          base=http://127.0.0.1:10001
+          curl -fsS --retry-all-errors --retry 20 --retry-delay 2 "$base/actuator/health" | grep -q UP
+          TEST_DISPOSABLE=yes TEST_ADMIN=yes TEST_URL="$base" npx playwright test admin.spec.ts
       - if: always() && hashFiles('.env') != ''
         run: |
-          docker rm -f packaged || true
+          docker rm -f packaged clean-admin 2>/dev/null || true
+          docker compose -p adminfresh down
           docker compose down

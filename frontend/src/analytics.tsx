@@ -1,3 +1,4 @@
+import { LifetimeActivity } from "./ReadingPass";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -120,6 +121,7 @@ export default function Analytics() {
   const proportion = (n: number) => Math.round((100 * n) / (s.total || 1));
   return (
     <div className="stack insights">
+      <LifetimeActivity/>
       <section className="panel stack overview">
         <div className="row wrap between">
           <h2 className="row">
@@ -174,7 +176,7 @@ export default function Analytics() {
           {[
             [CalendarDays, "Active days", m.activeDays],
             [Flame, "Best streak", m.best + "d"],
-            [TrendingUp, "Progress gain", "+" + m.gain],
+            [TrendingUp, "Forward progress", "+" + m.gain],
             [Layers, "Titles updated", m.titles],
           ].map(([Icon, label, n]: any) => (
             <div key={label}>
@@ -187,8 +189,9 @@ export default function Analytics() {
           ))}
         </div>
         <small>Through today · {m.zone?.replaceAll("_"," ")} · {m.streak} consecutive {m.streak===1?"day":"days"} in this period
-          {m.activeDays>0&&<> · {(m.gain/m.activeDays).toLocaleString(undefined,{maximumFractionDigits:2})} chapters per active day</>}
+          {m.activeDays>0&&<> · {(m.gain/m.activeDays).toLocaleString(undefined,{maximumFractionDigits:2})} chapters of forward progress per active day</>}
         </small>
+        <small>Forward progress adds increases between known chapter numbers. A correction or reread can cover the same chapter twice. Undo removes the original update.</small>
         {m.updates ? (
           <>
             <small>

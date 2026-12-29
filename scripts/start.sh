@@ -12,7 +12,7 @@ if [[ -z ${DB_PASSWORD:-} ]]; then
   echo
 fi
 if [[ -z ${ADMIN_PASSWORD:-} ]]; then
-  read -rsp 'MangaVault admin password (14–72 ASCII characters)> ' ADMIN_PASSWORD
+  read -rsp 'Glypharyn admin password (14–72 ASCII characters)> ' ADMIN_PASSWORD
   echo
 fi
 if [[ -z $DB_PASSWORD || -z $ADMIN_PASSWORD || "$DB_PASSWORD" == "$ADMIN_PASSWORD" ]]; then

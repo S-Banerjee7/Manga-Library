@@ -30,3 +30,5 @@ The [MangaBaka API](https://mangabaka.org/developers/api) rising rail uses a sev
 - [Gmail API](https://developers.google.com/workspace/gmail/api/guides/sending) sends verification and recovery mail via HTTPS. Restrict access to the sender and review OAuth publishing policies.
 - [Dropbox](https://developers.dropbox.com/oauth-guide) holds encrypted backups. Its free storage is shared across the account. Review [recovery](BACKUP_AND_RECOVERY.md) and download independent copies.
 - Project Moriarty has no data feed. No terms reviewed here authorize model training or external processing of private reader data.
+
+See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions.

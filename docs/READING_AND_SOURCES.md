@@ -1,0 +1,55 @@
+# Reading progress and edition sources
+
+## Reader controls
+
+The chapter on a title is your ordinary position. Use the regular chapter field to log reading. For a typo, choose **Reading progress → Fix a mistake**. A correction moves the cursor without earning activity. To reverse the most recent eligible update and its activity, use Undo before correcting anything. A correction or import can make an older undo unsafe. Check history in that case. Do not resubmit an old command with a newer revision.
+
+**Start a separate reread** keeps ordinary progress and release eligibility unchanged. The Rereading status still works on its own. Enter a starting label and a target. Use 0 before chapter one. If the edition begins with a prologue, use the actual label. Choose a full pass only when you can confirm the beginning and known endpoint. A passage from 50 through 200 stays partial.
+
+- Pause keeps the same session. Dropped pauses a session and blocks both positions. Returning to Reading leaves the session paused.
+- Reaching the exact target through a reading update enables confirmation of a full pass. A correction to that label cannot confirm a pass. New releases never extend it automatically. A pass through chapter 200 remains valid even after chapter 210 arrives.
+- Use Extend for a later comparable target. If a rematch changes the edition, verify the original match or close as partial and start again. No automatic renumbering occurs.
+- On Telegram, open a library title and choose **Reread · Fix a mistake**. Lily gives commands for the current revision. For example, a displayed command like `/reread #42@7 start 50 / 200` records a passage. Use the updated command after every change.
+
+## How the totals work
+
+History is the ledger. Sum positive numeric movement on non-undone ordinary and reread updates once. Imports, starting points, corrections, pauses, status changes, extensions, closing and undo rows add zero. Current and highest numeric positions are separate from activity. A reader-confirmed pass does not independently verify every chapter or indicate that publication ended.
+
+| Input | Recorded movement |
+| --- | --- |
+| 0 → 50 → 20 → 21 → 50 → 51 | 81, or 80 after undoing the last change |
+| Unknown → 50 → 52 | 2 |
+| 12.5a → 12.5b | 0, with both labels retained |
+| Imported 200, then reread 0 → 75 | 75 recorded, all within the reread subset |
+| Prologue → 1 | 0 because the prior numeric position is unknown |
+
+Numeric ranges use the final number where recognized. Labels without a reliable numeric base contribute no inferred movement. A saved starting position establishes no historical reading. Deleting a title removes its linked sessions and history, which also changes the retained library total. Export before removing titles.
+
+New events store their UTC time, effective zone and local day. Weeks begin Monday. A progress change and a positive gain are different measures. Active days track non-undone reading changes, including decreases. Streaks use consecutive calendar days. Undo excludes the original event on its original day. Legacy timestamps have no verified original zone and still use the current zone. Their movement is labelled earlier activity. Historical dates are never invented.
+
+## Source Manager
+
+Built-in catalogue, search, chart and reader adapters retain their existing controls. The registry adds edition-specific series links and release feeds. It does not grant rights to fetch content or override a reader’s explicit source. It does not run scripts, crawl linked pages or import an entire catalogue.
+
+1. From the matched title copy its **Edition UUID**. Open **Admin → Sources**. Choose a stable lowercase key for the edition binding, such as `north_42_en`. Use the correct format, provider ID and language. Never supply personal input as the remote ID.
+2. For a browser-only link, try `https://example.org/books/{id}`. Preview two labels offline. Save the draft, open that version, check the edition, validate and activate. No server request to the example host occurs.
+3. For JSON, try an endpoint with a series ID in the path, such as `https://example.org/books/{id}/releases?page={page}`. Configure rows as `releases`, label as `chapter`, optional title as `title` and synopsis as `summary`. Preview this sample offline.
+
+```json
+{"summary":"An expedition to a forgotten library.","releases":[{"chapter":"12.5a","title":"The letter"},{"chapter":"13","title":"Home"}]}
+```
+
+The preview should show chapter 13 first. For XML, RSS, Atom and HTML use simple element, class or ID selectors. For example, use `.release` for rows, then choose `.chapter` within each row. RSS and Atom presets read item or entry titles. Do not enable a mixed series feed without a reliable per-row series ID. Inspect language and unusual numbering manually. Auto-matching by name is disabled.
+
+4. Record permission evidence for retrieval, retained metadata, display, redistribution, attribution, rate limits and commercial use. AI use needs separate permission. Keep an uncertain source as a link or draft. Store no secrets in the editor. Administrators can see revision history.
+5. An operator must approve the exact HTTPS destination and permitted path independently. See [configuration](CONFIGURATION.md). Test the saved version. A successful test permits activation for one hour. Check the affected count, labels, series identity, language, planned frequency and synopsis. The captured synopsis fills missing catalogue text only. A reader override takes precedence.
+6. Activate the reviewed revision. Lower numeric priority wins, followed by the stable key. A new feed identity establishes a baseline. Switching sources by itself should send no historical release notification. Scheduled updates retain the previous listing on a failed or unrecognizable response. A different revision can be tested without taking down the current one.
+7. To roll back, select an older revision of the same binding, review rights again, retest and activate. Disable removes the default and retains history. Archive a disabled source to record retirement. Do not delete catalogue or reader data to remove a source.
+
+### Transport and recovery limits
+
+Only direct, pinned HTTPS with public IPv4, normal certificate and hostname verification, no redirects and an uncompressed HTTP 200 response with Content-Length is supported. Chunked transfer, compressed content, redirect chains and dynamically rendered pages require separate adapter work. Refresh uses at most three pages, 150 items per page, 256 KiB per page, one due source per scheduler tick and a minimum six-hour interval. The scheduler respects metadata and idle controls. A sleeping host may miss the planned time.
+
+For a nonstandard provider, implement an isolated adapter under the metadata package. Define a stable identifier, supported formats, permission record, attribution and limits. Require exact edition evidence. Add offline fixtures for invalid responses, stale data, cross-edition collisions, safe fallback and baseline changes. Never weaken destination checks to make a test pass. Confirm storage and redistribution rights before publishing results.
+
+A personal version 5 JSON export includes the reader’s sessions and event references. It excludes server credentials and the administrator’s source registry. A whole-database archive includes the registry and its revisions. After restoring an archive, verify configuration, live versions and permissions before re-enabling outbound work. Start only one writer. Use [release verification](RELEASE.md) and [recovery](../BACKUP_AND_RECOVERY.md) for the handover.

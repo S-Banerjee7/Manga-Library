@@ -1,5 +1,17 @@
 # Verification report
 
+## Reader experience candidate
+
+[Intermediate verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976808117) on 694318e passed 83 JVM tests, seven client tests and 15 browser cases. Three browser cases failed and two were skipped. The inbox scenario opened Settings instead of the dashboard. Discover expected the old empty selection after leaving Full library, and stopped before cleaning up its shared library. The subsequent edition restore failed with that library still populated. The revised scenarios open the dashboard and verify that Bookmarks returns before clearing it. Check the new run for confirmation, including the edition restore. The [packaged service](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976800725) passed on the intermediate revision. Review the final commit’s checks separately.
+
+Live catalogue probes returned Mushoku Tensei for a partial search and cover metadata for Chainsaw Man. A cover fetch returned HTTP 403. Provider image availability remains unverified. Repeated public checks succeeded on warm requests after earlier timeouts and inconsistent robots responses. Repeat from cold before requesting branding review.
+
+Local checks on the candidate passed seven frontend unit tests, the TypeScript and production build, and five focused Chromium scenarios. These included a phone-width public page with scripts disabled, delayed writes, the six-scene tour, resume, replay after completion, a legacy account replay at 375 and 1280 pixels, and the administrator's General inbox link through to the Readers tab. Browser fixtures used synthetic responses. An early legacy fixture returned the wrong shape for a time zone update. The corrected fixture exercises the real response shape. See the pull request for the complete disposable installation run, including replay after Skip and the encrypted restore tests. Viewports are emulated.
+
+The [public verification matrix](docs/RELEASE.md#google-branding-review) covers all eight reported issues. About, Privacy and Terms include public navigation and describe the sender and optional services. Public policy copy omits hosting vendor, database engine and operational configuration while retaining the categories of processing. Earlier anonymous hosted checks returned the pages, verification file and robots.txt on retry, with private library and admin endpoints returning 401. An initial homepage timeout requires a fresh cold-start check. This evidence predates rollout of the candidate.
+
+The encrypted recovery tests use synthetic MySQL databases and a storage fixture. A live Dropbox restore, delivery to a real mailbox or Telegram chat, hosted migration, Search Console refresh and OAuth acceptance remain separate checks. Run [release verification](docs/RELEASE.md) on the approved revision before any production switch.
+
 ## V20 · Reading controls
 
 [Restore checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/50681203492) at 8866d06 passed 70 Java tests, including both encrypted restore paths. After the visual refinement, seven local frontend tests, the production build and both focused Chromium scenarios passed. The browser checks compare selected and idle backgrounds, borders and shadows, verify green completion in both themes, and distinguish personal status from a finished publication. Outside-library tiles and previews retain two marking controls.
@@ -228,3 +240,15 @@ The Settings browser test checks the short privacy notice, expandable provider d
 ### Assisted matching · 20 December 2026
 
 JDK 25 passed 37 tests locally. The 22 Docker-dependent cases require the GitHub workflow, including a new MySQL 8.4 transaction test with a simulated provider. Matching tests cover intact comma-containing aliases, ambiguous adaptations, format and chapter conflicts, short and numeric names and incomplete results. The frontend build and four Vitest tests passed. Synthetic Chromium checks at 360 and 1366 px verified selection, duplicate exclusion, separate confirmation and batch undo without horizontal overflow. No personal data or live catalogue answers are used as test fixtures.
+
+## Channel and discussion regression checks
+
+Use the disposable MySQL suite. DatabaseTest and DeliveryProbe exercise reply recipients, pagination, self replies, chapter exclusions and channel toggles with fake transports. RestoreTest uses a synthetic schedule and verifies sanitized admin notices. UpgradeTest includes V23. Exercise both screen sizes, disconnect the last chat and try a stale preference revision. Check that shared list choices remain available. Real transport acceptance requires separate opt-in accounts and evidence.
+
+## Reading sessions and source registry
+
+The synthetic upgrade matrix restores separate archives from schemas 18 through 26. Its target case has a paused pass, dated movement and a source revision. Run the workflow against disposable MySQL. The package check covers the admin source lifecycle, reader isolation and independent chapter cursors. The browser suite exercises the phone preview and personal JSON v5 restoration. A green release requires results from the intended commit. Report skipped external tests separately.
+
+The first V25 run passed 87 backend tests and stopped on the API contract check. The next run passed that check and exposed a browser restore rejection of v5. The first V26 package passed in 512 MiB, with a single 248.2 MiB sample. Its browser run reproduced the file-picker issue. These intermediate results do not certify later changes.
+
+The V26 verification at `34061047a293` passed 93 backend tests, seven client tests and 19 browser scenarios. The clean-install admin and live-provider scenarios were skipped in that run. The [subsequent packaged run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52358226851) exercised the clean administrator scenario separately. It also checked failed replacement rollback, repeated merge, concurrent reread saves, source rollback and the Dropped pause. Five isolated readers issued 75 mixed requests with a 9.6 ms median and 14.7 ms p95. The container peaked at 259.1 MiB of 512 MiB. These measurements are for small test libraries on a hosted runner. They do not predict public capacity or prove live delivery. Recheck the final commit after any further edits.

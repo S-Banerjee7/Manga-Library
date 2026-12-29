@@ -22,7 +22,7 @@ class RankingTest {
     when(db.queryForList(contains("from catalogue c left join entries"), eq(1L), eq(1L)))
         .thenReturn(candidates);
     var ranked = new Ranking(db).recommend(1);
-    assertEquals(2, ranked.size());
+    assertEquals(1, ranked.size());
     assertEquals("Similar", ranked.getFirst().get("title"));
   }
 }

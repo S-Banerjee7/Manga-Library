@@ -48,6 +48,12 @@ public class Releases {
     return position(s).base;
   }
 
+  /** Recorded movement only. Blank is unknown and literal zero is a valid baseline. */
+  public static BigDecimal forwardGain(String from,String to) {
+    BigDecimal first=order(from), last=order(to);
+    return first.signum()>=0 && last.compareTo(first)>0 ? last.subtract(first) : BigDecimal.ZERO;
+  }
+
   public static int compare(String a, String b) {
     return position(a).compareTo(position(b));
   }
@@ -175,7 +181,7 @@ public class Releases {
             """
              select s.feed, max(f.priority_at) priority_at,max(s.fav) fav,min(f.due) due
              from (
-               select coalesce(e.feed_override,concat('mu:',c.mu_id)) feed,e.favorite fav
+               select coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) feed,e.favorite fav
                  from entries e left join catalogue c on c.id=e.manga
                union all
                select concat('mu:',c.mu_id),r.favorite from reader_marks r

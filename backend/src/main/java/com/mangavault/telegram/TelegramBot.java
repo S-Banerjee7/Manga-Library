@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class TelegramBot {
   final JdbcTemplate db;
   final Library library;
+  final com.mangavault.library.Reading reading;
   final Releases releases;
   final WorkWindow window;
   final TelegramGateway gateway;
@@ -63,6 +64,7 @@ public class TelegramBot {
       /trending — Global or local charts by format
       /foryou — Picks from your reading preferences
       /dex title — Search MangaDex in chat
+      /reread #id — Separate progress and corrections
       /status title — Choose a reading status or browse with /status
       /progress title — See progress, next chapter and tracking
       /recent — Pick up where you left off
@@ -124,7 +126,13 @@ public class TelegramBot {
 
   public static Map<String,Object> buttons(long chat,String text,List<List<Map<String,String>>> rows) {
     var reply = message(chat,text);
-    if (!rows.isEmpty()) reply.put("reply_markup",Map.of("inline_keyboard",rows));
+    if (!rows.isEmpty()) {
+      var keyboard = new ArrayList<>(rows);
+      // Closing a browser must never cancel a separate pending confirmation.
+      if (rows.stream().flatMap(List::stream).noneMatch(b -> "/cancel".equals(b.get("callback_data")) || "/dismiss".equals(b.get("callback_data"))))
+        keyboard.add(List.of(tap("Close", "/dismiss")));
+      reply.put("reply_markup",Map.of("inline_keyboard",keyboard));
+    }
     return reply;
   }
 
@@ -158,12 +166,14 @@ public class TelegramBot {
             """,chat,TelegramGateway.digest(arg));
         if(linked==0) return message(chat,CONNECT);
         long linkedOwner=db.queryForObject("select owner from telegram_links where chat_id=?",Long.class,chat);
+        db.update("insert ignore into lily_preferences(owner) values(?)",linkedOwner);
+        db.update("update lily_preferences set alert_revision=alert_revision+1 where owner=?",linkedOwner);
         var currentMonth=java.time.YearMonth.now(ReaderTime.zone(db,linkedOwner));
         db.update("update telegram_links set chat_year=?,last_report=? where chat_id=?",currentMonth.getYear()-1,currentMonth.minusMonths(1).toString(),chat);
         settings.event(linkedOwner,db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat),"Chat linked");
         db.update("insert into notifications(owner,message) values(?,'A new Telegram chat was connected. Review your connections in Settings.')",linkedOwner);
         db.update("insert into notifications(owner,message) select id,'A reader connected a Telegram chat.' from accounts where role='ADMIN' and id<>?",linkedOwner);
-        db.update("update telegram_links set general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,chat);
+        db.update("update telegram_links set delivered=(select coalesce(max(id),0) from lily_inbox where owner=?),general_through=(select coalesce(max(id),0) from notifications where owner=?) where chat_id=?",linkedOwner,linkedOwner,chat);
         return welcome(chat,linkedOwner,"✨ You’re connected!\n");
       }
       return message(chat,CONNECT);
@@ -173,7 +183,7 @@ public class TelegramBot {
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
     String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
-        "/progress","/status","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
+        "/progress","/status","/reread","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
     if(command.equals("/cancel")||command.equals("/export"))
@@ -212,6 +222,7 @@ public class TelegramBot {
       return message(chat,"📖 Try "+command+" Garden or "+command+" Solo Leveling."+
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
+      case "/reread" -> {return reread(owner,chat,arg);}
       case "/status" -> {return status(owner,chat,arg);}
       case "/library","/tracking" -> {return menu.browse(owner,chat,command,arg);}
       case "/track" -> {return menu.track(owner,chat,arg);}
@@ -295,7 +306,7 @@ public class TelegramBot {
           +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
-      case "/weekly","/week" -> {return message(chat,"📖 "+news.calendar.weekly(owner));}
+      case "/weekly","/week" -> {return message(chat,"📖 "+news.weekly(owner));}
       case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(ReaderTime.zone(db,owner))));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
       case "/find" -> {
@@ -339,6 +350,7 @@ public class TelegramBot {
         clearRemoval(chat);
         return message(chat,"Title removed from your library.");
       }
+      case "/dismiss" -> { return message(chat,"Menu closed."); }
       case "/cancel" -> {
         clearRemoval(chat);
         db.update("update telegram_links set backup_nonce=null,backup_until=null where chat_id=?",chat);
@@ -560,6 +572,11 @@ public class TelegramBot {
         List.of(List.of(tap("Change status","/status #"+entry.get("id")))));
   }
 
+  private record Search(long owner,long chat,String query,long until){}
+  private final Map<String,Search> searches=Collections.synchronizedMap(new LinkedHashMap<String,Search>(){
+    @Override protected boolean removeEldestEntry(Map.Entry<String,Search> e){return size()>256;}
+  });
+
   private Map<String,Object> status(long owner,long chat,String arg) {
     if(arg.matches("confirm [a-f0-9]{32}")) {
       var pending=db.queryForMap("""
@@ -572,9 +589,22 @@ public class TelegramBot {
       return detail(chat,e,"Dropped · Saved in reading history.\n");
     }
     if(!arg.matches("#[0-9]+( [0-9]+ [0-6])?")) {
-      boolean browse=arg.isBlank()||arg.matches("page:[0-9]{1,6}");
-      int page=browse&&!arg.isBlank()?Integer.parseInt(arg.substring(5)):0;
-      var found=library.list(owner,Map.of("name",browse?"":arg,"size","8","page",""+page,"sort","Title"));
+      String[] cursor=arg.matches("page:[0-9]{1,6}(:[a-f0-9]{32})?")?arg.split(":"):null;
+      int page=cursor==null?0:Integer.parseInt(cursor[1]);
+      String query=cursor==null?arg:"", suffix="";
+      if(cursor!=null && cursor.length==3){
+        var search=searches.get(cursor[2]);
+        if(search==null || search.owner()!=owner || search.chat()!=chat || search.until()<System.currentTimeMillis())
+          return message(chat,"Search expired. Send /status and the title again.");
+        query=search.query();
+        suffix=":"+cursor[2];
+      }
+      var found=library.list(owner,Map.of("name",query,"size","8","page",""+page,"sort","Title"));
+      if(cursor==null && !query.isBlank() && found.total()>8){
+        String key=UUID.randomUUID().toString().replace("-","");
+        searches.put(key,new Search(owner,chat,query,System.currentTimeMillis()+900000));
+        suffix=":"+key;
+      }
       if(found.total()==0)return message(chat,"No matching library title. Try /status with a shorter name.");
       if(found.total()==1 && !found.rows().isEmpty()) arg="#"+found.rows().getFirst().get("id");
       else {
@@ -582,9 +612,13 @@ public class TelegramBot {
         for(var entry:found.rows())
           rows.add(List.of(tap(LilyMenu.shortTitle(entry.get("title"))+" · "+Objects.toString(entry.get("format"),"#"+entry.get("id")),
               "/status #"+entry.get("id"))));
-        if(page>0)rows.add(List.of(tap("Previous","/status page:"+(page-1))));
-        if(browse&&(page+1)*8<found.total())rows.add(List.of(tap("Next","/status page:"+(page+1))));
-        return buttons(chat,"Choose a title, or send /status followed by a more specific name.",rows);
+        var nav=new ArrayList<Map<String,String>>();
+        if(page>0)nav.add(tap("← Previous","/status page:"+(page-1)+suffix));
+        if((page+1)*8<found.total())nav.add(tap("Next →","/status page:"+(page+1)+suffix));
+        if(!nav.isEmpty())rows.add(nav);
+        rows.add(List.of(tap("Cancel","/dismiss")));
+        return buttons(chat,"Choose a title · "+found.total()+" matches"+" · Page "+(page+1)+
+            "\nOr send /status followed by a more specific name.",rows);
       }
     }
     String[] parts=arg.substring(1).split(" ");
@@ -614,7 +648,56 @@ public class TelegramBot {
       if(rows.isEmpty()||rows.getLast().size()==2)rows.add(new ArrayList<>());
       rows.getLast().add(tap(icons.get(i)+" "+Library.STATUSES.get(i),"/status #"+id+" "+revision+" "+i));
     }
+    rows.add(List.of(tap("Cancel","/dismiss")));
     return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
+  }
+
+  private Map<String,Object> reread(long owner,long chat,String arg) {
+    String[] parts=arg.split(" ",3);
+    if(!parts[0].matches("#[0-9]{1,17}(@[0-9]{1,17})?"))
+      return message(chat,"Choose a title in /library, then tap Reread.");
+    String[] key=parts[0].substring(1).split("@");
+    long id=Long.parseLong(key[0]);
+    var entry=library.one(owner,id);
+    long revision=number(entry,"revision");
+    String cmd="/reread #"+id+"@"+revision+" ";
+    var open=reading.passes(owner,id).stream().filter(p->p.get("open_slot")!=null).findFirst();
+    String action=parts.length>1?parts[1]:"";
+    String value=parts.length>2?parts[2]:"";
+    if(!action.isEmpty()){
+      if(key.length!=2 || revision!=Long.parseLong(key[1]))
+        return detail(chat,entry,"Your title changed. Open the controls again.\n");
+      if(action.equals("fix") && !value.isBlank())
+        library.move(owner,new Library.Step(id,revision,"correct",value,null),"Telegram");
+      else {
+        boolean start=action.equals("start")||action.equals("begin");
+        String[] bounds=value.split(" / ",2);
+        if(start && bounds.length!=2) return message(chat,"Use "+cmd+"start 0 / 200");
+        if(!start && open.isEmpty()) return detail(chat,entry,"No open pass.\n");
+        reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,start?"start":action,
+            open.map(p->(String)p.get("uid")).orElse(null),bounds[0],start?bounds[1]:value,
+            action.equals("begin"),start || "confirm".equals(value),UUID.randomUUID().toString()),"Telegram");
+      }
+      return reread(owner,chat,"#"+id);
+    }
+    String info=name(entry)+" · Ordinary "+Objects.toString(entry.get("chapter"),"")+
+        "\nFix ordinary position without activity\n"+cmd+"fix 20";
+    var rows=new ArrayList<List<Map<String,String>>>();
+    if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
+        "\nConfirm this edition’s beginning and endpoint for a full pass\n"+cmd+"begin 0 / 200";
+    else {
+      var p=open.get();
+      info+="\nReread · "+p.get("current_label")+" / "+p.get("target")+" · "+p.get("phase");
+      if("active".equals(p.get("phase"))){
+        info+="\nUpdate · "+cmd+"read 75\nFix without activity · "+cmd+"correct 70\nExtend · "+cmd+"extend 210";
+        rows.add(List.of(tap("Pause",cmd+"pause"),tap("Undo reread update",cmd+"undo")));
+        if(Boolean.TRUE.equals(p.get("eligible")) && Boolean.TRUE.equals(p.get("full_pass")))
+          rows.add(List.of(tap("Confirm full pass",cmd+"full confirm")));
+      } else rows.add(List.of(tap("Resume",cmd+"resume")));
+      rows.add(List.of(tap("Confirm partial",cmd+"partial confirm"),tap("Abandon pass",cmd+"abandon confirm")));
+    }
+    rows.add(List.of(tap("Back to title","/progress #"+id)));
+    return buttons(chat,info,rows);
   }
 
   private Map<String,Object> detail(long chat,Map<String,Object> e,String prefix) {
@@ -629,6 +712,9 @@ public class TelegramBot {
     actions.add(tap("Refresh","/progress "+key));
     rows.add(actions);
     String hint="";
+    if(!dropped) rows.add(List.of(tap("Reread · Fix a mistake","/reread "+key)));
+    String pass=reading.passes(number(e,"owner"),number(e,"id")).stream().filter(p->p.get("open_slot")!=null)
+        .map(p->"\nReread · "+p.get("current_label")+" / "+p.get("target")+" · "+p.get("phase")).findFirst().orElse("");
     String latest=Objects.toString(e.get("latest"),"");
     if(Parser.number(current)!=null && Parser.number(latest)!=null) {
       var gap=Parser.number(latest).subtract(Parser.number(current));
@@ -639,9 +725,10 @@ public class TelegramBot {
         rows.add(List.of(tap("Open chapter "+next,"/chapter "+key+" "+next)));
       }
     }
-    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id"))));
+    long stamp=db.queryForObject("select coalesce(max(alert_revision),0) from lily_preferences where owner=?",Long.class,e.get("owner"));
+    rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id")+"@"+stamp)));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
-    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);
+    return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+pass+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);
   }
 }

@@ -86,11 +86,13 @@ class RestoreTest {
       assertEquals(inventory,MigrationGate.counts(c));
       var jdbc=new org.springframework.jdbc.core.JdbcTemplate(new org.springframework.jdbc.datasource.DriverManagerDataSource(
           source.getJdbcUrl(),source.getUsername(),source.getPassword()));
+      assertEquals(1,jdbc.queryForObject("select count(*) from accounts where id=444 and welcome_step is null",Integer.class));
+      jdbc.update("update accounts set welcome_step=6 where id=444");
       int[] runs={0};
       var scheduler=new RecoveryService(jdbc,null,null){
         @Override public boolean configured(){return true;}
         @Override public boolean start(long owner,String origin,java.util.function.Consumer<String> done){
-          runs[0]++; done.accept("Backup verified");return true;
+          runs[0]++; announce(origin,"Backup verified"); done.accept("Backup verified");return true;
         }
       };
       var seventh=java.time.LocalDate.of(2026,12,7);
@@ -107,7 +109,15 @@ class RestoreTest {
       scheduler.runDue(seventh.plusMonths(1).plusDays(2));
       assertEquals(2,runs[0]);
       scheduler.schedule(false);
-      assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Monthly backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      assertEquals(2,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      jdbc.update("update backup_schedule set enabled=1,observed_month='2027-01',completed_month='2027-01'");
+      scheduler.observeSchedule(java.time.YearMonth.of(2027,3));
+      scheduler.observeSchedule(java.time.YearMonth.of(2027,3));
+      assertEquals("2027-02 through 2027-02",jdbc.queryForObject("select last_gap from backup_schedule",String.class));
+      assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like '%No scheduled verification%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
+      scheduler.schedule(false);
+      scheduler.announce("Website","Stopped during Checking remote copy. secret");
+      assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %uploaded but verification failed%' and message not like '%secret%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
       jdbc.update("delete from accounts where username='scheduleadmin'");
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
       try(var writer=VaultArchive.encode(encrypted,key)){
@@ -127,9 +137,10 @@ class RestoreTest {
         assertTrue(r.next());assertEquals("fixture",r.getString(1));assertEquals("Telegram",r.getString(2));
         assertEquals("aGk=",r.getString(3));
       }
-      try(var profile=s.executeQuery("select display_name,avatar,body from accounts join comments on author=accounts.id where accounts.id=444")){
+      try(var profile=s.executeQuery("select display_name,avatar,body,welcome_step from accounts join comments on author=accounts.id where accounts.id=444")){
         assertTrue(profile.next());assertEquals("Test Reader",profile.getString(1));
         assertEquals("aGk=",profile.getString(2));assertEquals("Synthetic reply",profile.getString(3));
+        assertEquals(6,profile.getInt(4));
       }
       try(var view=s.executeQuery("select count(*) from reading_sources")){assertTrue(view.next());}
       try(var r=s.executeQuery("select e.title,e.chapter,e.favorite,l.slot from entries e join telegram_links l on l.owner=e.owner join lily_tracking t on t.entry_id=e.id join history h on h.entry_id=e.id where e.id=5")){
