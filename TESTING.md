@@ -1,5 +1,20 @@
 # Verification report
 
+## Moriarty V28 · 30 December 2026
+
+Implementation [3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) has tree `ceb1f56638470fc022b945b9a9cf2e8443920799`. The following results are from isolated development runs across this milestone. See the [brief audit](docs/MORIARTY.md#brief-audit--30-december-2026) and [release checklist](docs/RELEASE.md).
+
+| Check | Evidence |
+| --- | --- |
+| Client | Node 24, 14 tests across six files passed. TypeScript and Vite production build passed. The main bundle still exceeds 500 kB. Tests include uncertain numbering, conflicting links, sparse taste evidence and match groups. |
+| Java | Java 25 Maven test run reported 104 tests, 66 passed and 38 skipped without Docker. The five Moriarty unit cases also passed on the final application build. Fake transports exercised malformed order rejection, alternate routing, cooldown, reader cache isolation and local recovery. |
+| MySQL | The skipped suites were exercised separately with native loopback MySQL 8.4 in UTC. Disposable copies adapted the container setup. DatabaseTest 23, AccessTest 10, AssistDatabaseTest 1 and RestoreTest 3 passed. DatabaseTest was repeated after adding owner-scoped library search. Verified the 81-count regression, reader isolation, Telegram verification, intentional character replies, quota credits, review reserve, chapter conflict suppression, approval and stale-write protection. |
+| Encrypted recovery | UpgradeTest passed isolated archive round trips for V26 → V28, V27 → V28 and V28 → V28, each with 612 synthetic entries. The V28 source included chapter evidence and a shared action. RestoreTest exercised corrupted archives and history preservation. Flyway warns about the tested MySQL range. No hosted recovery point was created or used. |
+| Browser | Chromium, reduced motion, synthetic administrator. Sign-in, master activation, alias approval and reversal, birthday reply, conversation clearing, empty unread list, guide skip and opt-out after reload passed. The admin page and dialog fit at 320, 390 and 1320 pixels. Local Trending kept both fixture titles in order after personal highlighting. Taste Analysis displayed supporting evidence. |
+| Contract and documentation | 25 guides, 57 configuration keys, 127 API paths and schema V28 passed the checker. Generated OpenAPI matched the disposable Springdoc export after applying the documented schema generator. No former path was removed. |
+
+Remaining release evidence includes Docker packaging and the full browser matrix, historical upgrade sources V18–V25, realistic catalogue performance, current provider account terms, real model quality, live source coverage and delivery. Keep model credentials absent for isolated checks. Production remains outside this evidence.
+
 ## Moriarty V27 · development evidence · 29 December 2026
 
 Implementation [bccd695](https://github.com/S-Banerjee7/Manga-Library/commit/bccd695383de55bccd8f19e54c1034fbadd99e99) has tree `aece553b037e7bfb26059406ce7a0af4a4c9bdc6`. This is a development checkpoint. The V26 release evidence below belongs to the prior deployment.
