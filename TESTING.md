@@ -1,5 +1,21 @@
 # Verification report
 
+## Moriarty V27 · development evidence · 29 December 2026
+
+Implementation [bccd695](https://github.com/S-Banerjee7/Manga-Library/commit/bccd695383de55bccd8f19e54c1034fbadd99e99) has tree `aece553b037e7bfb26059406ce7a0af4a4c9bdc6`. This is a development checkpoint. The V26 release evidence below belongs to the prior deployment.
+
+| Check | Result and scope |
+| --- | --- |
+| Foundation | The five original lab tests passed after porting to main. They use fakes and do not exercise the live transports. |
+| Java 25 / MySQL 8.4 | Docker was unavailable. A disposable copy of the test harness supplied native loopback MySQL schemas instead of Testcontainers. The V26 → V27 and V27 → V27 encrypted archive cases passed with 612 synthetic entries each. The first run rejected a non-UTC server default. The repeat used UTC. No hosted archive or live account was accessed. Flyway warns about its tested MySQL range. |
+| API and isolation | An earlier 21-case DatabaseTest run passed 20 cases and caught a missing optional external flag in the new case. After correction, the focused rerun passed that case, contract export and four Moriarty unit tests. They cover disabled access, authenticated shelf isolation, a confirmed two-entry collection addition, selective undo after deactivation, newer-edit protection, birthdays, sparse evidence, invalid model orderings and policy expiry. |
+| Client | Node 24, 12 tests passed across five files. TypeScript and Vite production build passed. Vite warns about a main bundle over 500 kB. Check transfer cost before rollout. |
+| Documentation | The guide checker validated 25 guides, 57 keys, 120 API paths and schema 27. Regeneration from the disposable Springdoc output matched the checked-in contract. |
+| Browser | A local Chromium smoke test with reduced motion passed sign-in, admin activation, the dedicated character response, clear, unread lookup, guide skip and opt-out after reload. The dialog and document fit at 320, 390 and 1320 pixels. An initial immediate checkbox assertion ran before the preference save settled. The repeat waited for the response and checked the reloaded state. |
+| Release gaps | No full Docker matrix, hosted cutover, live provider or delivery checks, relevance benchmark, provider quota exhaustion trial, production restore or five-reader load run for this tree. The complete browser regression suite remains a release check. |
+
+Run the [release commands](docs/RELEASE.md#review-the-candidate) with Docker to reproduce the official matrix. For focused Java checks use `mvn -B -ntp -s backend/build-settings.xml -f backend/pom.xml -Dtest=MoriartyTest,MoriartyLabTest,DatabaseTest,UpgradeTest test`. Confirm that database cases actually execute.
+
 ## Reader interface and Lily follow-up
 
 [Candidate checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52514938021), [PR checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52514996025) and [merged verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52516413612) passed. The tested tree was `3072f0b5e5d04258c21d2ad31c1e324357d7e2f2`. The merge had zero file differences. The merged run passed 99 JVM tests with no skips, nine frontend tests, 19 browser cases, the 110-path API check and the production dependency audit. Two browser cases were gated. The [packaged service](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52516413491) passed the separate clean-install administrator case and 75 mixed requests with five synthetic readers. The live provider case remained off. Local Chromium lacked its executable, so browser evidence comes from CI.
