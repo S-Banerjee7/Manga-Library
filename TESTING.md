@@ -2,6 +2,10 @@
 
 ## Reader interface and Lily follow-up
 
+[Candidate checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52514938021), [PR checks](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52514996025) and [merged verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52516413612) passed. The tested tree was `3072f0b5e5d04258c21d2ad31c1e324357d7e2f2`. The merge had zero file differences. The merged run passed 99 JVM tests with no skips, nine frontend tests, 19 browser cases, the 110-path API check and the production dependency audit. Two browser cases were gated. The [packaged service](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52516413491) passed the separate clean-install administrator case and 75 mixed requests with five synthetic readers. The live provider case remained off. Local Chromium lacked its executable, so browser evidence comes from CI.
+
+Production startup validated 26 migrations. Flyway warned about its tested MySQL version range and found no pending migration. The Telegram webhook registered and Gmail authorization refreshed. Anonymous browser checks opened the sign-in page, About, Privacy, Terms and robots.txt. Production reader actions, live external chapter coverage, delayed message delivery during maintenance and end-to-end Telegram or Gmail delivery were not exercised.
+
 The frontend unit suite covers invalid URLs, chapter padding, competing destinations and preservation of raw part labels. Run the browser scenarios for releases, welcome and readers in the disposable stack. Verify desktop image selection, replay, both profile dropdowns and separate progress actions. The standalone image uses a second clean MySQL stack for the administrator test.
 
 The JVM suite uses synthetic chats and fixture providers. Check the same-message navigation tests, expired and cross-chat actions, cancellations, role limits, unused feed records and search pagination across provider batches. No real Telegram message or third-party reader session is required. A fixture pass cannot guarantee a live site has a particular chapter.
