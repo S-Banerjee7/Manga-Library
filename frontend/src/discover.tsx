@@ -1,3 +1,4 @@
+import {AskButton} from "./Moriarty";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { DatabasePanel } from "./Database";
 import { Recovery } from "./Recovery";
@@ -177,6 +178,7 @@ function Picks({format}: {format:string}) {
     <div className="row wrap"><Link to="/discover/manga">Explore titles →</Link><Link to="/library">My Library →</Link></div>
   </section>;
   return <>
+    <div><AskButton personal initial={"My picks "+format} label="Explain my picks"/></div>
     {picks.isPending && <div className="skeleton" />}
     {batches.length>0 && <div className="gridbooks">
       {batches.map((batch,index)=><PickCards key={round+"-"+index} items={batch.items}/>)}

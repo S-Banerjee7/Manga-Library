@@ -24,6 +24,19 @@ class Router {
   private final Semaphore slots=new Semaphore(2);
   private final Map<String,Instant> retry=new ConcurrentHashMap<>();
   private final Set<String> active=ConcurrentHashMap.newKeySet();
+  private final Map<String,FutureTask<List<Integer>>> running=new ConcurrentHashMap<>();
+  private final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
+  private record Key(long actor,Prompts task,Prompts.Evidence input){}
+  private final com.github.benmanes.caffeine.cache.Cache<Key,Result> recent=
+      com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(60)
+          .expireAfterWrite(Duration.ofMinutes(10)).build();
+  synchronized void cancel(){
+    generation.incrementAndGet();
+    running.values().forEach(job->job.cancel(true));
+    recent.invalidateAll();
+  }
+  record Health(long latencyMs,String outcome){}
+  private final Map<String,Health> diagnostics=new ConcurrentHashMap<>();
   record Result(List<Integer> order,boolean assisted) {}
   record Model(String name,String model,String endpoint,boolean ready,Instant retryAt) {}
   private String key(String name) {
@@ -45,7 +58,7 @@ class Router {
         "https://openrouter.ai/api/v1/chat/completions",valid && reviewed && !key(name).isBlank(),retry.get(name));
   }
   Map<String,Object> status(){
-    return Map.of("models",List.of(model("groq"),model("openrouter")),"active",2-slots.availablePermits());
+    return Map.of("models",List.of(model("groq"),model("openrouter")),"active",2-slots.availablePermits(),"last",Map.copyOf(diagnostics));
   }
   static List<Integer> validated(String value,int n){
     if(value==null || value.length()>120 || !value.matches("\\s*\\[\\s*\\d{1,2}(?:\\s*,\\s*\\d{1,2})*\\s*]\\s*"))
@@ -55,7 +68,7 @@ class Router {
       throw new IllegalArgumentException();
     return order;
   }
-  private List<Integer> call(Model model,Prompts task,Prompts.Evidence input) throws Exception {
+  List<Integer> call(Model model,Prompts task,Prompts.Evidence input) throws Exception {
     Map<String,Object> payload=new HashMap<>();
     payload.put("model",model.model);
     payload.put("messages",List.of(Map.of("role","system","content",task.instruction),
@@ -80,27 +93,54 @@ class Router {
       return validated(json.readTree(bytes).at("/choices/0/message/content").asString(),input.rows().size());
     }
   }
+  // Prefer the configured route, then adapt to a slow or unreliable last response.
+  List<String> route(boolean preferGroq){
+    var names=new ArrayList<>(preferGroq?List.of("groq","openrouter"):List.of("openrouter","groq"));
+    names.sort(Comparator.comparingInt(name->{
+      var health=diagnostics.get(name);
+      return health==null?0:!health.outcome().equals("Valid order")?2:health.latencyMs()>2500?1:0;
+    }));
+    return names;
+  }
   Result order(long id,Prompts task,Prompts.Evidence input){
     var baseline=new Result(IntStream.range(0,input.rows().size()).boxed().toList(),false);
+    long epoch=generation.get();
+    var cacheKey=new Key(id,task,input);
+    var cached=recent.getIfPresent(cacheKey);
+    if(cached!=null)return cached;
     var controls=policy.controls();
     long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(7);
-    for(String name:controls.preferGroq()?List.of("groq","openrouter"):List.of("openrouter","groq")){
+    for(String name:route(controls.preferGroq())){
       var m=model(name);
       if(!m.ready || m.retryAt!=null && m.retryAt.isAfter(Instant.now()) || !active.add(name))continue;
       if(!slots.tryAcquire()){active.remove(name);break;}
       boolean launched=false;
       try{
+        if(epoch!=generation.get())break;
         if(System.nanoTime()>=deadline || !policy.reserve(id,name,task))continue;
+        long started=System.nanoTime();
         var pending=new FutureTask<>(()->call(m,task,input));
-        Thread.startVirtualThread(()->{try{pending.run();}finally{slots.release();active.remove(name);}});
+        synchronized(this){
+          if(epoch!=generation.get())break;
+          running.put(name,pending);
+          Thread.startVirtualThread(()->{try{pending.run();}finally{running.remove(name,pending);slots.release();active.remove(name);}});
+        }
         launched=true;
         try{
           var result=pending.get(Math.min(TimeUnit.SECONDS.toNanos(4),deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
-          return new Result(result,true);
+          synchronized(this){
+            if(epoch!=generation.get())break;
+            diagnostics.put(name,new Health(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started),"Valid order"));
+            var ranked=new Result(result,true);
+            recent.put(cacheKey,ranked);
+            return ranked;
+          }
         }catch(InterruptedException stop){
           pending.cancel(true); Thread.currentThread().interrupt();break;
         }catch(ExecutionException|TimeoutException failed){
           pending.cancel(true);
+          diagnostics.put(name,new Health(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started),
+              failed instanceof TimeoutException?"Timed out":"Transport or validation failed"));
           retry.merge(name,Instant.now().plusSeconds(90),(a,b)->a.isAfter(b)?a:b);
         }
       }catch(RuntimeException unavailable){break;}

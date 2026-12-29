@@ -314,6 +314,13 @@ public class Releases {
 class ReleaseApi {
   final Owner owner;
   final ChapterReaders readers;
+  final ChapterEvidence evidence;
+
+  private Object withEvidence(Map<String,Object> entry){
+    var info=releases.info(entry);
+    info.put("saved",evidence.read(entry));
+    return info;
+  }
   final Library library;
   final Releases releases;
   final ReleaseClient client;
@@ -328,7 +335,7 @@ class ReleaseApi {
   @GetMapping("/api/library/{id}/releases")
   Object list(@PathVariable long id) {
     var entry = library.one(owner.id(), id);
-    return releases.info(entry);
+    return withEvidence(entry);
   }
 
   @PostMapping("/api/library/{id}/readers")
@@ -344,7 +351,7 @@ class ReleaseApi {
       releases.queue(k);
       releases.load(k, false);
     }
-    return releases.info(library.one(owner.id(),id));
+    return withEvidence(library.one(owner.id(),id));
   }
 
   @PostMapping("/api/sources/listing")

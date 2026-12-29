@@ -1,6 +1,6 @@
 # Reading progress and edition sources
 
-In the V27 candidate a repeated supplemental chapter label with different destinations cannot establish a direct link. Keep the primary link when one already exists. Check the edition and use the source index when uncertain. [Moriarty review](MORIARTY.md#approval-and-recovery) can order checks and record approved links. It cannot infer a URL, approve a source or change reading progress.
+In the V28 candidate a repeated supplemental chapter label with different destinations cannot establish a direct link. Keep the primary link when one already exists. Check the edition and use the source index when uncertain. [Moriarty review](MORIARTY.md#approval-and-recovery) can order checks and record approved links. It cannot infer a URL, approve a source or change reading progress.
 
 ## Reader controls
 
@@ -55,3 +55,9 @@ Only direct, pinned HTTPS with public IPv4, normal certificate and hostname veri
 For a nonstandard provider, implement an isolated adapter under the metadata package. Define a stable identifier, supported formats, permission record, attribution and limits. Require exact edition evidence. Add offline fixtures for invalid responses, stale data, cross-edition collisions, safe fallback and baseline changes. Never weaken destination checks to make a test pass. Confirm storage and redistribution rights before publishing results.
 
 A personal version 5 JSON export includes the reader’s sessions and event references. It excludes server credentials and the administrator’s source registry. A whole-database archive includes the registry and its revisions. After restoring an archive, verify configuration, live versions and permissions before re-enabling outbound work. Start only one writer. Use [release verification](RELEASE.md) and [recovery](../BACKUP_AND_RECOVERY.md) for the handover.
+
+## Saved English chapter evidence
+
+The optional MangaDex lookup requires the public MangaUpdates reference, compatible original language, a single matching series and English chapter IDs. A name-only match cannot populate the index. Primary destinations and personal templates retain precedence. The stored key includes edition UUID, source key, series ID and the exact source label. A changed chapter ID blocks reuse for that label. Conflicting series block the supplemental list. Recheck the source rather than guessing an offset. A later source change selects a different evidence key.
+
+Completed coverage can be reused without a fresh lookup. The index records observed IDs, without any guarantee of permanent availability. The comparison can flag zero, decimal, volume, season and special labels. Three consistent distinct chapter names can suggest a numbering shift where both sources supply names. It never applies the shift. Manual templates remain reader assertions. They are never promoted into the shared evidence registry.

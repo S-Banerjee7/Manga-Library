@@ -15,6 +15,7 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 public class ChapterReaders {
   private final ReleaseClient client;
+  private final ChapterEvidence evidence;
   private final MetadataProvider provider;
   private final Cache<String,Optional<String>> matches =
       Caffeine.newBuilder().maximumSize(150).expireAfterWrite(Duration.ofHours(4)).build();
@@ -111,14 +112,20 @@ public class ChapterReaders {
     if (title.isBlank() || !Set.of("manhwa","manga","manhua").contains(format.toLowerCase(Locale.ROOT)))
       return Optional.empty();
     String encoded = URLEncoder.encode(title,StandardCharsets.UTF_8).replace("+","%20");
-    return choose(client.searchDex(encoded),mu,title,format);
+    var result=client.searchDex(encoded);
+    var chosen=choose(result,mu,title,format);
+    if(chosen.isEmpty() || mu.isBlank() || result.path("total").asInt(0)>result.path("data").size())return Optional.empty();
+    for(var row:result.path("data"))
+      if(chosen.get().equals(row.path("id").asString("")) &&
+          matchesReference(row.at("/attributes/links/mu").asString("").strip(),mu))return chosen;
+    return Optional.empty();
   }
 
-  record Links(String series, List<Release> items, boolean more) {}
+  record Links(String series, List<Release> items, boolean more,List<String> conflicts) {}
 
   Links links(Map<String,Object> entry, int page) {
     if (page<1 || page>100) throw new IllegalArgumentException("Invalid reader page.");
-    var empty = new Links(null,List.of(),false);
+    var empty = new Links(null,List.of(),false,List.of());
     if (!provider.enabled() || "novel".equals(entry.get("format"))) return empty;
     String key = (String)entry.get("feed");
     if (key==null && entry.get("manga") instanceof Number n && n.longValue()>0) key="mb:"+n;
@@ -128,8 +135,10 @@ public class ChapterReaders {
     if (match.isEmpty()) return empty;
     String dex = "dex:"+match.get();
     var batch = feeds.get(dex+"/"+page, unused -> client.page(dex,page));
-    return new Links(ReleaseClient.link(dex),
-        Releases.sorted(batch.items().stream().filter(r -> r.readerUrl()!=null).toList()),
-        batch.more() && page<100);
+    evidence.remember(entry,match.get(),batch.items());
+    var known=evidence.read(entry);
+    if(known!=null && known.series()==null)return empty;
+    return new Links(ReleaseClient.link(dex),batch.items(),batch.more() && page<100,
+        known==null?List.of():known.conflicts());
   }
 }

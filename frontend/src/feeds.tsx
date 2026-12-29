@@ -1,4 +1,4 @@
-import {AskButton,TasteAnalysis} from "./Moriarty";
+import {AskButton,TasteAnalysis,PageFit} from "./Moriarty";
 import { ReadingActions, StatusTag } from "./ReadingActions";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Comments } from "./comments";
@@ -397,6 +397,7 @@ export function Feed({ format }: { format: string }) {
           Bookmarks
         </Link>
       </div>
+      {hot&&<PageFit key={visible.map(c=>c.comic.id).join(",")} ids={visible.map(c=>c.comic.id)}/>}
       {!!cards.length && <details className="feedChoices"><summary>Sort &amp; filter this page · {visible.length} titles</summary>
         <div className="row wrap">
           <QuickSort label="Discover order" options={["","Rating","Title","Chapters"]} order={order} asc={asc} change={(v,a)=>{sort(v);direction(a)}}/>

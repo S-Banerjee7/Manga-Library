@@ -20,7 +20,7 @@ Use [operations](docs/OPERATIONS.md) to run independently and [the release check
 | Recovery | recovery/MigrationGate, RecoveryService, BackupLedger, MysqlSnapshot and VaultArchive. Flyway SQL lives under backend/src/main/resources/db/migration. Personal exports and operator archives have different scopes. |
 | Web client | frontend/src/main.tsx mounts authenticated routes. api.ts handles CSRF and query state. ReadingActions.tsx queues optimistic quick writes. Welcome.tsx is lazy loaded. Keep the original logo and reader themes. See [onboarding](docs/ONBOARDING.md). |
 
-Glypharyn owns the application. Lily shares its library, notification preferences and permissions through Telegram. [Moriarty](docs/MORIARTY.md) is a disabled-by-default module in this V27 candidate. It reads local ranking signals and delegates confirmed writes to existing services. See [decisions](DECISIONS.md), [roadmap](ROADMAP.md), [provider policy](PROVIDERS.md) and [tests](TESTING.md).
+Glypharyn owns the application. Lily shares its library, notification preferences and permissions through Telegram. [Moriarty](docs/MORIARTY.md) is a disabled-by-default module in this V28 candidate. It reads local ranking signals and delegates personal changes to existing services. CaseFiles validates and records approved shared metadata edits. ChapterEvidence stores public English chapter identifiers independently of model availability. See [decisions](DECISIONS.md), [roadmap](ROADMAP.md), [provider policy](PROVIDERS.md) and [tests](TESTING.md).
 
 ## V19 edition identity and clocks
 

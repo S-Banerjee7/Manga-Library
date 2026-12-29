@@ -94,6 +94,8 @@ type EntryChoice = {
   revision: number;
   title: string;
   shelves?: string;
+  chapter?: string;
+  latest?: string;
 };
 type Reply = {
   answer: string;
@@ -145,7 +147,10 @@ function Prepare({ entries }: { entries: EntryChoice[] }) {
               )
             }
           />
-          <Link to={"/title/" + e.id}>{e.title}</Link>
+          <Link to={"/title/" + e.id}>
+            {e.title}
+            {e.latest ? " · " + (e.chapter || "Unread") + " → " + e.latest : ""}
+          </Link>
         </label>
       ))}
       <button
@@ -180,7 +185,7 @@ const steps = [
   ],
   [
     "Read the evidence",
-    "Open a new title from Discover, For You or Trending and select Taste Analysis. The percentage estimates fit. The chart keeps its original order.",
+    "Open a new title from Discover, For You or Trending and select Taste Analysis. The percentage estimates fit. In Trending, find your matches without moving the chart. In For You, ask why a pick fits.",
   ],
   [
     "Retain control",
@@ -256,13 +261,20 @@ export function Assistant({
     const ticket = ++version.current;
     const previous = thread.at(-1);
     const query =
-      previous &&
-      /^(only |just )?(manga|manhwa|novel|manhua|completed)$/i.test(
-        text.trim(),
-      ) &&
-      previous.reply.hits?.length
-        ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
-        : text.trim();
+      previous?.reply.hits?.length &&
+      /^compare (the )?(first two|them)$/i.test(text.trim()) &&
+      previous.reply.hits.length >= 2
+        ? "Compare " +
+          previous.reply.hits[0].title +
+          " vs " +
+          previous.reply.hits[1].title
+        : previous &&
+            /^(only |just )?(manga|manhwa|novel|manhua|completed)$/i.test(
+              text.trim(),
+            ) &&
+            previous.reply.hits?.length
+          ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
+          : text.trim();
     wait(true);
     type("");
     let reply: Reply;
@@ -320,7 +332,12 @@ export function Assistant({
                     {[
                       "Find fantasy manhwa",
                       ...(policy?.personal
-                        ? ["My unread", "My picks", "My stats"]
+                        ? [
+                            "My unread",
+                            "Unread chapters",
+                            "My picks",
+                            "My stats",
+                          ]
                         : []),
                       "How do I connect Lily?",
                     ].map((s) => (
@@ -395,7 +412,7 @@ export function Assistant({
                 disabled={busy || !question.trim()}
                 onClick={() => ask(question, true)}
               >
-                Search with optional external theme ranking
+                Rank search or picks by theme externally
               </button>
             )}
             <small>
@@ -413,13 +430,15 @@ export function Assistant({
 export function AskButton({
   initial = "",
   label = "Ask Moriarty",
+  personal = false,
 }: {
   initial?: string;
   label?: string;
+  personal?:boolean;
 }) {
   const policy = useMoriarty();
   const [open, set] = useState(false);
-  if (!policy?.guide) return null;
+  if (!policy?.guide || (personal&&!policy.personal)) return null;
   return (
     <>
       <button className="casePill" onClick={() => set(true)}>
@@ -580,5 +599,82 @@ export function MoriartySettings() {
       </div>
       {history && <History />}
     </section>
+  );
+}
+
+export function PageFit({ ids }: { ids: number[] }) {
+  const policy = useMoriarty();
+  const [busy, wait] = useState(false);
+  const [report, set] = useState<{
+    count: number;
+    themes: string[];
+    matches: { id: number; title: string; taste: Taste }[];
+  }>();
+  const [err, warn] = useState("");
+  if (!ids.length || !policy?.personal || !policy.taste) return null;
+  return (
+    <div className="stack small">
+      <div>
+        <button
+          className="casePill"
+          disabled={busy}
+          aria-expanded={!!report}
+          onClick={async () => {
+            if (report) {
+              set(undefined);
+              return;
+            }
+            wait(true);
+            warn("");
+            try {
+              set(
+                await request<NonNullable<typeof report>>(
+                  "moriarty/highlights",
+                  "POST",
+                  ids.slice(0, 60),
+                ),
+              );
+            } catch (e) {
+              warn((e as Error).message);
+            } finally {
+              wait(false);
+            }
+          }}
+        >
+          <Signature />
+          {busy
+            ? "Comparing…"
+            : report
+              ? "Hide my matches"
+              : "Find my matches on this page"}
+        </button>
+      </div>
+      {err && <small role="alert">{err}</small>}
+      {report && (
+        <div className="caseEvidence stack small">
+          <strong>Personal fit · {report.count} titles checked</strong>
+          <small>
+            Chart order stays the same.{" "}
+            {report.themes.length
+              ? "Recurring genres · " + report.themes.join(" · ")
+              : "No repeated genres found."}
+          </small>
+          {report.matches.map((m) => (
+            <div key={m.id}>
+              <b>
+                {m.taste.score}% · {m.title}
+              </b>
+              <small>{m.taste.matches.join(" · ")}</small>
+            </div>
+          ))}
+          {!report.matches.length && (
+            <p>
+              No strong overlap on this page. Sparse metadata can hide a good
+              match.
+            </p>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

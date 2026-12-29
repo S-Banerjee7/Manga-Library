@@ -3,8 +3,9 @@ package com.mangavault.moriarty;
 import java.util.*;
 
 // Only enumerated evidence can cross the model boundary. Results are advisory orderings.
-enum Prompts {
+public enum Prompts {
   SEARCH("search.v1","Order candidate genre clusters by thematic relevance to the first line. Prefer central themes over incidental overlap."),
+  PICKS("picks.v1","Order eligible suggestions by the requested themes. Preserve fit first and diversify closely related subgenres when equally relevant."),
   REVIEW("review.v1","Order edition checks by urgency for human investigation. Prioritize conflicting evidence, ambiguous editions and unusual numbering.");
   final String version, instruction;
   Prompts(String version,String job) {

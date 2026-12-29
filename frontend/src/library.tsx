@@ -1,3 +1,4 @@
+import {AskButton} from "./Moriarty";
 import { ReadingPass } from "./ReadingPass";
 import {hourHere} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
@@ -520,6 +521,7 @@ export function Library({ mode }: { mode: string }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
+        {chapters?<AskButton personal label="Find unread chapters" initial="Unread chapters"/>:q.trim()&&<AskButton personal label="Search my shelf" initial={("My library "+q).slice(0,240)}/>}
         <QuickSort label="Library order" order={filters.sort==="Oldest"?"Newest":filters.sort||"Newest"}
           asc={filters.dir?filters.dir==="asc":["Title","Oldest"].includes(filters.sort)}
           change={(sort,asc)=>{set({...filters,sort,dir:asc?"asc":"desc"});num(0)}}/>

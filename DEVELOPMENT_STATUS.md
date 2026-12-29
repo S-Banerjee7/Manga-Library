@@ -1,8 +1,8 @@
 # Development status · Current release
 
-## Unreleased · Project Moriarty · 29 December 2026
+## Unreleased · Project Moriarty · 30 December 2026
 
-Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). V27 changes the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
+Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). The V28 candidate adds Case Files, verified chapter evidence, richer discovery and quota controls. V27 and V28 change the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
 
 ## Reader interface and Lily follow-up · V26 compatible
 
@@ -67,7 +67,7 @@ Closed by default. The authenticated site and private Telegram webhook run toget
 
 ## Project Moriarty
 
-See the [V27 development handoff](docs/MORIARTY.md). Local ranking remains the recommendation engine. No external account or deployed integration has been validated.
+See the [V28 development handoff](docs/MORIARTY.md). Local ranking remains the recommendation engine. No external account or deployed integration has been validated.
 
 ## Manual recovery and Project Lily · 18 December 2026
 

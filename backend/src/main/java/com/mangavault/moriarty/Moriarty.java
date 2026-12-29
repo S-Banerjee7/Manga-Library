@@ -3,7 +3,7 @@ package com.mangavault.moriarty;
 import com.mangavault.auth.Owner;
 import com.mangavault.common.Characters;
 import com.mangavault.importer.Parser;
-import com.mangavault.recommendation.Ranking;
+
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,7 +17,8 @@ class Moriarty {
   final Governance policy;
   final Router router;
   final Insights insights;
-  final Ranking ranking;
+  final com.mangavault.library.Library library;
+
   final JdbcTemplate db;
 
   @GetMapping("/moriarty")
@@ -30,17 +31,32 @@ class Moriarty {
     s.require(s.personal() && s.taste());
     return insights.taste(owner.id(),manga);
   }
+  @PostMapping("/moriarty/highlights")
+  Object pageHighlights(@RequestBody List<Long> ids){
+    var state=assistance();
+    state.require(state.taste() && state.personal());
+    return insights.highlights(owner.id(),ids);
+  }
   record Question(String text,Boolean external){}
   record Hint(String answer,String route){}
   static Hint guidance(String q){
-    if(q.matches(".*\\b(birthday|birthdays|born|older|seniority)\\b.*") &&
-        (q.contains("lily")||q.contains("moriarty")||q.contains("your")||q.contains("you ")))
+    String words=q.replace('’',(char)39).replaceAll("[?!.,]","").strip();
+    if(words.matches(".*\\b(your|lily'?s|moriarty'?s) (birthday|birthdays|date of birth)\\b.*")
+        || words.matches(".*\\b(you|lily|moriarty) born\\b.*")
+        || words.matches(".*\\b(birthday|birthdays|date of birth) of (lily|moriarty)\\b.*")
+        || words.matches("(who('s| is) (older|senior|younger)|is (lily|moriarty) (older|younger)|are you (older|younger))( (than )?(you|lily|moriarty)( (or|and) (you|lily|moriarty))?)?"))
       return new Hint(Characters.moriartyReply(),null);
     if(q.contains("welcome tour")||q.contains("onboarding"))return new Hint("Replay the welcome tour from Settings. Your reading position stays put.","/settings#welcome-tour");
     if(q.contains("connect lily")||q.contains("telegram"))return new Hint("Pair a private Telegram chat in Settings. Keep the pairing code to yourself.","/settings#lily");
     if(q.contains("email")||q.contains("gmail"))return new Hint("Open Updates in Settings to choose which emails reach you.","/settings#delivery");
     if(q.contains("chapter manage")||q.contains("missing chapter"))return new Hint("Check the title’s status first. Completed and Dropped titles sit outside Chapter Manager. Then inspect the source and the exact label.","/chapters");
     if(q.contains("create a collection")||q.contains("create collection"))return new Hint("Name the collection in Collections. Then ask me for your unread titles to prepare a selection.","/collections");
+    if(q.contains("account settings")||q.contains("account preferences")||q.contains("change password"))
+      return new Hint("Open Account in Settings for profile and sign-in options.","/settings#security");
+    if(q.contains("how") && (q.contains("taste analysis")||q.contains("recommendation")))
+      return new Hint("Open a new edition and choose Taste Analysis. Favourites, ratings, completed titles and feedback shape the estimate. A shared format alone tells me very little.","/picks");
+    if(q.contains("undo") && (q.contains("match")||q.contains("collection")))
+      return new Hint("Open Action history & undo. Select the approved changes and check for later edits.","/settings#moriarty");
     if(q.contains("privacy")||q.contains("preference"))return new Hint("Settings lets you switch off personal analysis and external ranking independently.","/settings#moriarty");
     if(q.contains("trending"))return new Hint("Global follows source charts. Local tracks chapter increases in the shared pool. Neither measures your taste.","/discover/manga?sort=trending");
     if(q.contains("source management")||q.contains("match review"))return new Hint("Compare format, aliases and chapter labels. A familiar name alone is thin evidence.","/review");
@@ -54,7 +70,37 @@ class Moriarty {
     if(request.text==null || request.text.isBlank() || request.text.length()>240)
       throw new IllegalArgumentException("Use a short question, up to 240 characters.");
     String q=Parser.key(request.text);
-    if(!q.startsWith("find ")){
+    if(q.startsWith("my library") || q.startsWith("search my library") || q.startsWith("in my library")){
+      s.require(s.personal());
+      var filters=new HashMap<String,String>();
+      filters.put("size","12");
+      String query=q.replaceFirst("^(search |in )?my library[ :] *(for )?","").strip();
+      if(q.equals("my library"))query="";
+      var keywords=new ArrayList<String>();
+      for(var word:query.split(" +")){
+        switch(word){
+          case "unread","started" -> filters.put(word,"true");
+          case "favourite","favorite","favourites","favorites" -> filters.put("favorite","true");
+          case "novel","manhwa","manga","manhua" -> filters.put("format",word);
+          case "completed","dropped","reading","rereading" -> filters.put("status",Character.toUpperCase(word.charAt(0))+word.substring(1));
+          default -> keywords.add(word);
+        }
+      }
+      filters.put("q",String.join(" ",keywords));
+      var page=library.list(id,filters);
+      var entries=page.rows().stream().map(row->Map.of("id",row.get("id"),"title",row.get("title"),
+          "revision",row.get("revision"),"shelves",Objects.toString(row.get("shelves"),""))).toList();
+      return Map.of("answer",page.total()+" matching titles in your library. Showing up to twelve.",
+          "entries",entries,"route","/library");
+    }
+    if(q.startsWith("compare ") || q.contains("similar to ") || q.startsWith("like ") || q.startsWith("find something like ")
+        || q.startsWith("adaptations of ") || q.startsWith("related to "))return insights.related(q);
+    if(q.contains("catalogue health") || q.contains("provider settings") || q.contains("case files")){
+      if("ADMIN".equals(db.queryForObject("select role from accounts where id=?",String.class,id)))
+        return new Hint("Inspect the edition and source evidence before approving a shared correction.","/admin?tab=moriarty");
+      return new Hint("Ask an administrator to review shared catalogue data.",null);
+    }
+    if(!q.startsWith("find ") || q.contains("unread chapter")){
       var hint=guidance(q);
       if(hint!=null)return hint;
       if(q.contains("my stats")||q.contains("my statistics")||q.contains("my analytics")){
@@ -64,8 +110,27 @@ class Moriarty {
       }
       if(q.contains("for you")||q.contains("my picks")||q.contains("recommend me")){
         s.require(s.personal());
-        var picks=ranking.batch(id,"",List.of()).stream().limit(5).toList();
+        var picks=insights.picks(id,q);
+        var themes=Prompts.themes(q);
+        if(Boolean.TRUE.equals(request.external) && s.external() && picks.size()>1 && !themes.isEmpty()){
+          var result=router.order(id,Prompts.PICKS,new Prompts.Evidence(themes,picks.stream()
+              .map(h->Prompts.themes(h.get("genres")+" "+h.get("tags")+" "+h.get("format"))).toList()));
+          if(result.assisted())return Map.of("answer","I ordered your eligible picks by theme. The reasons come from your shelf.",
+              "hits",result.order().stream().map(picks::get).toList(),"route","/picks");
+        }
         return Map.of("answer",picks.isEmpty()?"I need more evidence. Mark a few favourites first.":"These stand out in your current For You selection.","hits",picks,"route","/picks");
+      }
+      if(q.contains("unread chapter") || q.contains("catch up") || q.contains("new chapters")){
+        s.require(s.personal());
+        var rows=db.queryForList("""
+            select e.id,e.revision,e.title,e.shelves,e.chapter,f.latest from entries e
+            left join catalogue c on c.id=e.manga join release_feeds f
+            on f.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
+            where e.owner=? and e.status not in ('Dropped','Completed') and f.latest is not null
+            order by f.checked desc,e.id limit 600
+            """,id).stream().filter(e->com.mangavault.metadata.Releases.ahead((String)e.get("latest"),(String)e.get("chapter")))
+            .limit(12).toList();
+        return Map.of("entries",rows,"answer",rows.isEmpty()?"No newer indexed chapters found.":"Your position → latest listed chapter. Open a title to check coverage.","route","/chapters");
       }
       if(q.contains("unread")||q.contains("my completed")||q.contains("my favourites")||q.contains("my favorites")){
         s.require(s.personal());
@@ -95,25 +160,18 @@ class Moriarty {
   @GetMapping("/admin/moriarty")
   Object intelligenceStatus(){
     var c=policy.controls();
-    var issues=c.enabled() && c.review()?db.queryForList("""
-        select c.edition_uid,c.title,
-          case when exists(select 1 from source_registry s where s.edition_uid=c.edition_uid and s.problem is not null)
-          then 'Source check failed' when nullif(trim(c.cover),'') is null then 'Missing cover'
-          when nullif(trim(coalesce(c.managed_summary,c.summary)),'') is null then 'Missing synopsis'
-          else 'Check format' end issue
-        from catalogue c where c.edition_uid is not null and (nullif(trim(c.cover),'') is null or nullif(trim(c.format),'') is null
-          or nullif(trim(coalesce(c.managed_summary,c.summary)),'') is null
-          or exists(select 1 from source_registry s where s.edition_uid=c.edition_uid and s.problem is not null))
-        order by c.refreshed desc,c.id limit 24
-        """):List.of();
-    return Map.of("controls",c,"health",router.status(),"issues",issues,
+    return Map.of("controls",c,"health",router.status(),
         "readers",db.queryForList("""
-            select a.id,coalesce(a.display_name,'Reader') label,r.cap from accounts a
+            select a.id,coalesce(a.display_name,'Reader') label,r.cap,if(r.reset_day=utc_date(),r.reset_at_count,0) credited from accounts a
             left join moriarty_reader r on r.owner=a.id where a.role<>'ADMIN' order by a.id
             """),"usage",db.queryForList("select actor,provider,task,attempts from moriarty_usage where day_utc=utc_date()"));
   }
   @PutMapping("/admin/moriarty")
-  void configureIntelligence(@RequestBody Governance.Controls controls){policy.configure(controls);}
+  void configureIntelligence(@RequestBody Governance.Controls controls){policy.configure(controls);router.cancel();}
+  @PostMapping("/admin/moriarty/cancel")
+  void cancelInference(){router.cancel();}
+  @PostMapping("/admin/moriarty/reset/{reader}")
+  void resetAllowance(@PathVariable long reader){policy.reset(reader);}
   @PutMapping("/admin/moriarty/limit")
   void changeBudget(@RequestBody Governance.Limit change){policy.limit(change);}
 }

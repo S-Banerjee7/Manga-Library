@@ -42,7 +42,7 @@ Registration starts closed with a default limit of five accounts including the a
 
 ## Development
 
-**Project Glypharyn** runs the website and shared library. **Project Lily** connects Telegram to the same reading tools. [**Project Moriarty**](docs/MORIARTY.md) is an unreleased V27 feature. Administrators can enable local guidance, catalogue search, Taste Analysis and review tools. External ranking is separately gated. Ordinary recommendations stay local.
+**Project Glypharyn** runs the website and shared library. **Project Lily** connects Telegram to the same reading tools. [**Project Moriarty**](docs/MORIARTY.md) is an unreleased V28 feature. Administrators can enable local guidance, catalogue search, Taste Analysis, personal Trending highlights and reversible catalogue review. External ranking is separately gated. Ordinary recommendations stay local.
 
 [Architecture](ARCHITECTURE.md) · [API](API_DOCUMENTATION.md) · [Tests](TESTING.md) · [Roadmap](ROADMAP.md) · [Release checklist](docs/RELEASE.md)
 

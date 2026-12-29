@@ -64,7 +64,7 @@ Leave these unset until access, storage, attribution and sharing are approved. R
 
 ## Moriarty ranking
 
-The V27 build starts without any model configuration. Leave the six example values empty. After an authorized migration, use **Admin → Moriarty → Enable Moriarty → Save controls** to try local features. Confirm the change. Reader access and personal analysis default on once available. External ranking defaults off at both levels.
+The V28 build starts without any model configuration. Leave the six example values empty. After an authorized migration, use **Admin → Moriarty → Enable Moriarty → Save controls** to try local features. Confirm the change. Reader access and personal analysis default on once available. External ranking defaults off at both levels.
 
 | Private server variable | What to supply for optional external ranking |
 | --- | --- |
@@ -79,3 +79,9 @@ The V27 build starts without any model configuration. Leave the six example valu
 2. Create a separate key in the provider console only after approval. Put the triple in the private server environment. Compose maps all six into the backend. Never use a Vite variable, client storage or a source token. Recreate the backend after a change. Revoke approval and clear the date before changing accounts, plans or models.
 3. In Admin → Moriarty check the model status, set low caps, choose provider order and enable only approved providers. Save. On an authorized synthetic reader, enable external ranking in Settings → Moriarty and explicitly request it on a multi-result theme query. Check the daily usage row and fallback. No automatic test prompt is sent.
 4. To stop, disable the provider in Admin and save. Remove the triple, revoke the key and restart the backend. Recheck local search. Revoke old keys immediately after suspected exposure. Never paste a response, token or authorization header into diagnostics.
+
+### Budget example
+
+Start with the master and providers paused, four attempts per reader, twenty global and zero reserved. Saving a reserve of five leaves at most fifteen attempts for search and picks combined. Review can use any remaining global capacity. Per-provider ceilings and account limits still apply. The reserve is a database control. There is no background inference budget because there is no background model worker. Zero as a reader override suspends that reader’s external ranking until changed. **Reset allowance** credits today’s existing attempts once against the personal cap. Repeating it without new usage creates no extra credit.
+
+The provider choice sets the first preference among equally healthy routes. A slow or failed last response can move a route behind an alternative. **Refresh status** shows local attempts remaining and the latest timing or failure category. **Cancel active ranking** interrupts pending work and clears the ordering cache. A request already received upstream can still count. Saving global controls also cancels in-flight ranking. No setting permits billing.

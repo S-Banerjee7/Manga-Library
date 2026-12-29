@@ -1,6 +1,6 @@
 # Moriarty · development laboratory
 
-The original lab started on the reader-experience tree at 2113fff. These tests are preserved separately from the [V27 application code](MORIARTY.md). The prototype lives exclusively in the Java test source set. No application registration, credentials, network adapter, scheduled tasks, export, schema change or live deployment is part of this experiment. Never put provider keys in a fixture. No second service is required.
+The original lab started on the reader-experience tree at 2113fff. These tests are preserved separately from the [V28 application code](MORIARTY.md). The prototype lives exclusively in the Java test source set. No application registration, credentials, network adapter, scheduled tasks, export, schema change or live deployment is part of this experiment. Never put provider keys in a fixture. No second service is required.
 
 From the repository root with Java 25 and Maven, run the following command.
 

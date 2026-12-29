@@ -1,3 +1,4 @@
+import {AskButton} from "./Moriarty";
 import {Jump,QuickSort} from "./BrowseControls";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -44,6 +45,7 @@ function Shelf({name,choose,data,isError}:{name:string;choose:(name:string)=>voi
     <section className="panel stack shelfHome">
       <div className="row wrap between">
         <h2>Your collections <small>{Object.keys(data).length}</small></h2>
+        {name&&<AskButton personal label="Suggest additions" initial="My library unread"/>}
         {name && <button onClick={()=>choose("")}>+ New collection</button>}
       </div>
       {(!name || editing) && <>

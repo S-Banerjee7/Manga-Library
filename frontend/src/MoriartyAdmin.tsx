@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { CaseFiles } from "./CaseFiles";
 import { save, useData } from "./api";
 import { Signature } from "./Moriarty";
 type Controls = {
@@ -12,17 +12,18 @@ type Controls = {
   preferGroq: boolean;
   readerCap: number;
   dailyCap: number;
+  reviewReserve: number;
   revision: number;
 };
 type Status = {
   controls: Controls;
   health: {
     active: number;
+    last?: Record<string, { outcome: string; latencyMs: number }>;
     models: { name: string; model: string; ready: boolean; retryAt?: string }[];
   };
-  readers: { id: number; label: string; cap?: number }[];
+  readers: { id: number; label: string; credited: number; cap?: number }[];
   usage: { actor: number; provider: string; task: string; attempts: number }[];
-  issues: { title: string; edition_uid: string; issue: string }[];
 };
 export function MoriartyAdmin() {
   const { data, error, refetch } = useData<Status>("admin/moriarty");
@@ -42,6 +43,12 @@ export function MoriartyAdmin() {
           {data.usage.reduce((n, r) => n + r.attempts, 0)} of{" "}
           {data.controls.dailyCap} attempts today (UTC)
         </p>
+        <button
+          disabled={!data.health.active}
+          onClick={() => void save("admin/moriarty/cancel", {})}
+        >
+          Cancel active ranking
+        </button>
         <ControlsPanel key={data.controls.revision} initial={data.controls} />
       </section>
       <section className="panel stack">
@@ -52,6 +59,22 @@ export function MoriartyAdmin() {
             {m.ready
               ? "Configured"
               : "Check credentials, model and review date"}{" "}
+            {data.health.last?.[m.name] && (
+              <small>
+                Last attempt · {data.health.last[m.name].outcome} ·{" "}
+                {data.health.last[m.name].latencyMs} ms
+              </small>
+            )}
+            <small>
+              {Math.max(
+                0,
+                20 -
+                  data.usage
+                    .filter((u) => u.provider === m.name)
+                    .reduce((n, u) => n + u.attempts, 0),
+              )}{" "}
+              of 20 local provider attempts left
+            </small>
             {m.retryAt && Date.parse(m.retryAt) > Date.now()
               ? "· Cooling down until " +
                 new Date(m.retryAt).toLocaleTimeString()
@@ -94,6 +117,30 @@ export function MoriartyAdmin() {
               />
             </label>
             <button>Save limit</button>
+            <button
+              type="button"
+              onClick={() => {
+                if (
+                  confirm(
+                    "Reset this reader’s allowance? Provider and global totals stay unchanged.",
+                  )
+                )
+                  void save("admin/moriarty/reset/" + r.id, {});
+              }}
+            >
+              Reset allowance
+            </button>
+            <small>
+              {Math.max(
+                0,
+                (r.cap ?? data.controls.readerCap) +
+                  r.credited -
+                  data.usage
+                    .filter((u) => u.actor === r.id)
+                    .reduce((sum, u) => sum + u.attempts, 0),
+              )}{" "}
+              personal attempts left
+            </small>
           </form>
         ))}
         {data.usage.map((u) => (
@@ -102,27 +149,7 @@ export function MoriartyAdmin() {
           </small>
         ))}
       </section>
-      <section className="panel stack">
-        <h3>Catalogue review</h3>
-        <p>
-          Recent records with missing metadata or source errors. Check the
-          edition before making changes.
-        </p>
-        <Link to="/admin?tab=sources">Open Source Manager →</Link>
-        {!data.issues.length && (
-          <small>
-            {data.controls.review && data.controls.enabled
-              ? "No issues returned."
-              : "Review paused."}
-          </small>
-        )}
-        {data.issues.map((i) => (
-          <div key={i.edition_uid}>
-            <strong>{i.title}</strong> · {i.issue}
-            <small>{i.edition_uid}</small>
-          </div>
-        ))}
-      </section>
+      <CaseFiles active={data.controls.enabled && data.controls.review} />
     </div>
   );
 }
@@ -175,13 +202,17 @@ function ControlsPanel({ initial }: { initial: Controls }) {
         </label>
       ))}
       <div className="row wrap">
-        {(["readerCap", "dailyCap"] as const).map((k, i) => (
+        {(["readerCap", "dailyCap", "reviewReserve"] as const).map((k, i) => (
           <label key={k}>
-            {i ? "Global daily attempts" : "Default per reader"}
+            {i === 2
+              ? "Reserve for review"
+              : i
+                ? "Global daily attempts"
+                : "Default per reader"}
             <input
               type="number"
               min={0}
-              max={100}
+              max={k === "reviewReserve" ? c.dailyCap : 100}
               required
               value={c[k]}
               onChange={(e) => set({ ...c, [k]: Number(e.target.value) })}

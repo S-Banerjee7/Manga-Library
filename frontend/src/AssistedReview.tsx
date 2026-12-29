@@ -1,3 +1,4 @@
+import {reviewEvidence} from "./reviewEvidence";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ScanSearch, ArrowRight, Undo2, ExternalLink } from "lucide-react";
@@ -80,6 +81,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     setRows(prev=>prev.map(x=>x.id!==r.id?x:{...x,manual:true,reason:undefined,token:c.choice,
       suggestions:[c,...x.suggestions.filter(y=>y.id!==c.id)]}));
     select(prev=>[...new Set([...prev,r.id])]);
+    filterGroup("");
     edit(undefined);
   }
   const [queue, setQueue] = useState<Item[]>(),
@@ -113,10 +115,15 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
         other.suggestions[0].id === r.suggestions[0].id,
     );
   const eligible = rows.filter((r) => r.token && !duplicate(r));
+  const [group,filterGroup]=useState("")
+  const evidenceFor=(r:Row)=>reviewEvidence(r,!!duplicate(r))
+  const groups=[...new Set(rows.map(r=>evidenceFor(r).group))]
+  const shown=tracked&&group&&groups.includes(group)?rows.filter(r=>evidenceFor(r).group===group):rows
   const picks = eligible.filter((r) => selected.includes(r.id));
   const finished = !!entries.length && rows.length === entries.length;
   function reset() {
     openManual(undefined);
+    filterGroup("");
     edit(undefined);
     setRows([]);
     select([]);
@@ -354,9 +361,17 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           {tracked&&finished&&!confirm&&!receipt&&<div className="caseEvidence stack small">
             <strong>Moriarty · {rows.filter(r=>duplicate(r)||!r.token).length} need closer review</strong>
             <small>{rows.filter(r=>duplicate(r)).length} repeated targets · {rows.filter(r=>r.suggestions.length>1).length} with alternatives · {rows.filter(r=>r.chapter&&!/^\d+$/.test(r.chapter)).length} non-whole labels. Check editions and special chapters individually. Confirmed links appear in your action history.</small>
+            <div className="row wrap" aria-label="Review groups">
+              {["",...groups].map(g=><button key={g} aria-pressed={g===group} onClick={()=>filterGroup(g)}>{g||"All"} · {rows.filter(r=>!g||evidenceFor(r).group===g).length}</button>)}
+            </div>
+            <div className="row wrap">
+              <button disabled={!eligible.some(r=>shown.includes(r))} onClick={()=>select([...new Set([...selected,...eligible.filter(r=>shown.includes(r)).map(r=>r.id)])])}>Select eligible in view</button>
+              <button onClick={()=>select(selected.filter(id=>!shown.some(r=>r.id===id)))}>Skip group</button>
+            </div>
+            <small>Skipping leaves the entries unlinked for future review. Select all eligible matches above includes hidden groups.</small>
             {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={prioritise}>{ranking?"Comparing…":"Prioritise checks using external categories"}</button>}
           </div>}
-          {(confirm ? picks : priorities.length?[...rows].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):rows).map((r) => {
+          {(confirm ? picks : priorities.length?[...shown].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):shown).map((r) => {
             const [first, ...others] = r.suggestions;
             const reason = duplicate(r)
               ? "Same result for two entries"
@@ -379,6 +394,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
                     </>
                   )}
                 </div>
+                {tracked&&<small><strong>{evidenceFor(r).group}</strong> · {evidenceFor(r).reason}</small>}
                 {others.length > 0 && !confirm && (
                   <details>
                     <summary>Other possibilities ({others.length})</summary>

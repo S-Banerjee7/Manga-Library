@@ -40,6 +40,41 @@ class DatabaseTest {
   }
 
   @Autowired MockMvc mvc;
+  @Autowired com.mangavault.metadata.ChapterEvidence chapters;
+  @Autowired com.mangavault.moriarty.Governance policy;
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void persistedEnglishLinksAreEditionAndFeedScoped(){
+    String uid=UUID.randomUUID().toString(),series=UUID.randomUUID().toString();
+    var entry=Map.<String,Object>of("edition_uid",uid,"feed","mu:abc","format","manga");
+    String link="https://mangadex.org/chapter/"+UUID.randomUUID();
+    var good=new com.mangavault.metadata.ReleaseClient.Release("007.1a","","",link);
+    var fake=new com.mangavault.metadata.ReleaseClient.Release("007.1a","","","https://example.org/"+UUID.randomUUID());
+    chapters.remember(entry,series,List.of(good,fake));
+    assertEquals(List.of(good),chapters.read(entry).items());
+    assertNull(chapters.read(Map.of("edition_uid",uid,"feed","mu:xyz")));
+    assertNull(chapters.read(Map.of("edition_uid",UUID.randomUUID().toString(),"feed","mu:abc")));
+    chapters.remember(entry,series,List.of(new com.mangavault.metadata.ReleaseClient.Release("007.1a","","","https://mangadex.org/chapter/"+UUID.randomUUID())));
+    assertTrue(chapters.read(entry).items().isEmpty());
+    assertEquals(List.of("007.1a"),chapters.read(entry).conflicts());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void reservationsRespectReviewReserveAndReaderReset(){
+    jdbc.update("insert into accounts(username,password_hash,role) values('quota-reader','fixture','READER')");
+    long reader=jdbc.queryForObject("select id from accounts where username='quota-reader'",Long.class);
+    jdbc.update("update moriarty_control set enabled=1,groq=1,reader_cap=1,daily_cap=2,review_reserve=1");
+    jdbc.update("insert into moriarty_reader(owner,external_ok) values(?,true)",reader);
+    assertTrue(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.SEARCH));
+    assertFalse(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.REVIEW));
+    policy.reset(reader);
+    assertFalse(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.PICKS));
+    assertTrue(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.REVIEW));
+    policy.reset(reader);
+    assertFalse(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.REVIEW));
+  }
   @Autowired Reading reading;
   @Autowired com.mangavault.backup.Portability portability;
   @Autowired tools.jackson.databind.ObjectMapper jsonMapper;
@@ -154,6 +189,8 @@ class DatabaseTest {
     assertTrue(telegram.handle(1,565,876,"/export json").toString().contains("private notes"));
     assertTrue(telegram.handle(1,566,876,"/sendfile bad").toString().contains("expired"));
     var intro=telegram.handle(1,568,876,"/start").get("text").toString();
+    assertFalse(intro.contains("December 2026"));
+    assertEquals(com.mangavault.common.Characters.lilyReply(),telegram.handle(1,678,876,"/birthday").get("text"));
     assertTrue(intro.contains("Lily")&&!intro.contains("/search title"));
     assertFalse(telegram.handle(1,569,876,"/help").toString().contains("/dbstatus"));
     jdbc.update("update accounts set role='MODERATOR' where id=?",owner);
@@ -170,7 +207,7 @@ class DatabaseTest {
   void unverifiedChatsNeverReceiveTheIntroductionOrButtons(){
     String prompt="🔐 Please verify your account to continue.";
     long update=700;
-    for(String raw:List.of("/start","/start@Bot","/menu","/help","/library","/dbstatus","/link bad","/start "+"f".repeat(32),"Test Garden 11")){
+    for(String raw:List.of("/birthday","/start","/start@Bot","/menu","/help","/library","/dbstatus","/link bad","/start "+"f".repeat(32),"Test Garden 11")){
       var reply=telegram.handle(5,update++,654,raw);
       assertEquals(prompt,reply.get("text"));
       assertFalse(reply.containsKey("reply_markup"));
@@ -674,9 +711,35 @@ class DatabaseTest {
     String query="{\"text\":\"my unread\"}";
     mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());
     jdbc.update("update moriarty_control set enabled=1");
+    jdbc.update("insert into catalogue(id,title,edition_uid,aliases,format) values(989112,'Quiet  River',uuid(),'Silent River','manga')");
+    String uid=jdbc.queryForObject("select edition_uid from catalogue where id=989112",String.class);
+    jdbc.update("insert into moriarty_usage values(utc_date(),'fixture',?,'SEARCH',2)",other);
+    mvc.perform(post("/api/admin/moriarty/reset/"+other).session(session).with(csrf)).andExpect(status().isOk());
+    assertEquals(2,jdbc.queryForObject("select reset_at_count from moriarty_reader where owner=?",Integer.class,other));
+    assertEquals(2,jdbc.queryForObject("select attempts from moriarty_usage where actor=?",Integer.class,other));
+    mvc.perform(post("/api/moriarty/highlights").session(session).with(csrf).contentType(json).content("[989112]"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
+    for(var text:java.util.List.of("unread chapters","find manga","compare Quiet River vs Quiet River","for you","case files"))
+      mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content("{\"text\":\""+text+"\"}")).andExpect(status().isOk());
+    String cases="/api/admin/moriarty/cases";
+    mvc.perform(get(cases).session(session)).andExpect(status().isOk());
+    String proposal=mvc.perform(post(cases+"/"+uid+"/inspect").session(session).with(csrf))
+        .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    String token=new tools.jackson.databind.ObjectMapper().readTree(proposal).at("/choices/0/token").asString();
+    String approval="{\"tokens\":[\""+token+"\"]}";
+    mvc.perform(post(cases).session(session).with(csrf).contentType(json).content(approval)).andExpect(status().isOk());
+    assertEquals("Silent River",jdbc.queryForObject("select title from catalogue where id=989112",String.class));
+    long caseId=jdbc.queryForObject("select id from moriarty_cases where edition=?",Long.class,uid);
+    mvc.perform(post(cases+"/undo").session(session).with(csrf).contentType(json).content("{\"ids\":["+caseId+"]}")).andExpect(status().isOk());
+    assertEquals("Quiet  River",jdbc.queryForObject("select title from catalogue where id=989112",String.class));
+    jdbc.update("update catalogue set title='Changed' where id=989112");
+    mvc.perform(post(cases).session(session).with(csrf).contentType(json).content(approval)).andExpect(status().isConflict());
     mvc.perform(get("/api/admin/moriarty").session(session)).andExpect(status().isOk());
     mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query))
         .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Hidden Garden"))));
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content("{\"text\":\"My library unread Garden\"}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.entries.length()").value(2))
+        .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Hidden Garden"))));
     String payload="{\"shelf\":\"Garden\",\"entries\":[{\"id\":"+first+",\"revision\":0},{\"id\":"+second+",\"revision\":0}]}";
     mvc.perform(post("/api/moriarty/collection").session(session).with(csrf).contentType(json).content(payload)).andExpect(status().isOk());
     String batch=jdbc.queryForObject("select batch from moriarty_actions where entry_id=?",String.class,first);
