@@ -1,8 +1,12 @@
 # Development status · Current release
 
-## Candidate · Verification in progress
+## V26 · Reader experience · 29 December 2026
 
-The approved baseline is V20. The candidate includes V21 for welcome progress, V22 for shared alerts and conversation destinations, V23 for saved selections, stale menu detection and original personal titles, V24 for reply targets and Telegram chapter delivery, V25 for reading sessions and V26 for the edition source registry. See [reader and operator workflows](docs/READING_AND_SOURCES.md). The version of the next software release is undecided. See [changes](CHANGELOG.md), [verification](TESTING.md) and [go-live checks](docs/RELEASE.md). Older entries are historical. No live account limits or integrations should be edited by this branch.
+[PR 18](https://github.com/S-Banerjee7/Manga-Library/pull/18) shipped at [889425b](https://github.com/S-Banerjee7/Manga-Library/commit/889425bcd82be5f35becc5a5eead1dc9eaa1ebfe). The previous writer was retired under maintenance. The application verified an encrypted recovery point, migrated V20 through V26, verified the reader inventory and catalogue identities, and passed the hosting health probe. The separate recovery destination was unused.
+
+V21–24 add welcome progress, shared alerts, saved preferences, original titles, reply navigation and channel controls. V25 adds independent reading sessions and dated reporting. V26 adds managed edition sources and backup schedule history. See [reader and operator workflows](docs/READING_AND_SOURCES.md), [changes](CHANGELOG.md) and [verification](TESTING.md).
+
+Real delivery to consenting recipients, current provider coverage and Google verification remain separate checks. Keep the [release safeguards](docs/RELEASE.md) for future upgrades. Moriarty remains a separate experiment.
 
 ## V20 · Reading controls
 

@@ -1,8 +1,16 @@
 # Verification report
 
-## Reader experience candidate
+## V26 · 29 December 2026
 
-[Intermediate verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976808117) on 694318e passed 83 JVM tests, seven client tests and 15 browser cases. Three browser cases failed and two were skipped. The inbox scenario opened Settings instead of the dashboard. Discover expected the old empty selection after leaving Full library, and stopped before cleaning up its shared library. The subsequent edition restore failed with that library still populated. The revised scenarios open the dashboard and verify that Bookmarks returns before clearing it. Check the new run for confirmation, including the edition restore. The [packaged service](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976800725) passed on the intermediate revision. Review the final commit’s checks separately.
+[Candidate verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52361399455) and [merged verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52451687993) passed on the same content. Each ran 93 backend tests with no skips, seven frontend tests and 19 Chromium cases. Of the two gated browser cases, the [packaged workflow](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52451688003) ran the clean administrator case separately. The live provider case remained unrun. The production dependency audit reported zero known vulnerabilities. Documentation and the generated contract passed checks for 23 guides, 51 configuration keys and 110 API paths.
+
+Nine isolated MySQL 8.4 archive tests covered V18–26, including a V20 upgrade and a populated V26 restore. Each used synthetic data. Packaged tests verified that a restored personal export retained activity totals and full and partial session counts. The merged package served 75 mixed requests from five disposable accounts with a median of 9.6 ms and a p95 of 16.0 ms on the runner. This sample cannot predict production latency.
+
+The controlled deployment reported a verified pre-upgrade archive, six successful migrations and matching inventory. The health probe passed. These checks do not exercise signed-in production reader workflows or live provider delivery. The earlier hosted connection timeout remains unexplained.
+
+### Earlier candidate evidence
+
+[Intermediate verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976808117) on 694318e passed 83 JVM tests, seven client tests and 15 browser cases. Three browser cases failed and two were skipped. The inbox scenario opened Settings instead of the dashboard. Discover expected the old empty selection after leaving Full library, and stopped before cleaning up its shared library. The subsequent edition restore failed with that library still populated. The revised scenarios open the dashboard and verify that Bookmarks returns before clearing it. The final verification above supersedes this intermediate run. The [packaged service](https://github.com/S-Banerjee7/Manga-Library/actions/runs/51976800725) passed on the intermediate revision. Review the final commit’s checks separately.
 
 Live catalogue probes returned Mushoku Tensei for a partial search and cover metadata for Chainsaw Man. A cover fetch returned HTTP 403. Provider image availability remains unverified. Repeated public checks succeeded on warm requests after earlier timeouts and inconsistent robots responses. Repeat from cold before requesting branding review.
 
@@ -10,7 +18,7 @@ Local checks on the candidate passed seven frontend unit tests, the TypeScript a
 
 The [public verification matrix](docs/RELEASE.md#google-branding-review) covers all eight reported issues. About, Privacy and Terms include public navigation and describe the sender and optional services. Public policy copy omits hosting vendor, database engine and operational configuration while retaining the categories of processing. Earlier anonymous hosted checks returned the pages, verification file and robots.txt on retry, with private library and admin endpoints returning 401. An initial homepage timeout requires a fresh cold-start check. This evidence predates rollout of the candidate.
 
-The encrypted recovery tests use synthetic MySQL databases and a storage fixture. A live Dropbox restore, delivery to a real mailbox or Telegram chat, hosted migration, Search Console refresh and OAuth acceptance remain separate checks. Run [release verification](docs/RELEASE.md) on the approved revision before any production switch.
+The encrypted recovery tests use synthetic MySQL databases and a storage fixture. CI uses no production credentials. Hosted migration evidence appears above. Real provider delivery and OAuth acceptance require separate verification. Run [release verification](docs/RELEASE.md) on the approved revision before any production switch.
 
 ## V20 · Reading controls
 
