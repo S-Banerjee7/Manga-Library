@@ -5,6 +5,8 @@ import {Preview, type CardData} from "./feeds";
 import {ChartSettings,CatalogueSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
+import {MoriartyAdmin} from "./MoriartyAdmin";
+import {Signature} from "./Moriarty";
 import { useState, useEffect, useRef } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -425,6 +427,7 @@ export default function Admin() {
           [
             ["readers", "Readers", UsersRound],
             ["sources","Sources",BookOpen],
+            ["moriarty","Moriarty",Signature],
             ["bans", "Banned titles", Ban],
             ["telegram", "Telegram", MessagesSquare],
             ["gmail","Gmail",Mail],
@@ -443,7 +446,7 @@ export default function Admin() {
           </Link>
         ))}
       </nav>
-      {tab==="sources" ? <SourceManager/> : selected ? (
+      {tab==="moriarty" ? <MoriartyAdmin/> : tab==="sources" ? <SourceManager/> : selected ? (
         tab==="telegram" ? <><Link to="/admin?tab=telegram">← All connections</Link>
           <Telegram key={selected.id} reader={selected.id} name={selected.username}/></> :
         <Manage key={selected.id} r={selected} />

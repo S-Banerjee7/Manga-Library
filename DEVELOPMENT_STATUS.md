@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## Unreleased · Project Moriarty · 29 December 2026
+
+Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). V27 changes the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
+
 ## Reader interface and Lily follow-up · V26 compatible
 
 [PR 19](https://github.com/S-Banerjee7/Manga-Library/pull/19) shipped on 29 December 2026 at [7ee3485](https://github.com/S-Banerjee7/Manga-Library/commit/7ee3485a5f5ae74286cfbad8199be49aeb6fb961). The maintenance and application builds used identical code. The previous writer was deactivated. A deployment session interruption extended maintenance to about 2 hours 50 minutes. The service returned at 14:55 UTC. For future cutovers arrange an independent timer and an operator able to resume the verified deployment if the controlling session disconnects.
@@ -12,7 +16,7 @@ This patch retains the V26 schema, backup format, access limits and provider set
 
 V21–24 add welcome progress, shared alerts, saved preferences, original titles, reply navigation and channel controls. V25 adds independent reading sessions and dated reporting. V26 adds managed edition sources and backup schedule history. See [reader and operator workflows](docs/READING_AND_SOURCES.md), [changes](CHANGELOG.md) and [verification](TESTING.md).
 
-Real delivery to consenting recipients, current provider coverage and Google verification remain separate checks. Keep the [release safeguards](docs/RELEASE.md) for future upgrades. Moriarty remains a separate experiment.
+Real delivery to consenting recipients, current provider coverage and Google verification remain separate checks. Keep the [release safeguards](docs/RELEASE.md) for future upgrades. In that release Moriarty remained a separate experiment.
 
 ## V20 · Reading controls
 
@@ -63,7 +67,7 @@ Closed by default. The authenticated site and private Telegram webhook run toget
 
 ## Project Moriarty
 
-The existing RecommendationProvider is the extension point. Local ranking remains the implementation. No AI service, ad service or billing process is active.
+See the [V27 development handoff](docs/MORIARTY.md). Local ranking remains the recommendation engine. No external account or deployed integration has been validated.
 
 ## Manual recovery and Project Lily · 18 December 2026
 

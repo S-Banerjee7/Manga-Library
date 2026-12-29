@@ -1,3 +1,4 @@
+import {useMoriarty} from "./Moriarty"
 import {Jump,QuickSort} from "./BrowseControls";
 import AssistedReview from "./AssistedReview";
 import { useState } from "react";
@@ -147,6 +148,7 @@ function InlineMatch({id,done}:{id:number;done:(changed?:boolean)=>void}){
   </section>
 }
 export default function Review() {
+  const policy=useMoriarty()
   const [order,sort]=useState("Title"),[asc,direction]=useState(true);
   const [scope, select] = useState("pending"),
     [query, filter] = useState(""),
@@ -172,7 +174,7 @@ export default function Review() {
   };
   return (
     <div className="stack">
-      <AssistedReview Editor={InlineMatch}/>
+      <AssistedReview Editor={InlineMatch} tracked={policy?.personal&&policy.review} external={policy?.external}/>
       <div className="reviewFilter">
         <label>
           Queue

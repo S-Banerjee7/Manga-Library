@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased · Moriarty · schema V27
+
+- Add local guidance, optional search ranking, For You explanations, Trending guidance and on-demand Taste Analysis. Readers can control assistance, personalisation and external ranking independently.
+- Introduce the approved Professor identity and separate replayable guide. Keep Lily’s welcome tour and ordinary commands independent.
+- Add admin controls, provider checks, daily reservations and catalogue issue inspection. No credentials are required for local use.
+- Add confirmed collection additions and tracked match approval with revision-checked selective undo. Reject ambiguous supplemental chapter links.
+- Extend migration preflight, snapshot inventory and [recovery checks](BACKUP_AND_RECOVERY.md#v27-moriarty). Read the [handoff and limitations](docs/MORIARTY.md) before rollout.
+
 ## Reader interface and Lily follow-up · 29 December 2026
 
 - Remove the calendar strip that covered the profile menu on Reading History and Latest Updates. Shorten only compact catalogue totals. Serve larger desktop tour images.

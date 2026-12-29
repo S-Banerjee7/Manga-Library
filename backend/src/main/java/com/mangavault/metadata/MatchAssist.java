@@ -240,6 +240,11 @@ public class MatchAssist {
   @Transactional
   @PostMapping("/apply")
   public Receipt apply(@RequestBody Batch batch) {
+    return link(batch,false);
+  }
+
+  // Caller holds the policy row and the encompassing transaction.
+  public Receipt link(Batch batch,boolean tracked) {
     long account = owner.id();
     var picks = selected(account,batch);
     for (var a : picks) {
@@ -261,7 +266,11 @@ public class MatchAssist {
           """,c.id(),account,item.id);
     }
     UUID receipt = UUID.randomUUID();
-    receipts.put(receipt,List.copyOf(picks));
+    if(tracked){
+      for(var a:picks)db.update("""
+          insert into moriarty_actions(batch,owner,entry_id,after_revision,target) values(?,?,?,?,?)
+          """,receipt.toString(),account,a.item.id,a.item.revision+1,a.target.id());
+    }else receipts.put(receipt,List.copyOf(picks));
     return new Receipt(receipt);
   }
 

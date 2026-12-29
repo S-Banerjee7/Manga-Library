@@ -9,10 +9,10 @@ import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
-class Ranking implements RecommendationProvider {
+public class Ranking implements RecommendationProvider {
   final JdbcTemplate db;
 
-  static List<String> tokens(Map<String, Object> c, String field) {
+  public static List<String> tokens(Map<String, Object> c, String field) {
     return Arrays.stream(Objects.toString(c.get(field), "").split(", "))
         .map(String::strip)
         .filter(x -> !x.isBlank())
@@ -26,11 +26,11 @@ class Ranking implements RecommendationProvider {
     return batch(owner, "", List.of()).stream().limit(30).toList();
   }
 
-  private record Preferences(Map<String,Double> profile, Set<String> existing) {
+  public record Preferences(Map<String,Double> profile, Set<String> existing) {
     boolean ready(){return profile.values().stream().anyMatch(weight -> weight>0);}
   }
   public boolean hasPreferences(long owner) {return preferences(owner).ready();}
-  private Preferences preferences(long owner) {
+  public Preferences preferences(long owner) {
     var profile = new HashMap<String, Double>();
     var existing = new HashSet<String>();
     for (var row :

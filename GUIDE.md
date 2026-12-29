@@ -31,7 +31,7 @@ Completed and Dropped leave Chapter Manager. A completed title can still receive
 | --- | --- |
 | **Project Glypharyn** | Website, catalogue, identity, permissions, reader data and recovery |
 | **Project Lily** | Lily the Librarian, private Telegram commands, progress and notifications |
-| **Project Moriarty** | Reserved recommendation and assistance interfaces. No model, external inference, or automation is enabled |
+| **Project Moriarty** | Optional [search, guidance, Taste Analysis and assisted review](#using-moriarty) in the V27 development build |
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Provider review](PROVIDERS.md) · [Verification](TESTING.md)
 
@@ -321,3 +321,15 @@ Reply under any visible comment. The reply stays in the original conversation. U
 Administrators can check the general inbox for Dropbox results. Select a result to open Database & Backup. Telegram follows the account activity setting. If delivery is interrupted, inspect backup history before retrying.
 
 See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions.
+
+## Using Moriarty
+
+Available on the V27 development branch after an administrator enables it. Look for **Moriarty** in the sidebar or open **Settings → Moriarty → Ask Moriarty**. Choose **Guide** for a four-step introduction. Skip it or replay it whenever you like. Lily’s welcome tour and Telegram commands remain independent.
+
+- Try “Find completed fantasy manhwa” or “Find” followed by an alternate title. The search checks recent catalogue records. Follow a result into Discover to check the edition. A short follow-up such as “completed” narrows the previous search. For a broader search use ordinary Discover.
+- Ask “My picks”, “My stats”, “My unread”, “My favourites” or “My completed”. Unread here means no saved chapter, excluding Completed and Dropped. Select an existing collection and check the titles before confirming. Create a collection in Collections first if necessary.
+- In Discover, For You or Trending, open a title outside your library and choose **Taste Analysis**. Click the percentage again to reopen the evidence. Sparse evidence produces no number. Personal fit leaves public chart positions unchanged.
+- In Match Review, scan a batch and inspect repeated targets, edition alternatives and unusual labels. Optional external prioritisation changes the order of checks only. Select the matches and confirm. Use **Settings → Moriarty → Action history & undo** to reverse one, selected or all eligible changes in a batch. A subsequent edit can block undo. Check the current title before making a new change.
+- Clear the conversation using the reset button or close the dialog. Disable personal analysis to keep general guidance and catalogue search. External ranking is a separate permission and requires an explicit request each time. Turning assistance off clears that permission. Existing collection memberships and links remain. History stays accessible.
+
+If assistance is paused, continue using Discover, For You, Chapter Manager and ordinary matching. See [operator troubleshooting](docs/MORIARTY.md#troubleshooting) for missing controls.

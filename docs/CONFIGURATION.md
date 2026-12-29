@@ -61,3 +61,21 @@ Existing adapters continue to work without registry settings. Each additional au
 | GLYPH_SOURCE_NORTH_42_EN_TOKEN | Optional server-side bearer credential for this binding and origin only. Never put it in templates, samples, repository files or logs. |
 
 Leave these unset until access, storage, attribution and sharing are approved. Recreate the application with the approved runtime environment after a change. For Docker Compose, explicitly map just the permitted names into the application service with a private override file. Operator approval for new origins is intentional. A failed pin or TLS check stops the request. Review [mapping and fallback](READING_AND_SOURCES.md).
+
+## Moriarty ranking
+
+The V27 build starts without any model configuration. Leave the six example values empty. After an authorized migration, use **Admin → Moriarty → Enable Moriarty → Save controls** to try local features. Confirm the change. Reader access and personal analysis default on once available. External ranking defaults off at both levels.
+
+| Private server variable | What to supply for optional external ranking |
+| --- | --- |
+| MORIARTY_GROQ_KEY | API key from a dedicated [Groq project](https://console.groq.com/keys) on a verified free-only organization with zero data retention enabled |
+| MORIARTY_GROQ_MODEL | One reviewed model ID. The code accepts `openai/gpt-oss-20b`, `openai/gpt-oss-120b` or `qwen/qwen3.8-27b`. Confirm availability and applicable terms again. |
+| MORIARTY_GROQ_FREE_ZDR_UNTIL | Last approved UTC day for that key, plan and model in YYYY-MM-DD format |
+| MORIARTY_OPENROUTER_KEY | Dedicated [OpenRouter key](https://openrouter.ai/settings/keys) with logging disabled, no paid access or automatic funding, training disabled and only approved zero-retention routes |
+| MORIARTY_OPENROUTER_MODEL | A currently listed, reviewed `publisher/model:free` ID that supports the required privacy controls. Avoid automatic model selectors. |
+| MORIARTY_OPENROUTER_FREE_ZDR_UNTIL | Same expiry rule as Groq. A missing, invalid, past or more than 30 days ahead date blocks the route. |
+
+1. Read the [provider review](MORIARTY.md#provider-review). A review date is an operator attestation. The server cannot verify your live billing plan, upstream rights or retention settings. If the provider cannot enforce zero spend and the required privacy policy, leave the entire triple empty.
+2. Create a separate key in the provider console only after approval. Put the triple in the private server environment. Compose maps all six into the backend. Never use a Vite variable, client storage or a source token. Recreate the backend after a change. Revoke approval and clear the date before changing accounts, plans or models.
+3. In Admin → Moriarty check the model status, set low caps, choose provider order and enable only approved providers. Save. On an authorized synthetic reader, enable external ranking in Settings → Moriarty and explicitly request it on a multi-result theme query. Check the daily usage row and fallback. No automatic test prompt is sent.
+4. To stop, disable the provider in Admin and save. Remove the triple, revoke the key and restart the backend. Recheck local search. Revoke old keys immediately after suspected exposure. Never paste a response, token or authorization header into diagnostics.

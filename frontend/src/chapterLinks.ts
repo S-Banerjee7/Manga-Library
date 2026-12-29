@@ -16,12 +16,22 @@ function whole(label: string) {
 
 export function joinChapters(primary: Chapter[], supplemental: Chapter[]) {
   const direct = new Map<string,Chapter>();
+  const conflicts = new Set<string>();
   const numbers = new Map<string,Chapter | null>();
   for (const row of supplemental.map(safe)) {
-    if (!row.readerUrl || direct.has(row.label)) continue;
+    if (!row.readerUrl) continue;
+    if (direct.has(row.label)) {
+      if (direct.get(row.label)?.readerUrl!==row.readerUrl) conflicts.add(row.label);
+      continue;
+    }
     direct.set(row.label,row);
     const key = whole(row.label);
     if (key) numbers.set(key,numbers.has(key) ? null : row);
+  }
+  for (const label of conflicts) {
+    direct.delete(label);
+    const key=whole(label);
+    if(key) numbers.set(key,null);
   }
   if (!primary.length) return Array.from(direct.values());
   const seen = new Set<string>(), ambiguous = new Set<string>();

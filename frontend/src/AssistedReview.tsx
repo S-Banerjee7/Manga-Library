@@ -65,7 +65,7 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
 }
 
 type FullReviewProps={id:number;done:(changed?:boolean)=>void};
-export default function AssistedReview({Editor}:{Editor?:import("react").ComponentType<FullReviewProps>}={}) {
+export default function AssistedReview({Editor,tracked,external}:{tracked?:boolean;external?:boolean;Editor?:import("react").ComponentType<FullReviewProps>}={}) {
   const [manualId,openManual]=useState<number>();
   function finishManual(changed?:boolean){
     if(changed){
@@ -125,6 +125,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
     pause(false);
     setSaved([]);
     setReceipt(undefined);
+    order([]);
   }
   async function load() {
     const seq = ++sequence.current;
@@ -185,9 +186,27 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
       pause(false);
     }
   }
+  const [recorded,record]=useState(false)
+  const [ranking,rank]=useState(false)
+  const [priorities,order]=useState<number[]>([])
+  async function prioritise(){
+    const seq=sequence.current
+    rank(true)
+    try{
+      const evidence=rows.map(r=>[
+        duplicate(r)?"CONFLICT":!r.suggestions.length?"UNRESOLVED":r.suggestions.length>1?"AMBIGUOUS":r.suggestions[0].exact?"EXACT":"SIMILAR",
+        /^\d+\.\d+$/.test(r.chapter)?"FRACTIONAL":/^\d*$/.test(r.chapter)?"STANDARD":"SPECIAL"
+      ])
+      const result=await request<{order:number[];assisted:boolean}>("moriarty/review","POST",{rows:evidence})
+      if(sequence.current!==seq)return
+      if(result.assisted)order(result.order.map(i=>rows[i].id))
+      tell(result.assisted?"Review priority only. Your choices are unchanged.":"External ranking unavailable. Local checks remain in place.")
+    }catch{if(seq===sequence.current)tell("Local checks remain available.")}
+    finally{rank(false)}
+  }
   async function apply() {
     const data = (await save(
-      "match-assist/apply",
+      tracked?"moriarty/matches":"match-assist/apply",
       { tokens: picks.map((p) => p.token) },
       "POST",
       "Matches saved",
@@ -197,6 +216,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
       tell("Couldn’t confirm the save. Reload the list to check your matches.");
       return;
     }
+    record(!!tracked);
     setReceipt(data.receipt);
     setSaved(picks.map((p) => p.id));
     select([]);
@@ -205,7 +225,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
   }
   async function undo() {
     if (
-      await save("match-assist/undo", { receipt }, "POST", "Matches undone")
+      await save(recorded?"moriarty/undo":"match-assist/undo", recorded?{batch:receipt,actions:[]}:{ receipt }, "POST", "Matches undone")
     ) {
       await load();
       tell("Matches undone. Your list has been refreshed.");
@@ -331,7 +351,12 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
               </>
             )
           )}
-          {(confirm ? picks : rows).map((r) => {
+          {tracked&&finished&&!confirm&&!receipt&&<div className="caseEvidence stack small">
+            <strong>Moriarty · {rows.filter(r=>duplicate(r)||!r.token).length} need closer review</strong>
+            <small>{rows.filter(r=>duplicate(r)).length} repeated targets · {rows.filter(r=>r.suggestions.length>1).length} with alternatives · {rows.filter(r=>r.chapter&&!/^\d+$/.test(r.chapter)).length} non-whole labels. Check editions and special chapters individually. Confirmed links appear in your action history.</small>
+            {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={prioritise}>{ranking?"Comparing…":"Prioritise checks using external categories"}</button>}
+          </div>}
+          {(confirm ? picks : priorities.length?[...rows].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):rows).map((r) => {
             const [first, ...others] = r.suggestions;
             const reason = duplicate(r)
               ? "Same result for two entries"

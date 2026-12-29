@@ -1,5 +1,7 @@
 # Reading progress and edition sources
 
+In the V27 candidate a repeated supplemental chapter label with different destinations cannot establish a direct link. Keep the primary link when one already exists. Check the edition and use the source index when uncertain. [Moriarty review](MORIARTY.md#approval-and-recovery) can order checks and record approved links. It cannot infer a URL, approve a source or change reading progress.
+
 ## Reader controls
 
 The chapter on a title is your ordinary position. Use the regular chapter field to log reading. For a typo, choose **Reading progress → Fix a mistake**. A correction moves the cursor without earning activity. To reverse the most recent eligible update and its activity, use Undo before correcting anything. A correction or import can make an older undo unsafe. Check history in that case. Do not resubmit an old command with a newer revision.

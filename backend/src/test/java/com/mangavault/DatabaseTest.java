@@ -653,4 +653,42 @@ class DatabaseTest {
     assertEquals("50",library.one(user,entry).get("chapter"));
     assertThrows(IllegalStateException.class,()->library.move(user,undo));
   }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void moriartyBoundariesAndUndo() throws Exception {
+    var csrf=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf();
+    var json=org.springframework.http.MediaType.APPLICATION_JSON;
+    long id=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    jdbc.update("insert into accounts(username,password_hash,role) values('other-moriarty','fixture','READER')");
+    long other=jdbc.queryForObject("select id from accounts where username='other-moriarty'",Long.class);
+    long first=library.add(id,new Library.Add("Silver Garden","",null));
+    long second=library.add(id,new Library.Add("Green Garden","",null));
+    long foreign=library.add(other,new Library.Add("Hidden Garden","",null));
+    jdbc.update("insert into collection_names(owner,name) values(?,'Garden')",id);
+    var login=mvc.perform(post("/api/login").with(csrf).param("username","admin").param("password","integration-test-only"))
+        .andExpect(status().isNoContent()).andReturn();
+    var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
+    mvc.perform(get("/api/moriarty").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.global").value(false))
+        .andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.external").value(false));
+    String query="{\"text\":\"my unread\"}";
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());
+    jdbc.update("update moriarty_control set enabled=1");
+    mvc.perform(get("/api/admin/moriarty").session(session)).andExpect(status().isOk());
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query))
+        .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Hidden Garden"))));
+    String payload="{\"shelf\":\"Garden\",\"entries\":[{\"id\":"+first+",\"revision\":0},{\"id\":"+second+",\"revision\":0}]}";
+    mvc.perform(post("/api/moriarty/collection").session(session).with(csrf).contentType(json).content(payload)).andExpect(status().isOk());
+    String batch=jdbc.queryForObject("select batch from moriarty_actions where entry_id=?",String.class,first);
+    long action=jdbc.queryForObject("select id from moriarty_actions where entry_id=?",Long.class,first);
+    assertEquals(2,jdbc.queryForObject("select count(*) from moriarty_actions where owner=? and batch=?",Integer.class,id,batch));
+    mvc.perform(get("/api/moriarty/history").session(session)).andExpect(status().isOk());
+    jdbc.update("update moriarty_control set enabled=0");
+    mvc.perform(post("/api/moriarty/undo").session(session).with(csrf).contentType(json).content("{\"batch\":\""+batch+"\",\"actions\":["+action+"]}")).andExpect(status().isOk());
+    assertEquals("",jdbc.queryForObject("select shelves from entries where id=?",String.class,first));
+    jdbc.update("update entries set revision=revision+1 where id=?",second);
+    mvc.perform(post("/api/moriarty/undo").session(session).with(csrf).contentType(json).content("{\"batch\":\""+batch+"\",\"actions\":[]}")).andExpect(status().isConflict());
+    assertEquals("Garden",jdbc.queryForObject("select shelves from entries where id=?",String.class,second));
+    assertNull(jdbc.queryForObject("select shelves from entries where id=?",String.class,foreign));
+  }
 }

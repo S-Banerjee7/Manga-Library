@@ -198,3 +198,22 @@ Set a non-numeric position without inferring chapter records
 ```
 
 Use current IDs and revisions from your installation. Status 400 means invalid input, 401 a missing session, 403 a rejected request, 404 a missing record and 409 a duplicate or concurrency conflict. On conflict re-read before editing. Never blindly replay a progress increment.
+
+## Moriarty · V27 candidate
+
+All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs, queries or executable commands.
+
+| Method and path | Contract |
+| --- | --- |
+| GET / PUT `/api/moriarty` | Effective feature gates and reader choices. Write the complete enabled, personal and external booleans. |
+| POST `/api/moriarty/ask` | Send text (1–240 characters) and external (default false). Returns answer and optional route, hits or owner-scoped entries. |
+| GET `/api/moriarty/taste/{manga}` | Unbanned catalogue ID outside the owner’s linked library. Missing or null score means insufficient evidence. |
+| POST `/api/moriarty/review` | Two to twelve arrays of categorical flags. Response is a permutation and an assisted flag. Existing match preview tokens remain authoritative. |
+| POST `/api/moriarty/matches` | Selected match-assist tokens. Returns a durable batch UUID in receipt. |
+| POST `/api/moriarty/collection` | Existing shelf and 1–12 entries with id and revision. Returns a receipt. |
+| GET `/api/moriarty/history` | Latest 120 owner action rows. Eligibility is checked again on undo. |
+| POST `/api/moriarty/undo` | Batch UUID plus actions array of action IDs. Empty selects all outstanding rows in that batch. Conflicts abort the transaction. |
+| GET / PUT `/api/admin/moriarty` | Admin status, catalogue issues, model readiness, attempts and controls. Send the complete controls object including current revision. |
+| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 100. Null restores the default. No administrator-specific cap. |
+
+Expect 400 for disabled or invalid requests, 401 after session expiry, 403 for CSRF or role failure, 404 for inaccessible records and 409 for stale writes. An unavailable model can still return a successful local result.

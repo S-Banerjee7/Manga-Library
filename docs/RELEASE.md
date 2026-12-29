@@ -1,6 +1,6 @@
 # Release verification
 
-Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. The candidate targets schema 26. Production V20 needs V21, V22, V23, V24, V25 and V26 in sequence. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
+Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. This candidate targets schema 27. The last recorded production release uses V26. Verify the actual source first. A V26 upgrade needs V27 even with Moriarty disabled. Review [recovery](../BACKUP_AND_RECOVERY.md#v27-moriarty) and test the switches with credentials absent. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
 
 ## Review the candidate
 

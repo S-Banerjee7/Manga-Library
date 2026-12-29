@@ -14,3 +14,9 @@ test("unsafe URLs never become chapter links",()=>{
     expect(joinChapters([ch("7",bad)],[ch("7",url)])[0].readerUrl).toBe(url);
   }
 });
+test("conflicting destinations cannot supply exact or padded links",()=>{
+  const conflicts=[ch("7",url),ch("7",url+"b")];
+  expect(joinChapters([ch("7"),ch("007")],conflicts).every(c=>!c.readerUrl)).toBe(true);
+  expect(joinChapters([ch("7",url)],conflicts)[0].readerUrl).toBe(url);
+  expect(joinChapters([ch("7")],[ch("7",url),ch("7",url)])[0].readerUrl).toBe(url);
+});

@@ -6,7 +6,7 @@
 
 **Project Lily** shares this deployment. Verify delivery, revocation and source correctness on opt-in private chats. Watch for sleeping-host delays, upstream throttling and timeouts. Keep receipts and activity windows bounded.
 
-**Project Moriarty** reserves recommendations and conversation boundaries only. Continue using local deterministic ranking.
+[**Project Moriarty**](docs/MORIARTY.md) has a V27 candidate. Keep local ranking authoritative and validate the [remaining milestones](docs/MORIARTY.md#next-milestones) before expanding access.
 
 ## 2 · Invitation pilot
 

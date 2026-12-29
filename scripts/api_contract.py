@@ -209,6 +209,25 @@ for field in operation("notices","post")["parameters"]:
 params=operation("comments/{series}","get")["parameters"]
 if not any(p["name"]=="focus" for p in params):
     params.append({"name":"focus","in":"query","required":False,"schema":{"type":"integer","format":"int64"}})
+# Springdoc merges nested records named State and Selection across controllers.
+model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean")
+model("MoriartyEntry","id:integer revision:integer","id revision")
+model("ShelfApproval","shelf entries:MoriartyEntry[]","shelf entries")
+model("MoriartyChoice","id:integer title revision:integer shelves")
+model("MoriartyReply","answer route hits:Comic[] entries:MoriartyChoice[]","answer")
+model("MoriartyAction","id:integer batch entry_id:integer title shelf target:integer linked approved undone eligible:flag")
+model("MoriartyModel","name model endpoint ready:boolean retryAt")
+model("MoriartyHealth","models:MoriartyModel[] active:integer")
+model("MoriartyIssue","title edition_uid issue")
+model("MoriartyReader","id:integer label cap:integer")
+model("MoriartyUsage","actor:integer provider task attempts:integer")
+model("MoriartyAdmin","controls:Controls health:MoriartyHealth issues:MoriartyIssue[] readers:MoriartyReader[] usage:MoriartyUsage[]")
+output("moriarty","MoriartyPolicy")
+output("moriarty/ask","MoriartyReply","post")
+output("moriarty/history","MoriartyAction[]")
+output("admin/moriarty","MoriartyAdmin")
+schemas["ReviewInput"]["properties"]["rows"]["items"]["items"]["enum"]=[
+    "EXACT","SIMILAR","AMBIGUOUS","UNRESOLVED","CONFLICT","FRACTIONAL","SPECIAL","STANDARD"]
 for path,verbs in doc["paths"].items():
     for method,op in verbs.items():
         responses=op["responses"]

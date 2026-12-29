@@ -11,12 +11,12 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 @RequestMapping("/api/collections")
 @Transactional
-class Shelves {
+public class Shelves {
   final Owner owner;
   final JdbcTemplate db;
-  record Change(String action, String name, String next, List<Long> ids) {}
+  public record Change(String action, String name, String next, List<Long> ids) {}
 
-  static Set<String> names(Object raw) {
+  public static Set<String> names(Object raw) {
     var out = new TreeSet<String>(String.CASE_INSENSITIVE_ORDER);
     for (String name : Objects.toString(raw, "").split(","))
       if (!name.isBlank()) out.add(name.strip());
@@ -42,7 +42,7 @@ class Shelves {
   }
 
   @PostMapping
-  void write(@RequestBody Change c) {
+  public void write(@RequestBody Change c) {
     long user = owner.id();
     String name = valid(c.name);
     db.queryForObject("select id from accounts where id=? for update",Long.class,user);
