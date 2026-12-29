@@ -156,8 +156,56 @@ public class Releases {
     return null;
   }
 
+  private static final String ACTIVE_FEEDS="""
+               select coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) feed,e.favorite fav
+                 from entries e left join catalogue c on c.id=e.manga
+               union all
+               select coalesce(c.managed_feed,concat('mu:',c.mu_id)),r.favorite from reader_marks r
+                 join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
+                 where (r.favorite and p.alerts & 1) or (r.bookmark and p.alerts & 2)
+             """;
+
+  private boolean enabled(String kind){
+    return provider.enabled() && Set.of("dex","mu","nu","wt","mad").contains(kind) && MangaBaka.allowed(kind);
+  }
+
+  public String feedHealth(){
+    var issues=db.queryForList("""
+        select substring_index(f.feed_key,':',1) kind, count(*) amount,
+          if(s.feed is null,0,1) in_use,min(timestampdiff(minute,now(),f.due)) minutes_left
+        from release_feeds f left join (select distinct feed from (
+        """+ACTIVE_FEEDS+"""
+        ) candidates) s on s.feed=f.feed_key
+        where f.problem is not null group by kind,in_use
+        """);
+    int active=db.queryForObject("select count(*) from source_registry where state='active' and problem is not null",Integer.class);
+    StringBuilder detail=new StringBuilder();
+    if(active>0)detail.append("\nManaged sources · ").append(active).append(" · see Source Manager");
+    for(var row:issues){
+      String key=(String)row.get("kind");
+      int n=((Number)row.get("amount")).intValue();
+      String name=switch(key){
+        case "mu" -> "MangaUpdates";
+        case "dex" -> "MangaDex";
+        case "nu" -> "NovelUpdates";
+        case "mad" -> "MADNovels";
+        case "wt" -> "WEBTOON";
+        default -> "Other";
+      };
+      detail.append("\n").append(name).append(" · ").append(n);
+      if(((Number)row.get("in_use")).intValue()==0)detail.append(" unused · cached only");
+      else if(!enabled(key))detail.append(" disabled · checks paused");
+      else{
+        active+=n;
+        int minutes=row.get("minutes_left") instanceof Number m?m.intValue():0;
+        detail.append(minutes>0?" · next retry in about "+minutes+" min":" · retry due when active");
+      }
+    }
+    return active+" active"+detail;
+  }
+
   public boolean requestCheck(String key) {
-    if (key == null || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)) || !provider.enabled())
+    if (key == null || !key.contains(":") || !enabled(key.split(":",2)[0]))
       return false;
     db.update(
         """
@@ -181,22 +229,17 @@ public class Releases {
             """
              select s.feed, max(f.priority_at) priority_at,max(s.fav) fav,min(f.due) due
              from (
-               select coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) feed,e.favorite fav
-                 from entries e left join catalogue c on c.id=e.manga
-               union all
-               select concat('mu:',c.mu_id),r.favorite from reader_marks r
-                 join catalogue c on c.id=r.manga join lily_preferences p on p.owner=r.owner
-                 where (r.favorite and p.alerts & 1) or (r.bookmark and p.alerts & 2)
+             """+ACTIVE_FEEDS+"""
              ) s left join release_feeds f on s.feed=f.feed_key
-             where (s.feed like 'mu:%' or s.feed like 'dex:%' or s.feed like 'mad:%' or s.feed like 'nu:%' or s.feed like 'wt:%')
+             where substring_index(s.feed,':',1) in (?,?,?,?,?)
              and (f.due is null or f.due<=now())
              group by s.feed order by priority_at desc, fav desc, due, s.feed limit 1
-            """);
+            """,List.of("mu","dex","mad","nu","wt").stream().map(k->enabled(k)?k:null).toArray());
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);
   }
 
   synchronized void load(String key, boolean more) {
-    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)))
+    if (key == null || !key.contains(":") || !enabled(key.split(":",2)[0]))
       return;
     var state =
         db.queryForList(
@@ -242,7 +285,8 @@ public class Releases {
   Map<String, Object> info(Map<String,Object> entry) {
     String key = (String)entry.get("feed"), chapter = (String)entry.get("chapter");
     Map<String, Object> res = new HashMap<>();
-    res.put("enabled", provider.enabled());
+    boolean remote=key!=null && (key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key));
+    res.put("enabled", remote ? enabled(key.split(":",2)[0]) : provider.enabled());
     res.put("url", ReleaseClient.link(key));
     var rows = read(key);
     res.put("items", ChapterReaders.apply(rows, (String)entry.get("reader_pattern")));

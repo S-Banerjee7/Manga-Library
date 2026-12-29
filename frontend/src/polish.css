@@ -1092,9 +1092,8 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
  .detail .detailName{flex-wrap:wrap}
 }
 .calendarBoards{display:grid;gap:.7rem;margin-bottom:1rem;min-width:0}
-.calendarBoards header,.calendarBoards button span{display:flex;align-items:center;gap:.4rem}
-.calendarBoards header{justify-content:space-between;flex-wrap:wrap}
-.calendarBoards header a,.calendarBoards small,.calendarBoards span{font-size:.83rem;color:var(--sub)}
+.calendarBoards button span{display:flex;align-items:center;gap:.4rem}
+.calendarBoards small,.calendarBoards span{font-size:.83rem;color:var(--sub)}
 .calendarBoards a{color:var(--accent)}
 .calendarBoards>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(7px,1.5vw,16px)}
 .calendarBoards button{--tone:#8d7aff;display:grid;gap:.5rem;text-align:left;min-width:0;white-space:normal;overflow-wrap:anywhere;background:linear-gradient(130deg,color-mix(in srgb,var(--tone) 18%,var(--card)),var(--card) 95%);border:1px solid color-mix(in srgb,var(--tone) 34%,var(--border));padding:clamp(.6rem,1.7vw,1.25rem);border-radius:16px}

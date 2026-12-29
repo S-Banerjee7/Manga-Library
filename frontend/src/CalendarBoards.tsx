@@ -15,8 +15,6 @@ export function CalendarBoards({releases=false}:{releases?:boolean}){
   if(!data)return <div className="skeleton"/>;
   const selected=data.find(x=>x.name===open);
   return <section className="calendarBoards" aria-label={releases?"Chapter increases":"Reading progress"}>
-    <header><strong>{releases?"Latest updates":"Recently updated"}</strong>
-      <Link to={releases?"/history":"/updates"}>{releases?"My reading":"Latest updates"} →</Link></header>
     <div>{data.map((b,index)=>{
       const Icon=[CalendarDays,CalendarRange,CalendarCheck][index];
       const Trend=b.current>b.previous?TrendingUp:b.current<b.previous?TrendingDown:Minus;

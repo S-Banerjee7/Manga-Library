@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## Reader interface and Lily follow-up · V26 compatible
+
+This patch retains the V26 schema, backup format, access limits and provider settings. The [reader guide](GUIDE.md) describes chapter searches and the new help pages. Existing chat menus refresh on the first active delivery sweep after startup. [Release checks](docs/RELEASE.md) apply to the final commit. Confirm the deployed revision in hosting history.
+
 ## V26 · Reader experience · 29 December 2026
 
 [PR 18](https://github.com/S-Banerjee7/Manga-Library/pull/18) shipped at [889425b](https://github.com/S-Banerjee7/Manga-Library/commit/889425bcd82be5f35becc5a5eead1dc9eaa1ebfe). The previous writer was retired under maintenance. The application verified an encrypted recovery point, migrated V20 through V26, verified the reader inventory and catalogue identities, and passed the hosting health probe. The separate recovery destination was unused.

@@ -143,6 +143,7 @@ class TelegramGateway {
       var response = http.send(req, HttpResponse.BodyHandlers.ofString());
       if (response.statusCode()==400 && method.equals("editMessageText")){
         String error=mapper.readTree(response.body()).path("description").asString("").toLowerCase(Locale.ROOT);
+        if(error.contains("message is not modified"))return mapper.readTree("true");
         if(error.contains("message to edit not found")||error.contains("message can't be edited"))throw new Uneditable();
       }
       if (response.statusCode()!=200) throw new IllegalStateException();

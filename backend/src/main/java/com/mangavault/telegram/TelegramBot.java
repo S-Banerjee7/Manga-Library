@@ -29,6 +29,7 @@ public class TelegramBot {
   private final java.util.concurrent.Semaphore lookups=new java.util.concurrent.Semaphore(2);
   final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
+  final com.mangavault.metadata.LilySearch search;
 
   void deliver(long owner,long chat,String type) {
     if(!sending.tryAcquire()){gateway.send(message(chat,"📚 Another export is finishing. Try /export again shortly."));return;}
@@ -44,45 +45,83 @@ public class TelegramBot {
 
   static final String STAFF="""
 
-      /admin — Review connections and service activity
-      /unlink — Disconnect this chat
-      /backup — Confirm a full database backup
+      /admin — Review chats and chapter feed issues
+      /unlink — Disconnect this chat after confirmation
+      /backup — Start a database backup after confirmation
       """;
   static final String STATUS="""
+
       /backupstatus — Check backup progress
-      /backups — List verified recovery points
+      /backups — View recent backups and verification
       /dbstatus — Check database health
       """;
   static final String HELP = """
-      📖 Lily’s command guide · try /read Garden 21
-
-      /start — Open your reading menu
-      /library — Browse all titles, eight at a time
-      /search title — Find a title, e.g. /search Garden
-      /find title — Choose a search website
-      /catalog title — Search MangaBaka in chat
-      /trending — Global or local charts by format
-      /foryou — Picks from your reading preferences
-      /dex title — Search MangaDex in chat
-      /reread #id — Separate progress and corrections
-      /status title — Choose a reading status or browse with /status
-      /progress title — See progress, next chapter and tracking
-      /recent — Pick up where you left off
-      /latest — Check alerts or use /latest Garden
-      /chapter title 50 — Choose a chapter reader
-      /read title 50 — Preview a progress change
-      /undo title — Undo a chapter change
-      /add title — Save an unread title
-      /remove title — Review a removal
-      /weekly — Check this week’s progress
-      /month — Read your monthly recap
-      /export — Choose a personal library export
-      /alerts — Change notifications and custom tracking
-      /tracking — Review your custom list
+      /start — Open the reading menu
+      /library — Browse your library
+      /search — Find a title in your library
+      /recent — See what you read recently
+      /status — Filter titles or change reading status
+      /read — Save the chapter you finished
+      /undo — Review and undo a progress change
+      /reread — Start or update a separate reread
+      /latest — Check chapter releases for tracked titles
+      /chapter — Open a library chapter without saving progress
+      /find — Browse chapters on reading sites
+      /catalog — Look up series in tracking catalogues
+      /trending — Explore popular titles by format
+      /foryou — Get personal recommendations
+      /add — Add a title to your library
+      /remove — Remove a title after confirmation
+      /weekly — See this week’s reading progress
+      /month — See your monthly reading recap
+      /alerts — Choose which updates to receive
+      /export — Download your personal library
       /cancel — Cancel pending changes
-      /help — Show examples and commands
+      /help — Learn commands with examples
+      """;
 
-      Try “Garden 50” or /read #42 50.5""";
+  Map<String,Object> guide(long owner,long chat,String arg){
+    int index=arg.matches("[1-4]")?Integer.parseInt(arg)-1:0;
+    String staff=admin(owner)?"\n\nAdmin · /admin reviews connections and feed problems. /unlink asks before disconnecting this chat. /backup asks before starting a full backup.":"";
+    if(!staff.isEmpty()||moderator(owner))staff+="\nStaff · /dbstatus checks database health. /backupstatus shows progress and /backups lists recovery points.";
+    String[] pages={
+      """
+      📚 Your shelf
+
+      /start opens the main menu. Browse with /library or try /search Garden. Tap a title to see your place, next chapter and tracking. Use its number for a precise match, like /progress #42.
+
+      /recent lists your recent reads. /status lets you browse by reading status. Try /status Garden to change one.
+
+      /add Garden saves an unread title. /remove #42 asks before removing it. /cancel clears pending changes."""+staff,
+      """
+      📖 Opening a chapter or saving your place
+
+      /chapter Garden 21 looks for a link to chapter 21. Opening it leaves your progress alone.
+
+      /read Garden 21 shows a preview. Check the edition and tap Save when you finish. You can also send Garden 21 or forward a chapter post.
+
+      /undo #42 previews a reversal. Use /reread #42 for a separate reading pass.""",
+      """
+      🔎 Finding your next story
+
+      /find Garden lets you choose a reading source, then a series and a chapter. Only chapters with available links can open directly.
+
+      /catalog Garden looks up series information on tracking sites. Choose a site to share your search with it.
+
+      /trending shows popular titles by format. /foryou uses your reading and ratings to suggest stories.""",
+      """
+      🔔 Releases and reports
+
+      /alerts sets your tracking preferences. Use /tracking to edit the custom list. /latest checks chapter listings for your selections. Tap Refresh to see updated results or try /latest Garden for one library title.
+
+      /weekly and /month summarize your reading. /export lets you choose a personal library file and asks before sending it here."""
+    };
+    var nav=new ArrayList<Map<String,String>>();
+    if(index>0)nav.add(tap("← Previous","/help "+index));
+    if(index+1<pages.length)nav.add(tap("Next →","/help "+(index+2)));
+    return buttons(chat,pages[index]+"\n\nGuide · "+(index+1)+" of "+pages.length,List.of(nav,List.of(tap("Reading menu","/start"))));
+  }
+
   static final String INTRO = """
       🌙 Welcome to Glypharyn. I’m Lily, the librarian on the late shift.
 
@@ -182,7 +221,7 @@ public class TelegramBot {
     window.active();
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
-    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/trending","/bookinfo","/foryou",
+    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/catalogue","/lookup","/trending","/bookinfo","/foryou",
         "/progress","/status","/reread","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
@@ -237,40 +276,20 @@ public class TelegramBot {
         clearNote(chat);
         return detail(chat,library.one(owner,id),"✨ Added and saved at chapter "+label+"!\n");
       }
-      case "/help" -> {return message(chat,HELP+(admin(owner)?STAFF+STATUS:moderator(owner)?STATUS:""));}
+      case "/help" -> {return guide(owner,chat,arg);}
       case "/start","/menu" -> { return welcome(chat,owner,""); }
-      case "/trending","/foryou","/bookinfo" -> {
-        // Multi-request provider work must not hold a reader lock or delay callback acknowledgement.
-        boolean chart=sources.onlineChart(command,arg);
-        if(chart||(command.equals("/bookinfo")&&arg.startsWith("dex:"))){
-          org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-              new org.springframework.transaction.support.TransactionSynchronization(){
-                public void afterCommit(){
-                  Thread.startVirtualThread(()->{
-                    if(!lookups.tryAcquire()){
-                      news.send(owner,chat,message(chat,"Please try again after the current lookups finish."));
-                      return;
-                    }
-                    try{
-                      var card=sources.browse(chat,owner,command,arg);
-                      if(chart&&messageId>0){
-                        card.put("method","editMessageText");
-                        card.put("message_id",messageId);
-                      }
-                      news.send(owner,chat,card);
-                    }catch(RuntimeException unavailable){
-                      news.send(owner,chat,message(chat,chart?"Global charts are unavailable. Try Local.":"MangaDex is unavailable. Try again later."));
-                    }finally{lookups.release();}
-                  });
-                }
-              });
-          return Map.of();
-        }
-        return sources.browse(chat,owner,command,arg);
+      case "/find","/catalog","/catalogue" -> {
+        return search.begin(owner,chat,arg,!command.equals("/find"),false);
       }
-      case "/catalog","/dex" -> {
-        if(arg.isBlank()) return message(chat,"🔎 Try "+command+" Solo Leveling.");
-        return sources.lookup(chat,arg,command.equals("/dex"));
+      case "/trending","/foryou","/bookinfo","/lookup","/dex" -> {
+        boolean chart=sources.onlineChart(command,arg);
+        if(!chart && !command.equals("/lookup") && !command.equals("/dex") &&
+            !(command.equals("/bookinfo") && arg.startsWith("dex:")))return sources.browse(chat,owner,command,arg);
+        return afterCommit(owner,chat,messageId,()->switch(command){
+          case "/lookup" -> search.open(owner,chat,arg);
+          case "/dex" -> search.begin(owner,chat,arg,false,true);
+          default -> sources.browse(chat,owner,command,arg);
+        });
       }
       case "/pausechat" -> {
         if(!admin(owner) || !arg.matches("[0-9]{1,18} [12] [0-9]{1,18}")) return message(chat,"🔒 Use /admin to check permissions.");
@@ -303,16 +322,12 @@ public class TelegramBot {
         return message(chat,"📊 Library desk\nConnected chats · "+db.queryForObject("select count(*) from telegram_links where chat_id is not null",Integer.class)
           +"\nPaused · "+db.queryForObject("select count(*) from telegram_links where paused",Integer.class)
           +"\nActions today · "+db.queryForObject("select count(*) from lily_events where created>=from_unixtime(?)",Integer.class,ReaderTime.midnight(db,owner))
-          +"\nFeeds with errors · "+db.queryForObject("select count(*) from release_feeds where problem is not null",Integer.class)
+          +"\nFeeds with errors · "+releases.feedHealth()
           +"\nPause a connection with /admin username\nManage access · "+gateway.site+"/admin?tab=telegram");
       }
       case "/weekly","/week" -> {return message(chat,"📖 "+news.weekly(owner));}
       case "/month" -> {return message(chat,news.recap(owner,java.time.YearMonth.now(ReaderTime.zone(db,owner))));}
       case "/alerts" -> {return menu.alerts(owner,chat,"");}
-      case "/find" -> {
-        if(arg.isBlank()) return message(chat,"🔎 Try /find followed by a title.");
-        return sources.find(chat,arg);
-      }
       case "/save" -> {
         var draft=db.queryForMap("""
           select pending_id,pending_rev,pending_label from telegram_links where chat_id=? and pending_code=?
@@ -335,7 +350,19 @@ public class TelegramBot {
         return titleCommand(owner,chat,"/read","#"+args[0]+" "+args[1],command.equals("/correct"));
       }
       case "/unlink" -> {
-        db.update("delete from telegram_links where chat_id=?",chat);
+        if(arg.isBlank()){
+          String code="u"+nonce().substring(1);
+          db.update("""
+              update telegram_links set remove_entry=null,remove_revision=null,remove_nonce=?,
+              remove_until=timestampadd(minute,2,now()) where owner=? and chat_id=?
+              """,code,owner,chat);
+          return buttons(chat,"Disconnect this chat? Your library and other connections will stay intact. Confirm within two minutes.",
+              List.of(List.of(tap("Disconnect this chat","/unlink "+code),tap("Cancel","/cancel"))));
+        }
+        if(!arg.matches("u[a-f0-9]{31}") || db.update("""
+            delete from telegram_links where owner=? and chat_id=? and remove_entry is null
+            and remove_nonce=? and remove_until>now()
+            """,owner,chat,arg)!=1) return message(chat,"That request expired. Use /unlink to start again.");
         return message(chat,"Disconnected from "+com.mangavault.common.Brand.NAME+".");
       }
       case "/recent" -> {
@@ -344,7 +371,7 @@ public class TelegramBot {
       case "/confirm" -> {
         var pending = db.queryForMap("""
             select remove_entry,remove_revision from telegram_links
-            where chat_id=? and remove_nonce=? and remove_until>now()
+            where chat_id=? and remove_entry is not null and remove_nonce=? and remove_until>now()
             """,chat,arg);
         library.remove(owner,number(pending,"remove_entry"),number(pending,"remove_revision"));
         clearRemoval(chat);
@@ -381,7 +408,7 @@ public class TelegramBot {
         return preview(chat,e,value,false);
       }
       case "/progress", "/search", "/read", "/undo", "/chapter", "/latest", "/remove" -> {
-        return titleCommand(owner,chat,command,arg);
+        return titleCommand(owner,chat,command,arg,true,messageId);
       }
       default -> {
         var note=LilyNotes.parse(raw);
@@ -395,13 +422,36 @@ public class TelegramBot {
     return "MODERATOR".equals(db.queryForObject("select role from accounts where id=?",String.class,id));
   }
 
+  // Provider I/O starts only after the update receipt commits and the account lock is released.
+  private Map<String,Object> afterCommit(long owner,long chat,long messageId,
+      java.util.function.Supplier<Map<String,Object>> work){
+    org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+        new org.springframework.transaction.support.TransactionSynchronization(){
+          public void afterCommit(){
+            Thread.startVirtualThread(()->{
+              Map<String,Object> card;
+              if(!lookups.tryAcquire())card=message(chat,"Another search is running. Try again shortly.");
+              else try{card=work.get();}
+              catch(RuntimeException unavailable){card=message(chat,"This source is unavailable. Try again later.");}
+              finally{lookups.release();}
+              if(messageId>0){
+                card.put("method","editMessageText");
+                card.put("message_id",messageId);
+              }
+              news.send(owner,chat,card);
+            });
+          }
+        });
+    return Map.of();
+  }
+
   boolean admin(long id) {
     return "ADMIN".equals(db.queryForObject("select role from accounts where id=?",String.class,id));
   }
 
   Map<String,Object> welcome(long chat,long id,String prefix) {
     return buttons(chat,prefix+INTRO,
-        List.of(List.of(tap("📚 Library","/library"),tap("🔔 Alerts","/alerts")),List.of(tap("Continue","/recent"),tap("Latest","/latest")),
+        List.of(List.of(tap("📚 Library","/library"),tap("🔔 Alerts","/alerts")),List.of(tap("Recently read","/recent"),tap("Chapter releases","/latest")),
                 List.of(tap("📈 This month","/month"),tap("💡 Help","/help"))));
   }
 
@@ -457,11 +507,13 @@ public class TelegramBot {
         """,chat);
   }
 
-  private Map<String,Object> titleCommand(long owner,long chat,String command,String arg) {
-    return titleCommand(owner,chat,command,arg,true);
-  }
   private Map<String,Object> titleCommand(long owner,long chat,String command,String arg,boolean explicit) {
+    return titleCommand(owner,chat,command,arg,explicit,0);
+  }
+  private Map<String,Object> titleCommand(long owner,long chat,String command,String arg,boolean explicit,long messageId) {
     String label = "";
+    if (command.equals("/chapter") && arg.isBlank())return message(chat,
+        "Open a chapter with /chapter Garden 21. To record what you finished, use /read Garden 21.");
     if (command.equals("/read") || command.equals("/chapter")) {
       int space = arg.lastIndexOf(' ');
       if (space<1) return message(chat,"Use "+command+" followed by a title and chapter, for example "+command+" #42 50.");
@@ -486,6 +538,14 @@ public class TelegramBot {
             "\nAdd this title and save this chapter? Check both first, or send a correction.",List.of(List.of(tap("Add & save","/newtitle "+code),tap("Cancel","/cancel"))));
       }
       boolean write = Set.of("/read","/undo","/remove").contains(command);
+      if(found.total()>1 && Set.of("/chapter","/latest").contains(command)){
+        var choices=new ArrayList<List<Map<String,String>>>();
+        for(var match:found.rows()){
+          String title=name(match);
+          choices.add(List.of(tap(title.substring(0,Math.min(title.length(),55)),command+" #"+match.get("id")+(label.isEmpty()?"":" "+label))));
+        }
+        return buttons(chat,"Choose an edition"+(label.isEmpty()?" to check releases.":" for chapter "+label+"."),choices);
+      }
       if (command.equals("/search") || found.total()!=1 || write && !exact(found.rows().getFirst(),arg))
         return results(chat,found,command.equals("/read")?label:"",explicit);
       entry = found.rows().getFirst();
@@ -514,7 +574,8 @@ public class TelegramBot {
             +"Confirm within two minutes.",List.of(List.of(tap("Remove","/confirm "+nonce),tap("Cancel","/cancel"))));
       }
       case "/chapter" -> {
-        return sources.chapter(chat,entry,label,gateway.site);
+        String wanted=label;
+        return afterCommit(owner,chat,messageId,()->sources.chapter(chat,entry,wanted,gateway.site));
       }
       case "/latest" -> {
         boolean queued = releases.requestCheck(feed);

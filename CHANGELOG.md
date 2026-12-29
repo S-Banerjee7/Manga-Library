@@ -1,5 +1,11 @@
 # Changelog
 
+## Reader interface and Lily follow-up · 29 December 2026
+
+- Remove the calendar strip that covered the profile menu on Reading History and Latest Updates. Shorten only compact catalogue totals. Serve larger desktop tour images.
+- Separate catalogue searches from chapter links. Keep English edition matches conservative, preserve chapter labels and allow unambiguous whole-number padding.
+- Simplify Lily’s commands, monthly recap and trending results. Add paged examples, a confirmation for chat unlinking and separate active, disabled and unused feed diagnostics.
+
 ## V26 · Reader experience · 29 December 2026
 
 - V26 adds revisioned links and release mappings with offline previews and controlled activation. Backup scheduling records gaps prospectively.
