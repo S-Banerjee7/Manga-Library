@@ -11,6 +11,14 @@ import nook from "./art/reading-nook.webp";
 import ribbon from "./art/silk-bookmark.webp";
 import bridge from "./art/wisteria-bridge.webp";
 
+import scene0 from "./art/desktop/lantern-hall.webp";
+import scene1 from "./art/desktop/reading-nook.webp";
+import scene2 from "./art/desktop/silk-bookmark.webp";
+import scene3 from "./art/desktop/star-atlas.webp";
+import scene4 from "./art/desktop/wisteria-bridge.webp";
+import scene5 from "./art/desktop/living-gallery.webp";
+
+const desktopArt = [scene0, scene1, scene2, scene3, scene4, scene5];
 const edition = 2;
 const artwork = [lily, nook, ribbon, atlas, bridge, gallery];
 const scenes = [
@@ -110,16 +118,23 @@ export default function Welcome({
       }}
     >
       <div className="atlasFrame" data-scene={step}>
+        <picture key={step} style={{display:"contents"}}>
+        <source media="(min-width: 721px)" srcSet={desktopArt[step]} />
         <img
           className="atlasSky"
           alt=""
-          key={step}
           src={artwork[step]}
           style={{objectPosition:[77,75,60,82,72,35][step]+"% center"}}
           onError={(e) => {
+            const source = e.currentTarget.parentElement?.querySelector("source[srcset]");
+            if (source) {
+              source.removeAttribute("srcset");
+              return;
+            }
             e.currentTarget.hidden = true;
           }}
         />
+        </picture>
         <div className="atlasTop">
           <strong>
             <img alt="" src="/glyph.svg" />

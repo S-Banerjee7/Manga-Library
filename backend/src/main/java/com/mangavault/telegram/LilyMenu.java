@@ -160,7 +160,8 @@ class LilyMenu {
   Map<String,Object> latest(long id,long chat,String arg){
     int p=page(arg.replaceFirst("^page:",""));
     int mask=db.queryForObject("select coalesce(max(alerts),0) from lily_preferences where owner=?",Integer.class,id);
-    if(mask==0)return alerts(id,chat,"");
+    if(mask==0)return buttons(chat,"Chapter tracking is off. Choose titles in Alerts or use /latest Garden to check one title.",
+        List.of(List.of(tap("Choose alerts","/alerts"))));
     String sql="""
       select w.entry_id,w.feed,coalesce(c.title,e.title) title,w.chapter,f.listed_label,f.problem
       from (
@@ -176,12 +177,13 @@ class LilyMenu {
       order by coalesce(e.favorite,r.favorite,0) desc,title,w.item limit 9 offset ?
       """;
     var list=db.queryForList(sql,id,p*8);
-    var text=new StringBuilder("🔔 "+news.preferences(id)+"\nLatest saved listings · page "+(p+1)+"\n");
+    var text=new StringBuilder("🔔 "+news.preferences(id)+"\nLatest chapter releases · tracked titles · page "+(p+1)+"\n");
     int queued=0;
     for(var row:list.stream().limit(8).toList()){
       String label=(String)row.get("listed_label"),chapter=(String)row.get("chapter");
       if(releases.requestCheck((String)row.get("feed")))queued++;
-      String state=row.get("problem")!=null?"Check failed":label==null?"No listing":
+      String state=row.get("problem")!=null?(label==null?"Check failed":"Last known · Ch. "+label+" · check failed"):label==null?"No listing":
+        chapter==null || chapter.isBlank()?"Ch. "+label:
         "Ch. "+label+(Releases.compare(label,chapter)<0?" · source behind":Releases.compare(label,chapter)==0?" · caught up":"");
       text.append("\n").append(shortTitle(row.get("title"))).append(" · ").append(state);
     }

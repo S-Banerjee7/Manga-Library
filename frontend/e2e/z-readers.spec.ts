@@ -78,6 +78,11 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     for(const path of ["/history","/updates"]){
       await readerPage.goto(path);
       const boards=readerPage.locator(".calendarBoards");
+      await expect(boards.locator("header")).toHaveCount(0);
+      const avatar=readerPage.locator('summary[aria-label="Account menu"]');
+      await avatar.click();
+      await readerPage.locator("details[open]").getByRole("link",{name:"Settings"}).click({trial:true});
+      await avatar.click();
       await expect(boards).toContainText("America/New York");
       await expect(boards.getByRole("button")).toHaveCount(3);
       await boards.getByRole("button",{name:/Week/}).click();

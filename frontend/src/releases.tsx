@@ -35,7 +35,7 @@ export const publications: Record<string, string> = {
 };
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
-type Chapter = { readerUrl?: string | null; label: string; title: string; date: string };
+import { joinChapters, type Chapter } from "./chapterLinks";
 type Feed = {
   enabled: boolean;
   url?: string;
@@ -393,7 +393,7 @@ export function Latest({
         className={compact ? "miniLatest" : "latestBadge"}
         title={e.latest ? "Catalogue total includes more chapters than the release list ("+e.latest+")." : "Catalogue total only. No verified release number."}
       >
-        {compact ? " / "+e.total+" total" : "Catalogue total · "+e.total}
+        {compact ? " / "+e.total : "Catalogue total · "+e.total}
       </span>
     );
   const behind = e.source_behind;
@@ -453,14 +453,9 @@ export function Releases({ e }: { e: Entry }) {
   });
   const pages = supplement ? readers.data?.pages : undefined;
   const readerSeries = pages?.[0]?.series;
-  const direct = new Map<string,Chapter>();
-  for (const page of pages || []) {
-    if (page.series !== readerSeries) continue;
-    for (const r of page.items) if (r.readerUrl && !direct.has(r.label)) direct.set(r.label,r);
-  }
   const primary = data?.items || [];
-  const rows = primary.length ? primary.map(r=>r.readerUrl ? r : {...r, readerUrl:direct.get(r.label)?.readerUrl})
-    : Array.from(direct.values());
+  const rows = joinChapters(primary, (pages || []).flatMap(page =>
+    page.series === readerSeries ? page.items : []));
   const linked = rows.filter(r=>r.readerUrl).length;
   useEffect(()=>{
     // For a typical series, cover older chapters without fetching the whole archive.

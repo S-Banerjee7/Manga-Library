@@ -312,7 +312,7 @@ public class LilyNews {
     return "📚 Your reading month · "+month+"\n"+s.days+" active days · "+s.titles.size()+" titles · "+s.edits+" updates\n"+
         "Chapter gain · "+s.gain.toPlainString()+" ("+(diff.signum()==0?"same as":diff.abs().toPlainString()+
         (diff.signum()>0?" more than":" less than"))+" last month)\n"+
-        "Counts forward jumps between known numbers, excluding undone edits.\n\n"+
+        "\n"+
         String.join("\n",s.titles.stream().limit(12).toList())+(s.titles.size()>12?"\n… and "+(s.titles.size()-12)+" more":"")+
         "\n\n🌿 Every chapter at your own pace.";
   }
@@ -349,9 +349,15 @@ public class LilyNews {
     nextHold=Instant.now().plusSeconds(3600);
   }
 
+  // Republish once per deployment and after a role change, even for existing chats.
+  private final com.github.benmanes.caffeine.cache.Cache<Long,String> publishedMenus=
+      com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(256).build();
+
   void deliver(Map<String,Object> link) {
     long id=num(link,"owner"),chat=num(link,"chat_id");
-    if(num(link,"ready_menu")==0 && gateway.menu(chat,Objects.toString(link.get("role"),""))) {
+    String role=Objects.toString(link.get("role"),"");
+    if((num(link,"ready_menu")==0 || !role.equals(publishedMenus.getIfPresent(chat))) && gateway.menu(chat,role)) {
+      publishedMenus.put(chat,role);
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
     }
     long through=num(link,"general_through");

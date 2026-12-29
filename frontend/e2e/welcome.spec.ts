@@ -121,8 +121,8 @@ test("existing readers can always revisit the latest tour without changing accou
     await expect(dialog).toContainText("Every page leaves a trail");
     await expect(dialog).toContainText("manga, webtoons and novels");
     await expect(dialog.locator(".atlasSky")).toHaveAttribute("src",/lantern-hall/);
-    for (let i = 1; i <= 5; i++) {
-      await dialog.getByText("Next", { exact: true }).click();
+    for (let i = 0; i <= 5; i++) {
+      if (i) await dialog.getByText("Next", { exact: true }).click();
       {
         await expect(dialog.locator(".atlasSky")).toHaveAttribute(
           "src",
@@ -134,7 +134,7 @@ test("existing readers can always revisit the latest tour without changing accou
               .locator(".atlasSky")
               .evaluate((el) => (el as HTMLImageElement).naturalWidth),
           )
-          .toBeGreaterThan(0);
+          .toBeGreaterThan(width > 720 ? 1500 : 500);
       }
     }
     await dialog.getByRole("button", { name: "Done" }).click();

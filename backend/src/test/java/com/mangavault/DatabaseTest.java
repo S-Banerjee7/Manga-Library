@@ -237,7 +237,23 @@ class DatabaseTest {
       assertTrue(telegram.handle(1,111,456,"[ch078] Test Garden.pdf").toString().contains("78"));
       telegram.handle(1,112,456,"/cancel");
       assertTrue(telegram.handle(1,113,456,"Test Garden\\n[Chapter 21] Updated".replace("\\n","\n")).toString().contains("21"));
-      telegram.handle(1,13,123,"/unlink");
+      assertTrue(telegram.handle(1,13,123,"/unlink").toString().contains("Disconnect this chat?"));
+      String cancelCode=jdbc.queryForObject("select remove_nonce from telegram_links where chat_id=123",String.class);
+      assertTrue(telegram.handle(1,9011,456,"/unlink "+cancelCode).toString().contains("expired"));
+      telegram.handle(1,9012,123,"/cancel");
+      assertTrue(telegram.handle(1,9013,123,"/unlink "+cancelCode).toString().contains("expired"));
+      assertTrue(telegram.handle(1,9014,123,"/search Garden").toString().contains("Test Garden"));
+      telegram.handle(1,9015,123,"/unlink");
+      String stale=jdbc.queryForObject("select remove_nonce from telegram_links where chat_id=123",String.class);
+      jdbc.update("update telegram_links set remove_until=timestampadd(minute,-1,now()) where chat_id=123");
+      assertTrue(telegram.handle(1,9016,123,"/unlink "+stale).toString().contains("expired"));
+      jdbc.update("insert into release_feeds(feed_key,problem) values('nu:unused-test','old')");
+      try {
+        assertTrue(telegram.handle(1,9017,123,"/admin").toString().contains("unused · cached only"));
+      } finally { jdbc.update("delete from release_feeds where feed_key='nu:unused-test'"); }
+      telegram.handle(1,9018,123,"/unlink");
+      String unlinkCode=jdbc.queryForObject("select remove_nonce from telegram_links where chat_id=123",String.class);
+      assertTrue(telegram.handle(1,9019,123,"/unlink "+unlinkCode).toString().contains("Disconnected"));
       assertTrue(telegram.handle(1,114,456,"/search Garden").toString().contains("Test Garden"));
       assertFalse(telegram.handle(1,115,123,"/start").toString().contains("MangaVault"));
       assertFalse(telegram.handle(1,14,123,"/search Garden").toString().contains("Test Garden"));

@@ -1,0 +1,161 @@
+package com.mangavault.metadata;
+
+import com.github.benmanes.caffeine.cache.*;
+import com.mangavault.library.Library;
+import com.mangavault.metadata.ReleaseClient.Release;
+import com.mangavault.telegram.TelegramBot;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import static com.mangavault.metadata.LilySources.*;
+
+/** Telegram sees only a short search handle and page numbers. No URL comes from a callback. */
+@Service
+@RequiredArgsConstructor
+public class LilySearch {
+  final Library library;
+  final Releases releases;
+  final MetadataProvider provider;
+  final ReleaseClient client;
+  private record Query(long owner,long chat,String term,boolean catalog){}
+  private record Series(String title,String key){}
+  private final Cache<String,Query> searches=Caffeine.newBuilder().maximumSize(200)
+      .expireAfterWrite(Duration.ofMinutes(10)).build();
+  private final Cache<String,List<Series>> results=Caffeine.newBuilder().maximumSize(200)
+      .expireAfterWrite(Duration.ofMinutes(15)).build();
+  private final Cache<String,ReleaseClient.Page> pages=Caffeine.newBuilder().maximumSize(60)
+      .expireAfterWrite(Duration.ofMinutes(10)).build();
+
+  static String shortName(String value){
+    return value.codePointCount(0,value.length())<=55?value:value.substring(0,value.offsetByCodePoints(0,54))+"…";
+  }
+  private static String encoded(String term){
+    return URLEncoder.encode(term,StandardCharsets.UTF_8).replace("+","%20");
+  }
+  public Map<String,Object> begin(long owner,long chat,String term,boolean catalog,boolean dex){
+    if(term.isBlank() || term.length()>160)
+      return TelegramBot.message(chat,"Try "+(catalog?"/catalog":"/find")+" Garden with a title up to 160 characters.");
+    String id=UUID.randomUUID().toString().substring(0,18);
+    Query query=new Query(owner,chat,term,catalog);
+    searches.put(id,query);
+    return dex?open(owner,chat,id+" dex 0"):choices(query,id);
+  }
+
+  private Map<String,Object> choices(Query q,String id){
+    var rows=new ArrayList<List<Map<String,String>>>();
+    String cmd="/lookup "+id+" ";
+    if(q.catalog){
+      if(provider.enabled() && MangaBaka.allowed("mb"))rows.add(List.of(tap("MangaBaka",cmd+"mb 0")));
+      if(provider.enabled() && MangaBaka.allowed("mu"))rows.add(List.of(tap("MangaUpdates",cmd+"mu 0")));
+      rows.add(List.of(link("NovelUpdates · website ↗","https://www.novelupdates.com/?s="+encoded(q.term)+"&post_type=seriesplans")));
+    }else{
+      if(provider.enabled() && MangaBaka.allowed("dex"))rows.add(List.of(tap("MangaDex · English",cmd+"dex 0")));
+      for(var e:library.list(q.owner,Map.of("name",q.term,"size","8","sort","Title")).rows()){
+        String feed=Objects.toString(e.get("feed"),"");
+        String name=switch(feed.split(":",2)[0]){
+          case "wt" -> "WEBTOON";
+          case "mad" -> "MADNovels";
+          case "dex" -> "MangaDex";
+          default -> "Saved links";
+        };
+        if(ChapterReaders.apply(releases.read(feed),(String)e.get("reader_pattern")).stream().anyMatch(r->r.readerUrl()!=null))
+          rows.add(List.of(tap(shortName(name+" · "+e.get("title")),cmd+"saved "+e.get("id")+" 0")));
+      }
+    }
+    String note=q.catalog?"Choose a tracking catalogue for series details.":"Choose a reading source. Saved chapter links appear here when available.";
+    return TelegramBot.buttons(q.chat,"🔎 "+q.term+"\n"+note+"\nOnly a site you choose receives your search."+
+        (rows.isEmpty()?"\nNo sources available. Add chapter links in your library.":""),rows);
+  }
+
+  private List<Series> search(Query q,String kind){
+    var out=new ArrayList<Series>();
+    if(kind.equals("dex")){
+      for(var item:client.searchDex(encoded(q.term)).path("data")){
+        String id=item.path("id").asString("");
+        var titles=item.path("attributes").path("title");
+        String title=titles.path("en").asString("");
+        if(title.isBlank())for(var value:titles)if(!value.asString("").isBlank()){title=value.asString("");break;}
+        if(ReleaseClient.dexReader(id,"en")!=null && !title.isBlank())out.add(new Series(title,"dex:"+id));
+      }
+    }else{
+      for(var comic:kind.equals("mu")?client.find(q.term):provider.search(q.term)){
+        String url=comic.url();
+        if(url!=null && url.startsWith(kind.equals("mu")?"https://www.mangaupdates.com/series/":"https://mangabaka.org/"))
+          out.add(new Series(comic.title()+" · "+comic.format(),url));
+      }
+    }
+    return List.copyOf(out);
+  }
+
+  public Map<String,Object> open(long owner,long chat,String arg){
+    String[] a=arg.split(" ");
+    Query q=searches.getIfPresent(a[0]);
+    if(q==null || q.owner!=owner || q.chat!=chat || a.length<2)
+      return TelegramBot.message(chat,"Search expired. Start again with /find or /catalog.");
+    String id=a[0], cmd="/lookup "+id+" ", kind=a[1];
+    String rest=arg.substring(id.length()+1);
+    var rows=new ArrayList<List<Map<String,String>>>();
+    var back=tap("← Sources",cmd+"home");
+    try{
+      if(!q.catalog && rest.matches("saved [0-9]{1,18} [0-9]{1,6}")){
+        var entry=library.one(owner,Long.parseLong(a[2]));
+        var list=ChapterReaders.apply(releases.read((String)entry.get("feed")),(String)entry.get("reader_pattern"));
+        return chapters(chat,entry.get("title").toString(),new ReleaseClient.Page(list,false),
+            cmd+"saved "+a[2]+" ",0,Integer.parseInt(a[3]),back);
+      }
+      if(!provider.enabled())return choices(q,id);
+      if(!q.catalog && rest.matches("book [0-9]{1,2} [0-9]{1,2} [0-9]{1,2}")){
+        int i=Integer.parseInt(a[2]), batch=Integer.parseInt(a[3]);
+        // Never re-run a search and apply an old result index to a new edition.
+        var matches=results.getIfPresent(id+"dex");
+        if(matches==null || i>=matches.size())return choices(q,id);
+        var item=matches.get(i);
+        back=tap("← Results",cmd+"dex "+(i/8));
+        var page=pages.get(item.key+"/"+batch,k->client.page(item.key,batch+1));
+        return chapters(chat,item.title,page,cmd+"book "+i+" ",batch,Integer.parseInt(a[4]),back);
+      }
+      if(!rest.matches(q.catalog?"(mu|mb) [0-9]":"dex [0-9]"))return choices(q,id);
+      int p=Integer.parseInt(a[2]);
+      var matches=results.get(id+kind,k->search(q,kind));
+      for(int i=p*8;i<Math.min(matches.size(),p*8+8);i++){
+        var item=matches.get(i);
+        rows.add(List.of(q.catalog?link(shortName(item.title),item.key):tap(shortName(item.title),cmd+"book "+i+" 0 0")));
+      }
+      navigation(rows,p>0?cmd+kind+" "+(p-1):null,matches.size()>8*(p+1)?cmd+kind+" "+(p+1):null);
+      rows.add(List.of(back));
+      return TelegramBot.buttons(chat,"🔎 "+q.term+"\n"+(matches.isEmpty()?"No matches. Try a shorter title.":
+          q.catalog?"Choose a series for its catalogue page.":"Choose a series to see English chapters."),rows);
+    }catch(RuntimeException unavailable){
+      return TelegramBot.buttons(chat,"Couldn’t load this list. Try again or choose another source.",
+          List.of(List.of(tap("Retry","/lookup "+arg),back)));
+    }
+  }
+
+  private static void navigation(List<List<Map<String,String>>> rows,String prev,String next){
+    var nav=new ArrayList<Map<String,String>>();
+    if(prev!=null)nav.add(tap("← Previous",prev));
+    if(next!=null)nav.add(tap("Next →",next));
+    if(!nav.isEmpty())rows.add(nav);
+  }
+
+  private static Map<String,Object> chapters(long chat,String title,ReleaseClient.Page page,
+      String cmd,int batch,int index,Map<String,String> back){
+    var items=Releases.sorted(page.items().stream().filter(r->{
+      try{return ReleaseClient.url(r.readerUrl())!=null;}catch(IllegalArgumentException invalid){return false;}
+    }).toList());
+    var rows=new ArrayList<List<Map<String,String>>>();
+    boolean saved=cmd.contains(" saved ");
+    String prefix=saved?cmd:cmd+batch+" ";
+    int p=Math.min(index,Math.max(0,(items.size()-1)/8));
+    for(var r:items.stream().skip(p*8L).limit(8).toList())
+      rows.add(List.of(link(shortName("Chapter "+r.label()+" ↗"),r.readerUrl())));
+    navigation(rows,p>0?prefix+(p-1):batch>0?cmd+(batch-1)+" 99":null,
+        items.size()>(p+1)*8?prefix+(p+1):page.more()&&batch<99?cmd+(batch+1)+" 0":null);
+    rows.add(List.of(back));
+    return TelegramBot.buttons(chat,"📖 "+shortName(title)+"\n"+(items.isEmpty()?"No linked chapters on this page.":
+        "Open a chapter on its site. Use /read when you finish."),rows);
+  }
+}
