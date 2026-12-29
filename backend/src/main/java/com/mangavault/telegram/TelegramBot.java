@@ -75,7 +75,6 @@ public class TelegramBot {
       /weekly — See this week’s reading progress
       /month — See your monthly reading recap
       /alerts — Choose which updates to receive
-      /tracking — Manage your custom tracking list
       /export — Download your personal library
       /cancel — Cancel pending changes
       /help — Learn commands with examples
@@ -508,14 +507,13 @@ public class TelegramBot {
         """,chat);
   }
 
-  private Map<String,Object> titleCommand(long owner,long chat,String command,String arg) {
-    return titleCommand(owner,chat,command,arg,true);
-  }
   private Map<String,Object> titleCommand(long owner,long chat,String command,String arg,boolean explicit) {
     return titleCommand(owner,chat,command,arg,explicit,0);
   }
   private Map<String,Object> titleCommand(long owner,long chat,String command,String arg,boolean explicit,long messageId) {
     String label = "";
+    if (command.equals("/chapter") && arg.isBlank())return message(chat,
+        "Open a chapter with /chapter Garden 21. To record what you finished, use /read Garden 21.");
     if (command.equals("/read") || command.equals("/chapter")) {
       int space = arg.lastIndexOf(' ');
       if (space<1) return message(chat,"Use "+command+" followed by a title and chapter, for example "+command+" #42 50.");

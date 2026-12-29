@@ -135,6 +135,7 @@ test("existing readers can always revisit the latest tour without changing accou
               .evaluate((el) => (el as HTMLImageElement).naturalWidth),
           )
           .toBeGreaterThan(width > 720 ? 1500 : 500);
+        if(width<=720)expect(await dialog.locator(".atlasSky").evaluate(el=>(el as HTMLImageElement).naturalWidth)).toBeLessThan(800);
       }
     }
     await dialog.getByRole("button", { name: "Done" }).click();

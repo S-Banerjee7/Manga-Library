@@ -2,7 +2,6 @@ package com.mangavault.metadata;
 
 import com.github.benmanes.caffeine.cache.*;
 import com.mangavault.library.Library;
-import com.mangavault.metadata.ReleaseClient.Release;
 import com.mangavault.telegram.TelegramBot;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -65,7 +64,7 @@ public class LilySearch {
           rows.add(List.of(tap(shortName(name+" · "+e.get("title")),cmd+"saved "+e.get("id")+" 0")));
       }
     }
-    String note=q.catalog?"Choose a tracking catalogue for series details.":"Choose a reading source. Saved chapter links appear here when available.";
+    String note=q.catalog?"Choose a tracking catalogue for series details.":"Choose a reading source. For WEBTOON and other sites, add a linked series or a chapter link format in your library first.";
     return TelegramBot.buttons(q.chat,"🔎 "+q.term+"\n"+note+"\nOnly a site you choose receives your search."+
         (rows.isEmpty()?"\nNo sources available. Add chapter links in your library.":""),rows);
   }
@@ -91,7 +90,7 @@ public class LilySearch {
   }
 
   public Map<String,Object> open(long owner,long chat,String arg){
-    String[] a=arg.split(" ");
+    String[] a=arg.split(" ",-1);
     Query q=searches.getIfPresent(a[0]);
     if(q==null || q.owner!=owner || q.chat!=chat || a.length<2)
       return TelegramBot.message(chat,"Search expired. Start again with /find or /catalog.");
@@ -113,13 +112,15 @@ public class LilySearch {
         var matches=results.getIfPresent(id+"dex");
         if(matches==null || i>=matches.size())return choices(q,id);
         var item=matches.get(i);
-        back=tap("← Results",cmd+"dex "+(i/8));
+        if(matches.size()>1)back=tap("← Results",cmd+"dex "+(i/8));
         var page=pages.get(item.key+"/"+batch,k->client.page(item.key,batch+1));
         return chapters(chat,item.title,page,cmd+"book "+i+" ",batch,Integer.parseInt(a[4]),back);
       }
       if(!rest.matches(q.catalog?"(mu|mb) [0-9]":"dex [0-9]"))return choices(q,id);
       int p=Integer.parseInt(a[2]);
       var matches=results.get(id+kind,k->search(q,kind));
+      if(kind.equals("dex") && matches.size()==1 && p==0)
+        return open(owner,chat,id+" book 0 0 0");
       for(int i=p*8;i<Math.min(matches.size(),p*8+8);i++){
         var item=matches.get(i);
         rows.add(List.of(q.catalog?link(shortName(item.title),item.key):tap(shortName(item.title),cmd+"book "+i+" 0 0")));

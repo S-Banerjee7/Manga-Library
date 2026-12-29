@@ -73,30 +73,38 @@ When a forwarded title is missing, Lily previews its name and chapter. Check bot
 
 | Send in a linked private chat | Result |
 | --- | --- |
-| `/start` or `/help` | Meet Lily or request the command guide respectively |
+| `/start` or `/help` | Open the reading menu or browse four help pages with examples. Previous and Next update the same message |
 | `/trending` or `/foryou` | Select a format for trending titles or browse your personal picks. Tap a title for details. |
-| `/recent` or `/search Garden` | Find a recent title or search the library. Use the entry number to distinguish editions |
+| `/recent` or `/search Garden` | Recently read shows your most recent reads. Search finds a library title. Use the entry number to distinguish editions |
 | `/export` | Choose JSON, CSV or TXT, then confirm sharing your personal file with the private chat. Only JSON supports full personal restore. |
 | `/library` | Browse eight titles at a time with Previous and Next in one message. Tap a title for options |
 | `/progress #42` | See the saved chapter, listing gap and tracking options. Open the next numbered chapter when available |
 | `/read #42 50.5` | Preview a progress change. Lettered chapters such as 45a also work |
 | `/undo #42` | Review and confirm the last eligible change before reversing it |
-| `/latest` | Review listings for your alert selection. Lily requests checks for supported feeds on the current page. Refresh for the results |
+| `/latest` | See chapter listings for your alert selection, with favorites first. Adding a title does not count as a release. Lily requests checks for supported feeds on the current page. Refresh for the results |
 | `/latest #42` | See saved numbers and request a check for a supported feed |
-| `/chapter #42 50` | Choose an available chapter link or review a progress update |
-| `/catalog Garden` or `/dex Garden` | Search MangaBaka or MangaDex in chat when metadata is enabled |
-| `/find Garden` | Open a search on MangaDex, WEBTOON, NovelUpdates or MangaUpdates |
+| `/chapter #42 50` | Open a chapter through a direct link. Use /read separately when you finish |
+| `/catalog Garden` | Choose MangaBaka or MangaUpdates for series information. NovelUpdates opens as a separate website |
+| `/find Garden` | Choose MangaDex for English chapters or a linked title on your shelf. Select an edition when several match. Previous and Next change the current message. Tap the chapter to open it on the reading site |
+| `/status` | Browse a reading status or search by title to change one |
+| `/reread #42` | Review reread options and corrections for this edition |
 | `/add Garden` or `/remove #42` | Add an unread title immediately or confirm removal within two minutes |
 | `/alerts` | Toggle the same preferences used on the website, including the monthly recap |
 | `/tracking` | Review custom titles. Open any library title and tap Custom tracking to toggle it |
 | `/weekly` | Compare this Monday onward with the previous full week |
 | `/month` | See this month’s reading recap |
 
-Administrator chats also support `/unlink` to disconnect their own chat, `/dbstatus`, `/backup` with confirmation, `/backupstatus` and `/backups`. Other readers disconnect in Settings.
+For saved sources such as WEBTOON or MADNovels, Lily displays the chapter links already available for matching library titles. In the website, open the title and check **Released chapters**. Use **Load more chapters** if available. A site with only series metadata cannot supply a chapter address. Check **Edit source & details** for manual links. No new provider permissions are required.
+
+Search menus expire after ten minutes or a restart. Send the command again if a search expires. The old `/dex Garden` shortcut goes straight to the MangaDex search. `/catalogue` also works. Use **Alerts → Edit custom list** for tracking and tap a library result for progress. The shortcuts `/tracking` and `/progress` still work.
+
+Administrator chats also support `/unlink` to disconnect their own chat after a two-minute confirmation prompt, `/dbstatus`, `/backup` with confirmation, `/backupstatus` and `/backups`. Other readers disconnect in Settings.
 
 Use **Settings → Telegram** to rename, pause, resume or disconnect chats. Combine **Favorites**, **Bookmarks**, **Custom list** and any number of reading statuses. Turn **Full library** off to restore your saved choices. Tapping another option while Full library is on restores those choices and toggles that option. In **Advanced**, mute chapters for a title across lists. Comments and account notices remain separate. Dropped also pauses replies. Completed can still receive chapter alerts. Use **Alert details** in Lily to see the active selection, exclusions and chat state. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
 The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity. For example 0 → 50 → 20 → 21 → 50 → 51 gives 81 forward steps and ends at 51. Edits include backward moves. A correction can overlap an earlier jump, so this figure cannot tell you how many distinct chapters you have read.
+
+In `/admin`, active errors include enabled release feeds in use and failing active managed sources. A cached error marked **unused** belongs to a feed outside the current polling list. No cleanup is needed. A disabled source stays paused. For an active failure check the site and series, allow the indicated retry time during active use, then check again. See **Source Manager** for managed feeds. Never enable a provider without permission.
 
 **Admin → Telegram** lets administrators inspect masked connections, activity, alert preferences and tracked titles. They can pause, disconnect, cancel pending links, block access or allow fresh verification. In an admin-linked chat use `/admin` for service statistics and `/admin username` to pause a reader’s chat. A paused chat can be resumed by the reader. Blocking revokes both links. Activity shows action names and times, without chat text or files.
 

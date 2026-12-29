@@ -234,12 +234,12 @@ public class Releases {
              where substring_index(s.feed,':',1) in (?,?,?,?,?)
              and (f.due is null or f.due<=now())
              group by s.feed order by priority_at desc, fav desc, due, s.feed limit 1
-            """,List.of("mu","dex","mad","nu","wt").stream().map(k->enabled(k)?k:"off").toArray());
+            """,List.of("mu","dex","mad","nu","wt").stream().map(k->enabled(k)?k:null).toArray());
     if (!keys.isEmpty()) load((String) keys.getFirst().get("feed"), false);
   }
 
   synchronized void load(String key, boolean more) {
-    if (key == null || !provider.enabled() || !(key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key)))
+    if (key == null || !key.contains(":") || !enabled(key.split(":",2)[0]))
       return;
     var state =
         db.queryForList(
@@ -285,7 +285,8 @@ public class Releases {
   Map<String, Object> info(Map<String,Object> entry) {
     String key = (String)entry.get("feed"), chapter = (String)entry.get("chapter");
     Map<String, Object> res = new HashMap<>();
-    res.put("enabled", provider.enabled());
+    boolean remote=key!=null && (key.startsWith("mu:") || key.startsWith("dex:") || SeriesPages.supports(key));
+    res.put("enabled", remote ? enabled(key.split(":",2)[0]) : provider.enabled());
     res.put("url", ReleaseClient.link(key));
     var rows = read(key);
     res.put("items", ChapterReaders.apply(rows, (String)entry.get("reader_pattern")));

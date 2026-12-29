@@ -66,7 +66,8 @@ public class ChapterReaders {
           !languages.contains(a.path("originalLanguage").asString(""))) continue;
       String link = a.path("links").path("mu").asString("").strip();
       if (!link.isEmpty() && !mu.isEmpty()) {
-        if (link.equalsIgnoreCase(mu) || link.equals(Long.toString(Long.parseLong(mu,36))))
+        // MangaUpdates references may be an ID, a legacy numeric ID or a canonical series URL.
+        if (matchesReference(link,mu))
           ids.add(id);
         continue;
       }
@@ -81,6 +82,19 @@ public class ChapterReaders {
         ? names.stream().findFirst() : Optional.empty();
   }
 
+  static boolean matchesReference(String link,String mu){
+    if(!mu.matches("[a-zA-Z0-9]{1,12}"))return false;
+    if(link.startsWith("https://")){
+      try{
+        URI uri=URI.create(ReleaseClient.url(link));
+        if(!Set.of("www.mangaupdates.com","mangaupdates.com").contains(uri.getHost()))return false;
+        String[] parts=uri.getPath().split("/");
+        return parts.length>=3 && parts[1].equals("series") && parts[2].equalsIgnoreCase(mu);
+      }catch(IllegalArgumentException invalid){return false;}
+    }
+    return link.equalsIgnoreCase(mu) || link.equals(Long.toString(Long.parseLong(mu,36)));
+  }
+
   private Optional<String> find(String key) {
     String title, format, mu = "";
     if (key.startsWith("mu:")) {
@@ -92,6 +106,7 @@ public class ChapterReaders {
       var comic = provider.get(Long.parseLong(key.substring(3)));
       title = comic.title();
       format = comic.format();
+      mu = Objects.toString(comic.muId(),"");
     }
     if (title.isBlank() || !Set.of("manhwa","manga","manhua").contains(format.toLowerCase(Locale.ROOT)))
       return Optional.empty();

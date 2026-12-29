@@ -80,9 +80,12 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
       const boards=readerPage.locator(".calendarBoards");
       await expect(boards.locator("header")).toHaveCount(0);
       const avatar=readerPage.locator('summary[aria-label="Account menu"]');
-      await avatar.click();
-      await readerPage.locator("details[open]").getByRole("link",{name:"Settings"}).click({trial:true});
-      await avatar.click();
+      for(const width of [1920,375]){
+        await readerPage.setViewportSize({width,height:890});
+        await avatar.click();
+        await readerPage.locator("details[open]").getByRole("link",{name:"Settings"}).click({trial:true});
+        await avatar.click();
+      }
       await expect(boards).toContainText("America/New York");
       await expect(boards.getByRole("button")).toHaveCount(3);
       await boards.getByRole("button",{name:/Week/}).click();

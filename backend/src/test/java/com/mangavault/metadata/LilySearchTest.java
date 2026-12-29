@@ -39,8 +39,7 @@ class LilySearchTest {
     String dex=button(start,"MangaDex");
     assertTrue(search.open(1,8,dex).toString().contains("expired"));
     assertTrue(search.open(2,7,dex).toString().contains("expired"));
-    var results=search.open(1,7,dex);
-    var first=search.open(1,7,button(results,"Blue Sky"));
+    var first=search.open(1,7,dex);
     assertTrue(first.toString().contains("https://example.org/9"));
     var last=search.open(1,7,button(first,"Next"));
     assertTrue(last.toString().contains("Chapter 1 ↗"));
@@ -49,6 +48,24 @@ class LilySearchTest {
     assertEquals(last,search.open(1,7,button(older,"Previous")));
     assertEquals(first,search.open(1,7,button(last,"Previous")));
     verify(client,times(1)).page("dex:"+uuid,1);
+  }
+
+  @Test void catalogueAndReadingSourcesStaySeparate(){
+    when(provider.enabled()).thenReturn(true);
+    var start=search.begin(1,7,"Garden",true,false);
+    assertFalse(start.toString().contains("MangaDex"));
+    var empty=search.open(1,7,button(start,"MangaUpdates"));
+    verify(client).find("Garden");
+    assertTrue(empty.toString().contains("No matches"));
+    assertEquals(start,search.open(1,7,button(empty,"Sources")));
+    assertTrue(search.open(1,7,"expired dex 0").toString().contains("expired"));
+  }
+
+  @Test void matchesOnlyKnownSeriesReferences(){
+    assertTrue(ChapterReaders.matchesReference("https://www.mangaupdates.com/series/abc/garden","abc"));
+    assertTrue(ChapterReaders.matchesReference("10","a"));
+    assertFalse(ChapterReaders.matchesReference("https://example.org/series/abc/garden","abc"));
+    assertFalse(ChapterReaders.matchesReference("https://www.mangaupdates.com/series/abcd/garden","abc"));
   }
 
   @Test void savedReadersWorkOfflineAndNeverSendPrivateTitles(){

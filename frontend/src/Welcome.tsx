@@ -119,21 +119,21 @@ export default function Welcome({
     >
       <div className="atlasFrame" data-scene={step}>
         <picture key={step} style={{display:"contents"}}>
-        <source media="(min-width: 721px)" srcSet={desktopArt[step]} />
-        <img
-          className="atlasSky"
-          alt=""
-          src={artwork[step]}
-          style={{objectPosition:[77,75,60,82,72,35][step]+"% center"}}
-          onError={(e) => {
-            const source = e.currentTarget.parentElement?.querySelector("source[srcset]");
-            if (source) {
-              source.removeAttribute("srcset");
-              return;
-            }
-            e.currentTarget.hidden = true;
-          }}
-        />
+          <source media="(min-width: 721px)" srcSet={desktopArt[step]} />
+          <img
+            className="atlasSky"
+            alt=""
+            src={artwork[step]}
+            style={{objectPosition:[77,75,60,82,72,35][step]+"% center"}}
+            onError={(e) => {
+              const source = e.currentTarget.parentElement?.querySelector("source[srcset]");
+              if (source) {
+                source.removeAttribute("srcset");
+                return;
+              }
+              e.currentTarget.hidden = true;
+            }}
+          />
         </picture>
         <div className="atlasTop">
           <strong>

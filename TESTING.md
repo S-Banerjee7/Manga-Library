@@ -1,5 +1,11 @@
 # Verification report
 
+## Reader interface and Lily follow-up
+
+The frontend unit suite covers invalid URLs, chapter padding, competing destinations and preservation of raw part labels. Run the browser scenarios for releases, welcome and readers in the disposable stack. Verify desktop image selection, replay, both profile dropdowns and separate progress actions. The standalone image uses a second clean MySQL stack for the administrator test.
+
+The JVM suite uses synthetic chats and fixture providers. Check the same-message navigation tests, expired and cross-chat actions, cancellations, role limits, unused feed records and search pagination across provider batches. No real Telegram message or third-party reader session is required. A fixture pass cannot guarantee a live site has a particular chapter.
+
 ## V26 · 29 December 2026
 
 [Candidate verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52361399455) and [merged verification](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52451687993) passed on the same content. Each ran 93 backend tests with no skips, seven frontend tests and 19 Chromium cases. Of the two gated browser cases, the [packaged workflow](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52451688003) ran the clean administrator case separately. The live provider case remained unrun. The production dependency audit reported zero known vulnerabilities. Documentation and the generated contract passed checks for 23 guides, 51 configuration keys and 110 API paths.
