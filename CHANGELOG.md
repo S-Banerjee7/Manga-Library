@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased · Moriarty · schema V28 · 30 December 2026
+
+- Separate the admin Everyone switch from My account for all readers. Add optional explanations for individual and bulk previews, taste, chat and chapter coverage. Preserve exclusions in suggested results.
+- Add a title and alias picker, source suggestions, shared chapter lists and English Wikisource results in Lily. Separate digest entries on phones and simplify backup notifications.
+- Add Case Files, source evidence, field-specific metadata corrections, dismissal, history, cleanup and guarded bulk undo. Preserve reviewed fields during automatic refreshes.
+- Store edition-scoped MangaDex chapter identifiers. Withhold conflicting destinations. Add coverage and numbering clues and evidence groups for batch review.
+- Add reader-specific Trending highlights, more varied eligible picks, comparison and catch-up questions, category-only picks ordering, temporary result reuse, provider diagnostics, cancellation, review reserves and reader reset credits.
+- Restrict character replies to intentional requests. Refresh operating guides, configuration, privacy and [verification](TESTING.md).
+
+## Earlier development milestone · Moriarty · schema V27
+
+- Add local guidance, optional search ranking, For You explanations, Trending guidance and on-demand Taste Analysis. Readers can control assistance, personalisation and external ranking independently.
+- Introduce the approved Professor identity and separate replayable guide. Keep Lily’s welcome tour and ordinary commands independent.
+- Add admin controls, provider checks, daily reservations and catalogue issue inspection. No credentials are required for local use.
+- Add confirmed collection additions and tracked match approval with revision-checked selective undo. Reject ambiguous supplemental chapter links.
+- Extend migration preflight, snapshot inventory and [recovery checks](BACKUP_AND_RECOVERY.md#v28-moriarty). Read the [handoff and limitations](docs/MORIARTY.md) before rollout.
+
 ## Reader interface and Lily follow-up · 29 December 2026
 
 - Remove the calendar strip that covered the profile menu on Reading History and Latest Updates. Shorten only compact catalogue totals. Serve larger desktop tour images.

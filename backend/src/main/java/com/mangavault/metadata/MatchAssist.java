@@ -43,6 +43,12 @@ public class MatchAssist {
                            Integer total, String url, String evidence, boolean exact, UUID choice, String provider) {}
   public record Preview(List<Suggestion> suggestions, String reason, UUID token) {}
   public record Batch(List<UUID> tokens) {}
+  private record Snapshot(long actor,long entry,long revision){}
+  private final Cache<Snapshot,List<Map<String,String>>> inspections=Caffeine.newBuilder()
+      .maximumSize(240).expireAfterWrite(Duration.ofMinutes(20)).build();
+  public List<Map<String,String>> evidence(long actor,long entry,long revision){
+    return inspections.getIfPresent(new Snapshot(actor,entry,revision));
+  }
   record Approval(long owner, Item item, Comic target) {}
   record Ranked(Comic comic, String name, double score) {
     Suggestion display(UUID choice,String provider) {
@@ -218,6 +224,12 @@ public class MatchAssist {
       }else if(choices.isEmpty()&&reason==null)reason=block;
       choices.add(result.display(token,providers.getOrDefault(c.id(),"Source unknown")));
     }
+    inspections.put(new Snapshot(account,item.id,item.revision),choices.stream().limit(3).map(c->Map.of(
+        "candidate",c.title.substring(0,Math.min(120,c.title.length())),
+        "alias",c.evidence.substring(0,Math.min(100,c.evidence.length())),
+        "format",Objects.toString(c.format,""),"authors",Objects.toString(c.authors,"").substring(0,Math.min(75,Objects.toString(c.authors,"").length())),
+        "year",Objects.toString(c.year,""),"total",Objects.toString(c.total,""),
+        "eligible",Boolean.toString(c.choice!=null))).toList());
     return new Preview(choices,reason,reason==null?choices.getFirst().choice():null);
   }
 
@@ -240,6 +252,11 @@ public class MatchAssist {
   @Transactional
   @PostMapping("/apply")
   public Receipt apply(@RequestBody Batch batch) {
+    return link(batch,false);
+  }
+
+  // Caller holds the policy row and the encompassing transaction.
+  public Receipt link(Batch batch,boolean tracked) {
     long account = owner.id();
     var picks = selected(account,batch);
     for (var a : picks) {
@@ -261,7 +278,11 @@ public class MatchAssist {
           """,c.id(),account,item.id);
     }
     UUID receipt = UUID.randomUUID();
-    receipts.put(receipt,List.copyOf(picks));
+    if(tracked){
+      for(var a:picks)db.update("""
+          insert into moriarty_actions(batch,owner,entry_id,after_revision,target) values(?,?,?,?,?)
+          """,receipt.toString(),account,a.item.id,a.item.revision+1,a.target.id());
+    }else receipts.put(receipt,List.copyOf(picks));
     return new Receipt(receipt);
   }
 

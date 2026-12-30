@@ -33,6 +33,10 @@ final class MysqlSnapshot {
         try(var schema=s.executeQuery("select version from flyway_schema_history where success=1 and version is not null order by installed_rank desc limit 1")){
           if(schema.next()){
             int v=Integer.parseInt(schema.getString(1));
+            if(v>=28 && !tables.containsAll(List.of("moriarty_cases","chapter_evidence")))
+              throw new SQLException("Incomplete evidence inventory");
+            if(v>=27 && !tables.containsAll(List.of("moriarty_control","moriarty_reader","moriarty_usage","moriarty_actions")))
+              throw new SQLException("Incomplete Moriarty inventory");
             if((v>=25 && !tables.contains("rereads")) ||
                 (v>=26 && !tables.containsAll(List.of("source_registry","source_versions"))))
               throw new SQLException("Incomplete recovery inventory");

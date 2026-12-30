@@ -1,3 +1,4 @@
+import {Explain} from "./Moriarty";
 import {useState} from "react";
 import {notify,request,useData} from "./api";
 
@@ -12,20 +13,38 @@ type Revision={
   state:string; title?:string; problem?:string; checked?:string; tested?:string; affected:number;
 };
 type Sample={label:string; title?:string; readerUrl?:string};
+type Edition={id:number;title:string;format:string;edition_uid:string;authors?:string;publication?:string};
+type Suggestion={editions:Edition[];remote?:string;key?:string;capability?:string;online?:boolean;adapter?:boolean;language?:string;duplicates?:string[]};
 const presets:Record<string,string[]>={
-  json:["releases","chapter","title"],xml:["release","chapter","title"],
+  series:["","",""],json:["releases","chapter","title"],xml:["release","chapter","title"],
   rss:["item","title","title"],atom:["entry","title","title"],html:[".release",".chapter",".title"],link:["","",""],
 };
 export function SourceManager(){
   const [pages,setPages]=useState([0]);
   const registry=useData<Revision[]>("admin/sources?before="+pages[pages.length-1]);
-  const [item,setItem]=useState<Revision>(),[config,set]=useState(initial);
+  const [item,setItem]=useState<Revision>(),[config,set]=useState(()=>{
+    const params=new URLSearchParams(location.search);
+    const edition=params.get("edition")||"",format=params.get("format")||"";
+    return /^[0-9a-f-]{36}$/.test(edition)&&["manga","manhwa","manhua","novel"].includes(format)
+      ?{...initial,edition,format}:initial;
+  });
   const [data,sample]=useState(""),[results,show]=useState<Sample[]>([]);
   const [synopsis,describe]=useState("");
   const [busy,working]=useState(false),[reviewed,review]=useState(false);
-  const manual=config.method==="link";
+  const manual=config.method==="link",native=config.method==="series";
+  const [term,search]=useState(""),[suggestion,suggest]=useState<Suggestion>(),[selected,pick]=useState<Edition>();
+  async function lookup(){
+    working(true);
+    try{
+      const result=await request<Suggestion>("admin/sources","POST",{action:"suggest",key:"",revision:0,version:0,reviewed:false,data:term,config});
+      suggest(result);
+      if(result.key)edit({key:result.key,remote:result.remote||"series",language:result.language||"en",
+        method:result.online?"series":"link",chapter:"",bearer:false,pages:1});
+    }catch(err){notify((err as Error).message);}
+    finally{working(false);}
+  }
   function choose(row?:Revision){
-    setItem(row);set(row?JSON.parse(row.config_json):initial);show([]);describe("");review(false);sample("");
+    search("");suggest(undefined);pick(undefined);setItem(row);set(row?JSON.parse(row.config_json):initial);show([]);describe("");review(false);sample("");
   }
   const dirty=!item || JSON.stringify(config)!==JSON.stringify(JSON.parse(item.config_json));
   function edit(patch:Partial<Config>){
@@ -61,9 +80,9 @@ export function SourceManager(){
       <div className="row wrap between"><h2>Source Manager</h2>
         <button disabled={busy} onClick={()=>choose()}>New source</button></div>
       <details><summary>Built-in sources</summary>
-        <p>MangaBaka and Kitsu provide catalogue details. MangaUpdates supplies catalogue and release data. MangaDex supplies release lists. Built-in adapters retain their own attribution and availability rules.</p>
+        <p>MangaBaka and Kitsu provide catalogue details. MangaUpdates supplies catalogue and release data. MangaDex supplies English chapters. Lily also supports English Wikisource subpages. WEBTOON and MADNovels need a series address and authorized access. Built-in adapters retain their own attribution and availability rules.</p>
       </details>
-      <p>Built-in catalogue and chart settings stay above. Register an edition link or test a release feed here. A draft leaves the current revision running.</p>
+      <p>Built-in catalogue and chart settings stay above. Register an edition link or test a release feed here. Enter a title and a public URL below. Checking them only searches this catalogue. A draft leaves the current revision running.</p>
       {registry.isError&&<button onClick={()=>registry.refetch()}>Retry loading sources</button>}
       {!registry.data?.length&&<small>No revisions on this page.</small>}
       {registry.data?.map(r=><button key={r.id} className="stack" disabled={busy} aria-pressed={item?.id===r.id} onClick={()=>choose(r)}>
@@ -79,19 +98,36 @@ export function SourceManager(){
     <section className="panel stack">
       <h2>{item?"Revision "+item.id:"Register an edition"}</h2>
       <small>Use public URLs only. Never paste tokens, private reader data or signed links.</small>
-      {field("key","Source key","north_press",!!item)}
-      <label>Method<select value={config.method} onChange={ev=>{
+      {!item&&<>
+        {config.edition&&!selected&&<small>Selected edition · {config.format} · {config.edition} <button type="button" disabled={busy} onClick={()=>choose()}>Clear</button></small>}
+        <label>Find the edition<input value={term} disabled={busy} placeholder="Title or alias" onChange={e=>{search(e.target.value);suggest(undefined);if(config.edition){pick(undefined);edit({edition:""})}}}/></label>
+        <label>Series or feed URL<input disabled={busy} value={config.endpoint} placeholder="https://…" onChange={e=>{suggest(undefined);edit({endpoint:e.target.value.trim(),key:"",remote:"",method:"link"});}}/></label>
+        <button disabled={busy||(!term.trim()&&!config.endpoint)} onClick={lookup}>Check link and find titles</button>
+        {suggestion&&<>
+          <small>{suggestion.capability} {suggestion.adapter&&!suggestion.online&&"Online access is off. Save a browser link or review provider permissions."}</small>
+          {!!suggestion.duplicates?.length&&<strong>Already registered · {suggestion.duplicates.join(", ")}. Check existing revisions first.</strong>}
+          {term&&!suggestion.editions.length&&<small>No local matches. Load the title in Discover or try another alias.</small>}
+          {suggestion.editions.map(e=><button disabled={busy} key={e.edition_uid} aria-pressed={config.edition===e.edition_uid} onClick={()=>{pick(e);edit({edition:e.edition_uid,format:e.format});}}>
+            {e.title} · {e.format} · {e.authors||"Unknown author"} · #{e.id}</button>)}
+        </>}
+        {selected&&<><strong>Selected · {selected.title} · {selected.format}</strong><Explain key={selected.id} focus="source" subject={selected.id}/></>}
+      </>}
+      <label>Use this source for<select disabled={busy} value={config.method} onChange={ev=>{
         const method=ev.target.value,[rows,label,title]=presets[method];
-        edit({method,rows,label,title,synopsis:"",identity:"",bearer:false,pages:1});
-      }}>{Object.keys(presets).map(m=><option key={m} value={m}>{m==="link"?"Browser link only":m.toUpperCase()}</option>)}</select></label>
-      {field("edition","Edition UUID","Copy from the matched title",!!item)}
-      <label>Format<select value={config.format} onChange={ev=>edit({format:ev.target.value})}>
-        {["manga","manhwa","manhua","novel"].map(m=><option key={m}>{m}</option>)}</select></label>
-      {field("language","Language","en")}
-      {field("remote","Provider series ID","series-42")}
-      {field("endpoint",manual?"Series link":"Release endpoint","https://example.org/series/{id}")}
-      {!manual&&<>
-        {field("chapter","Optional chapter link","https://example.org/read/{id}/{chapter}")}
+        edit({method,rows,label,title,synopsis:"",identity:"",chapter:"",bearer:false,pages:1});
+      }}>{Object.keys(presets).map(m=><option key={m} value={m}>{m==="link"?"Browser link only":m==="series"?"Built-in chapter list":m.toUpperCase()+" feed"}</option>)}</select></label>
+      {item&&field("endpoint",manual||native?"Series link":"Release endpoint")}
+      <details><summary>Advanced · identifiers, format and language</summary><div className="stack">
+        {field("key","Source key","north_press",!!item)}
+        {field("edition","Edition UUID","Select a title above",!!item)}
+        <label>Format<select disabled={busy} value={config.format} onChange={ev=>edit({format:ev.target.value})}>
+          {["manga","manhwa","manhua","novel"].map(m=><option key={m}>{m}</option>)}</select></label>
+        {field("language","Language","en")}{field("remote","Provider series ID","series-42")}
+        {field("priority","Priority · 1 is highest, 100 is lowest")}
+      </div></details>
+      {native&&<>{field("permission","Permission evidence")}<small>Testing loads the first public chapter list for this series. Check the exact edition before activation.</small></>}
+      {!manual&&!native&&<>
+        {field("chapter","Optional chapter link · use {link} for same-site feed URLs","https://example.org/read/{id}/{chapter}")}
         <small>JSON uses dotted field names. HTML and XML support simple selectors. Link each row to this series or use a dedicated endpoint containing {"{id}"}.</small>
         {field("synopsis","Optional series synopsis · document level")}{field("rows","Release rows")}{field("label","Chapter field")}{field("title","Optional release title")}{field("identity","Optional series ID field")}
         <details><summary>Schedule and credentials</summary><div className="stack">
@@ -102,10 +138,10 @@ export function SourceManager(){
         <label>Permission evidence<input value={config.permission} onChange={ev=>edit({permission:ev.target.value})} placeholder="Terms reference, allowed uses and review date"/></label>
         <label>Offline sample<textarea value={data} onChange={ev=>sample(ev.target.value)} placeholder="Paste a small public example here"/></label>
       </>}
-      {field("priority","Priority · 1 is highest, 100 is lowest")}
+
       <div className="row wrap">
-        <button disabled={busy} onClick={()=>submit("preview")}>Preview offline</button>
-        <button disabled={busy||!dirty} onClick={()=>submit("draft")}>Save new revision</button>
+        {!native&&<button disabled={busy} onClick={()=>submit("preview")}>Preview offline</button>}
+        <button disabled={busy||!dirty||!config.key||!config.edition||!config.remote||!config.endpoint} onClick={()=>submit("draft")}>Save new revision</button>
       </div>
       {item&&!dirty&&<>
         <label className="row"><input type="checkbox" checked={reviewed} onChange={ev=>review(ev.target.checked)}/>

@@ -46,6 +46,18 @@ class SourceManager {
     m.validate();
     if(m.manual())return new SourcePreview(m.parse(json,""),"");
     check(provider.enabled() && !m.permission().isBlank(),"Enable permitted metadata access and record the permission first.");
+    if(m.method().equals("series")){
+      String key=ReadingSources.series(m.endpoint());
+      MangaBaka.requireSource(key.split(":")[0]);
+      var listed=key.startsWith("dex:")?releases.client.page(key,1):releases.linked(m.endpoint(),1);
+      check(Releases.highest(listed.items())!=null,"No numbered chapters at this address.");
+      var unique=new HashMap<String,String>();
+      for(var release:listed.items())if(release.readerUrl()!=null){
+        String seen=unique.putIfAbsent(release.label(),release.readerUrl());
+        check(seen==null || seen.equals(release.readerUrl()),"Conflicting chapter links. Keep this series as a browser link.");
+      }
+      return new SourcePreview(Releases.sorted(listed.items()),"");
+    }
     var rows=new ArrayList<Release>();
     String summary="";
     try {
@@ -70,9 +82,47 @@ class SourceManager {
         String.class,version,key),SourceMapping.class);
   }
 
+  private Object suggest(String data,String endpoint){
+    String title=Objects.toString(data,"").strip();
+    check(title.length()<=160,"Shorten the search.");
+    var choices=title.isEmpty()?List.of():db.queryForList("""
+        select id,title,edition_uid,format,authors,publication from catalogue c
+        where edition_uid is not null and (locate(?,title)>0 or locate(?,aliases)>0)
+        and not exists(select 1 from discovery_bans b where b.manga=c.id)
+        order by (title=?) desc,title,id limit 15
+        """,title,title,title);
+    var out=new HashMap<String,Object>();
+    out.put("editions",choices);
+    if(endpoint==null || endpoint.isBlank())return out;
+    var uri=SourceTransport.address(endpoint.strip());
+    String key=Objects.toString(ReleaseClient.identify(endpoint),"custom");
+    String kind=key.split(":")[0];
+    var descriptor=ReadingSources.directory.get(kind);
+    String[] path=uri.getPath().split("/");
+    String remote=kind.equals("wt")?uri.getQuery().replaceFirst(".*title_no=([0-9]+).*","$1")
+        :kind.equals("dex")||kind.equals("mu")||kind.equals("mb")?key.substring(key.indexOf(':')+1)
+        :path.length>1?path[path.length-1].replaceFirst("[.](xml|json|rss)$",""):"series";
+    if(!remote.matches("[a-zA-Z0-9_-]{1,80}"))remote="series";
+    String host=uri.getHost().replaceFirst("^www[.]","").replaceAll("[^A-Za-z0-9]","_").toLowerCase(Locale.ROOT);
+    String generated="s_"+host.substring(0,Math.min(15,host.length()))+"_"+Integer.toUnsignedString(endpoint.hashCode(),36);
+    out.put("key",generated);
+    out.put("remote",remote);
+    out.put("language",kind.equals("wt")?path[1]:"en");
+    out.put("capability",descriptor==null?"Browser link only. A permitted feed needs a separate mapping.":descriptor.name()+" · "+descriptor.access());
+    boolean adapter=!ReadingSources.series(endpoint).isEmpty();
+    out.put("adapter",adapter);
+    out.put("online",adapter && provider.enabled() && MangaBaka.allowed(kind));
+    out.put("duplicates",db.queryForList("""
+        select distinct source_key from source_versions
+        where json_unquote(json_extract(config_json,'$.endpoint'))=? limit 10
+        """,String.class,endpoint));
+    return out;
+  }
+
   @PostMapping
   synchronized Object manageSource(@RequestBody SourceAction request){
     String action=request.action;
+    if("suggest".equals(action))return suggest(request.data,request.config==null?"":request.config.endpoint());
     check(Set.of("preview","draft","test","activate","disable","archive").contains(action),"Unknown source operation.");
     boolean draft=action.equals("draft");
     var m=draft || action.equals("preview")?request.config:mapping(request.key,request.version);

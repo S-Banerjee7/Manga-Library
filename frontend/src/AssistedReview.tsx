@@ -1,3 +1,4 @@
+import {reviewEvidence} from "./reviewEvidence";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ScanSearch, ArrowRight, Undo2, ExternalLink } from "lucide-react";
@@ -65,7 +66,7 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
 }
 
 type FullReviewProps={id:number;done:(changed?:boolean)=>void};
-export default function AssistedReview({Editor}:{Editor?:import("react").ComponentType<FullReviewProps>}={}) {
+export default function AssistedReview({Editor,tracked,external}:{tracked?:boolean;external?:boolean;Editor?:import("react").ComponentType<FullReviewProps>}={}) {
   const [manualId,openManual]=useState<number>();
   function finishManual(changed?:boolean){
     if(changed){
@@ -80,6 +81,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
     setRows(prev=>prev.map(x=>x.id!==r.id?x:{...x,manual:true,reason:undefined,token:c.choice,
       suggestions:[c,...x.suggestions.filter(y=>y.id!==c.id)]}));
     select(prev=>[...new Set([...prev,r.id])]);
+    filterGroup("");
     edit(undefined);
   }
   const [queue, setQueue] = useState<Item[]>(),
@@ -113,10 +115,15 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
         other.suggestions[0].id === r.suggestions[0].id,
     );
   const eligible = rows.filter((r) => r.token && !duplicate(r));
+  const [group,filterGroup]=useState("")
+  const evidenceFor=(r:Row)=>reviewEvidence(r,!!duplicate(r))
+  const groups=[...new Set(rows.map(r=>evidenceFor(r).group))]
+  const shown=tracked&&group&&groups.includes(group)?rows.filter(r=>evidenceFor(r).group===group):rows
   const picks = eligible.filter((r) => selected.includes(r.id));
   const finished = !!entries.length && rows.length === entries.length;
   function reset() {
     openManual(undefined);
+    filterGroup("");
     edit(undefined);
     setRows([]);
     select([]);
@@ -125,6 +132,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
     pause(false);
     setSaved([]);
     setReceipt(undefined);
+    order([]);notes({});
   }
   async function load() {
     const seq = ++sequence.current;
@@ -185,9 +193,32 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
       pause(false);
     }
   }
+  const [recorded,record]=useState(false)
+  const [ranking,rank]=useState(false)
+  const [priorities,order]=useState<number[]>([])
+  const [advice,notes]=useState<Record<number,string>>({})
+  async function prioritise(group=rows){
+    if(!window.confirm("Use external AI to review these matches?"))return
+    const seq=sequence.current
+    rank(true)
+    try{
+      const evidence=group.map(r=>[
+        duplicate(r)?"CONFLICT":!r.suggestions.length?"UNRESOLVED":r.suggestions.length>1?"AMBIGUOUS":r.suggestions[0].exact?"EXACT":"SIMILAR",
+        /^\d+\.\d+$/.test(r.chapter)?"FRACTIONAL":/^\d*$/.test(r.chapter)?"STANDARD":"SPECIAL"
+      ])
+      const result=await request<{order:number[];assisted:boolean;notes:string[];answer:string}>("moriarty/review","POST",{rows:evidence,entries:group.map(r=>r.id)})
+      if(sequence.current!==seq)return
+      if(result.assisted){
+        if(group.length>1)order(result.order.map(i=>group[i].id))
+        notes(prev=>({...prev,...Object.fromEntries(group.map((r,i)=>[r.id,result.notes[i]]))}))
+      }
+      tell(result.assisted?"AI suggestion · "+result.answer:"External analysis unavailable. Local checks remain in place.")
+    }catch{if(seq===sequence.current)tell("Local checks remain available.")}
+    finally{rank(false)}
+  }
   async function apply() {
     const data = (await save(
-      "match-assist/apply",
+      tracked?"moriarty/matches":"match-assist/apply",
       { tokens: picks.map((p) => p.token) },
       "POST",
       "Matches saved",
@@ -197,6 +228,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
       tell("Couldn’t confirm the save. Reload the list to check your matches.");
       return;
     }
+    record(!!tracked);
     setReceipt(data.receipt);
     setSaved(picks.map((p) => p.id));
     select([]);
@@ -205,7 +237,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
   }
   async function undo() {
     if (
-      await save("match-assist/undo", { receipt }, "POST", "Matches undone")
+      await save(recorded?"moriarty/undo":"match-assist/undo", recorded?{batch:receipt,actions:[]}:{ receipt }, "POST", "Matches undone")
     ) {
       await load();
       tell("Matches undone. Your list has been refreshed.");
@@ -241,7 +273,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
           {!rows.length && !running && (
             <>
               <small>
-                Unlinked titles across your whole library. Checking sends each title to enabled catalogue providers. Your names and chapters stay as saved.
+                Review unmatched titles. Your names and progress stay as saved.
               </small>
               <label>
                 Choose a batch
@@ -331,7 +363,20 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
               </>
             )
           )}
-          {(confirm ? picks : rows).map((r) => {
+          {tracked&&finished&&!confirm&&!receipt&&<div className="caseEvidence stack small">
+            <strong>Moriarty · {rows.filter(r=>duplicate(r)||!r.token).length} need closer review</strong>
+            <small>{rows.filter(r=>duplicate(r)).length} repeated targets · {rows.filter(r=>r.suggestions.length>1).length} with alternatives · {rows.filter(r=>r.chapter&&!/^\d+$/.test(r.chapter)).length} non-whole labels. Check editions and special chapters individually. Confirmed links appear in your action history.</small>
+            <div className="row wrap" aria-label="Review groups">
+              {["",...groups].map(g=><button key={g} aria-pressed={g===group} onClick={()=>filterGroup(g)}>{g||"All"} · {rows.filter(r=>!g||evidenceFor(r).group===g).length}</button>)}
+            </div>
+            <div className="row wrap">
+              <button disabled={!eligible.some(r=>shown.includes(r))} onClick={()=>select([...new Set([...selected,...eligible.filter(r=>shown.includes(r)).map(r=>r.id)])])}>Select eligible in view</button>
+              <button onClick={()=>select(selected.filter(id=>!shown.some(r=>r.id===id)))}>Skip group</button>
+            </div>
+            <small>Skipping leaves the entries unlinked for future review. Select all eligible matches above includes hidden groups.</small>
+            {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={()=>prioritise()}>{ranking?"Comparing…":"Investigate this batch with AI"}</button>}
+          </div>}
+          {(confirm ? picks : priorities.length?[...shown].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):shown).map((r) => {
             const [first, ...others] = r.suggestions;
             const reason = duplicate(r)
               ? "Same result for two entries"
@@ -341,6 +386,8 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
                 <div className="assistPair">
                   <div>
                     <strong>{r.title}</strong>
+                    {external&&!confirm&&!r.error&&<button type="button" disabled={ranking||running} onClick={()=>prioritise([r])}>Investigate with AI</button>}
+                    {external&&advice[r.id]&&<small>AI suggestion · {advice[r.id]}</small>}
                     <small>
                       {[r.edition, r.chapter ? "Ch. " + r.chapter : "Unread"]
                         .filter(Boolean)
@@ -354,6 +401,7 @@ export default function AssistedReview({Editor}:{Editor?:import("react").Compone
                     </>
                   )}
                 </div>
+                {tracked&&<small><strong>{evidenceFor(r).group}</strong> · {evidenceFor(r).reason}</small>}
                 {others.length > 0 && !confirm && (
                   <details>
                     <summary>Other possibilities ({others.length})</summary>

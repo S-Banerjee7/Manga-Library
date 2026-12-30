@@ -1,3 +1,4 @@
+import {AskButton} from "./Moriarty";
 import { LifetimeActivity } from "./ReadingPass";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -121,6 +122,7 @@ export default function Analytics() {
   const proportion = (n: number) => Math.round((100 * n) / (s.total || 1));
   return (
     <div className="stack insights">
+      <div><AskButton personal label="Explain my reading stats" initial="My stats"/></div>
       <LifetimeActivity/>
       <section className="panel stack overview">
         <div className="row wrap between">

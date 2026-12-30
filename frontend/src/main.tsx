@@ -1,3 +1,4 @@
+import {MoriartySettings,Assistant,Signature,useMoriarty} from "./Moriarty";
 import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
@@ -165,10 +166,11 @@ function Preferences() {
   return (
     <div className="stack settingsDesk">
       <div className="settingsNav">
-        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"],["welcome-tour","Welcome tour"]].map(([id,name])=>
+        <div className="row wrap">{[["security","Account"],["gmail","Gmail"],["delivery","Updates"],["inbox","Inbox"],["lily","Telegram"],["clock","Time zone"],["reading","Reading"],["privacy","Privacy"],["moriarty","Moriarty"],["welcome-tour","Welcome tour"]].map(([id,name])=>
           <button key={id} onClick={()=>document.getElementById(id)?.scrollIntoView({block:"start"})}>{name}</button>)}</div>
       </div>
       <AccountSecurity/>
+      <MoriartySettings/>
       <section id="welcome-tour" className="panel stack">
         <h2>Welcome tour</h2>
         <p>Explore Glypharyn again anytime. The examples won’t change your library or reading progress.</p>
@@ -231,12 +233,6 @@ function Preferences() {
       </section>
       <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
-      <p>{document.title} suggests titles based on what you read and like. When you search or check for new chapters, other sites may receive the title or series number.</p>
-      <details>
-        <summary>Which sites get this information?</summary>
-        <p>MangaBaka helps find titles. MangaUpdates and, when enabled, Kitsu can also receive your search. MangaUpdates and MangaDex use the series number to check for new chapters. MangaDex may also receive the title to find English chapters.</p>
-        <p>If enabled, WEBTOON, NovelUpdates and MADNovels can also check for chapters. You can always update your progress by hand.</p>
-      </details>
       <a href="/privacy.html">Read the privacy policy →</a>
       <Link to="/backup">Backup & restore →</Link>
       <Button
@@ -261,6 +257,8 @@ function Traffic(){
   return phase?<div role="progressbar" aria-label="Loading" className={"traffic "+phase}/>:null;
 }
 function Shell() {
+  const intelligence=useMoriarty();
+  const [asking,ask]=useState(false);
   useAccent();
   const [dismissed,dismiss]=useState(false);
   const { data: me } = useData<{ role: string; reader_zone?:string; welcome_step?:number|null; display_name?:string; username:string }>("me", 60000);
@@ -282,7 +280,7 @@ function Shell() {
     window.scrollTo(0, 0);
   }, [pathname]);
   useEffect(()=>{
-    if(!["#lily","#gmail","#security","#discussion","#moderation","#database"].includes(hash))return;
+    if(!["#moriarty","#welcome-tour","#delivery","#lily","#gmail","#security","#discussion","#moderation","#database"].includes(hash))return;
     // Lazy routes and data-backed sections can mount after navigation.
     const locate=()=>{
       if(hash==="#moderation"){
@@ -333,6 +331,7 @@ function Shell() {
         </Link>
         <nav>
           {me?.role==="MODERATOR"&&<div><NavLink to="/settings?panel=moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
+          {intelligence?.guide&&<div><button className="casePill" title="Ask Moriarty" aria-label="Ask Moriarty" onClick={()=>{useUI.setState({menu:false});ask(true)}}><Signature/><span>Moriarty</span></button></div>}
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
@@ -383,6 +382,7 @@ function Shell() {
         </Button>
         <Account />
       </header>
+      {asking&&intelligence?.guide&&<Assistant key={String(intelligence.personal)} close={()=>ask(false)}/>}
       <motion.main
         inert={saving}
         aria-busy={saving}

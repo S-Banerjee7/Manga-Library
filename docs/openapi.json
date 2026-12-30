@@ -389,6 +389,205 @@
         },
         "type": "object"
       },
+      "CaseEdition": {
+        "properties": {
+          "authors": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "CaseInspection": {
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/CaseProposal"
+            },
+            "type": "array"
+          },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "origins": {
+            "items": {
+              "$ref": "#/components/schemas/CaseOrigin"
+            },
+            "type": "array"
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEdition"
+            },
+            "type": "array"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/CaseSource"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "CaseOrigin": {
+        "properties": {
+          "provider": {
+            "type": "string"
+          },
+          "remote_key": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CaseProposal": {
+        "properties": {
+          "actor": {
+            "type": "integer"
+          },
+          "after": {
+            "type": "string"
+          },
+          "before": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "field": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "token": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CaseRecord": {
+        "properties": {
+          "actor": {
+            "type": "integer"
+          },
+          "approved": {
+            "type": "string"
+          },
+          "approved_value": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "string"
+          },
+          "edition": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "string"
+          },
+          "field_name": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "previous_value": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "undone": {
+            "type": "string"
+          },
+          "was_pinned": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "CaseSelection": {
+        "properties": {
+          "tokens": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "CaseSource": {
+        "properties": {
+          "checked": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "integer"
+          },
+          "problem": {
+            "type": "string"
+          },
+          "source_key": {
+            "type": "string"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CaseUndo": {
+        "properties": {
+          "ids": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "CatalogueSettings": {
         "properties": {
           "combine": {
@@ -856,6 +1055,48 @@
         ],
         "type": "object"
       },
+      "Controls": {
+        "properties": {
+          "dailyCap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groq": {
+            "type": "boolean"
+          },
+          "guide": {
+            "type": "boolean"
+          },
+          "openrouter": {
+            "type": "boolean"
+          },
+          "preferGroq": {
+            "type": "boolean"
+          },
+          "readerCap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "reviewReserve": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "taste": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "Count": {
         "properties": {
           "count": {
@@ -1001,6 +1242,49 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EditionOption": {
+        "properties": {
+          "authors": {
+            "type": "string"
+          },
+          "edition_uid": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "EnglishEvidence": {
+        "properties": {
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Release"
+            },
+            "type": "array"
+          },
+          "series": {
             "type": "string"
           }
         },
@@ -1247,6 +1531,20 @@
             "type": "string"
           },
           "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "FitMatch": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "taste": {
+            "$ref": "#/components/schemas/Taste"
+          },
+          "title": {
             "type": "string"
           }
         },
@@ -1766,6 +2064,17 @@
         },
         "type": "object"
       },
+      "LastChecks": {
+        "properties": {
+          "groq": {
+            "$ref": "#/components/schemas/ModelCheck"
+          },
+          "openrouter": {
+            "$ref": "#/components/schemas/ModelCheck"
+          }
+        },
+        "type": "object"
+      },
       "Lifetime": {
         "properties": {
           "activity": {
@@ -1776,6 +2085,19 @@
               "$ref": "#/components/schemas/PassCount"
             },
             "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Limit": {
+        "properties": {
+          "cap": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "reader": {
+            "format": "int64",
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1877,6 +2199,297 @@
             "type": "string"
           },
           "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ModelCheck": {
+        "properties": {
+          "latencyMs": {
+            "type": "integer"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyAction": {
+        "properties": {
+          "approved": {
+            "type": "string"
+          },
+          "batch": {
+            "type": "string"
+          },
+          "eligible": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "entry_id": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "linked": {
+            "type": "string"
+          },
+          "shelf": {
+            "type": "string"
+          },
+          "target": {
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          },
+          "undone": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyAdmin": {
+        "properties": {
+          "controls": {
+            "$ref": "#/components/schemas/Controls"
+          },
+          "health": {
+            "$ref": "#/components/schemas/MoriartyHealth"
+          },
+          "readers": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyReader"
+            },
+            "type": "array"
+          },
+          "usage": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyUsage"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyChoice": {
+        "properties": {
+          "chapter": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "latest": {
+            "type": "string"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "shelves": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyEntry": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "MoriartyHealth": {
+        "properties": {
+          "active": {
+            "type": "integer"
+          },
+          "last": {
+            "$ref": "#/components/schemas/LastChecks"
+          },
+          "models": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyModel"
+            },
+            "type": "array"
+          },
+          "reasoning": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyModel"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyIssue": {
+        "properties": {
+          "dismiss": {
+            "type": "string"
+          },
+          "edition_uid": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "issue": {
+            "type": "string"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "spacing": {
+            "$ref": "#/components/schemas/CaseProposal"
+          },
+          "stamp": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyModel": {
+        "properties": {
+          "endpoint": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "ready": {
+            "type": "boolean"
+          },
+          "retryAt": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyPolicy": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "external": {
+            "type": "boolean"
+          },
+          "global": {
+            "type": "boolean"
+          },
+          "guide": {
+            "type": "boolean"
+          },
+          "personal": {
+            "type": "boolean"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "taste": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyReader": {
+        "properties": {
+          "cap": {
+            "type": "integer"
+          },
+          "credited": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "MoriartyReply": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "assisted": {
+            "type": "boolean"
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyChoice"
+            },
+            "type": "array"
+          },
+          "hits": {
+            "items": {
+              "$ref": "#/components/schemas/Comic"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "route": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "answer"
+        ],
+        "type": "object"
+      },
+      "MoriartyUsage": {
+        "properties": {
+          "actor": {
+            "type": "integer"
+          },
+          "attempts": {
+            "type": "integer"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "task": {
             "type": "string"
           }
         },
@@ -2046,6 +2659,26 @@
         },
         "type": "object"
       },
+      "PageFit": {
+        "properties": {
+          "count": {
+            "type": "integer"
+          },
+          "matches": {
+            "items": {
+              "$ref": "#/components/schemas/FitMatch"
+            },
+            "type": "array"
+          },
+          "themes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Pair": {
         "properties": {
           "code": {
@@ -2123,6 +2756,20 @@
         },
         "type": "object"
       },
+      "Preferences": {
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "external": {
+            "type": "boolean"
+          },
+          "personal": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
       "Preview": {
         "properties": {
           "reason": {
@@ -2182,6 +2829,24 @@
             "type": "boolean"
           },
           "stage": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Question": {
+        "properties": {
+          "external": {
+            "type": "boolean"
+          },
+          "focus": {
+            "type": "string"
+          },
+          "subject": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "text": {
             "type": "string"
           }
         },
@@ -2472,6 +3137,12 @@
       },
       "ReleasePage": {
         "properties": {
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "enabled": {
             "type": "boolean"
           },
@@ -2489,6 +3160,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "saved": {
+            "$ref": "#/components/schemas/EnglishEvidence"
           },
           "series": {
             "type": "string"
@@ -2533,6 +3207,78 @@
           },
           "title": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "Result": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "assisted": {
+            "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "order": {
+            "items": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "Reversal": {
+        "properties": {
+          "actions": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "batch": {
+            "format": "uuid",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "ReviewInput": {
+        "properties": {
+          "entries": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "rows": {
+            "items": {
+              "items": {
+                "enum": [
+                  "EXACT",
+                  "SIMILAR",
+                  "AMBIGUOUS",
+                  "UNRESOLVED",
+                  "CONFLICT",
+                  "FRACTIONAL",
+                  "SPECIAL",
+                  "STANDARD"
+                ],
+                "type": "string"
+              },
+              "type": "array",
+              "uniqueItems": true
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2602,6 +3348,24 @@
             "type": "array"
           }
         },
+        "type": "object"
+      },
+      "ShelfApproval": {
+        "properties": {
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyEntry"
+            },
+            "type": "array"
+          },
+          "shelf": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "shelf",
+          "entries"
+        ],
         "type": "object"
       },
       "SourceAction": {
@@ -2696,11 +3460,41 @@
       },
       "SourcePreview": {
         "properties": {
+          "adapter": {
+            "type": "boolean"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "duplicates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionOption"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Release"
             },
             "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "remote": {
+            "type": "string"
           },
           "synopsis": {
             "type": "string"
@@ -2877,6 +3671,33 @@
           },
           "series": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Taste": {
+        "properties": {
+          "cautions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "confidence": {
+            "type": "string"
+          },
+          "matches": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "score": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "verdict": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -5452,6 +6273,742 @@
         ],
         "tags": [
           "moderation"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty": {
+      "get": {
+        "operationId": "intelligenceStatus",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoriartyAdmin"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "administrator"
+      },
+      "put": {
+        "operationId": "configureIntelligence",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Controls"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/cancel": {
+      "post": {
+        "operationId": "cancelInference",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/cases": {
+      "get": {
+        "operationId": "cases",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int32",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MoriartyIssue"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      },
+      "post": {
+        "operationId": "resolveCases",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseSelection"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/cases/history": {
+      "delete": {
+        "operationId": "pruneCases",
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      },
+      "get": {
+        "operationId": "caseHistory",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CaseRecord"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/cases/undo": {
+      "post": {
+        "operationId": "undoCases",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaseUndo"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/cases/{edition}/inspect": {
+      "post": {
+        "operationId": "inspectCase",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "edition",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "refresh",
+            "required": false,
+            "schema": {
+              "default": false,
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaseInspection"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "case-files"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/limit": {
+      "put": {
+        "operationId": "changeBudget",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Limit"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/moriarty/reset/{reader}": {
+      "post": {
+        "operationId": "resetAllowance",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "reader",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
         ],
         "x-access": "administrator"
       }
@@ -11315,6 +12872,705 @@
         ],
         "tags": [
           "profiles"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty": {
+      "get": {
+        "operationId": "assistance",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoriartyPolicy"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      },
+      "put": {
+        "operationId": "changeAssistance",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preferences"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/ask": {
+      "post": {
+        "operationId": "askMoriarty",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoriartyReply"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/collection": {
+      "post": {
+        "operationId": "approveShelf",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShelfApproval"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "actions"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/highlights": {
+      "post": {
+        "operationId": "pageHighlights",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "items": {
+                  "format": "int64",
+                  "type": "integer"
+                },
+                "type": "array"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageFit"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/history": {
+      "get": {
+        "operationId": "actionHistory",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/MoriartyAction"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "actions"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/matches": {
+      "post": {
+        "operationId": "approveMatches",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Batch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "actions"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/review": {
+      "post": {
+        "operationId": "prioritiseReview",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Result"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/taste/{manga}": {
+      "get": {
+        "operationId": "analyseTaste",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "manga",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/Taste"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "moriarty"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/moriarty/undo": {
+      "post": {
+        "operationId": "reverseActions",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Reversal"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "actions"
         ],
         "x-access": "authenticated"
       }

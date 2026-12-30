@@ -1,6 +1,8 @@
 # One Render service and Enzonic MySQL
 
-## Upgrading from Flyway 16–25
+## Upgrading from Flyway 16–26
+
+V28 adds [Moriarty state](BACKUP_AND_RECOVERY.md#v28-moriarty). Leave external credentials absent during rollout and recovery. Check that Admin → Moriarty shows Paused on a fresh upgrade. Assign a recovery operator and an independent maintenance monitor before beginning.
 
 V21 adds the welcome step. V22 adds onboarding editions, shared alert choices, exclusions and comment destinations. V23 retains a private original title, saved tracking choices and a settings revision. V24 adds the direct reply target and a separate Telegram chapter preference. V25 adds reporting days and separate rereads. V26 adds edition source revisions and tracks gaps in scheduled backup verification. The release name is independent of this number. Leave automatic deployment off. First record the live commit, verified backup, reader inventory and UTC settings. Test the archive in a fresh isolated database using [the recovery procedure](BACKUP_AND_RECOVERY.md). Do not proceed until the operator approves the release. See [release checks](docs/RELEASE.md) and [the settings reference](docs/CONFIGURATION.md).
 

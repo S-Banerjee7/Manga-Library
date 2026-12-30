@@ -82,7 +82,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
     </div>
     {!reader && <p>Connect a private chat to check progress, send reading notes and get chapter alerts.
       Use <code>/status</code> to change a title’s reading status.
-      Telegram receives your messages and replies. Admins can see which commands you use and when you connect.</p>}
+      <a href="/privacy.html">Privacy details</a></p>}
     {reader && <div className="row wrap">
       <Button variant="outline" disabled={disabled} onClick={()=>{
         if(d.blocked || confirm("Block bot access and disconnect both chats for @"+name+"?")) void change(d.blocked?"allow":"block");

@@ -198,7 +198,7 @@ test("reader validation, duplicate errors and last sign-in wins", async ({page, 
     const dbPanel=page.getByRole("button",{name:/Database & Backup/});
     await dbPanel.click();
     await expect(page.locator(".databasePanel")).toContainText("Connected");
-    await expect(page.locator(".databasePanel")).toContainText("Flyway V26");
+    await expect(page.locator(".databasePanel")).toContainText("Flyway V28");
     await expect(page.locator(".databasePanel")).toContainText("Configure independent storage");
     await expect(page.getByRole("button",{name:"Create Database Backup"})).toBeDisabled();
     await dbPanel.click();

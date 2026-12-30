@@ -1,0 +1,220 @@
+.casePill,
+.caseDialog,
+.caseEvidence {
+  --silver: #dce6e9;
+  --jade: #78e4bb;
+  color: var(--silver);
+  background: #121a20;
+  border: 1px solid #3e5355;
+}
+button.casePill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  min-height: 38px;
+  padding: 7px 14px;
+  border-radius: 99px;
+  width: fit-content;
+  background: linear-gradient(120deg, #1e2933, #0e151a);
+  color: #e3eaef;
+  font-size: 0.9rem;
+  max-width: 100%;
+}
+button.casePill:hover,
+button.casePill:focus-visible {
+  color: var(--jade);
+  border-color: var(--jade);
+}
+.casePill svg,
+.caseDialog h2 svg {
+  width: 18px;
+  color: var(--jade);
+  flex-shrink: 0;
+}
+.casePill strong {
+  border-radius: 100%;
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  place-items: center;
+  height: 40px;
+  width: 40px;
+  border: 2px solid;
+  font-size: 0.83rem;
+}
+.casePill .high {
+  color: #71f1b9;
+}
+.casePill .mid {
+  color: #9dcaff;
+}
+.casePill .low {
+  color: #ffc090;
+}
+.caseTaste {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+}
+.caseEvidence {
+  border-radius: 14px;
+  padding: 1rem;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.caseDialog {
+  padding: 0;
+  border-radius: 22px;
+  margin: auto;
+  width: min(540px, 94vw);
+  max-height: 90dvh;
+  box-shadow: 0 20px 72px #0007;
+  background:
+    radial-gradient(ellipse at top left, #203835, transparent 63%), #10151b;
+}
+.caseDialog::backdrop {
+  background: #030709bd;
+}
+.caseDialog > section {
+  padding: clamp(16px, 4vw, 28px);
+  max-height: 88dvh;
+  overflow: auto;
+}
+.caseDialog h2,
+.caseDialog h3 {
+  font-family: Georgia, serif;
+  letter-spacing: 0.01em;
+  color: #f0f4f4;
+  font-weight: 400;
+}
+.caseDialog h2 {
+  font-size: 1.65rem;
+}
+.caseDialog h3 {
+  font-size: 1.5rem;
+}
+.caseDialog .caseLog {
+  overflow-y: auto;
+  min-height: 190px;
+  max-height: 46dvh;
+  overflow-wrap: anywhere;
+  padding: 10px 2px;
+}
+.caseLog article {
+  border-left: 2px solid #4ea889;
+  padding-left: 14px;
+}
+.caseDialog a,
+.caseDialog button:hover {
+  color: var(--jade);
+}
+.caseDialog small,
+.caseEvidence small {
+  color: #b1c2c8;
+  display: block;
+}
+.caseDialog p,
+.caseEvidence p {
+  color: var(--silver);
+}
+.caseDialog input:not([type="checkbox"]),
+.caseDialog select {
+  background: #0d1319;
+  color: #fff;
+  border: 1px solid #5e757a;
+  border-radius: 12px;
+  padding: 12px;
+  width: 100%;
+}
+.caseDialog button:not(.casePill) {
+  background: transparent;
+  color: #dce6e9;
+  padding: 6px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .caseDialog[open],
+  .caseEvidence,
+  .caseLog article,
+  .casePill strong {
+    animation: caseIn 0.23s ease-out;
+  }
+  @keyframes caseIn {
+    from {
+      transform: translateY(5px);
+      opacity: 0.4;
+    }
+    to {
+      transform: none;
+      opacity: 1;
+    }
+  }
+}
+svg.professor:not(.portrait) {
+  box-sizing: content-box;
+  width: 22px;
+  height: 23px;
+  background: #080e14;
+  padding: 4px;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+svg.professor.portrait {
+  width: 75px;
+  height: 78px;
+  margin: 0 auto 6px;
+}
+.casePill svg.professor:not(.portrait) {
+  padding: 0;
+  background: transparent;
+}
+.caseDialog .caseLog .portrait + h3 {
+  text-align: center;
+}
+
+button.professorSwitch {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  gap:clamp(7px,2vw,14px);
+  width:100%;
+  height:auto;
+  min-height:74px;
+  padding:12px clamp(10px,3vw,20px);
+  color:#e1e6ec;
+  background:linear-gradient(110deg,#19232e,#0f151b);
+  border:1px solid #465364;
+  border-radius:16px;
+  box-shadow:inset 0 1px 0 #ffffff09;
+}
+button.professorSwitch[aria-checked=true] {
+  background:radial-gradient(ellipse at 0% 100%,#17433977,transparent 70%),linear-gradient(105deg,#121d22,#0c161b);
+  border-color:#337769;
+}
+button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3px}
+.professorSwitch .professor {width:34px;height:36px;flex:none}
+.professorSwitch .powerName {font:600 1.17rem/1.32 Georgia,serif;flex:1;white-space:normal}
+.professorSwitch .powerName small {display:block;color:#c4cfd5;font:500 .78rem/1.6 system-ui,sans-serif}
+.powerState {font-weight:600;font-size:.88rem}
+.powerTrack {
+  position:relative;
+  flex:0 0 42px;
+  background:#53606c;
+  height:24px;
+  border-radius:20px;
+}
+.powerTrack::before {
+  content:"";
+  position:absolute;
+  inset:3px auto auto 3px;
+  width:18px;
+  height:18px;
+  background:#f5f8fb;
+  border-radius:50%;
+}
+.professorSwitch[aria-checked=true] .powerState {color:#8af1ce}
+.professorSwitch[aria-checked=true] .powerTrack {background:#7de8c3}
+.professorSwitch[aria-checked=true] .powerTrack::before {transform:translateX(18px);background:#10231e}
+@media(prefers-reduced-motion:no-preference){
+  .powerTrack::before {transition:transform .16s ease-out}
+}
+@media(max-width:360px){.professorSwitch .powerState {display:none}}

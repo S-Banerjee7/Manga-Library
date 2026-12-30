@@ -10,7 +10,7 @@ The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticat
 | GET /api/reading/{id} | Latest 100 passes for an owned entry, open pass first. |
 | POST /api/reading/{id} | Send revision, action, requestId and the applicable session UID, label, target, full and confirm fields. Use a new UUID per action. Refresh on conflict. |
 | GET /api/admin/sources | Admin revision history, 25 per page. Pass the last version ID as before for older rows. |
-| POST /api/admin/sources | Admin preview, draft, test, activate, disable or archive. Preview is offline. Test uses the saved version and operator restrictions. |
+| POST /api/admin/sources | Admin suggest, preview, draft, test, activate, disable or archive. Suggest accepts a title or alias in data and an optional series address in config.endpoint. It reports local editions, duplicate bindings and supported capabilities. Preview is offline. Test uses the saved version and operator restrictions. |
 | GET /api/admin/capacity | Admin only. Returns limit, used and nonnegative remaining. Counts every account. |
 | GET /api/me | Includes welcome_step. Null indicates no automatic tour, 0–5 a pending step and 6 dismissal or completion. |
 | PUT /api/me/welcome | Signed-in reader with CSRF. Send {"step":2}. Only pending state changes. A completed reader cannot be re-enrolled this way. |
@@ -198,3 +198,32 @@ Set a non-numeric position without inferring chapter records
 ```
 
 Use current IDs and revisions from your installation. Status 400 means invalid input, 401 a missing session, 403 a rejected request, 404 a missing record and 409 a duplicate or concurrency conflict. On conflict re-read before editing. Never blindly replay a progress increment.
+
+## Moriarty · V28 candidate
+
+All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs or executable commands. A suggested theme must match the supported vocabulary. Case inspection includes related editions and conflicting chapter labels for review.
+
+| Method and path | Contract |
+| --- | --- |
+| GET / PUT `/api/moriarty` | Effective feature gates and reader choices. Write the complete enabled, personal and external booleans. |
+| POST `/api/moriarty/ask` | Use text (1–240 characters) for questions. For explicit external analysis use external true with focus chat, or supply focus taste, chapters, catalogue or source with a subject ID. Chapters uses an owned entry. Catalogue and source require an administrator. Results can include notes, route, hits or owned entries. |
+| GET `/api/moriarty/taste/{manga}` | Unbanned catalogue ID outside the owner’s linked library. Missing or null score means insufficient evidence. |
+| POST `/api/moriarty/review` | Two to twelve flag sets for ordering, or one to twelve with corresponding unique entries from fresh previews for individual or batch analysis. Returns order, assisted and optional explanations. Match preview tokens remain authoritative. |
+| POST `/api/moriarty/matches` | Selected match-assist tokens. Returns a durable batch UUID in receipt. |
+| POST `/api/moriarty/collection` | Existing shelf and 1–12 entries with id and revision. Returns a receipt. |
+| GET `/api/moriarty/history` | Latest 120 owner action rows. Eligibility is checked again on undo. |
+| POST `/api/moriarty/undo` | Batch UUID plus actions array of action IDs. Empty selects all outstanding rows in that batch. Conflicts abort the transaction. |
+| GET / PUT `/api/admin/moriarty` | Admin status, model readiness, attempts and controls. Send the complete controls object including current revision and reviewReserve (0 through dailyCap). |
+| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 100. Null restores the default. No administrator-specific cap. |
+| POST `/api/moriarty/highlights` | Array of 1–60 catalogue IDs. Returns genre counts and up to four personal fits of at least 60%. No ranking mutation. |
+| POST `/api/admin/moriarty/cancel` | Cancel active model work and discard cached orderings. No refund. |
+| POST `/api/admin/moriarty/reset/{reader}` | Credit attempts already made by a non-admin against that reader’s UTC day limit. Aggregate counters remain. |
+| GET `/api/admin/moriarty/cases` | Zero-based page, up to 24 issues, dismissal tokens and possible spacing proposals. |
+| POST `/api/admin/moriarty/cases/{edition}/inspect` | Edition UUID. Returns source state and available choices. Explicit refresh=true compares an authorized metadata provider. |
+| POST `/api/admin/moriarty/cases` | Submit tokens array with 1–24 server offers. Rechecks actor, field, current evidence and edition. |
+| GET or DELETE `/api/admin/moriarty/cases/history` | 48 latest shared actions, optional exclusive before ID. DELETE removes up to 500 reversals older than 30 days. |
+| POST `/api/admin/moriarty/cases/undo` | Submit ids array of 1–24 actions. A later live correction or differing value prevents reversal. |
+
+Release listings may include saved English evidence. The readers response includes a conflicts array. Preserve the series identity when combining pages. Missing or conflicting evidence must never supply a speculative URL.
+
+Expect 400 for disabled or invalid requests, 401 after session expiry, 403 for CSRF or role failure, 404 for inaccessible records and 409 for stale writes. An unavailable model can still return a successful local result.

@@ -20,7 +20,7 @@ Use [operations](docs/OPERATIONS.md) to run independently and [the release check
 | Recovery | recovery/MigrationGate, RecoveryService, BackupLedger, MysqlSnapshot and VaultArchive. Flyway SQL lives under backend/src/main/resources/db/migration. Personal exports and operator archives have different scopes. |
 | Web client | frontend/src/main.tsx mounts authenticated routes. api.ts handles CSRF and query state. ReadingActions.tsx queues optimistic quick writes. Welcome.tsx is lazy loaded. Keep the original logo and reader themes. See [onboarding](docs/ONBOARDING.md). |
 
-Glypharyn owns the application. Lily shares its library, notification preferences and permissions through Telegram. Moriarty is a future project without a runtime, provider grant or production data feed. See [decisions](DECISIONS.md), [roadmap](ROADMAP.md), [provider policy](PROVIDERS.md) and [tests](TESTING.md).
+Glypharyn owns the application. Lily shares its library, notification preferences and permissions through Telegram. [Moriarty](docs/MORIARTY.md) is a disabled-by-default module in this V28 candidate. It reads local ranking signals and delegates personal changes to existing services. CaseFiles validates and records approved shared metadata edits. ChapterEvidence stores public English chapter identifiers independently of model availability. See [decisions](DECISIONS.md), [roadmap](ROADMAP.md), [provider policy](PROVIDERS.md) and [tests](TESTING.md).
 
 ## V19 edition identity and clocks
 
@@ -44,7 +44,10 @@ flowchart TD
   Security --> Core
   Core --> MySQL[(MySQL)]
   Core --> Ranking[Local ranking]
-  Ranking -.-> Moriarty[Project Moriarty · reserved]
+  Security --> Moriarty[Project Moriarty]
+  Moriarty --> Ranking
+  Moriarty --> Core
+  Moriarty -.-> Router[Optional analysis]
   Core --> Sources[Provider adapters]
   Security --> Mail[HTTPS email]
   Security --> Backup[Admin recovery]
@@ -61,7 +64,7 @@ Role checks operate on authenticated account IDs. Each protected request compare
 
 Account creation serializes on the administrator row. Username and verified email are database-unique. The Mail interface isolates credential handling. Verification uses purpose-bound single-use SHA-256 digests with a 20-minute lifetime. Public issuance and completion have a process-wide rate budget plus per-address delivery cooldown. Passwords use BCrypt. A reset requires the still-bound address and revokes linked chats. Use edge throttling and durable abuse controls before a public launch.
 
-FREE and PREMIUM are dormant account labels. All readers retain the same features. Plan labels never confer permissions. Future Lily capabilities and ad-free preferences belong behind server-side eligibility decisions, independently of staff roles. Project Moriarty may implement `RecommendationProvider` behind opt-in controls. Require an owner-scoped preview and explicit confirmation for future write actions. Never pass account credentials, recovery data or private reading histories to a model.
+FREE and PREMIUM are dormant account labels. All readers retain the same features. Plan labels never confer permissions. Future Lily capabilities and ad-free preferences belong behind server-side eligibility decisions, independently of staff roles. Project Moriarty reads Ranking without replacing `RecommendationProvider`. Its web client previews selections and asks for confirmation. The server rechecks the actor, grants, targets and revisions. Never pass account credentials, recovery data or private reading histories to a model.
 
 ### Capacity review
 
@@ -125,7 +128,7 @@ The local ranking profile combines the library, Discover favorites, bookmarks an
 
 RecommendationProvider ranks up to 1,000 cached candidates. Ratings, completion, favorite flags and explicit reactions contribute preference weights. The ranker weighs tags at 40%, genres at 32%, authors at 16% and format at 12%, normalized over available fields. Logarithmic scaling moderates the influence of common labels. Hide, like and dislike remove the reacted title from the current feed. Like and dislike also influence related candidates. Local title keys, aliases and IDs exclude known entries. The score is a ranking aid. Imported chapter counts are never interpreted as reading frequency.
 
-The optional RecommendationReranker and EmbeddingProvider contracts reserve future integration points. A local Spring AI or Ollama adapter should operate on a small verified candidate set, check permissions and validate returned IDs, with Java ranking as fallback. No inference service is installed or invoked.
+The optional RecommendationReranker and EmbeddingProvider contracts reserve future integration points. A local Spring AI or Ollama adapter should operate on a small verified candidate set, check permissions and validate returned IDs, with Java ranking as fallback. Neither contract is needed to run For You. The optional Moriarty router is independent of both.
 
 ## Client
 

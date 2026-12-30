@@ -28,7 +28,7 @@ All rows take effect at process startup. In Compose, edit the private .env and r
 | DB_PROVIDER, DB_QUOTA_BYTES | Optional dashboard label and positive byte limit. Default inferred MySQL or Enzonic and 0 for unknown. Example 3000000000 only for a confirmed decimal 3 GB quota. Table and index estimates cannot measure host-level free space. |
 | METADATA_ENABLED, METADATA_INTERVAL_MS, METADATA_REFRESH_DAYS | true, 2600 milliseconds and 7 days. Use false for isolated runs. Keep positive conservative intervals and test provider load before changing. |
 | MANGABAKA_JSONL | Optional path /data/series.jsonl in the container. Compose mounts storage read-only. Missing source prevents local dump ingestion. |
-| SOURCE_MB, SOURCE_MU, SOURCE_DEX, SOURCE_KITSU | Default true for the respective provider gates. Kitsu also requires the administrator’s catalogue opt-in, initially off. Respect [provider conditions](../PROVIDERS.md). |
+| SOURCE_WS, SOURCE_MB, SOURCE_MU, SOURCE_DEX, SOURCE_KITSU | Default true for the respective provider gates. Kitsu also requires the administrator’s catalogue opt-in, initially off. Respect [provider conditions](../PROVIDERS.md). |
 | SOURCE_NU, SOURCE_WT, SOURCE_MAD | Default false. Enable only permitted NovelUpdates, WEBTOON or MADNovels lookups. Disabled sources cannot supply fresh records. |
 
 ## Optional external services
@@ -61,3 +61,32 @@ Existing adapters continue to work without registry settings. Each additional au
 | GLYPH_SOURCE_NORTH_42_EN_TOKEN | Optional server-side bearer credential for this binding and origin only. Never put it in templates, samples, repository files or logs. |
 
 Leave these unset until access, storage, attribution and sharing are approved. Recreate the application with the approved runtime environment after a change. For Docker Compose, explicitly map just the permitted names into the application service with a private override file. Operator approval for new origins is intentional. A failed pin or TLS check stops the request. Review [mapping and fallback](READING_AND_SOURCES.md).
+
+## Moriarty ranking
+
+The V28 build starts without any model configuration. Leave the provider credentials empty. After an authorized migration, use **Admin → Moriarty → Everyone** to try local features. Confirm the change. Reader access and personal analysis default on once available. Use Settings → Moriarty → My account to change only your own preference. External analysis starts disabled.
+
+| Private server variable | What to supply for optional external analysis |
+| --- | --- |
+| MORIARTY_GROQ_KEY | API key from a dedicated [Groq project](https://console.groq.com/keys) on a verified free-only organization with zero data retention enabled |
+| MORIARTY_GROQ_MODEL | One reviewed model ID. The code accepts `openai/gpt-oss-20b` or `openai/gpt-oss-120b`. Confirm availability and applicable terms again. |
+| MORIARTY_GROQ_FREE_ZDR_UNTIL | Last approved UTC day for that key, plan and model in YYYY-MM-DD format |
+| MORIARTY_OPENROUTER_KEY | Dedicated [OpenRouter key](https://openrouter.ai/settings/keys) with logging disabled, no paid access or automatic funding, training disabled and only approved zero-retention routes |
+| MORIARTY_OPENROUTER_MODEL | A currently listed, reviewed `publisher/model:free` ID that supports the required privacy controls. Avoid automatic model selectors. |
+| MORIARTY_OPENROUTER_FREE_ZDR_UNTIL | Same expiry rule as Groq. A missing, invalid, past or more than 30 days ahead date blocks the route. |
+| MORIARTY_GROQ_REASON_MODEL, MORIARTY_OPENROUTER_REASON_MODEL | Optional second approved model for complex tasks. Empty inherits the ordinary model. The same review must cover both. |
+| MORIARTY_CLOUDFLARE_ENABLED | Defaults false. Enable only on a dedicated Workers Free account with paid upgrades disabled and approval for inference. Turn off and restart to remove this route. |
+| MORIARTY_CLOUDFLARE_ACCOUNT, MORIARTY_CLOUDFLARE_KEY | Private account ID and scoped Workers AI token from the Cloudflare dashboard. Do not enable gateway logging. |
+| MORIARTY_CLOUDFLARE_MODEL, MORIARTY_CLOUDFLARE_REASON_MODEL | Reviewed Workers AI model. Use `@cf/meta/llama-3.3-70b-instruct-fp8-fast` or `@cf/meta/llama-3.1-8b-instruct-fast` only after checking availability. Second model optional. |
+| MORIARTY_CLOUDFLARE_FREE_ZDR_UNTIL | UTC review expiry as above. The master switch, personal consent and budgets also apply. |
+
+1. Read the [provider review](MORIARTY.md#provider-review). A review date is an operator attestation. The server cannot verify your live billing plan, upstream rights or retention settings. If the provider cannot enforce zero spend and the required privacy policy, leave its settings empty.
+2. Create a separate key in the provider console only after approval. Put the reviewed settings in the private server environment. Compose maps these settings into the backend. Never use a Vite variable, client storage or a source token. Recreate the backend after a change. Revoke approval and clear the date before changing accounts, plans or models.
+3. In Admin → Moriarty check the model status, set low caps, choose provider order and enable only approved providers. Save. On an authorized synthetic reader, enable external analysis in Settings → Moriarty and explicitly request it on a multi-result theme query. Check the daily usage row and fallback. No automatic test prompt is sent.
+4. To stop, disable the provider in Admin and save. For Cloudflare also disable its environment switch. Remove the settings, revoke the key and restart the backend. Recheck local search. Revoke old keys immediately after suspected exposure. Never paste a response, token or authorization header into diagnostics.
+
+### Budget example
+
+Start with the master and providers paused, four attempts per reader, twenty global and zero reserved. Saving a reserve of five leaves at most fifteen attempts for non-review tasks combined. Review can use any remaining global capacity. Per-provider ceilings and account limits still apply. The reserve is a database control. There is no background inference budget because there is no background model worker. Zero as a reader override suspends that reader’s external analysis until changed. **Reset allowance** credits today’s existing attempts once against the personal cap. Repeating it without new usage creates no extra credit.
+
+The provider choice sets the first preference among equally healthy routes. A slow or failed last response can move a route behind an alternative. **Refresh status** shows local attempts remaining and the latest timing or failure category. **Cancel active analysis** interrupts pending work and clears temporary results. A request already received upstream can still count. Saving global controls also cancels in-flight analysis. No setting permits billing.

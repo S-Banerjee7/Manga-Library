@@ -21,7 +21,7 @@ public class Catalogue {
   final ReleaseClient releases;
   final SourceOptions sources;
 
-  Comic refresh(long id) {
+  public Comic refresh(long id) {
     var keys=EditionSources.keys(db,id);
     if(keys.isEmpty())throw new IllegalStateException("No verified external identifiers");
     var old=db.queryForMap("select * from catalogue where id=?",id);
@@ -261,8 +261,8 @@ public class Catalogue {
         insert into catalogue(id,title,aliases,format,genres,tags,authors,artists,summary,cover,url,published,publication,community,total,mu_id,edition_uid)
         values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
         """ + (update ? """
-        as n on duplicate key update title=n.title,aliases=coalesce(nullif(n.aliases,''),catalogue.aliases),format=n.format,
-        genres=coalesce(nullif(n.genres,''),catalogue.genres),tags=coalesce(nullif(n.tags,''),catalogue.tags),authors=coalesce(nullif(n.authors,''),catalogue.authors),artists=coalesce(nullif(n.artists,''),catalogue.artists),summary=coalesce(nullif(n.summary,''),catalogue.summary),cover=coalesce(nullif(n.cover,''),catalogue.cover),url=coalesce(nullif(n.url,''),catalogue.url),published=coalesce(n.published,catalogue.published),
+        as n on duplicate key update title=if(catalogue.reviewed_fields & 1,catalogue.title,n.title),aliases=if(catalogue.reviewed_fields & 2,catalogue.aliases,coalesce(nullif(n.aliases,''),catalogue.aliases)),format=n.format,
+        genres=if(catalogue.reviewed_fields & 4,catalogue.genres,coalesce(nullif(n.genres,''),catalogue.genres)),tags=if(catalogue.reviewed_fields & 8,catalogue.tags,coalesce(nullif(n.tags,''),catalogue.tags)),authors=coalesce(nullif(n.authors,''),catalogue.authors),artists=coalesce(nullif(n.artists,''),catalogue.artists),summary=if(catalogue.reviewed_fields & 16,catalogue.summary,coalesce(nullif(n.summary,''),catalogue.summary)),cover=if(catalogue.reviewed_fields & 32,catalogue.cover,coalesce(nullif(n.cover,''),catalogue.cover)),url=coalesce(nullif(n.url,''),catalogue.url),published=coalesce(n.published,catalogue.published),
         publication=coalesce(nullif(n.publication,''),catalogue.publication),community=coalesce(n.community,catalogue.community),total=coalesce(n.total,catalogue.total),mu_id=coalesce(n.mu_id,catalogue.mu_id),last_failure=null,refreshed=now(6)
         """ : ""),
         c.id(),

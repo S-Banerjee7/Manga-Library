@@ -95,8 +95,55 @@ class Gmail implements Mail {
     boolean releases=body.contains("NEW ON YOUR SHELVES");
     String subject=releases?(body.startsWith("FROM THE LIBRARY DESK")?"New chapters and account updates":"New chapters in your library"):"Replies and account updates";
     if(body.contains("catalogue reports a publication change"))subject=releases?"New chapters and series updates":"Series status update";
-    deliver(recipient,subject,body.replace("FROM THE LIBRARY DESK","Account activity").replace("NEW ON YOUR SHELVES","New chapters")
-        +"\nLily’s updates · Manage or stop emails in Settings.","",site()+"/settings#delivery");
+    deliver(recipient,digestSubject(body,subject),body,"",site()+"/settings#delivery");
+  }
+  static String digestSubject(String body,String fallback){
+    var items=body.lines().filter(s->s.startsWith("• ")).toList();
+    if(items.size()==1 && items.getFirst().startsWith("• Dropbox backup · "))
+      return items.getFirst().endsWith(" · uploaded and verified. See Database & Backup.")
+          ?"Dropbox backup verified":"Check your Dropbox backup";
+    return fallback;
+  }
+  static String plainDigest(String body){
+    return body.strip().replace("FROM THE LIBRARY DESK","Account activity")
+        .replace("NEW ON YOUR SHELVES","New chapters").replace("\n• ","\n\n• ")
+        +"\n\nManage email updates in Settings.";
+  }
+  static String digestHtml(String site,String subject,String body){
+    var out=new StringBuilder("""
+        <!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+        <body style="margin:0;background:#f4f3fa;font-family:Arial,sans-serif;color:#282339">
+        <div style="max-width:540px;margin:auto;padding:20px 16px;background:#fff;overflow-wrap:anywhere">
+        <strong style="font-size:15px;color:#6038ad">%s</strong>
+        <h1 style="margin:16px 0 14px;font-size:21px;line-height:1.25">%s</h1>
+        """.formatted(NAME,escape(subject)));
+    boolean single=body.lines().filter(s->s.startsWith("• ")).count()==1;
+    for(String line:body.lines().toList()){
+      if(line.isBlank())continue;
+      if(line.equals("FROM THE LIBRARY DESK")||line.equals("NEW ON YOUR SHELVES")){
+        if(!single)out.append("<h2 style='font-size:16px;margin:24px 0 4px;color:#604594'>")
+            .append(line.startsWith("FROM")?"Account activity":"New chapters").append("</h2>");
+      }else if(line.startsWith("• ")){
+        String item=line.substring(2);
+        out.append("<div style='border-top:1px solid #e0dceb;padding:15px 0 5px;margin-top:12px;font-size:16px;line-height:1.5'>");
+        if(item.startsWith("Dropbox backup · ")){
+          String[] parts=item.split(" · ",3);
+          if(parts.length==3){
+            String result=parts[2].replace(". See Database & Backup.","");
+            out.append("<strong>").append(result.equals("uploaded and verified")?"The backup was uploaded and verified.":"Dropbox backup · "+escape(result))
+              .append("</strong><div style='font-size:14px;margin-top:8px'>").append(escape(parts[1]))
+              .append(" backup</div><div style='font-size:14px;margin-top:8px'>View details in Database &amp; Backup.</div>");
+          }else out.append(escape(item));
+        }else out.append(escape(item));
+        out.append("</div>");
+      }else if(line.startsWith(site+"/")){
+        out.append("<a style='display:inline-block;padding:6px 0;color:#5d36ad' href='").append(escape(line))
+          .append("'>").append(line.contains("#discussion")?"View conversation":"View in library").append(" →</a>");
+      }else out.append("<div style='font-size:14px;line-height:1.5'>").append(escape(line)).append("</div>");
+    }
+    return out.append("<div style='border-top:1px solid #e0dceb;margin-top:24px;padding:16px 0 4px;font-size:14px'>")
+        .append("<a style='display:inline-block;padding:8px 0;color:#5d36ad' href='").append(escape(site))
+        .append("/settings#delivery'>Email settings →</a></div></div></body></html>").toString();
   }
   static String escape(String text){
     return org.springframework.web.util.HtmlUtils.htmlEscape(text,"UTF-8");
@@ -128,6 +175,10 @@ class Gmail implements Mail {
         <a style="display:inline-block;background:#653dc0;border-radius:9px;padding:11px 20px;color:white;text-decoration:none" href="%s">%s</a>
         </div></div></body></html>
         """.formatted(NAME,escape(subject),code.isEmpty()?"":"<div style='padding:16px;background:#f2edff;color:#50229b;word-break:break-all;font: bold 17px monospace'>"+escape(code)+"</div>",lines,escape(url),action);
+    if(url.endsWith("#delivery")&&!subject.equals("Your year in chapters")){
+      html=digestHtml(site(),subject,body);
+      body=plainDigest(body);
+    }
     String message="From: "+NAME+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
       "\r\nSubject: "+NAME+" - "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\""+boundary+"\"\r\n\r\n"+
       part(boundary,"plain",subject+"\n\n"+code+"\n\n"+body+"\n"+url)+part(boundary,"html",html)+"--"+boundary+"--\r\n";

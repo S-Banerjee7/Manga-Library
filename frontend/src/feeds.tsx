@@ -1,3 +1,4 @@
+import {AskButton,TasteAnalysis,PageFit} from "./Moriarty";
 import { ReadingActions, StatusTag } from "./ReadingActions";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Comments } from "./comments";
@@ -144,6 +145,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
         </div>
         {card.entry&&<StatusTag e={card.entry}/>}
         <Actions card={card} detail />
+        {!card.entry&&<TasteAnalysis key={c.id} id={c.id}/>}
         {message && <small>{message}</small>}
         <h3>Synopsis</h3>
         <p className="fullPlot">
@@ -364,6 +366,7 @@ export function Feed({ format }: { format: string }) {
       </div>
       <div className="row wrap">
         <button className="trendButton" aria-pressed={hot} onClick={()=>change(hot?{}:{sort:"trending"})}>↗ Trending</button>
+        <AskButton initial={hot?"How does Trending work?":"Find "+(term||format)} label={hot?"Explain Trending":"Ask Moriarty"}/>
         {hot?<div role="group" className="chartMode" aria-label="Trending mode">
           {["global","local"].map(key=><button key={key} aria-pressed={mode===key}
             onClick={()=>change({sort:"trending",mode:key})}>{key==="global"?"Global":"Local"}</button>)}
@@ -394,6 +397,7 @@ export function Feed({ format }: { format: string }) {
           Bookmarks
         </Link>
       </div>
+      {hot&&<PageFit key={visible.map(c=>c.comic.id).join(",")} ids={visible.map(c=>c.comic.id)}/>}
       {!!cards.length && <details className="feedChoices"><summary>Sort &amp; filter this page · {visible.length} titles</summary>
         <div className="row wrap">
           <QuickSort label="Discover order" options={["","Rating","Title","Chapters"]} order={order} asc={asc} change={(v,a)=>{sort(v);direction(a)}}/>

@@ -253,11 +253,11 @@ public class ReleaseClient {
         });
   }
 
-  record Release(String label, String date, String title, String readerUrl) {
+  public record Release(String label, String date, String title, String readerUrl) {
     Release(String label, String date, String title) { this(label, date, title, null); }
   }
 
-  static String dexReader(String id, String language) {
+  public static String dexReader(String id, String language) {
     if (!"en".equals(language) || !id.matches("(?i)[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}"))
       return null;
     return "https://mangadex.org/chapter/" + id;

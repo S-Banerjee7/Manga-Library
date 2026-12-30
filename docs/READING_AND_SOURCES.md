@@ -1,5 +1,7 @@
 # Reading progress and edition sources
 
+In the V28 candidate a repeated supplemental chapter label with different destinations cannot establish a direct link. Keep the primary link when one already exists. Check the edition and use the source index when uncertain. [Moriarty review](MORIARTY.md#approval-and-recovery) can order checks and record approved links. It cannot infer a URL, approve a source or change reading progress.
+
 ## Reader controls
 
 The chapter on a title is your ordinary position. Use the regular chapter field to log reading. For a typo, choose **Reading progress → Fix a mistake**. A correction moves the cursor without earning activity. To reverse the most recent eligible update and its activity, use Undo before correcting anything. A correction or import can make an older undo unsafe. Check history in that case. Do not resubmit an old command with a newer revision.
@@ -31,7 +33,7 @@ New events store their UTC time, effective zone and local day. Weeks begin Monda
 
 Built-in catalogue, search, chart and reader adapters retain their existing controls. The registry adds edition-specific series links and release feeds. It does not grant rights to fetch content or override a reader’s explicit source. It does not run scripts, crawl linked pages or import an entire catalogue.
 
-1. From the matched title copy its **Edition UUID**. Open **Admin → Sources**. Choose a stable lowercase key for the edition binding, such as `north_42_en`. Use the correct format, provider ID and language. Never supply personal input as the remote ID.
+1. Open **Admin → Sources**. Enter a title or alias and paste a public series or feed address. Select **Check link and find titles**. Choose the edition by title, format and author. Check suggested identifiers under Advanced and inspect any duplicate warnings. If a title is missing, load it in Discover first. An unrecognized site can still be a browser link. A supported series adapter needs permission and an enabled source before live testing.
 2. For a browser-only link, try `https://example.org/books/{id}`. Preview two labels offline. Save the draft, open that version, check the edition, validate and activate. No server request to the example host occurs.
 3. For JSON, try an endpoint with a series ID in the path, such as `https://example.org/books/{id}/releases?page={page}`. Configure rows as `releases`, label as `chapter`, optional title as `title` and synopsis as `summary`. Preview this sample offline.
 
@@ -39,7 +41,7 @@ Built-in catalogue, search, chart and reader adapters retain their existing cont
 {"summary":"An expedition to a forgotten library.","releases":[{"chapter":"12.5a","title":"The letter"},{"chapter":"13","title":"Home"}]}
 ```
 
-The preview should show chapter 13 first. For XML, RSS, Atom and HTML use simple element, class or ID selectors. For example, use `.release` for rows, then choose `.chapter` within each row. RSS and Atom presets read item or entry titles. Do not enable a mixed series feed without a reliable per-row series ID. Inspect language and unusual numbering manually. Auto-matching by name is disabled.
+The preview should show chapter 13 first. For feeds with chapter destinations use the supported `{link}` option only when the feed supplies reliable same-host links. Check conflicts and the language first. For XML, RSS, Atom and HTML use simple element, class or ID selectors. For example, use `.release` for rows, then choose `.chapter` within each row. RSS and Atom presets read item or entry titles. Do not enable a mixed series feed without a reliable per-row series ID. Inspect language and unusual numbering manually. Auto-matching by name is disabled.
 
 4. Record permission evidence for retrieval, retained metadata, display, redistribution, attribution, rate limits and commercial use. AI use needs separate permission. Keep an uncertain source as a link or draft. Store no secrets in the editor. Administrators can see revision history.
 5. An operator must approve the exact HTTPS destination and permitted path independently. See [configuration](CONFIGURATION.md). Test the saved version. A successful test permits activation for one hour. Check the affected count, labels, series identity, language, planned frequency and synopsis. The captured synopsis fills missing catalogue text only. A reader override takes precedence.
@@ -53,3 +55,9 @@ Only direct, pinned HTTPS with public IPv4, normal certificate and hostname veri
 For a nonstandard provider, implement an isolated adapter under the metadata package. Define a stable identifier, supported formats, permission record, attribution and limits. Require exact edition evidence. Add offline fixtures for invalid responses, stale data, cross-edition collisions, safe fallback and baseline changes. Never weaken destination checks to make a test pass. Confirm storage and redistribution rights before publishing results.
 
 A personal version 5 JSON export includes the reader’s sessions and event references. It excludes server credentials and the administrator’s source registry. A whole-database archive includes the registry and its revisions. After restoring an archive, verify configuration, live versions and permissions before re-enabling outbound work. Start only one writer. Use [release verification](RELEASE.md) and [recovery](../BACKUP_AND_RECOVERY.md) for the handover.
+
+## Saved English chapter evidence
+
+The optional MangaDex lookup requires the public MangaUpdates reference, compatible original language, a single matching series and English chapter IDs. A name-only match cannot populate the index. Primary destinations and personal templates retain precedence. The stored key includes edition UUID, source key, series ID and the exact source label. A changed chapter ID blocks reuse for that label. Conflicting series block the supplemental list. Recheck the source rather than guessing an offset. A later source change selects a different evidence key.
+
+Completed coverage can be reused without a fresh lookup. The index records observed IDs, without any guarantee of permanent availability. The comparison can flag zero, decimal, volume, season and special labels. Three consistent distinct chapter names can suggest a numbering shift where both sources supply names. It never applies the shift. Manual templates remain reader assertions. They are never promoted into the shared evidence registry.

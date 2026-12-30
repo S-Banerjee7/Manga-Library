@@ -35,15 +35,17 @@ export const publications: Record<string, string> = {
 };
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
-import { joinChapters, type Chapter } from "./chapterLinks";
+import {Explain,useMoriarty} from "./Moriarty";
+import { coverage,joinChapters, type Chapter } from "./chapterLinks";
 type Feed = {
+  saved?:EnglishPage;
   enabled: boolean;
   url?: string;
   items: Chapter[];
   readLabels: string[];
   more: boolean;
 };
-type EnglishPage = { series?: string; items: Chapter[]; more: boolean };
+type EnglishPage = { conflicts?:string[]; series?: string; items: Chapter[]; more: boolean };
 type Lookup = {
   title: string;
   genre?: string;
@@ -418,6 +420,7 @@ export function Latest({
   );
 }
 export function Releases({ e }: { e: Entry }) {
+  const policy=useMoriarty();
   const path = "library/" + e.id + "/releases",
     auto = !!e.feed && /^(mu|dex|nu|wt|mad):/.test(e.feed);
   const [edit, show] = useState(false),
@@ -439,7 +442,9 @@ export function Releases({ e }: { e: Entry }) {
   useEffect(() => {
     void client.invalidateQueries({ queryKey: [path] });
   }, [e.checked, e.feed, path]);
-  const supplement = !!enabled && e.format !== "novel" &&
+  const stored=data?.saved;
+  const covered=stored?.series&&!!data?.items.length&&joinChapters(data.items,stored.items).every(r=>r.readerUrl)
+  const supplement = !covered&&!!enabled && e.format !== "novel" &&
     (!!e.feed?.startsWith("mu:") || (!e.feed && (e.manga || 0)>0)) &&
     (!data?.items.length || data.items.some(row=>!row.readerUrl));
   const readers = useInfiniteQuery({
@@ -452,10 +457,16 @@ export function Releases({ e }: { e: Entry }) {
     getNextPageParam: (last, pages)=>last.more ? pages.length+1 : undefined,
   });
   const pages = supplement ? readers.data?.pages : undefined;
-  const readerSeries = pages?.[0]?.series;
+  const saved=stored;
+  const readerSeries = pages?.[0]?.series || saved?.series;
   const primary = data?.items || [];
-  const rows = joinChapters(primary, (pages || []).flatMap(page =>
-    page.series === readerSeries ? page.items : []));
+  const sources=[...(pages||[]),...(saved?[saved]:[])];
+  const conflict=sources.some(s=>s.series && s.series!==readerSeries)||!!(saved&&!saved.series);
+  const blocked=new Set(sources.flatMap(page=>page.conflicts||[]));
+  const english=conflict?[]:sources.flatMap(page=>page.series===readerSeries?page.items:[]).filter(r=>!blocked.has(r.label));
+  const flags=coverage(primary,english);
+  const uncertain=conflict||flags.some(v=>/shift|Inconsistent/.test(v));
+  const rows = joinChapters(primary,uncertain?[]:english);
   const linked = rows.filter(r=>r.readerUrl).length;
   useEffect(()=>{
     // For a typical series, cover older chapters without fetching the whole archive.
@@ -597,6 +608,13 @@ export function Releases({ e }: { e: Entry }) {
               : !supplement && "No chapter links yet. Add a series or chapter link under Edit source & details."}
             {e.reader_pattern && " Some links use the site you chose. Check the address before opening."}
           </small>
+          {policy?.review&&policy.personal&&<details className="caseEvidence">
+            <summary>Compare chapter coverage</summary>
+            <Explain key={e.id} focus="chapters" subject={e.id}/>
+            <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} English labels · {blocked.size} conflicting labels</p>
+            {flags.length>0&&<p>{flags.join(" · ")}</p>}
+            <small>{uncertain?"Numbering or editions disagree. Supplemental links withheld. ":""}Missing means no destination in the loaded lists. Unresolved means a conflict, incomplete list or pending check. Chapter progress is independent.</small>
+          </details>}
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
@@ -614,7 +632,7 @@ export function Releases({ e }: { e: Entry }) {
                       {caption} <ExternalLink size={14}/>
                     </a> : caption}
                   </span>
-                  <small>{r.date}</small>
+                  <small>{r.date} {r.readerUrl?"":uncertain||blocked.has(r.label)||readers.isFetching||readers.hasNextPage||readers.isError||data?.more?"Unresolved":"Missing link"}</small>
                   <button
                     disabled={current||e.status==="Dropped"} title={e.status==="Dropped"?"Change status to unlock progress":undefined}
                     onClick={() =>

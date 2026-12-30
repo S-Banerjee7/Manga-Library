@@ -221,7 +221,7 @@ public class TelegramBot {
     window.active();
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
-    String action=Set.of("/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/catalogue","/lookup","/trending","/bookinfo","/foryou",
+    String action=Set.of("/birthday","/start","/menu","/help","/admin","/alerts","/search","/find","/dex","/catalog","/catalogue","/lookup","/trending","/bookinfo","/foryou",
         "/progress","/status","/reread","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
@@ -276,6 +276,7 @@ public class TelegramBot {
         clearNote(chat);
         return detail(chat,library.one(owner,id),"✨ Added and saved at chapter "+label+"!\n");
       }
+      case "/birthday" -> {return message(chat,com.mangavault.common.Characters.lilyReply());}
       case "/help" -> {return guide(owner,chat,arg);}
       case "/start","/menu" -> { return welcome(chat,owner,""); }
       case "/find","/catalog","/catalogue" -> {
