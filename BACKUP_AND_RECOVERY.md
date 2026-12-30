@@ -1,5 +1,11 @@
 # Database backup and disaster recovery
 
+## V29 registry and artwork
+
+Before migration, verify the source revision, stop competing writers and verify a fresh encrypted hosted backup. Keep a separate empty rollback destination. Rehearse privately in isolation without outbound delivery or provider credentials. V29 extends the Moriarty switches and defaults and adds model_routes, model_calls and background_art. Compare reader inventories, evidence, preferences, route revisions and artwork bytes by surface and variant. Confirm disabled routes remain disabled. Test public login art, private dashboard art and bundled fallback. Restoring an earlier schema needs its matching build first.
+
+After an approved deployment verify health, sign-in, a sample library, independent switches, artwork after restart and single delivery ownership. On failure stop writes and retain later changes. Restore the matching old backup into the separate destination, compare and reconcile before switching. Never downgrade the live schema in place or repoint an old writer at migrated tables.
+
 ## Current recovery boundary
 
 For the upgrade through Flyway 23, check the encrypted snapshot on an isolated MySQL 8.4 server before cutover. The full database includes welcome_step, welcome_edition, per-entry exclusions and original names, saved lists and delivery positions when those columns exist in the source schema. Personal JSON excludes this server preference. Older accounts migrate with NULL and stay exempt. Follow [restore without the original database](#recover-without-the-original-database) and the [cutover checklist](docs/OPERATIONS.md). Earlier version headings describe historical changes.

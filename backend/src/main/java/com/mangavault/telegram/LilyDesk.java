@@ -26,6 +26,96 @@ class LilyDesk {
     final Deque<Turn> questions=new ArrayDeque<>();
   }
   final Cache<Key,ThreadState> conversations=Caffeine.newBuilder().maximumSize(24).expireAfterAccess(Duration.ofHours(12)).build();
+  record Reading(long id,long revision,String chapter){}
+  final Cache<Key,Reading> sessions=Caffeine.newBuilder().maximumSize(24).expireAfterWrite(Duration.ofHours(2)).build();
+  final Cache<Key,Long> mysteries=Caffeine.newBuilder().maximumSize(24).expireAfterWrite(Duration.ofMinutes(20)).build();
+
+  Map<String,Object> findOne(long owner,String name){
+    if(name.matches("#[0-9]{1,18}"))return library.one(owner,Long.parseLong(name.substring(1)));
+    var page=library.list(owner,Map.of("name",name,"size","2"));
+    return page.total()==1&&exact(page.rows().getFirst(),name)?page.rows().getFirst():null;
+  }
+  Map<String,Object> session(long owner,long chat,String title,boolean start){
+    var row=findOne(owner,title);
+    if(row==null)return message(chat,"Which edition? Use /search and then /session with its #number.");
+    if(Set.of("Dropped","Completed","Rereading").contains(row.get("status")))
+      return message(chat,"Check this reading status in /progress first. Use /reread for a separate pass.");
+    long id=number(row,"id");
+    String pos=Objects.toString(row.get("chapter"),"");
+    if(!pos.isEmpty()&&!pos.matches("[0-9]{1,16}"))return message(chat,"Use /read to enter the exact chapter for this edition.");
+    if(start)sessions.put(key(owner,chat),new Reading(id,number(row,"revision"),pos));
+    long next=pos.isEmpty()?1:Long.parseLong(pos)+1;
+    return buttons(chat,name(row)+" · "+(pos.isEmpty()?"Unread":"Chapter "+pos)+
+        (start?"\nSession started. Tell me “Finished 3 more” within two hours. I’ll check before saving.":"\nReady to read?"),
+        List.of(List.of(tap("Find chapter "+next,"/chapter #"+id+" "+next)),
+           List.of(start?tap("End session","/endsession"):tap("Start session","/begin #"+id))));
+  }
+  Map<String,Object> mystery(long owner,long chat,boolean reveal){
+    var k=key(owner,chat);
+    if(reveal){
+      Long id=mysteries.getIfPresent(k);
+      if(id==null)return message(chat,"That mystery expired. Try /mystery again.");
+      var e=library.one(owner,id);
+      return buttons(chat,name(e),List.of(List.of(tap("Open title","/progress #"+id),tap("Another mystery","/mystery"))));
+    }
+    var choices=db.queryForList("""
+      select e.id,coalesce(nullif(e.edition,''),c.format,'Story') medium,left(c.genres,70) themes
+      from entries e left join catalogue c on e.manga=c.id where e.owner=? and e.status not in ('Completed','Dropped')
+        and e.chapter='' order by rand() limit 2
+      """,owner);
+    if(choices.isEmpty())return message(chat,"No unread mysteries left. Try /foryou.");
+    var e=choices.getFirst();
+    if(choices.size()>1&&Objects.equals(mysteries.getIfPresent(k),number(e,"id")))e=choices.getLast();
+    mysteries.put(k,number(e,"id"));
+    return buttons(chat,"A mystery from your unread shelf\n"+e.get("medium")+" · "+Objects.toString(e.get("themes"),"A surprise"),
+      List.of(List.of(tap("Reveal title","/reveal"),tap("Another mystery","/mystery"))));
+  }
+  Map<String,Object> forgotten(long owner,long chat){
+    var items=db.queryForList("""
+        select e.id,e.title,e.chapter,f.listed_label latest from entries e left join catalogue c on c.id=e.manga
+        left join release_feeds f on f.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) and f.problem is null
+        where e.owner=? and e.status not in ('Completed','Dropped','Rereading') and e.chapter<>''
+        and coalesce(e.last_read,e.modified)<timestampadd(day,-30,utc_timestamp())
+        order by e.favorite desc,e.rating desc,e.last_read,e.id limit 6
+        """,owner);
+    var rows=new ArrayList<List<Map<String,String>>>();
+    for(var item:items){
+      String latest=Objects.toString(item.get("latest"),"");
+      rows.add(List.of(tap(LilyMenu.shortTitle(item.get("title").toString())+" · "+item.get("chapter")+
+        (latest.isBlank()?"":" / "+latest),"/progress #"+item.get("id"))));
+    }
+    rows.add(List.of(tap("Back","/start")));
+    return buttons(chat,items.isEmpty()?"Nothing left behind this month.":"Forgotten Shelf · untouched for 30 days\nYour chapter / latest listed",rows);
+  }
+  Map<String,Object> why(long owner,long chat,String title){
+    var row=findOne(owner,title);
+    if(row==null)return message(chat,"Try /why with the title’s #number from /search.");
+    long id=number(row,"id");
+    String reason=db.queryForObject("""
+        select case when e.status='Dropped' then 'Dropped titles are paused.'
+          when e.alerts_excluded then 'Muted across all chapter lists.'
+          when not a.chat_chapters then 'Telegram chapter delivery is off.'
+          when not coalesce(
+        """+AlertRules.matches("p.alerts")+"""
+          ,0) then 'None of your selected lists include this title.'
+          when f.problem is not null then 'The source check failed. A later check may recover.'
+          when f.listed_label is null then 'No confirmed release label from this source.'
+          else 'Eligible for Telegram. Latest listed chapter · ' end
+        from entries e join accounts a on a.id=e.owner left join catalogue c on c.id=e.manga
+        left join release_feeds f on f.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
+        left join lily_preferences p on p.owner=e.owner left join lily_tracking t on t.entry_id=e.id
+        left join reader_marks r on r.owner=e.owner and r.manga=e.manga where e.owner=? and e.id=?
+        """,String.class,owner,id);
+    if(reason.endsWith(" · "))reason+=Objects.toString(row.get("latest"),"unknown");
+    var latest=db.queryForList("""
+        select case when i.id<=l.delivered then 'Already processed or skipped' else 'Not processed yet' end result,i.label
+        from lily_inbox i join telegram_links l on l.owner=i.owner where i.owner=? and i.entry_id=? and l.chat_id=?
+        order by i.id desc limit 1
+        """,owner,id,chat);
+    return buttons(chat,name(row)+"\n"+reason+"\n"+(latest.isEmpty()?"No recorded release alert for this entry.":
+       "Last inbox chapter "+latest.getFirst().get("label")+" · "+latest.getFirst().get("result")),
+       List.of(List.of(tap("Alert settings","/alerts"),tap("Check source","/latest #"+id))));
+  }
   record Batch(Key key,List<Library.Step> changes){}
   final Cache<String,Batch> batches=Caffeine.newBuilder().maximumSize(24).expireAfterWrite(Duration.ofMinutes(5)).build();
   Key key(long owner,long chat){
@@ -45,6 +135,7 @@ class LilyDesk {
     rows.add(List.of(tap("New chapters","/latest"),tap("Find a story","/find")));
     rows.add(List.of(tap("For You","/foryou"),tap("Trending","/trending")));
     rows.add(List.of(tap("My activity","/month"),tap("Alerts","/alerts")));
+    rows.add(List.of(tap("Forgotten Shelf","/forgotten"),tap("Mystery read","/mystery")));
     if(available(id,true))rows.add(List.of(tap("Ask Moriarty","/professor")));
     rows.add(List.of(tap("Settings","/desk"),tap("Help","/help")));
     return buttons(chat,prefix+"📚 I’m Lily, your librarian.\n"+counts.get("titles")+" titles · "+counts.get("active_count")+" in progress · "+counts.get("favourites")+" favourites\n\nSend a title and chapter to update your place.",rows);

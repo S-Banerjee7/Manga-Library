@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · V29
+
+Shared reviewed models, separate website and Lily controls, scoped conversation history, whole-queue review, Lily reading sessions, C3 admin emblem, independent artwork and an optional Professor tour example. See [remaining work](docs/INTELLIGENCE.md).
+
 ## Unreleased · Moriarty · schema V28 · 30 December 2026
 
 - Separate the admin Everyone switch from My account for all readers. Add optional explanations for individual and bulk previews, taste, chat and chapter coverage. Preserve exclusions in suggested results.

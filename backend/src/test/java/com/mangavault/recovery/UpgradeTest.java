@@ -17,7 +17,7 @@ class UpgradeTest {
   @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
   @ParameterizedTest
-  @ValueSource(strings={"18","19","20","21","22","23","24","25","26","27","28"})
+  @ValueSource(strings={"18","19","20","21","22","23","24","25","26","27","28","29"})
   void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
@@ -53,9 +53,14 @@ class UpgradeTest {
         s.executeUpdate("insert into moriarty_actions(batch,owner,entry_id,after_revision,target) values(uuid(),2,1,1,123)");
         s.executeUpdate("insert into moriarty_usage values(utc_date(),'fixture',2,'SEARCH',1)");
       }
-      if("28".equals(version)){
+      if(Integer.parseInt(version)>=28){
         s.executeUpdate("insert into chapter_evidence(edition,source_key,series,label,chapter_id) values(uuid(),'mu:abc',uuid(),'001.5a',uuid())");
         s.executeUpdate("insert into moriarty_cases(batch,actor,edition,field_name,evidence,was_pinned) values(uuid(),1,uuid(),'title','Spacing',0)");
+      }
+      if("29".equals(version)){
+        s.executeUpdate("insert into background_art values('dashboard','mobile',X'00FFA5',30,70,40)");
+        s.executeUpdate("update model_routes set retired=1,priority=15 where provider='groq'");
+        s.executeUpdate("insert into model_calls(actor,provider,model,task,channel,outcome) values(1,'fixture','sample','SEARCH','Test','Success')");
       }
       before=MigrationGate.counts(c);
       try(var out=VaultArchive.encode(archive,key)){MysqlSnapshot.write(c,out,stage->{});}
@@ -80,8 +85,14 @@ class UpgradeTest {
       try(var r=s.executeQuery("select count(*) from moriarty_actions a join moriarty_reader m on a.owner=m.owner join moriarty_usage u on u.actor=m.owner where a.target=123 and not m.enabled and not m.personal and u.attempts=1")){
         assertTrue(r.next());assertEquals(Integer.parseInt(version)>=27?1:0,r.getInt(1));
       }
-      if("28".equals(version))for(String table:java.util.List.of("chapter_evidence","moriarty_cases"))
+      if(Integer.parseInt(version)>=28)for(String table:java.util.List.of("chapter_evidence","moriarty_cases"))
         try(var r=s.executeQuery("select count(*) from "+table)){assertTrue(r.next());assertEquals(1,r.getInt(1));}
+      if("29".equals(version)){
+        try(var r=s.executeQuery("select hex(content),x,y,shade,(select count(*) from model_routes where retired and priority=15),(select count(*) from model_calls) from background_art")){
+          assertTrue(r.next());assertEquals("00FFA5",r.getString(1));assertEquals(30,r.getInt(2));assertEquals(70,r.getInt(3));
+          assertEquals(40,r.getInt(4));assertEquals(3,r.getInt(5));assertEquals(1,r.getInt(6));
+        }
+      }
       assertEquals("29",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){
         assertTrue(r.next());assertEquals(0,r.getInt(1));

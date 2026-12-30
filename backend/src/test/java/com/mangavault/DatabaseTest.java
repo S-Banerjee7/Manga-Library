@@ -241,6 +241,16 @@ class DatabaseTest {
       String ref = "#"+id;
       assertTrue(telegram.handle(1,3,123,"/progress Test Garden").toString().contains("Read 41"));
       assertFalse(telegram.handle(1,4,456,"/progress "+ref).toString().contains("Read 41"));
+      assertTrue(telegram.handle(1,8011,123,"/session "+ref).toString().contains("Start session"));
+      assertTrue(telegram.handle(1,8012,123,"/begin "+ref).toString().contains("Session started"));
+      assertTrue(telegram.handle(1,8013,123,"Finished 3 more").toString().contains("41 → 44"));
+      assertEquals("41",library.one(owner,id).get("chapter"));
+      assertTrue(telegram.handle(1,8014,123,"/why "+ref).toString().contains("Alert settings"));
+      assertTrue(telegram.handle(1,8015,123,"/forgotten").toString().contains("Back"));
+      assertTrue(telegram.handle(1,8016,123,"/endsession").toString().contains("ended"));
+      assertTrue(telegram.handle(1,8017,123,"Finished 3 more").toString().contains("/session"));
+      assertTrue(telegram.handle(1,8018,123,"Test Garden 47\nNot Matched 15").toString().contains("Save 1"));
+      assertEquals("41",library.one(owner,id).get("chapter"));
       telegram.handle(1,5,123,"/read Test Garden 45.10");
       assertEquals("41",library.one(owner,id).get("chapter"));
       String draft=jdbc.queryForObject("select pending_code from telegram_links where owner=?",String.class,owner);
@@ -723,7 +733,7 @@ class DatabaseTest {
     mvc.perform(get(registry).session(session)).andExpect(status().isOk())
         .andExpect(jsonPath("$.routes.length()").value(11)).andExpect(jsonPath("$.options.minutes").value(120));
     String route="""
-        {"provider":"groq","model":"openai/gpt-oss-20b","specialty":"Fast","priority":30,"ceiling":200,"revision":0,"approved":true,"enabled":true}
+        {"provider":"groq","model":"openai/gpt-oss-20b","specialty":"Fast","priority":30,"ceiling":200,"revision":0,"approved":true,"enabled":true,"retired":false}
         """;
     mvc.perform(put(registry).with(reader).with(csrf).contentType(json).content(route)).andExpect(status().isForbidden());
     mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isOk());
@@ -742,8 +752,8 @@ class DatabaseTest {
     mvc.perform(get(page)).andExpect(status().isOk()).andExpect(jsonPath("$.x").value(60));
     mvc.perform(get("/api/background/dashboard/mobile")).andExpect(status().isUnauthorized());
     mvc.perform(get("/api/background/login/mobile-old")).andExpect(status().isUnauthorized());
-    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{\"content\":\"YWJj\"}")).andExpect(status().isBadRequest());
-    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{}")).andExpect(status().isOk());
+    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{\"content\":\"YWJj\",\"x\":50,\"y\":50,\"shade\":20}")).andExpect(status().isBadRequest());
+    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{\"x\":50,\"y\":50,\"shade\":20}")).andExpect(status().isOk());
     mvc.perform(get(page)).andExpect(jsonPath("$.x").value(50));
     mvc.perform(get("/api/admin/background/login/mobile").session(session)).andExpect(jsonPath("$.x").value(60));
     mvc.perform(get("/api/background/dashboard/mobile").with(reader)).andExpect(jsonPath("$.x").value(60));

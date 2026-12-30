@@ -58,12 +58,13 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Cover({ item }: { item: Comic }) {
   const [failed, set] = useState("");
   const e = item as Entry;
+  const catalogueId="manga" in item?e.manga:item.id;
   const src = e.has_art
     ? "/api/library/" + e.id + "/art?v=" + e.revision
     : e.external_cover
       ? "/api/library/" + e.id + "/source-cover?v=" + e.revision
-      : item.cover
-        ? "/api/covers/" + ("manga" in item ? item.manga : item.id)
+      : catalogueId!=null&&(item.cover||catalogueId<0)
+        ? "/api/covers/" + catalogueId
         : "";
   return src && failed !== src ? (
     <img

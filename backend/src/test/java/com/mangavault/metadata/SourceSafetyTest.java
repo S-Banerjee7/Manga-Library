@@ -5,6 +5,19 @@ import org.junit.jupiter.api.Test;
 import tools.jackson.databind.ObjectMapper;
 
 class SourceSafetyTest {
+  @Test void pngCoverFromCatalogueAndSafeFallback(){
+    String url="https://cdn.mangaupdates.com/image/thumb/i501230.png";
+    assertTrue(Covers.allowed(url.replace("thumb/","")));
+    assertFalse(Covers.allowed(url+"?other=1"));
+    assertFalse(Covers.allowed(url.replace("/thumb/","/../")));
+    assertFalse(Covers.allowed(url.replace(".png",".svg")));
+    var c=ReleaseClient.comic(new ObjectMapper().readTree("""
+      {"series_id":42,"title":"Garden","image":{"url":{"original":"https://untrusted.invalid/a.png","thumb":"%s"}}}
+      """.formatted(url)));
+    assertEquals(url,c.cover());
+    assertEquals("image/png",Covers.format(java.util.HexFormat.of().parseHex("89504e470d0a1a0a")).toString());
+    assertNull(Covers.format("<svg/>".getBytes()));
+  }
   @Test void searchAndPoster() throws Exception {
     var rows=new java.util.ArrayList<java.util.Map<String,Object>>();
     rows.add(java.util.Map.of("title","Mushoku Tensei"));

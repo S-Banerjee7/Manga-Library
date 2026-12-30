@@ -105,6 +105,8 @@ public class LilySearch {
   }
 
   public Map<String,Object> open(long owner,long chat,String arg){
+    boolean jump=arg.endsWith(" j");
+    if(jump)arg=arg.substring(0,arg.length()-2);
     String[] a=arg.split(" ",-1);
     Query q=searches.getIfPresent(a[0]);
     if(q==null || q.owner!=owner || q.chat!=chat || a.length<2)
@@ -117,7 +119,7 @@ public class LilySearch {
       if(!q.catalog && rest.matches("saved [0-9]{1,18} [0-9]{1,6}")){
         var entry=library.one(owner,Long.parseLong(a[2]));
         var list=ChapterReaders.apply(releases.read((String)entry.get("feed")),(String)entry.get("reader_pattern"));
-        return chapters(chat,entry.get("title").toString(),new ReleaseClient.Page(list,false),
+        return chapters(jump,chat,entry.get("title").toString(),new ReleaseClient.Page(list,false),
             cmd+"saved "+a[2]+" ",0,Integer.parseInt(a[3]),back);
       }
       if(rest.equals("home"))return choices(q,id);
@@ -127,7 +129,7 @@ public class LilySearch {
         if(!provider.enabled() || !MangaBaka.allowed(site) || !rest.matches("url [0-9]{1,2} [0-9]{1,2}"))return choices(q,id);
         int batch=Integer.parseInt(a[2]);
         var page=pages.get(series+"/"+batch,k->site.equals("dex")?client.page(series,batch+1):releases.linked(q.term,batch+1));
-        return chapters(chat,ReadingSources.directory.get(site).name(),page,cmd+"url ",batch,Integer.parseInt(a[3]),back);
+        return chapters(jump,chat,ReadingSources.directory.get(site).name(),page,cmd+"url ",batch,Integer.parseInt(a[3]),back);
       }
       if(!q.catalog && rest.matches("(book|wsbook|sharedbook) [0-9]{1,2} [0-9]{1,2} [0-9]{1,2}")){
         String source=kind.equals("book")?"dex":kind.replace("book","");
@@ -144,7 +146,7 @@ public class LilySearch {
           if(!provider.enabled() || !MangaBaka.allowed(source))return choices(q,id);
           page=pages.get(item.key+"/"+batch,k->source.equals("ws")?ReadingSources.chapters(item.title):client.page(item.key,batch+1));
         }
-        return chapters(chat,item.title,page,cmd+kind+" "+i+" ",batch,Integer.parseInt(a[4]),back);
+        return chapters(jump,chat,item.title,page,cmd+kind+" "+i+" ",batch,Integer.parseInt(a[4]),back);
       }
       if(!rest.matches(q.catalog?"(mu|mb) [0-9]":"(dex|ws|shared) [0-9]"))return choices(q,id);
       if(!kind.equals("shared") && (!provider.enabled() || !MangaBaka.allowed(kind)))return choices(q,id);
@@ -174,7 +176,7 @@ public class LilySearch {
     if(!nav.isEmpty())rows.add(nav);
   }
 
-  private static Map<String,Object> chapters(long chat,String title,ReleaseClient.Page page,
+  private static Map<String,Object> chapters(boolean jump,long chat,String title,ReleaseClient.Page page,
       String cmd,int batch,int index,Map<String,String> back){
     var available=page.items().stream().filter(r->{
       try{return ReleaseClient.url(r.readerUrl())!=null;}catch(IllegalArgumentException invalid){return false;}
@@ -186,10 +188,22 @@ public class LilySearch {
     boolean saved=cmd.contains(" saved ");
     String prefix=saved?cmd:cmd+batch+" ";
     int p=Math.min(index,Math.max(0,(items.size()-1)/8));
+    int count=(items.size()+7)/8;
+    if(jump&&count>1){
+      int start=(p/8)*8;
+      for(int i=start;i<Math.min(count,start+8);i++){
+        String first=items.get(i*8).label(),last=items.get(Math.min(items.size()-1,i*8+7)).label();
+        rows.add(List.of(tap(shortName(first.equals(last)?first:first+" – "+last),prefix+i)));
+      }
+      navigation(rows,start>0?prefix+(start-8)+" j":null,start+8<count?prefix+(start+8)+" j":null);
+      rows.add(List.of(tap("Back",prefix+p),back));
+      return TelegramBot.buttons(chat,"📖 "+shortName(title)+"\nChoose a range from the loaded chapters.",rows);
+    }
     for(var r:items.stream().skip(p*8L).limit(8).toList())
       rows.add(List.of(link(shortName((cmd.contains(" wsbook ")?"":"Chapter ")+r.label()+" ↗"),r.readerUrl())));
     navigation(rows,p>0?prefix+(p-1):batch>0?cmd+(batch-1)+" 99":null,
         items.size()>(p+1)*8?prefix+(p+1):page.more()&&batch<99?cmd+(batch+1)+" 0":null);
+    if(count>1)rows.add(List.of(tap("Jump to chapter",prefix+p+" j")));
     rows.add(List.of(back));
     return TelegramBot.buttons(chat,"📖 "+shortName(title)+"\n"+(items.isEmpty()?"No linked chapters on this page.":
         "Open a chapter on its site. Use /read when you finish."),rows);

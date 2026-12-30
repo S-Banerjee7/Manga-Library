@@ -108,7 +108,9 @@ public class ReleaseClient {
     long id = n.path("series_id").asLong(0);
     String name = n.path("title").asString("").strip();
     String format = n.path("type").asString("").toLowerCase(Locale.ROOT);
-    String image = n.path("image").path("url").path("original").asString("");
+    var images=n.path("image").path("url");
+    String image=images.path("original").asString("");
+    if(!Covers.allowed(image))image=images.path("thumb").asString("");
     String mu = Long.toString(id, 36);
     List<String> genres = new ArrayList<>(), tags = new ArrayList<>();
     for (var g : n.path("genres")) genres.add(g.path("genre").asString(""));

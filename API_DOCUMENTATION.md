@@ -1,5 +1,11 @@
 # REST API
 
+## Registry and artwork · V29
+
+See [OpenAPI](docs/openapi.json). Admin GET /api/admin/moriarty/registry returns revisioned options, routes, credential presence, daily metrics and chapter counts. PUT a complete route with revision -1 to register disabled or its current revision to edit. PUT /options under the registry for channel policy. POST /discover?provider=groq or another supported adapter for available candidates. POST /test with a saved enabled route for a synthetic probe. Mutations require a current CSRF token. Reload after a stale edit.
+
+GET /api/background/{surface}/{variant} selects login or dashboard and desktop or mobile. Only the two login assets allow anonymous requests. Admin GET under /api/admin/background returns the previous version. PUT there with base64 content, x and y from 0 to 100 and shade from 0 to 90. Null content restores the bundled default. The authenticated session also returns a random conversation namespace.
+
 ## Current contract
 
 The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticated Spring context and augmented with the authentication filters. Run the Maven verification suite with Docker, then run python3 scripts/api_contract.py and review the diff. Use the examples below for dynamic map responses.
@@ -199,7 +205,7 @@ Set a non-numeric position without inferring chapter records
 
 Use current IDs and revisions from your installation. Status 400 means invalid input, 401 a missing session, 403 a rejected request, 404 a missing record and 409 a duplicate or concurrency conflict. On conflict re-read before editing. Never blindly replay a progress increment.
 
-## Moriarty · V28 candidate
+## Moriarty · V29 candidate
 
 All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs or executable commands. A suggested theme must match the supported vocabulary. Case inspection includes related editions and conflicting chapter labels for review.
 
@@ -214,7 +220,7 @@ All routes use the signed-in session. Supply the session CSRF header for mutatio
 | GET `/api/moriarty/history` | Latest 120 owner action rows. Eligibility is checked again on undo. |
 | POST `/api/moriarty/undo` | Batch UUID plus actions array of action IDs. Empty selects all outstanding rows in that batch. Conflicts abort the transaction. |
 | GET / PUT `/api/admin/moriarty` | Admin status, model readiness, attempts and controls. Send the complete controls object including current revision and reviewReserve (0 through dailyCap). |
-| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 100. Null restores the default. No administrator-specific cap. |
+| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 1,000,000. Null restores the default. No administrator-specific cap. |
 | POST `/api/moriarty/highlights` | Array of 1–60 catalogue IDs. Returns genre counts and up to four personal fits of at least 60%. No ranking mutation. |
 | POST `/api/admin/moriarty/cancel` | Cancel active model work and discard cached orderings. No refund. |
 | POST `/api/admin/moriarty/reset/{reader}` | Credit attempts already made by a non-admin against that reader’s UTC day limit. Aggregate counters remain. |

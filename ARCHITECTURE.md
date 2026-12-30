@@ -1,5 +1,9 @@
 # Architecture
 
+## V29 development
+
+[Governance and routing](docs/MORIARTY.md) are shared between HTTP and Telegram. Durable model settings, aggregate-friendly attempt records and background artwork live in MySQL. Session conversation state and active work are transient. Routes consume only constrained task input, and mutation endpoints recheck identity and evidence. See [scope and verification limits](docs/INTELLIGENCE.md).
+
 ## Reader state across clients
 
 The Spring application owns eligibility. AlertRules combines list and status flags, LilySettings and LilyMenu serialize preference changes per reader, and LilyNews reads release milestones, inbox rows and independent delivery positions. Keep Full library exclusive, ordinary exclusions chapter-only and channel consent independent. Discussion records a direct reply reference and a public display label. Never share a reader’s original_title as a catalogue alias.

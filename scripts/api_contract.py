@@ -117,7 +117,7 @@ for path,name in {
 body("admin/readers/{id}","DeleteReader","delete")
 body("admin/readers/{id}","ReaderEdit","put")
 body("library/{id}/labels","LabelEdit","put")
-model("Session","csrf authenticated:boolean","authenticated csrf")
+model("Session","csrf authenticated:boolean conversation","authenticated csrf")
 model("AccessOptions","mode email:boolean full:boolean")
 model("Zone","zone")
 model("Topics","linked:flag mail_topics:integer chat_topics:integer chat_ready:boolean mail_ready:boolean revision:integer chat_general:flag mail_general:flag chat_chapters:flag mail_chapters:flag monthly:flag")
@@ -212,7 +212,20 @@ params=operation("comments/{series}","get")["parameters"]
 if not any(p["name"]=="focus" for p in params):
     params.append({"name":"focus","in":"query","required":False,"schema":{"type":"integer","format":"int64"}})
 # Springdoc merges nested records named State and Selection across controllers.
-model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean")
+model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean minutes:integer exchanges:integer")
+model("ProviderKeys","groq:boolean cloudflare:boolean openrouter:boolean")
+model("ModelMetric","provider model task channel outcome attempts:integer latency:number inputs:integer outputs:integer recent")
+model("ChapterCoverage","editions:integer destinations:integer conflicts:integer catalogue:integer")
+model("ModelRegistry","options:Options routes:Route[] keys:ProviderKeys metrics:ModelMetric[] coverage:ChapterCoverage","options routes keys metrics coverage")
+model("ProviderDiscovery","models:string[]","models")
+model("ProviderTest","result","result")
+output("admin/moriarty/registry","ModelRegistry")
+output("admin/moriarty/registry/discover","ProviderDiscovery","post")
+output("admin/moriarty/registry/test","ProviderTest","post")
+art=doc["paths"]["/api/background/{surface}/{variant}"]["get"]
+art["description"]="Anonymous only for login/desktop and login/mobile. Dashboard artwork requires a session. A null content field selects bundled artwork."
+art["security"]=[{},{"session":[]}]
+art["x-access"]="public login art or authenticated dashboard"
 model("MoriartyEntry","id:integer revision:integer","id revision")
 model("ShelfApproval","shelf entries:MoriartyEntry[]","shelf entries")
 model("MoriartyChoice","id:integer title revision:integer shelves chapter latest")

@@ -1,6 +1,6 @@
 # Release verification
 
-Use this for every change. A pull request is a candidate. Record the approved release name, Git commit, deployed commit and successful database migration separately. This candidate targets schema 28. The last recorded production release uses V26. Verify the actual source first. A V26 upgrade applies V27 and V28 even with Moriarty disabled. Review [recovery](../BACKUP_AND_RECOVERY.md#v28-moriarty) and test the switches with credentials absent. Keep the live account limit at five. Do not switch automatic deployment on to test a branch.
+This candidate targets V29 from the V28 baseline. Check the actual hosted commit and schema, obtain explicit release approval, retain the five-reader cap and follow [V29 recovery](../BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep auto-deploy off during review. Record approved and deployed commits separately.
 
 ## Review the candidate
 

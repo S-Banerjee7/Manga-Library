@@ -71,6 +71,10 @@ public class TelegramBot {
       /catalog — Look up series in tracking catalogues
       /trending — Explore popular titles by format
       /foryou — Get personal recommendations
+      /professor — Ask Moriarty when enabled
+      /lily — Return to Lily and clear the conversation
+      /session — Start a reading session
+      /why — Check chapter alert eligibility
       /add — Add a title to your library
       /remove — Remove a title after confirmation
       /weekly — See this week’s reading progress
@@ -115,6 +119,8 @@ public class TelegramBot {
 
       /alerts sets your tracking preferences. Use /tracking to edit the custom list. /latest checks chapter listings for your selections. Tap Refresh to see updated results or try /latest Garden for one library title.
 
+      /session Garden sets up a reading session. Tell me “Finished 3 more” and review before saving. /why Garden checks your alerts. Try /forgotten or /mystery for a book already on your shelf.
+      /professor opens Moriarty when available. /lily clears the conversation and brings you back.
       /weekly and /month summarize your reading. /export lets you choose a personal library file and asks before sending it here."""
     };
     var nav=new ArrayList<Map<String,String>>();
@@ -262,6 +268,11 @@ public class TelegramBot {
       return message(chat,"📖 Try "+command+" Garden or "+command+" Solo Leveling."+
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
+      case "/why" -> {return arg.isBlank()?message(chat,"Try /why Garden or /why #42."):desk.why(owner,chat,arg);}
+      case "/forgotten" -> {return desk.forgotten(owner,chat);}
+      case "/mystery","/reveal" -> {return desk.mystery(owner,chat,command.equals("/reveal"));}
+      case "/begin","/session" -> {return arg.isBlank()?message(chat,"Try /session Garden."):desk.session(owner,chat,arg,command.equals("/begin"));}
+      case "/endsession" -> {desk.sessions.invalidate(desk.key(owner,chat));return message(chat,"Session ended. Your saved chapter is unchanged.");}
       case "/desk" -> {return buttons(chat,"Reader settings",List.of(List.of(tap("Manage alerts","/alerts"),tap("Clear chat context","/lily")),List.of(tap("Disconnect","/unlink"),tap("Back","/start"))));}
       case "/lily" -> {return desk.mode(owner,chat,false);}
       case "/batch","/discard" -> {return desk.apply(owner,chat,arg,command.equals("/batch"));}
@@ -427,6 +438,21 @@ public class TelegramBot {
         }
         if(!raw.startsWith("/")&&Parser.key(raw).matches("^(?:please )?(find|open chapters for) .+"))
           return search.begin(owner,chat,raw.replaceFirst("(?i)^(?:please )?(find|open chapters for) ",""),false,false);
+        String phrase=raw.strip().toLowerCase(Locale.ROOT);
+        if(phrase.matches("(?:i[’']m |i am )?starting .+"))
+          return desk.session(owner,chat,raw.replaceFirst("(?i)^.*?starting +",""),false);
+        if(phrase.matches("(?:i )?finished [1-9][0-9]{0,3} more(?: chapters?)?[.!]?")){
+          var k=desk.key(owner,chat);
+          var active=desk.sessions.getIfPresent(k);
+          if(active==null)return message(chat,"Use /session with a title first.");
+          var current=library.one(owner,active.id());
+          if(number(current,"revision")!=active.revision())return message(chat,"That title changed. Check /progress before starting again.");
+          long gained=Long.parseLong(phrase.replaceAll("[^0-9]",""));
+          long base=active.chapter().isEmpty()?0:Long.parseLong(active.chapter());
+          return preview(chat,current,Long.toString(base+gained),false);
+        }
+        if(phrase.matches("why (?:didn.t i|did i not) (?:get|receive) (?:an? )?(?:alert|update) for .+"))
+          return desk.why(owner,chat,raw.replaceFirst("(?i)^.*? for +","").replaceFirst("[?]$",""));
         var note=LilyNotes.parse(raw);
         if(!raw.startsWith("/")&&raw.length()<=240&&(note==null||raw.matches("(?i)^only .*rated above .*"))&&desk.available(owner,false)){
           boolean invite=raw.matches("(?i)^(lily[, ]+)?ask moriarty.*");
@@ -808,6 +834,7 @@ public class TelegramBot {
     }
     long stamp=db.queryForObject("select coalesce(max(alert_revision),0) from lily_preferences where owner=?",Long.class,e.get("owner"));
     rows.add(List.of(tap("Check releases","/latest "+key),tap("Custom tracking","/track "+e.get("id")+"@"+stamp)));
+    rows.add(List.of(tap("Why these alerts?","/why "+key),tap("Reading session","/session "+key)));
     if (gateway.site.startsWith("https://"))
       rows.add(List.of(Map.of("text","Open in "+com.mangavault.common.Brand.NAME,"url",gateway.site+"/title/"+e.get("id"))));
     return buttons(chat,prefix+name(e)+" ("+key+")\n"+progress(e)+pass+hint+(dropped?"\nProgress and alerts paused. Change status to continue.":"\n\nUpdate with /read "+key+" followed by a chapter."),rows);

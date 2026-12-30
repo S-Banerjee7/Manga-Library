@@ -250,3 +250,13 @@ dialog.atlas button:not(.atlasNext):hover {
 .atlasDetective {display:grid;place-items:center end;padding-right:14%;background:radial-gradient(ellipse at 73% 43%,#114b42,#040e15 60%)}
 .atlasDetective .professor.portrait{width:clamp(180px,27vw,460px);height:auto}
 @media(max-width:720px){.atlasDetective{height:55%;place-items:center;padding-right:0;background:radial-gradient(ellipse at center,#144f46,#061628 68%)}.atlasDetective .professor.portrait{width:min(40vw,21dvh)}}
+dialog.atlas[open]{animation:none}
+/* Keep chrome pinned while only the scene and dialogue transition. */
+.atlasFrame > .atlasTop { grid-row: 1; align-self: start; }
+.atlasFrame > .atlasCopy { grid-row: 2; }
+.atlasFrame > .atlasControls { grid-row: 3; }
+.atlasArt { position: absolute; inset: 0; z-index: -2; }
+.atlasArt .atlasSky { z-index: auto; }
+.atlasControls { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+.atlasControls > button:first-child { justify-self: start; }
+.atlasControls > button:last-child { justify-self: end; }

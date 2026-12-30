@@ -1,81 +1,108 @@
 # Moriarty 2.0 and Lily coverage
 
-Base is main c38be43, schema 28. O refers to the original specification. N refers to the follow-up requests. Numbers in the brief column identify the current milestone. Existing capabilities still require regression checks. Open means the upgrade remains unverified.
+Base is main c38be43, schema 28. O refers to the original specification. N refers to the follow-up requests. Numbers in the brief column identify the current milestone. Existing capabilities still require regression checks. Checked means inspected, implemented means connected in code, local means exercised with fixtures, partial means work remains and open means outstanding. No row implies a production release.
 
 | ID | Area | Brief | Baseline or gap | Upgrade evidence |
 |---|---|---|---|---|
-| O1 | Project objective | 2 | Optional assistance shares the current app | Open |
-| O2 | Existing project and development approach | 1 | The original foundation experiment is preserved | Open |
-| O3 | Core architecture | 2 | Separate services select evidence, prompts, routing, policy, review and actions | Open |
-| O4 | Hosting and resource requirements | 4 | One web service, bounded concurrency, short-lived caches | Open |
-| O5 | Multiple free AI providers | 3 | Three external adapters and local fallback | Open |
-| O6 | Graceful degradation and system independence | 2 | Failed, unavailable or disabled inference falls back to ordinary results | Open |
-| O7 | Intelligence escalation strategy | 4 | Local evidence comes first | Open |
-| O8 | Intelligent search | 8 | Searches names, aliases, themes, metadata and exclusions | Open |
-| O9 | Assisted Match Review | 6 | Individual review can compare title, format, aliases, chapter labels and candidate evidence | Open |
-| O10 | Bulk Match Review | 6 | Batches of up to 12 with grouping, pause, resume, second opinions, confirmation and guarded undo | Open |
-| O11 | Individual chapter linking | 6 | Raw chapter labels, exact mappings, conflict checks and saved English MangaDex evidence | Open |
-| O12 | Intelligent Source Management | 6 | Guided source setup, edition lookup, supported mappings and coverage checks | Open |
-| O13 | Intelligent Title Management and Catalogue Health | 7 | Case Files examines duplicates, metadata, source conflicts and possible corrections | Open |
-| O14 | Learning from verified corrections | 7 | Verified evidence and pinned fields persist | Open |
-| O15 | Advanced For You recommendations | 8 | My picks reorders eligible For You candidates by fit, reader signals and creator variety | Open |
-| O16 | Intelligent Trending | 8 | Personal highlights summarize up to 60 chart entries without changing their ranking | Open |
-| O17 | Taste Analysis | 8 | Taste Analysis provides an estimated percentage, positive signals, reservations and confidence | Open |
-| O18 | Moriarty chatbot | 5 | Website chat supports discovery, statistics, comparisons, navigation, catch-up and reviewed additions to existing collections | Open |
-| O19 | Contextual assistance throughout Glypharyn | 5 | Contextual actions link to relevant screens and selected titles | Open |
-| O20 | Additional intelligence opportunities | 8 | Shared services support later extensions | Open |
-| O21 | Task-specific system prompts | 2 | Separate task instructions and output validation for ordering and advisory responses | Open |
-| O22 | Privacy-first context management | 5 | Owner checks, limited evidence, per-account consent and an explicit external action | Open |
-| O23 | Temporary conversation context | 5 | Up to six exchanges in temporary UI state | Open |
-| O24 | Reader-level Moriarty preferences | 5 | Settings → Moriarty → My account applies to readers and admins | Open |
-| O25 | Moriarty Admin Control Centre | 10 | Admin → Moriarty → Everyone has confirmation | Open |
-| O26 | Quota management and workload prioritization | 4 | Durable attempt counters, UTC reset, review reserve and per-reader limits | Open |
-| O27 | Caching and efficiency | 4 | Up to 60 validated results for ten minutes, scoped to the actor, task and evidence | Open |
-| O28 | Action proposals, history and undo | 5 | Reviewed edits use revision checks and approval records | Open |
-| O29 | Proactive intelligence | 4 | On-demand diagnostics and evidence checks | Open |
-| O30 | Moriarty's visual identity | 10 | The approved A5 Professor emblem distinguishes Moriarty from Lily | Open |
-| O31 | Moriarty's personality and writing style | 10 | Separate guidance and character responses | Open |
-| O32 | Seamless design and user experience | 10 | Compact controls, mobile layouts and reduced motion | Open |
-| O33 | Moriarty introduction and guide tour | 10 | Separate replayable Moriarty guide | Open |
-| O34 | Future Lily integration | 9 | Lily keeps independent commands | Open |
-| O35 | Preservation of existing Glypharyn functionality | 11 | Reader boundaries, upgrades, backups, application startup and regression tests are covered | Open |
-| O36 | Implementation workflow | 11 | Scoped integration, documentation, CI, recovery testing and reviewed merge | Open |
-| O37 | Overall expectations | 11 | The system has usable local workflows | Open |
-| N1 | AI navigation | 10 | Reported UI issue | Open |
-| N2 | Coverage comparison | 6 | Reported UI issue | Open |
-| N3 | Chat results | 10 | Reported UI issue | Open |
-| N4 | Discovery | 8 | Reported UI issue | Open |
-| N5 | Guide controls | 10 | Reported UI issue | Open |
-| N6 | Scoped titles | 5 | Reported UI issue | Open |
-| N7 | Settings guide | 10 | Reported UI issue | Open |
-| N8 | Personal recommendations | 8 | Reported UI issue | Open |
-| N9 | Analytics | 8 | Reported UI issue | Open |
-| N10 | Bulk review | 6 | Reported UI issue | Open |
-| N11 | Source linking | 6 | Reported UI issue | Open |
-| N12 | Admin wrapping | 10 | Reported UI issue | Open |
-| N13 | Profile focus | 10 | Reported UI issue | Open |
-| N14 | Privacy links | 10 | Reported UI issue | Open |
-| N15 | Tour stability | 10 | Reported UI issue | Open |
-| N16 | Personal choice | 5 | Reported UI issue | Open |
-| N17 | Usage telemetry | 10 | Reported UI issue | Open |
-| N18 | Activity grouping | 10 | Reported UI issue | Open |
-| N19 | Result wrapping | 10 | Reported UI issue | Open |
-| N20 | Artwork overrides | 10 | Reported UI issue | Open |
-| N21 | Attribution | 10 | Reported UI issue | Open |
-| N22 | Source controls | 6 | Reported UI issue | Open |
-| N23 | Cases and graph | 7 | Extension requested | Open |
-| N24 | Reading DNA | 8 | Extension requested | Open |
-| N25 | Reading tools | 8 | Extension requested | Open |
-| N26 | Chat and memory | 5 | Extension requested | Open |
-| N27 | Model registry and quotas | 3 | Extension requested | Open |
-| N28 | Separate voices | 9 | Extension requested | Open |
-| N29 | Natural language | 9 | Extension requested | Open |
-| N30a | Forwarding and sessions | 9 | Extension requested | Open |
-| N30b | Chapter finder | 9 | Extension requested | Open |
-| N31 | Alerts and bundles | 9 | Extension requested | Open |
-| N32 | Recommendations and feedback | 9 | Extension requested | Open |
-| N33 | Optional challenges and roulette | 9 | Extension requested | Open |
-| N34 | Professor handoff | 9 | Extension requested | Open |
-| N35 | Dashboard | 9 | Extension requested | Open |
-| N36 | Admin reports | 9 | Extension requested | Open |
-| N37 | Telegram inference | 9 | Extension requested | Open |
+| O1 | Project objective | 2 | Optional assistance shares the current app | Partial · See the five reader journeys below. External answers unmeasured. |
+| O2 | Existing project and development approach | 1 | The original foundation experiment is preserved | Checked · Based on main c38be43. Kept earlier experiments separate. |
+| O3 | Core architecture | 2 | Separate services select evidence, prompts, routing, policy, review and actions | Implemented · Governance, Prompts, Router and Registry are shared. LilyDesk handles Telegram state. |
+| O4 | Hosting and resource requirements | 4 | One web service, bounded concurrency, short-lived caches | Partial · Bounded in-process work. Hosted capacity and restart behaviour unmeasured. |
+| O5 | Multiple free AI providers | 3 | Three external adapters and local fallback | Partial · Three adapters and eleven disabled routes. See the model register for account gates. |
+| O6 | Graceful degradation and system independence | 2 | Failed, unavailable or disabled inference falls back to ordinary results | Local · MoriartyTest exercises failure cooldown and fallback. No outage drill against live keys. |
+| O7 | Intelligence escalation strategy | 4 | Local evidence comes first | Partial · Task preference and bounded retries. No independent model comparison. |
+| O8 | Intelligent search | 8 | Searches names, aliases, themes, metadata and exclusions | Partial · Catalogue candidates and related terms. Deep recall and semantic search need benchmarks. |
+| O9 | Assisted Match Review | 6 | Individual review can compare title, format, aliases, chapter labels and candidate evidence | Partial · Investigation evidence and reviewed choices. No corpus accuracy estimate. |
+| O10 | Bulk Match Review | 6 | Batches of up to 12 with grouping, pause, resume, second opinions, confirmation and guarded undo | Partial · AssistedReview runs the list in groups. Resume does not survive navigation. |
+| O11 | Individual chapter linking | 6 | Raw chapter labels, exact mappings, conflict checks and saved English MangaDex evidence | Partial · ReleaseClient and saved evidence can resolve exact chapters. Unmapped editions remain. |
+| O12 | Intelligent Source Management | 6 | Guided source setup, edition lookup, supported mappings and coverage checks | Partial · Existing source templates and assisted setup. No general adapter generator. |
+| O13 | Intelligent Title Management and Catalogue Health | 7 | Case Files examines duplicates, metadata, source conflicts and possible corrections | Partial · Existing Case Files and reversible spacing proposals. Broader repair pending. |
+| O14 | Learning from verified corrections | 7 | Verified evidence and pinned fields persist | Partial · Feedback affects local choices. No generalized learning from corrections. |
+| O15 | Advanced For You recommendations | 8 | My picks reorders eligible For You candidates by fit, reader signals and creator variety | Partial · Existing For You plus contextual ranking. Longitudinal evaluation outstanding. |
+| O16 | Intelligent Trending | 8 | Personal highlights summarize up to 60 chart entries without changing their ranking | Partial · Chart order retained. Momentum explanations incomplete. |
+| O17 | Taste Analysis | 8 | Taste Analysis provides an estimated percentage, positive signals, reservations and confidence | Partial · Taste scores and explanation. No calibrated outcome study. |
+| O18 | Moriarty chatbot | 5 | Website chat supports discovery, statistics, comparisons, navigation, catch-up and reviewed additions to existing collections | Partial · Question context and constrained answer slots. Not general research. |
+| O19 | Contextual assistance throughout Glypharyn | 5 | Contextual actions link to relevant screens and selected titles | Partial · Subject selection in feeds and library. Wider context tests needed. |
+| O20 | Additional intelligence opportunities | 8 | Shared services support later extensions | Partial · See N23–37 for remaining extensions. |
+| O21 | Task-specific system prompts | 2 | Separate task instructions and output validation for ordering and advisory responses | Implemented · Versioned Prompts and slot validation. Provider quality unverified. |
+| O22 | Privacy-first context management | 5 | Owner checks, limited evidence, per-account consent and an explicit external action | Partial · Policy checks and account opt-outs. Provider guarantees depend on account settings. |
+| O23 | Temporary conversation context | 5 | Up to six exchanges in temporary UI state | Partial · Session-scoped rolling exchanges. No durable summary or cross-device history. |
+| O24 | Reader-level Moriarty preferences | 5 | Settings → Moriarty → My account applies to readers and admins | Implemented · My account and external AI choices. Existing exclusions retained. |
+| O25 | Moriarty Admin Control Centre | 10 | Admin → Moriarty → Everyone has confirmation | Partial · Registry and feature switches. Automated provider maintenance pending. |
+| O26 | Quota management and workload prioritization | 4 | Durable attempt counters, UTC reset, review reserve and per-reader limits | Partial · UTC ledgers and ceilings. Native provider balances not synchronized. |
+| O27 | Caching and efficiency | 4 | Up to 60 validated results for ten minutes, scoped to the actor, task and evidence | Local · MoriartyTest checks private cache isolation. Full invalidation matrix pending. |
+| O28 | Action proposals, history and undo | 5 | Reviewed edits use revision checks and approval records | Local · DatabaseTest checks approval, boundaries and undo. No blanket write authority. |
+| O29 | Proactive intelligence | 4 | On-demand diagnostics and evidence checks | Partial · Existing scheduled notices. Proactive investigation suggestions pending. |
+| O30 | Moriarty's visual identity | 10 | The approved A5 Professor emblem distinguishes Moriarty from Lily | Implemented · A5 Professor emblem retained and C3 Lily added. |
+| O31 | Moriarty's personality and writing style | 10 | Separate guidance and character responses | Partial · Character responses and separate Telegram persona. More dialogue evaluation needed. |
+| O32 | Seamless design and user experience | 10 | Compact controls, mobile layouts and reduced motion | Partial · See screenshot checks below. |
+| O33 | Moriarty introduction and guide tour | 10 | Separate replayable Moriarty guide | Partial · Professor demo and Settings guide. Dedicated character art awaits approval. |
+| O34 | Future Lily integration | 9 | Lily keeps independent commands | Partial · LilyDesk, shared models and independent existing commands. See N29–37. |
+| O35 | Preservation of existing Glypharyn functionality | 11 | Reader boundaries, upgrades, backups, application startup and regression tests are covered | Local · UpgradeTest and RestoreTest cover schema transitions and recovery. |
+| O36 | Implementation workflow | 11 | Scoped integration, documentation, CI, recovery testing and reviewed merge | Partial · Branch checks only. Hosted rehearsal and release decision remain separate. |
+| O37 | Overall expectations | 11 | The system has usable local workflows | Partial · The open rows below remain in scope. |
+| N1 | AI navigation | 10 | Reported UI issue | Implemented · AI group and accessible Professor shortcut. Mobile layout review continues. |
+| N2 | Coverage comparison | 6 | Reported UI issue | Partial · Saved edition, destination and dispute counts. Need before/after resolution sample. |
+| N3 | Chat results | 10 | Reported UI issue | Partial · Popup results and title actions. Keyboard and long-content checks remain. |
+| N4 | Discovery | 8 | Reported UI issue | Partial · Discovery candidates and related themes. No complete research pipeline. |
+| N5 | Guide controls | 10 | Reported UI issue | Implemented · Settings guide with replay. Confirm keyboard and short viewport navigation. |
+| N6 | Scoped titles | 5 | Reported UI issue | Partial · Title-scoped conversation. Expand non-library evidence. |
+| N7 | Settings guide | 10 | Reported UI issue | Implemented · Settings contains guide, action history and undo. |
+| N8 | Personal recommendations | 8 | Reported UI issue | Partial · Existing preference ranking. Negative signals and diversity need evaluation. |
+| N9 | Analytics | 8 | Reported UI issue | Open · Add grounded comparisons over reading periods. |
+| N10 | Bulk review | 6 | Reported UI issue | Partial · Whole queue, selectable previews, pause and guarded approval. Persistent jobs pending. |
+| N11 | Source linking | 6 | Reported UI issue | Partial · Source Manager handoff and saved links. Automatic verified multi-source mapping incomplete. |
+| N12 | Admin wrapping | 10 | Reported UI issue | Partial · Narrow layout rules and checkbox sizing. Test dense real cases separately. |
+| N13 | Profile focus | 10 | Reported UI issue | Implemented · Access scrolls to the account panel and focuses its first input. Confirm keyboard navigation. |
+| N14 | Privacy links | 10 | Reported UI issue | Partial · Chat footer removed. Keep public legal access. Review other entry points. |
+| N15 | Tour stability | 10 | Reported UI issue | Local · See tour geometry and motion tests below. |
+| N16 | Personal choice | 5 | Reported UI issue | Implemented · Simplified Settings. Prior personal data restrictions still apply. |
+| N17 | Usage telemetry | 10 | Reported UI issue | Partial · Attempts, outcomes, latency and reported tokens. No provider-native accounting. |
+| N18 | Activity grouping | 10 | Reported UI issue | Partial · Suppress routine events and adjacent duplicates. Detailed admin view retained. |
+| N19 | Result wrapping | 10 | Reported UI issue | Partial · Flexible cards and wrap rules. Long localized genre tests pending. |
+| N20 | Artwork overrides | 10 | Reported UI issue | Local · Separate artwork slots, normalized uploads, previous version and reset. Hosted redeploy unverified. |
+| N21 | Attribution | 10 | Reported UI issue | Partial · Destination provenance retained. Review provider-specific credit placement. |
+| N22 | Source controls | 6 | Reported UI issue | Partial · Existing source controls. No self-repair or arbitrary site onboarding. |
+| N23 | Cases and graph | 7 | Extension requested | Partial · Existing edition inspections and corrections. No full relationship graph. |
+| N24 | Reading DNA | 8 | Extension requested | Partial · Existing Taste profile. No complete evolving trait model. |
+| N25 | Reading tools | 8 | Extension requested | Open · Complete comparison, reading planner and backlog analysis. |
+| N26 | Chat and memory | 5 | Extension requested | Partial · Tab context survives close, bounded questions and recent candidates. No summary compaction. |
+| N27 | Model registry and quotas | 3 | Extension requested | Partial · See registry and budget notes. No automatic quota reconciliation. |
+| N28 | Separate voices | 9 | Extension requested | Partial · Separate persona instructions and lore. Evaluate real responses. |
+| N29 | Natural language | 9 | Extension requested | Partial · Commands and selected natural phrases. Multilingual intent coverage incomplete. |
+| N30a | Forwarding and sessions | 9 | Extension requested | Partial · Text forwards, batch preview and timed reading sessions. No screenshot or document extraction. |
+| N30b | Chapter finder | 9 | Extension requested | Partial · Chapter jump and paged source lists. Broader novel resolution pending. |
+| N31 | Alerts and bundles | 9 | Extension requested | Partial · Existing tracking and exclusions. New threshold and bundle rules outstanding. |
+| N32 | Recommendations and feedback | 9 | Extension requested | Partial · Existing suggestions and mystery pick. Full feedback loop pending. |
+| N33 | Optional challenges and roulette | 9 | Extension requested | Partial · Mystery reveal and forgotten shelf. Opt-in challenges outstanding. |
+| N34 | Professor handoff | 9 | Extension requested | Partial · Professor switch and return to Lily. Real chat round trip unverified. |
+| N35 | Dashboard | 9 | Extension requested | Partial · Start shortcuts. Complete reader dashboard metrics outstanding. |
+| N36 | Admin reports | 9 | Extension requested | Partial · Today’s attempts and shared diagnostics. Scheduled health reports pending. |
+| N37 | Telegram inference | 9 | Extension requested | Partial · Shared routing in Telegram. No live inference or Telegram delivery evidence. |
+
+## Verification record · 31 December 2026
+
+The [V29 operator guide](MORIARTY.md) is the model register. No production credentials, external inference, production migrations or reader records were used for these tests. See [release checks](RELEASE.md).
+
+| Journey | Evidence | Still to demonstrate |
+|---|---|---|
+| Ask and follow up | Character, filtering, invalid output and isolated cache tests. The tab keeps scoped history after closing the panel. | Real factual follow-ups, multilingual dialogue, cited research, summaries and handling untrusted files. |
+| Find the right chapter | SourceSafetyTest, LilySearchTest and DatabaseTest use fixtures. Chapter evidence is visible without AI. | Measure exact links opened per eligible title and per source, including offsets, disputed numbering, novels and missing chapters. Saved IDs alone cannot measure success. |
+| Resolve a batch | Existing approval and undo tests, whole-list UI with bounded groups. | Run a labelled ambiguous sample, measure false positives, corrections and stale conflicts, and implement restartable reviews. |
+| Get a recommendation | Known-slot ordering and local discovery tests. | Evaluate withheld preferences, disliked titles and explanation quality. No comparative accuracy result. |
+| Operate the service | DatabaseTest plus 12 upgrade and 3 restore cases. Registry rows, call records and artwork survive isolated recovery. | Recheck with actual provider accounts, a hosted restart, verified backup and rollback destination before cutover. |
+| Covers | A public MangaUpdates sample of 25 search records included four PNGs previously filtered out. One PNG and one JPEG fetched successfully. The adapter now accepts validated PNGs from the same constrained CDN. | Count complete page loads across representative editions, including retired art. The two spot checks are not a delivery rate. |
+
+The normal Maven run passed 76 tests and skipped 38 Docker tests. A separate disposable native MySQL 8.4 run replaced container provisioning only and exercised 23 DatabaseTest cases and all 15 upgrade and restore cases. Frontend build and 14 unit tests passed. Playwright ran three welcome scenarios and two intelligence layouts with mocked API data. This is not a live Telegram, Render or provider test.
+
+## Visual regressions
+
+The original narrow screenshots showed vertical checkbox text, cramped allowance rows, split genre words, duplicated privacy and guide links, a stale context notice and ambiguous chapter evidence. Keep screenshots private. Use synthetic readers for reruns.
+
+- The first geometry test missed the moving header because it watched only the footer. At 320 and 1440 CSS pixels the original logo shifted about 33 and 58 pixels. Explicit grid tracks, an independent art layer and a fixed logo box keep the wordmark, logo, Close, progress and footer anchored. The dialogue still rises 9 px over 350 ms, with reduced motion support. Both widths passed through the Professor sample, next and back.
+- The C3 quill over an open book appears in Lily administration. No Telegram profile or new character artwork changed. Use the A5 emblem for the optional Professor scene. Keep the existing Lily scenes.
+- Remaining visual checks include virtual keyboards, magnification, long translated labels, real provider errors and high-density lists.
+
+## Continuation
+
+Keep outstanding rows in scope. Prioritize exact source evidence and corpus tests, resumable review, reliable multi-turn answers and the remaining Lily actions. Re-run the browser cases and compare backup and restored counts after any new persistence change. Keep this branch out of production until the release review.
