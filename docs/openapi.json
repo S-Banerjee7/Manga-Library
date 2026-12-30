@@ -1209,6 +1209,29 @@
         },
         "type": "object"
       },
+      "EditionOption": {
+        "properties": {
+          "authors": {
+            "type": "string"
+          },
+          "edition_uid": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "EnglishEvidence": {
         "properties": {
           "conflicts": {
@@ -3361,11 +3384,41 @@
       },
       "SourcePreview": {
         "properties": {
+          "adapter": {
+            "type": "boolean"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "duplicates": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "editions": {
+            "items": {
+              "$ref": "#/components/schemas/EditionOption"
+            },
+            "type": "array"
+          },
           "items": {
             "items": {
               "$ref": "#/components/schemas/Release"
             },
             "type": "array"
+          },
+          "key": {
+            "type": "string"
+          },
+          "language": {
+            "type": "string"
+          },
+          "online": {
+            "type": "boolean"
+          },
+          "remote": {
+            "type": "string"
           },
           "synopsis": {
             "type": "string"

@@ -28,7 +28,7 @@ All rows take effect at process startup. In Compose, edit the private .env and r
 | DB_PROVIDER, DB_QUOTA_BYTES | Optional dashboard label and positive byte limit. Default inferred MySQL or Enzonic and 0 for unknown. Example 3000000000 only for a confirmed decimal 3 GB quota. Table and index estimates cannot measure host-level free space. |
 | METADATA_ENABLED, METADATA_INTERVAL_MS, METADATA_REFRESH_DAYS | true, 2600 milliseconds and 7 days. Use false for isolated runs. Keep positive conservative intervals and test provider load before changing. |
 | MANGABAKA_JSONL | Optional path /data/series.jsonl in the container. Compose mounts storage read-only. Missing source prevents local dump ingestion. |
-| SOURCE_MB, SOURCE_MU, SOURCE_DEX, SOURCE_KITSU | Default true for the respective provider gates. Kitsu also requires the administrator’s catalogue opt-in, initially off. Respect [provider conditions](../PROVIDERS.md). |
+| SOURCE_WS, SOURCE_MB, SOURCE_MU, SOURCE_DEX, SOURCE_KITSU | Default true for the respective provider gates. Kitsu also requires the administrator’s catalogue opt-in, initially off. Respect [provider conditions](../PROVIDERS.md). |
 | SOURCE_NU, SOURCE_WT, SOURCE_MAD | Default false. Enable only permitted NovelUpdates, WEBTOON or MADNovels lookups. Disabled sources cannot supply fresh records. |
 
 ## Optional external services

@@ -23,6 +23,20 @@ public class Releases {
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
+  record Shared(String title,long version){}
+  List<Shared> shared(String term){
+    return db.query("""
+        select c.title,c.format,s.source_key,s.live_id from source_registry s
+        join catalogue c on c.edition_uid=s.edition_uid
+        where s.state='active' and s.link_url is null and s.live_id is not null
+        and (locate(?,c.title)>0 or locate(?,c.aliases)>0)
+        and not exists(select 1 from discovery_bans b where b.manga=c.id)
+        order by c.title,s.priority,s.source_key limit 24
+        """,(r,i)->new Shared(r.getString(1)+" · "+r.getString(2)+" · "+r.getString(3),r.getLong(4)),term,term)
+        .stream().filter(x->read("registry:"+x.version).stream().anyMatch(r->r.readerUrl()!=null)).toList();
+  }
+  ReleaseClient.Page linked(String url,int page){return pages.page(url,page);}
+
   // The numeric base and the lettered part sort separately. Preserve source spelling.
   static final java.util.regex.Pattern PART =
       java.util.regex.Pattern.compile(

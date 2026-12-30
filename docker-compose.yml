@@ -41,6 +41,7 @@ services:
       SOURCE_KITSU: ${SOURCE_KITSU:-true}
       SOURCE_NU: ${SOURCE_NU:-false}
       SOURCE_WT: ${SOURCE_WT:-false}
+      SOURCE_WS: ${SOURCE_WS:-true}
       SOURCE_MAD: ${SOURCE_MAD:-false}
       PUBLIC_URL: ${PUBLIC_URL:-}
       MORIARTY_GROQ_KEY: ${MORIARTY_GROQ_KEY:-}
