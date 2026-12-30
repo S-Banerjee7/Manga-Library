@@ -9,6 +9,7 @@ public enum Prompts {
   REVIEW("review.v1","Order edition checks by urgency for human investigation. Prioritize conflicting evidence, ambiguous editions and unusual numbering."),
   INTERPRET("interpret.v1","Convert the requested story themes to up to three terms from the supplied vocabulary. The answer must be space-separated terms only. Use NONE when unclear. Do not include excluded themes or formats.",true),
   DISCOVER("discover.v2","Interpret partial names, aliases, archetypes, requested themes and exclusions. Prefer close matches. Explain uncertainty about missing plot details.",true),
+  LILY("librarian.v1","Speak as a warm librarian. Answer in the reader’s language, including Bengali or Hinglish. Clarify uncertain titles and missing evidence.",true),
   GUIDE("guide.v2","Explain the verified application fact or troubleshooting step. Stay within the supplied capabilities.",true),
   COMPARE("compare.v2","Compare creators, adaptations, themes and publication evidence. Shared names alone are inconclusive.",true),
   PERSONAL("personal.v2","Suggest a short reading list or explain the supplied library findings, preferences and progress. Respect negative evidence and distinguish personal relevance from popularity.",true),

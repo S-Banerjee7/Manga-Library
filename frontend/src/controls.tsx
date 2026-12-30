@@ -1,3 +1,4 @@
+import {forgetConversation} from "./api";
 import { PasswordField } from "./PasswordField";
 import { Published, publishedOrder } from "./Published";
 import { Badges } from "./badges";
@@ -65,7 +66,7 @@ export function Photo({
 export async function signOut() {
   try {
     await request("logout", "POST");
-    client.clear();
+    forgetConversation();client.clear();
     await session();
   } catch (e) {notify((e as Error).message);}
 }

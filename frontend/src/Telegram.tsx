@@ -196,8 +196,8 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
     </details>
     <details><summary><History/> Recent activity</summary>
       <small>See up to 30 actions from the past month. Messages and files aren’t shown.</small>
-      <div className="lilyLog">{d.events.map((event,i)=>
-        <div key={i} className="row wrap between"><span>{event.slot?"Chat "+event.slot+" · ":""}{event.action}</span><small>{date(event.created)}</small></div>)}</div>
+      <div className="lilyLog">{d.events.filter(e=>reader||!/^([/]lookup|reading note)$/i.test(e.action)).filter((e,i,list)=>reader||!i||e.action!==list[i-1].action).map((event,i)=>
+        <div key={i} className="row wrap between"><span>{reader&&event.slot?"Chat "+event.slot+" · ":""}{reader?event.action:event.action.replace(/^\//,"").replace(/^./,x=>x.toUpperCase())}</span><small>{date(event.created)}</small></div>)}</div>
       <button onClick={()=>refetch()}>Refresh activity</button>
     </details>
     {!reader && <details><summary>How to update a chapter</summary>

@@ -128,7 +128,7 @@ async function perform<T>(
     if (res.status === 401 && url !== "login") {
       notify("Session ended. You may have signed in elsewhere. Sign in again.");
       useUI.setState({ logged: false });
-      client.clear();
+      forgetConversation();client.clear();
       void session();
       throw Error("Session ended. You may have signed in elsewhere. Sign in again.");
     }
@@ -151,12 +151,20 @@ async function perform<T>(
   const text = await res.text();
   return text ? JSON.parse(text) : (undefined as T);
 }
+let conversation="";
+export function conversationId(){return conversation}
+export function forgetConversation(){
+  conversation="";
+  try{sessionStorage.removeItem("glypharyn.conversation")}catch{}
+}
 export async function session() {
   try {
-    const data = await request<{ csrf: string; authenticated: boolean }>(
+    const data = await request<{ csrf: string; authenticated: boolean; conversation?:string }>(
       "session",
     );
     csrf = data.csrf;
+    if(!data.authenticated)forgetConversation();
+    else conversation=data.conversation||"";
     if(data.authenticated){
       applyZone(fallbackZone);
       try{

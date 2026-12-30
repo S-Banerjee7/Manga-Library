@@ -1,3 +1,6 @@
+import {Appearance} from "./Backgrounds";
+import {Palette as ArtIcon} from "lucide-react";
+import {LilyMark,Registry} from "./Registry";
 import {SourceManager} from "./SourceManager";
 import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
@@ -429,7 +432,8 @@ export default function Admin() {
             ["sources","Sources",BookOpen],
             ["moriarty","Moriarty",Signature],
             ["bans", "Banned titles", Ban],
-            ["telegram", "Telegram", MessagesSquare],
+            ["telegram", "Lily", LilyMark],
+            ["appearance","Appearance",ArtIcon],
             ["gmail","Gmail",Mail],
             ["log", "Activity log", Activity],
             ["departures","Deleted accounts",UserPlus],
@@ -446,12 +450,13 @@ export default function Admin() {
           </Link>
         ))}
       </nav>
-      {tab==="moriarty" ? <MoriartyAdmin/> : tab==="sources" ? <SourceManager/> : selected ? (
+      {tab==="appearance"? <Appearance/> : tab==="moriarty" ? <MoriartyAdmin/> : tab==="sources" ? <SourceManager/> : selected ? (
         tab==="telegram" ? <><Link to="/admin?tab=telegram">← All connections</Link>
           <Telegram key={selected.id} reader={selected.id} name={selected.username}/></> :
         <Manage key={selected.id} r={selected} />
       ) : tab === "telegram" ? (
         <div className="stack">
+          <Registry lily/>
           <p>Review connected readers, pause a chat or revoke access. Readers must verify new chats themselves.</p>
           <Link to="/settings">Manage my Telegram connections →</Link>
           {!readers.length && <p>No standard readers yet.</p>}

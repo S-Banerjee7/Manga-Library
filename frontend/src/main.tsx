@@ -1,3 +1,4 @@
+import {useBackground} from "./Backgrounds";
 import {MoriartySettings,Assistant,Signature,useMoriarty} from "./Moriarty";
 import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
@@ -102,6 +103,7 @@ function Brand() {
   );
 }
 function Login() {
+  const background=useBackground("login");
   const [remember,keep]=useState(false);
   const [screen,show]=useState("login");
   const [active, activate] = useState(false);
@@ -118,7 +120,7 @@ function Login() {
     return ()=>window.removeEventListener("pageshow", onShow);
   },[reset]);
   return (
-    <div className="login authPage">
+    <div className="login authPage" style={background}>
       <div className="panel stack authCard">
       <Brand/>
       {screen==="login"&&<form
@@ -331,10 +333,11 @@ function Shell() {
         </Link>
         <nav>
           {me?.role==="MODERATOR"&&<div><NavLink to="/settings?panel=moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
-          {intelligence?.guide&&<div><button className="casePill" title="Ask Moriarty" aria-label="Ask Moriarty" onClick={()=>{useUI.setState({menu:false});ask(true)}}><Signature/><span>Moriarty</span></button></div>}
+
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
+          {path==="review"&&intelligence?.guide&&<div className="caseNav"><small>AI</small><button className="casePill" title="Ask Moriarty" aria-label="Ask Moriarty" onClick={()=>{useUI.setState({menu:false});ask(true)}}><Signature/><span>Moriarty</span></button></div>}
                 {(path === "discover/manga" ||
                   path === "picks" ||
                   path === "review") && (
@@ -376,6 +379,7 @@ function Shell() {
           <Menu />
         </button>
         <Finder field={field} />
+        {intelligence?.guide&&<button className="caseLaunch" title="Ask Moriarty" aria-label="Open Moriarty" onClick={()=>ask(true)}><Signature/></button>}
         <Button onClick={() => toggle(true)} aria-label="Add title">
           <Plus />
           <span>Add title</span>

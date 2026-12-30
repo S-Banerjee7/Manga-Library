@@ -2,11 +2,11 @@ import { Professor } from "./Professor";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, ChevronDown, RotateCcw, X } from "lucide-react";
-import { useUI, useData, save, request, type Comic } from "./api";
+import { conversationId, useUI, useData, save, request, type Comic } from "./api";
 import "./moriarty.css";
 
 type Policy = {
-  global: boolean;
+  global: boolean; minutes?:number; exchanges?:number;
   enabled: boolean;
   personal: boolean;
   external: boolean;
@@ -26,7 +26,7 @@ export function Explain({focus,subject}:{focus:"taste"|"source"|"chapters"|"cata
   const [note,show]=useState(""),[busy,set]=useState(false);
   if(!policy?.external || (focus==="taste" ? !policy.personal||!policy.taste : !policy.review||focus==="chapters"&&!policy.personal))return null;
   async function explain(){
-    if(!window.confirm("Use external AI for this analysis?"))return;
+
     set(true);
     try{
       const value=await request<Reply>("moriarty/ask","POST",{focus,subject,external:true});
@@ -215,51 +215,63 @@ const steps = [
     "Choose titles before confirming a collection or match. Review and undo eligible changes in Settings → Moriarty. A later edit protects that title.",
   ],
   [
-    "Private by default",
-    "Ask locally or choose external AI. Change your preferences in Settings any time.",
+    "Your choices",
+    "Change external AI in Settings. Start a new conversation to clear the current one.",
   ],
 ];
 function Tour({ close }: { close: () => void }) {
   const [step, advance] = useState(0);
   return (
-    <section className="caseEvidence stack" aria-live="polite">
-      {step === 0 && <Professor portrait />}
+    <section className="caseEvidence caseGuide stack" aria-live="polite">
+      <Professor portrait />
       <small>
         FIELD GUIDE · {step + 1} / {steps.length}
       </small>
       <h3>{steps[step][0]}</h3>
       <p>{steps[step][1]}</p>
       <div className="row between">
-        <button onClick={close}>Skip guide</button>
+        <button onClick={close}>Skip</button><button disabled={!step} onClick={()=>advance(step-1)}>Previous</button>
         <button
           className="casePill"
           onClick={() =>
             step === steps.length - 1 ? close() : advance(step + 1)
           }
         >
-          {step === steps.length - 1 ? "Finish" : "Continue"}
+          {step === steps.length - 1 ? "Finish" : "Next"}
         </button>
       </div>
     </section>
   );
 }
+type Exchange={q:string;reply:Reply};
+const memoryKey="glypharyn.conversation";
+function recalled(scope:string):{thread:Exchange[],at:number}{
+  try{
+    const old=JSON.parse(sessionStorage.getItem(memoryKey)||"null");
+    if(old?.scope===scope && Date.now()-old.at<old.ttl && Array.isArray(old.thread)) return old;
+  }catch{ /* Browser storage may be disabled. */ }
+  return {thread:[],at:0};
+}
 export function Assistant({
-  initial = "",
+  initial = "", subject, title,
   close,
 }: {
-  initial?: string;
+  initial?: string; subject?:number; title?:string;
   close: () => void;
 }) {
   const policy = useMoriarty();
   const ref = useRef<HTMLDialogElement>(null);
   const [question, type] = useState(initial),
     [busy, wait] = useState(false),
-    [tour, guide] = useState(false);
-  const [thread, set] = useState<{ q: string; reply: Reply }[]>([]);
+    [context, scopeTitle]=useState(subject);
+  const scope=conversationId()+":"+String(context??"general")+":"+String(policy?.personal);
+  const snapshot=useRef(recalled(scope));
+  const [thread, set] = useState<Exchange[]>(snapshot.current.thread);
   const version = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   function clear() {
     version.current++;
+    try{sessionStorage.removeItem(memoryKey)}catch{}
     set([]);
     type("");
     wait(false);
@@ -276,10 +288,10 @@ export function Assistant({
   useEffect(() => {
     if (!thread.length) return;
     log.current?.scrollTo({ top: log.current.scrollHeight });
-    const timer = setTimeout(clear, 15 * 60 * 1000);
+    const timer = setTimeout(clear, Math.max(0,snapshot.current.at+(policy?.minutes??120)*60000-Date.now()));
     return () => clearTimeout(timer);
   }, [thread]);
-  async function ask(text: string, external = false) {
+  async function ask(text: string, external = !!policy?.external) {
     if (!text.trim() || busy) return;
     const ticket = ++version.current;
     const previous = thread.at(-1);
@@ -297,22 +309,29 @@ export function Assistant({
             ) &&
             previous.reply.hits?.length
           ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
+          : previous?.reply.hits?.length && /^(remove .*?with |without |exclude |no )/i.test(text.trim())
+          ? (previous.q+" without "+text.trim().replace(/^(remove .*?with |without |exclude |no )/i,"")).slice(0,240)
           : text.trim();
-    if(external&&!window.confirm("Use external AI for this question?"))return;
+
     wait(true);
     type("");
     let reply: Reply;
     try {
       reply = await request<Reply>("moriarty/ask", "POST", {
         text: query,
-        focus: external?"chat":undefined,
+        focus:"chat",subject:context,
+        previous:thread.slice(-4).map(t=>t.q),
+        candidates:thread.at(-1)?.reply.hits?.map(h=>h.id).slice(0,8),
         external,
       });
     } catch (e) {
       reply = { answer: (e as Error).message };
     }
     if (ticket === version.current) {
-      set((t) => [...t.slice(-5), { q: query, reply }]);
+      const next=[...thread,{q:query,reply}].slice(-(policy?.exchanges??20));
+      snapshot.current={thread:next,at:Date.now()};
+      if(conversationId())try{sessionStorage.setItem(memoryKey,JSON.stringify({...snapshot.current,scope,ttl:(policy?.minutes??120)*60000}))}catch{}
+      set(next);
       wait(false);
     }
   }
@@ -332,10 +351,8 @@ export function Assistant({
             <Signature /> Moriarty
           </h2>
           <div className="row">
-            <button onClick={() => guide(!tour)}>
-              {tour ? "Chat" : "Guide"}
-            </button>
-            <button aria-label="Clear conversation" onClick={clear}>
+
+            <button aria-label="New conversation" title="New conversation" onClick={clear}>
               <RotateCcw />
             </button>
             <button onClick={close} aria-label="Close Moriarty">
@@ -343,9 +360,7 @@ export function Assistant({
             </button>
           </div>
         </div>
-        {tour ? (
-          <Tour close={() => guide(false)} />
-        ) : (
+        {context!=null&&<button className="caseScope" onClick={()=>{clear();scopeTitle(undefined)}}>{title} ×</button>}
           <>
             <div className="caseLog stack" ref={log} role="log">
               {!thread.length && (
@@ -379,7 +394,7 @@ export function Assistant({
               )}
               {thread.map(({ q, reply }, i) => (
                 <article className="stack small" key={i + q}>
-                  <small>{q}</small>
+                  <small className="caseQuestion">{q}</small>
                   {reply.assisted&&<small>AI interpretation · Check against the records below</small>}
                   <p>{reply.answer}</p>
                   {reply.hits?.map((c,index) => (
@@ -394,7 +409,7 @@ export function Assistant({
                         "&cached=true"
                       }
                     >
-                      {c.title} · {c.format}
+                      <strong>{c.title}</strong><small>{c.format}</small>
                       <small>{reply.notes?.[index] || c.reason || c.genres}</small>
                     </Link>
                   ))}
@@ -428,37 +443,22 @@ export function Assistant({
               <button
                 className="casePill"
                 disabled={busy || !question.trim()}
-                aria-label="Ask locally"
+                aria-label="Send question"
               >
                 <ArrowUp />
               </button>
             </form>
-            {policy?.external && (
-              <button
-                disabled={busy || !question.trim()}
-                onClick={() => ask(question, true)}
-              >
-                Ask with external analysis
-              </button>
-            )}
-            <small>
-              Temporary · Closing clears the conversation.{" "}
-              <Link onClick={close} to="/settings#moriarty">
-                Privacy & history
-              </Link>
-            </small>
           </>
-        )}
       </section>
     </dialog>
   );
 }
 export function AskButton({
-  initial = "",
+  initial = "", subject, title,
   label = "Ask Moriarty",
   personal = false,
 }: {
-  initial?: string;
+  initial?: string; subject?:number; title?:string;
   label?: string;
   personal?:boolean;
 }) {
@@ -474,7 +474,7 @@ export function AskButton({
       {open && (
         <Assistant
           key={String(policy.personal)}
-          initial={initial}
+          initial={initial} subject={subject} title={title}
           close={() => set(false)}
         />
       )}
@@ -584,27 +584,27 @@ export function MoriartyPower({global=false,enabled,change,disabled=false}:{
 }
 export function MoriartySettings() {
   const { data: p } = useData<Policy>("moriarty");
-  const [history, open] = useState(false);
+  const [history, open] = useState(false), [guide,showGuide]=useState(false);
   const busy=useUI(s=>s.saving);
   if (!p) return null;
   function change(k:"enabled"|"personal"|"external"){
     if(!p)return;
     void save("moriarty",{enabled:p.enabled,personal:p.personal,
-      external:k==="enabled" ? false : p.external,[k]:!p[k]},"PUT");
+      external:p.external,[k]:!p[k]},"PUT");
   }
   return (
     <section className="panel stack" id="moriarty" aria-label="Moriarty">
       <MoriartyPower enabled={p.enabled} change={()=>change("enabled")}/>
       {!p.global&&<small>Paused by the administrator. Your choice is saved.</small>}
       {p.enabled&&<>
-        <label className="row"><input type="checkbox" disabled={busy} checked={p.personal}
-          onChange={()=>change("personal")}/>Personalize with my library</label>
+
         <label className="row"><input type="checkbox" disabled={busy} checked={p.external}
-          onChange={()=>change("external")}/>Allow external AI when I ask</label>
+          onChange={()=>change("external")}/>Use external AI</label>
       </>}
-      <small><a href="/privacy.html#moriarty">Privacy details</a></small>
+      {guide&&<Tour close={()=>showGuide(false)}/>}
       <div className="row wrap">
         <AskButton />
+        <button onClick={()=>showGuide(!guide)}>Moriarty guide</button>
         <button onClick={() => open(!history)} aria-expanded={history}>
           Action history & undo
         </button>

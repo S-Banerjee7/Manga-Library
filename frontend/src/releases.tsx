@@ -608,13 +608,13 @@ export function Releases({ e }: { e: Entry }) {
               : !supplement && "No chapter links yet. Add a series or chapter link under Edit source & details."}
             {e.reader_pattern && " Some links use the site you chose. Check the address before opening."}
           </small>
-          {policy?.review&&policy.personal&&<details className="caseEvidence">
+          <details className="caseEvidence">
             <summary>Compare chapter coverage</summary>
-            <Explain key={e.id} focus="chapters" subject={e.id}/>
-            <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} English labels · {blocked.size} conflicting labels</p>
+            {policy?.review&&policy.personal&&<Explain key={e.id} focus="chapters" subject={e.id}/>}
+            <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} additional English labels · {blocked.size} conflicting labels</p>
             {flags.length>0&&<p>{flags.join(" · ")}</p>}
             <small>{uncertain?"Numbering or editions disagree. Supplemental links withheld. ":""}Missing means no destination in the loaded lists. Unresolved means a conflict, incomplete list or pending check. Chapter progress is independent.</small>
-          </details>}
+          </details>
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {

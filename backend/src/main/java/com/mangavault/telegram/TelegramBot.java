@@ -29,6 +29,7 @@ public class TelegramBot {
   private final java.util.concurrent.Semaphore lookups=new java.util.concurrent.Semaphore(2);
   final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
+  final LilyDesk desk;
   final com.mangavault.metadata.LilySearch search;
 
   void deliver(long owner,long chat,String type) {
@@ -261,6 +262,14 @@ public class TelegramBot {
       return message(chat,"📖 Try "+command+" Garden or "+command+" Solo Leveling."+
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
+      case "/desk" -> {return buttons(chat,"Reader settings",List.of(List.of(tap("Manage alerts","/alerts"),tap("Clear chat context","/lily")),List.of(tap("Disconnect","/unlink"),tap("Back","/start"))));}
+      case "/lily" -> {return desk.mode(owner,chat,false);}
+      case "/batch","/discard" -> {return desk.apply(owner,chat,arg,command.equals("/batch"));}
+      case "/professor" -> {
+        if(arg.isBlank())return desk.mode(owner,chat,true);
+        return afterCommit(owner,chat,messageId,()->desk.respond(owner,chat,arg,true));
+      }
+      case "/foru" -> {return sources.browse(chat,owner,"/foryou",arg);}
       case "/reread" -> {return reread(owner,chat,arg);}
       case "/status" -> {return status(owner,chat,arg);}
       case "/library","/tracking" -> {return menu.browse(owner,chat,command,arg);}
@@ -412,7 +421,19 @@ public class TelegramBot {
         return titleCommand(owner,chat,command,arg,true,messageId);
       }
       default -> {
+        if(!raw.startsWith("/")&&raw.lines().count()>1){
+          var notes=raw.lines().filter(l->!l.isBlank()).map(LilyNotes::parse).toList();
+          if(notes.stream().filter(Objects::nonNull).count()>1)return desk.preview(owner,chat,notes);
+        }
+        if(!raw.startsWith("/")&&Parser.key(raw).matches("^(?:please )?(find|open chapters for) .+"))
+          return search.begin(owner,chat,raw.replaceFirst("(?i)^(?:please )?(find|open chapters for) ",""),false,false);
         var note=LilyNotes.parse(raw);
+        if(!raw.startsWith("/")&&raw.length()<=240&&(note==null||raw.matches("(?i)^only .*rated above .*"))&&desk.available(owner,false)){
+          boolean invite=raw.matches("(?i)^(lily[, ]+)?ask moriarty.*");
+          String q=raw.replaceFirst("(?i)^(lily[, ]+)?ask moriarty[,: ]*","");
+          if(q.isBlank())return desk.mode(owner,chat,true);
+          return afterCommit(owner,chat,messageId,()->desk.respond(owner,chat,q,invite));
+        }
         if(note==null || raw.startsWith("/")) return message(chat,"I couldn’t identify a title and chapter. Try Garden 21 or /help for examples.");
         return titleCommand(owner,chat,"/read",note.title()+" "+note.label(),false);
       }
@@ -451,9 +472,7 @@ public class TelegramBot {
   }
 
   Map<String,Object> welcome(long chat,long id,String prefix) {
-    return buttons(chat,prefix+INTRO,
-        List.of(List.of(tap("📚 Library","/library"),tap("🔔 Alerts","/alerts")),List.of(tap("Recently read","/recent"),tap("Chapter releases","/latest")),
-                List.of(tap("📈 This month","/month"),tap("💡 Help","/help"))));
+    return desk.dashboard(id,chat,prefix);
   }
 
   void clearNote(long chat) {

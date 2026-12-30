@@ -1,3 +1,4 @@
+import {useBackground} from "./Backgrounds";
 import {AskButton} from "./Moriarty";
 import { ReadingPass } from "./ReadingPass";
 import {hourHere} from "./clock";
@@ -198,6 +199,7 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
+  const background=useBackground("dashboard");
   const {data:me}=useData<{username:string;display_name?:string}>("me");
   const [hour,setHour]=useState(()=>hourHere());
   useEffect(()=>{
@@ -217,7 +219,7 @@ export function Dashboard() {
   return (
     <div className="stack dashboard">
       <ReleaseInbox />
-      <section className="hero">
+      <section className="hero" style={background}>
         <h2 style={{overflowWrap:"anywhere"}}>{greeting}, {name}</h2>
         <p>
           {s?.total
@@ -910,6 +912,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
           <div className="row between detailName">
             <h1>{e.canonical || e.title}</h1>
             <ReadingActions entry={e}/>
+            {e.manga!=null&&<AskButton subject={e.manga} title={e.canonical||e.title} label="Ask about this title"/>}
           </div>
           <div className="row wrap">
             {e.status !== "Unclassified" && (

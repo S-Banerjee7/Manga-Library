@@ -718,6 +718,35 @@ class DatabaseTest {
     String query="{\"text\":\"my unread\"}";
     mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());
     jdbc.update("update moriarty_control set enabled=1");
+    String registry="/api/admin/moriarty/registry";
+    mvc.perform(get(registry).with(reader)).andExpect(status().isForbidden());
+    mvc.perform(get(registry).session(session)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.routes.length()").value(11)).andExpect(jsonPath("$.options.minutes").value(120));
+    String route="""
+        {"provider":"groq","model":"openai/gpt-oss-20b","specialty":"Fast","priority":30,"ceiling":200,"revision":0,"approved":true,"enabled":true}
+        """;
+    mvc.perform(put(registry).with(reader).with(csrf).contentType(json).content(route)).andExpect(status().isForbidden());
+    mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isOk());
+    mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isConflict());
+    mvc.perform(get("/api/moriarty").session(session)).andExpect(jsonPath("$.external").value(true));
+    jdbc.update("update model_routes set enabled=false");
+    String page="/api/background/login/mobile";
+    var image=new java.io.ByteArrayOutputStream();
+    javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(200,160,1),"jpg",image);
+    var picture="{\"content\":\""+java.util.Base64.getEncoder().encodeToString(image.toByteArray())+"\",\"x\":60,\"y\":30,\"shade\":50}";
+    for(var surface:java.util.List.of("login","dashboard")){
+      String path="/api/admin/background/"+surface+"/mobile";
+      mvc.perform(put(path).with(reader).with(csrf).contentType(json).content(picture)).andExpect(status().isForbidden());
+      mvc.perform(put(path).session(session).with(csrf).contentType(json).content(picture)).andExpect(status().isOk());
+    }
+    mvc.perform(get(page)).andExpect(status().isOk()).andExpect(jsonPath("$.x").value(60));
+    mvc.perform(get("/api/background/dashboard/mobile")).andExpect(status().isUnauthorized());
+    mvc.perform(get("/api/background/login/mobile-old")).andExpect(status().isUnauthorized());
+    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{\"content\":\"YWJj\"}")).andExpect(status().isBadRequest());
+    mvc.perform(put("/api/admin/background/login/mobile").session(session).with(csrf).contentType(json).content("{}")).andExpect(status().isOk());
+    mvc.perform(get(page)).andExpect(jsonPath("$.x").value(50));
+    mvc.perform(get("/api/admin/background/login/mobile").session(session)).andExpect(jsonPath("$.x").value(60));
+    mvc.perform(get("/api/background/dashboard/mobile").with(reader)).andExpect(jsonPath("$.x").value(60));
     mvc.perform(get("/api/moriarty").with(reader)).andExpect(jsonPath("$.global").value(true))
         .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.external").value(false));
     mvc.perform(post("/api/moriarty/ask").with(reader).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());

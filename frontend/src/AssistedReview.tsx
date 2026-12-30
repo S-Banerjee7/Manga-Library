@@ -92,9 +92,10 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     [message, tell] = useState(""),
     [selected, select] = useState<number[]>([]),
     [confirm, confirming] = useState(false),
-    [receipt, setReceipt] = useState<string>(),
+    [receipt, setReceipt] = useState<string[]>(),
+    [whole, setWhole] = useState(false),
     [saved, setSaved] = useState<number[]>([]);
-  const busy = useUI((s) => s.saving);
+  const saving = useUI((s) => s.saving);
   const stop = useRef(false),
     sequence = useRef(0),
     panel = useRef<HTMLElement>(null);
@@ -104,7 +105,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     },
     [],
   );
-  const entries = queue?.slice(offset, offset + limit) ?? [];
+  const entries = queue?.slice(offset,whole?undefined:offset + limit) ?? [];
   const duplicate = (r: Row) =>
     r.token &&
     !r.manual &&
@@ -160,7 +161,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     tell("");
     panel.current?.scrollIntoView?.({ block: "start" });
     let failures = 0;
-    const list = queue.slice(at, at + limit);
+    const list = queue.slice(at, whole?undefined:at + limit);
     for (const item of list.slice(resume ? rows.length : 0)) {
       if (stop.current || seq !== sequence.current) break;
       try {
@@ -195,13 +196,18 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
   }
   const [recorded,record]=useState(false)
   const [ranking,rank]=useState(false)
+  const busy=saving||ranking;
   const [priorities,order]=useState<number[]>([])
   const [advice,notes]=useState<Record<number,string>>({})
-  async function prioritise(group=rows){
-    if(!window.confirm("Use external AI to review these matches?"))return
+  async function prioritise(items=rows){
     const seq=sequence.current
     rank(true)
     try{
+      const ranked:number[]=[]
+      stop.current=false
+      for(let offset=0;offset<items.length && !stop.current;offset+=limit){
+      const group=items.slice(offset,offset+limit)
+      tell("Comparing "+(offset+1)+"–"+(offset+group.length)+" of "+items.length)
       const evidence=group.map(r=>[
         duplicate(r)?"CONFLICT":!r.suggestions.length?"UNRESOLVED":r.suggestions.length>1?"AMBIGUOUS":r.suggestions[0].exact?"EXACT":"SIMILAR",
         /^\d+\.\d+$/.test(r.chapter)?"FRACTIONAL":/^\d*$/.test(r.chapter)?"STANDARD":"SPECIAL"
@@ -209,40 +215,52 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
       const result=await request<{order:number[];assisted:boolean;notes:string[];answer:string}>("moriarty/review","POST",{rows:evidence,entries:group.map(r=>r.id)})
       if(sequence.current!==seq)return
       if(result.assisted){
-        if(group.length>1)order(result.order.map(i=>group[i].id))
+        if(items.length>1)ranked.push(...result.order.map(i=>group[i].id))
         notes(prev=>({...prev,...Object.fromEntries(group.map((r,i)=>[r.id,result.notes[i]]))}))
       }
       tell(result.assisted?"AI suggestion · "+result.answer:"External analysis unavailable. Local checks remain in place.")
+      if(!result.assisted)break
+      }
+      if(items.length>1&&ranked.length===items.length)order(ranked)
     }catch{if(seq===sequence.current)tell("Local checks remain available.")}
     finally{rank(false)}
   }
   async function apply() {
-    const data = (await save(
-      tracked?"moriarty/matches":"match-assist/apply",
-      { tokens: picks.map((p) => p.token) },
-      "POST",
-      "Matches saved",
-    )) as false | { receipt: string };
-    confirming(false);
-    if (!data) {
-      tell("Couldn’t confirm the save. Reload the list to check your matches.");
-      return;
+    if(running||busy)return;
+    setRunning(true);
+    const receipts:string[]=[],linked:number[]=[];
+    stop.current=false;
+    for(let offset=0;offset<picks.length&&!stop.current;offset+=limit){
+      const chunk=picks.slice(offset,offset+limit);
+      const data = (await save(tracked?"moriarty/matches":"match-assist/apply",
+        {tokens:chunk.map(p=>p.token)},"POST","")) as false|{receipt:string};
+      if(!data||!data.receipt)break;
+      receipts.push(data.receipt);
+      linked.push(...chunk.map(p=>p.id));
+      tell(linked.length+" of "+picks.length+" linked");
     }
-    record(!!tracked);
-    setReceipt(data.receipt);
-    setSaved(picks.map((p) => p.id));
-    select([]);
-    tell("");
-    panel.current?.scrollIntoView?.({ block: "start" });
+    setRunning(false);pause(false);confirming(false);
+    if(receipts.length){
+      record(!!tracked);setReceipt(receipts);setSaved(linked);select([]);
+    }
+    tell(linked.length===picks.length?"":linked.length+" confirmed. Reload the list to check the rest before retrying.");
+    panel.current?.scrollIntoView?.({block:"start"});
   }
-  async function undo() {
-    if (
-      await save(recorded?"moriarty/undo":"match-assist/undo", recorded?{batch:receipt,actions:[]}:{ receipt }, "POST", "Matches undone")
-    ) {
-      await load();
-      tell("Matches undone. Your list has been refreshed.");
-    } else
-      tell("Couldn’t undo the batch. Check individual titles for Undo match.");
+  async function undo(){
+    if(!receipt||running||busy)return;
+    setRunning(true);
+    const remaining=receipt.slice();
+    while(remaining.length){
+      const id=remaining.at(-1)!;
+      if(!await save(recorded?"moriarty/undo":"match-assist/undo",recorded?{batch:id,actions:[]}:{receipt:id},"POST","")){
+        setReceipt(remaining);
+        setSaved(saved.slice(0,remaining.length*limit));
+        tell("Undo stopped at a changed batch. Check the remaining links individually.");
+        setRunning(false);return;
+      }
+      remaining.pop();
+    }
+    await load();tell("Matches undone. Your list has been refreshed.");
   }
   return (
     <section
@@ -278,9 +296,10 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
               <label>
                 Choose a batch
                 <select
-                  value={offset}
-                  onChange={(e) => startAt(Number(e.target.value))}
+                  value={whole?-1:offset}
+                  onChange={(e)=>{const at=Number(e.target.value);startAt(Math.max(at,0));setWhole(at<0)}}
                 >
+                  <option value={-1}>Whole list · {queue.length} titles</option>
                   {queue.map(
                     (entry, i) =>
                       i % limit === 0 && (
@@ -328,7 +347,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           {receipt ? (
             <div className="row between wrap">
               <strong>{saved.length} linked</strong>
-              <Button disabled={busy} variant="outline" onClick={undo}>
+              <Button disabled={busy||running} variant="outline" onClick={undo}>
                 <Undo2 size={15} />
                 Undo batch
               </Button>
@@ -375,6 +394,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
             </div>
             <small>Skipping leaves the entries unlinked for future review. Select all eligible matches above includes hidden groups.</small>
             {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={()=>prioritise()}>{ranking?"Comparing…":"Investigate this batch with AI"}</button>}
+            {ranking&&<button onClick={()=>{stop.current=true}}>Stop after this group</button>}
           </div>}
           {(confirm ? picks : priorities.length?[...shown].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):shown).map((r) => {
             const [first, ...others] = r.suggestions;
@@ -470,7 +490,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
                   >
                     Back
                   </Button>
-                  <Button disabled={busy || !picks.length} onClick={apply}>
+                  <Button disabled={busy || running || !picks.length} onClick={apply}>
                     Confirm links
                   </Button>
                 </>
@@ -496,7 +516,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
                         Recheck batch
                       </Button>
                     )}
-                    {offset + limit < queue.length && (
+                    {!whole && offset + limit < queue.length && (
                       <Button
                         disabled={busy}
                         onClick={() => scan(offset + limit)}

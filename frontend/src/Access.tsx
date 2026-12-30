@@ -116,7 +116,7 @@ export function AccountSecurity(){
       showProfile(!profile);
       if(!profile) requestAnimationFrame(()=>{
         const panel=document.getElementById("accountProfile");
-        panel?.focus({preventScroll:true});
+        (panel?.querySelector<HTMLElement>("input:not([disabled])")||panel)?.focus({preventScroll:true});
         panel?.scrollIntoView({block:"start",behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
       });
     }}>{profile?"Hide profile":"Profile & password →"}</button>

@@ -1,3 +1,4 @@
+import {Registry} from "./Registry";
 import { useState } from "react";
 import { CaseFiles } from "./CaseFiles";
 import { save, useData } from "./api";
@@ -31,7 +32,7 @@ export function MoriartyAdmin() {
   const { data, error, refetch } = useData<Status>("admin/moriarty");
   if (!data) return <p>{error?.message || "Checking configuration…"}</p>;
   return (
-    <div className="stack">
+    <div className="stack intelligenceAdmin">
       <section className="panel stack">
         <div className="row between wrap">
           <h2 className="row">
@@ -52,40 +53,8 @@ export function MoriartyAdmin() {
         </button>
         <ControlsPanel key={data.controls.revision} initial={data.controls} />
       </section>
+      <Registry/>
       <section className="panel stack">
-        <h3>Provider readiness</h3>
-        {data.health.models.map((m) => (
-          <p key={m.name}>
-            {m.name} · {m.model || "No approved model"} ·{" "}
-            {m.ready
-              ? "Configured"
-              : "Check credentials, model and review date"}{" "}
-            <small>Complex tasks · {data.health.reasoning?.find(r=>r.name===m.name)?.model || "No reviewed model"}</small>
-            {data.health.last?.[m.name] && (
-              <small>
-                Last attempt · {data.health.last[m.name].outcome} ·{" "}
-                {data.health.last[m.name].latencyMs} ms
-              </small>
-            )}
-            <small>
-              {Math.max(
-                0,
-                20 -
-                  data.usage
-                    .filter((u) => u.provider === m.name)
-                    .reduce((n, u) => n + u.attempts, 0),
-              )}{" "}
-              of 20 local provider attempts left
-            </small>
-            {m.retryAt && Date.parse(m.retryAt) > Date.now()
-              ? "· Cooling down until " +
-                new Date(m.retryAt).toLocaleTimeString()
-              : ""}
-          </p>
-        ))}
-        <small>
-          Configuration only. Failed attempts count.
-        </small>
         <h3>Daily allowances</h3>
         <small>
           Leave blank for the default. Zero blocks external AI.
@@ -110,7 +79,7 @@ export function MoriartyAdmin() {
               <input
                 type="number"
                 min={0}
-                max={100}
+                max={1000000}
                 name="cap"
                 defaultValue={r.cap ?? ""}
                 placeholder="Default"
@@ -210,7 +179,7 @@ function ControlsPanel({ initial }: { initial: Controls }) {
             <input
               type="number"
               min={0}
-              max={k === "reviewReserve" ? c.dailyCap : 100}
+              max={k === "reviewReserve" ? c.dailyCap : 1000000}
               required
               value={c[k]}
               onChange={(e) => set({ ...c, [k]: Number(e.target.value) })}

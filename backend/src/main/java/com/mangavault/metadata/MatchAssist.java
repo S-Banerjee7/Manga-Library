@@ -25,10 +25,10 @@ public class MatchAssist {
   final Library library;
   final Matches matches;
   private final Cache<UUID, Approval> approvals = Caffeine.newBuilder()
-      .maximumSize(300).expireAfterWrite(Duration.ofMinutes(30)).build();
+      .maximumSize(4000).expireAfterWrite(Duration.ofMinutes(30)).build();
 
   private final Cache<UUID, List<Approval>> receipts = Caffeine.newBuilder()
-      .maximumSize(50).expireAfterWrite(Duration.ofMinutes(30)).build();
+      .maximumSize(200).expireAfterWrite(Duration.ofMinutes(30)).build();
   public record Receipt(UUID receipt) {}
 
   public record Item(long id, long revision, String title, String edition, String chapter) {
@@ -45,7 +45,7 @@ public class MatchAssist {
   public record Batch(List<UUID> tokens) {}
   private record Snapshot(long actor,long entry,long revision){}
   private final Cache<Snapshot,List<Map<String,String>>> inspections=Caffeine.newBuilder()
-      .maximumSize(240).expireAfterWrite(Duration.ofMinutes(20)).build();
+      .maximumSize(1000).expireAfterWrite(Duration.ofMinutes(20)).build();
   public List<Map<String,String>> evidence(long actor,long entry,long revision){
     return inspections.getIfPresent(new Snapshot(actor,entry,revision));
   }

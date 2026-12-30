@@ -22,7 +22,7 @@ class Investigation {
     String s=Objects.toString(value,"").replaceAll("\\s+"," ").strip();
     return s.substring(0,Math.min(max,s.length()));
   }
-  private Map<String,Object> catalogue(long id){
+  Map<String,Object> catalogue(long id){
     return db.queryForMap("""
       select left(title,150) title,format,left(aliases,180) aliases,left(genres,130) genres,left(tags,130) tags,
         left(authors,120) authors,publication,total,left(coalesce(nullif(summary,''),managed_summary),360) synopsis

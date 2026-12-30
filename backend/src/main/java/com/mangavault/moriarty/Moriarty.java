@@ -12,7 +12,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api")
 @RequiredArgsConstructor
-class Moriarty {
+public class Moriarty {
   final Owner owner;
   final Governance policy;
   final Router router;
@@ -39,10 +39,21 @@ class Moriarty {
     state.require(state.taste() && state.personal());
     return insights.highlights(owner.id(),ids);
   }
-  record Question(String text,Boolean external,String focus,Long subject){}
+  record Question(String text,Boolean external,String focus,Long subject,List<String> previous,List<Long> candidates){
+    Question(String text,Boolean external,String focus,Long subject){this(text,external,focus,subject,null,null);}
+  }
   record Hint(String answer,String route){}
   static Hint guidance(String q){
     String words=q.replace('’',(char)39).replaceAll("[?!.,]","").strip();
+    words=words.replaceAll("\\b(?:bithday|brithday|birtday|birth day|bday)\\b","birthday");
+    if(words.matches("(?:hello |hey |hi )?(?:who (?:are|r) (?:you|u)|who(?:'s| is) (?:moriarty|the professor)|introduce yourself|what(?:'s| is) your name|hello|hi|hey)"))
+      return new Hint("I’m Moriarty, Glypharyn’s professor. Give me two titles to compare, a half-remembered plot, or a puzzle in your library.",null);
+    if(words.matches("who(?:'s| is) lily|tell me about lily"))
+      return new Hint("Lily is our Telegram librarian. She remembers your place, finds chapters and handles release alerts.","/settings#lily");
+    if(words.matches(".*\\b(?:notifications?|alerts?|updates)\\b.*") && words.matches(".*\\b(?:where|manage|change|turn|settings|enable|disable|set)\\b.*"))
+      return new Hint("Open Updates in Settings to choose alerts and delivery channels.","/settings#delivery");
+    if(words.matches(".*\\b(?:recap|summari[sz]e)\\b.*\\b(?:chapter|ch)\\b.*"))
+      return new Hint("I need a source that stops at that chapter. A series synopsis could spoil what follows.",null);
     if(words.matches(".*\\b(your|lily'?s|moriarty'?s) (birthday|birthdays|date of birth)\\b.*")
         || words.matches(".*\\b(you|lily|moriarty) born\\b.*")
         || words.matches(".*\\b(birthday|birthdays|date of birth) of (lily|moriarty)\\b.*")
@@ -59,7 +70,7 @@ class Moriarty {
       return new Hint("Open a new edition and choose Taste Analysis. Favourites, ratings, completed titles and feedback shape the estimate. A shared format alone tells me very little.","/picks");
     if(q.contains("undo") && (q.contains("match")||q.contains("collection")))
       return new Hint("Open Action history & undo. Select the approved changes and check for later edits.","/settings#moriarty");
-    if(q.contains("privacy")||q.contains("preference"))return new Hint("Settings lets you switch off personal analysis and external ranking independently.","/settings#moriarty");
+    if(q.contains("privacy")||q.contains("preference"))return new Hint("In Settings, choose whether to use Moriarty and external AI.","/settings#moriarty");
     if(q.contains("trending"))return new Hint("Global follows source charts. Local tracks chapter increases in the shared pool. Neither measures your taste.","/discover/manga?sort=trending");
     if(q.contains("source management")||q.contains("match review"))return new Hint("Compare format, aliases and chapter labels. A familiar name alone is thin evidence.","/review");
     return null;
@@ -75,11 +86,67 @@ class Moriarty {
     s.require(s.guide());
     if(request.text==null || request.text.isBlank() || request.text.length()>240)
       throw new IllegalArgumentException("Use a short question, up to 240 characters.");
-    boolean analyse="chat".equals(request.focus) && s.external() && Boolean.TRUE.equals(request.external);
-    var local=answer(id,s,analyse?new Question(request.text,false,null,null):request);
+    return converse(id,s,request,false);
+  }
+  Object converse(long id,Governance.State s,Question request,boolean lily){
+    String text=request.text.strip();
+    String q=Parser.key(text);
+    if(!q.startsWith("find ")){
+      var hint=guidance(q);
+      if(hint!=null)return hint;
+    }
+    List<Long> subjects=request.subject!=null?List.of(request.subject):
+      q.matches("^(which|does |how |compare them|are they|what about|tell me|why |would |is it|any of).*")&&request.candidates!=null?
+      request.candidates.stream().filter(Objects::nonNull).distinct().limit(8).toList():List.of();
+    boolean analyse=s.external() && !Boolean.FALSE.equals(request.external);
+    String recent=request.previous==null?"":String.join(" / ",request.previous.stream().filter(Objects::nonNull)
+        .limit(4).map(v->Investigation.clip(v,160)).toList());
+    String input=(recent.isBlank()?"":"Earlier questions: "+recent+"\n")+"Current question: "+text;
+    if(!subjects.isEmpty()){
+      var evidence=new ArrayList<Object>();
+      for(long subject:subjects){
+        var facts=new LinkedHashMap<>(investigation.catalogue(subject));
+        if(s.personal())facts.put("reading",db.queryForList("select chapter,status from entries where owner=? and manga=?",id,subject));
+        evidence.add(facts);
+      }
+      if(analyse){
+        var result=router.explain(id,subjects.size()>1?Prompts.COMPARE:lily?Prompts.LILY:Prompts.DISCOVER,input,evidence);
+        if(result.assisted())return Map.of("answer",result.answer(),"assisted",true);
+      }
+      var row=(Map<?,?>)evidence.getFirst();
+      return new Hint(row.get("title")+" · "+row.get("format")+" · "+Objects.toString(row.get("publication"),"Unknown status")+
+          ". "+Objects.toString(row.get("genres"),"")+"\nI can’t verify more from this record alone.",null);
+    }
+    if(q.matches("^(?:why|what|who|how|where|when|can you|could you|is there|does|will|do you|are you|tell me|is it)\\b.*")
+        && !q.contains("my ")&&!q.contains("unread")&&!q.contains("compare")&&!q.contains("similar")&&!q.contains("recommend")){
+      if(analyse){
+        var result=router.explain(id,lily?Prompts.LILY:Prompts.GUIDE,input,List.of("Glypharyn tracks reading progress, chapters, collections and alerts. Discover searches by title. Settings controls updates, time zone and linked chats."));
+        if(result.assisted())return Map.of("answer",result.answer(),"assisted",true);
+      }
+      return new Hint("Are you asking about a title or a setting? Try “Find” followed by a title, or “Where do I change alerts?”",null);
+    }
+    var local=answer(id,s,new Question(text,false,null,null));
     if(!analyse)return local;
-    try{return investigation.chat(id,request.text,local);}
+    try{return investigation.chat(id,request.previous==null||request.previous.isEmpty()?text:input,local);}
     catch(RuntimeException unavailable){return local;}
+  }
+  public record Response(String answer,List<String> titles,List<Long> ids){}
+  public Response telegram(long id,String question,boolean professor,List<String> recent,List<Long> ids){
+    var state=policy.state(id,false,true);
+    state.require(state.guide()&&(!professor||policy.options().professor()));
+    Object local=ScopedValue.where(Router.TELEGRAM,true).call(()->converse(id,state,
+      new Question(Investigation.clip(question,240),state.external(),"chat",null,recent,ids),!professor));
+    if(local instanceof Hint hint)return new Response(hint.answer,List.of(),List.of());
+    var result=(Map<?,?>)local;
+    var names=new ArrayList<String>();
+    var selected=new ArrayList<Long>();
+    if(result.get("hits") instanceof List<?> rows)for(Object row:rows){
+      if(row instanceof Insights.Hit h){names.add(h.title());selected.add(h.id());}
+      else if(row instanceof Map<?,?> m&&m.get("id") instanceof Number n){names.add(Objects.toString(m.get("title")));selected.add(n.longValue());}
+    }
+    if(result.get("entries") instanceof List<?> entries)for(Object e:entries)
+      if(e instanceof Map<?,?> m)names.add(Objects.toString(m.get("title"))+" · "+Objects.toString(m.get("chapter"),""));
+    return new Response(Objects.toString(result.get("answer")),names,selected);
   }
   private Object answer(long id,Governance.State s,Question request){
     String q=Parser.key(request.text);
@@ -110,6 +177,17 @@ class Moriarty {
           "revision",row.get("revision"),"shelves",Objects.toString(row.get("shelves"),""))).toList();
       return Map.of("answer",page.total()+" matching titles in your library. Showing up to twelve.",
           "entries",entries,"route","/library");
+    }
+    if(q.matches("(show |list |my )?(completed|dropped|reading|rereading)( manhwa| manga| novel| manhua)?( rated above (four|4))?")){
+      String status=q.replaceFirst("^(show |list |my )?","").split(" ")[0];
+      String format=List.of("manga","manhwa","manhua","novel").stream().filter(q::contains).findFirst().orElse("");
+      s.require(s.personal());
+      var rows=db.queryForList("""
+          select e.id,e.title,e.revision,e.shelves,e.chapter from entries e left join catalogue c on e.manga=c.id
+          where e.owner=? and lower(e.status)=? and (?='' or coalesce(nullif(e.edition,''),c.format)=?)
+          and (? or e.rating>4) order by e.modified desc,e.id limit 12
+          """,id,status,format,format,!q.contains("rated above"));
+      return Map.of("answer",rows.isEmpty()?"No matching titles.":"Recent matches from your shelf.","entries",rows,"route","/library");
     }
     if(q.startsWith("compare ") || q.contains("similar to ") || q.startsWith("like ") || q.startsWith("find something like ")
         || q.startsWith("adaptations of ") || q.startsWith("related to "))return insights.related(q);
@@ -145,7 +223,7 @@ class Moriarty {
             left join catalogue c on c.id=e.manga join release_feeds f
             on f.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
             where e.owner=? and e.status not in ('Dropped','Completed') and f.latest is not null
-            order by f.checked desc,e.id limit 600
+            order by f.checked desc,e.id
             """,id).stream().filter(e->com.mangavault.metadata.Releases.ahead((String)e.get("latest"),(String)e.get("chapter")))
             .limit(12).toList();
         return Map.of("entries",rows,"answer",rows.isEmpty()?"No newer indexed chapters found.":"Your position → latest listed chapter. Open a title to check coverage.","route","/chapters");
@@ -161,7 +239,7 @@ class Moriarty {
     }
     var result=insights.search(q,Boolean.TRUE.equals(request.external) && s.external(),id);
     return Map.of("hits",result.hits(),"answer",result.hits().isEmpty()?
-        "No close match in recent catalogue records. Try a shorter title or another alias.":
+        "No close catalogue match. Try a shorter title or another alias.":
         result.assisted()?"I reordered these catalogue matches by theme.":"These are the closest local matches I found.","route","/explore");
   }
 

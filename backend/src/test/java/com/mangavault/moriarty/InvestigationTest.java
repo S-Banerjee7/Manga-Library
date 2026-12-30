@@ -24,11 +24,8 @@ class InvestigationTest {
     for(String provider:List.of("GROQ","OPENROUTER")){
       var key="MORIARTY_"+provider;
       env.setProperty(key+"_KEY","fixture");
-      env.setProperty(key+"_MODEL",provider.equals("GROQ")?"openai/gpt-oss-20b":"demo/a:free");
-      env.setProperty(key+"_FREE_ZDR_UNTIL",java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString());
     }
-    env.setProperty("MORIARTY_GROQ_REASON_MODEL","openai/gpt-oss-120b");
-    var policy=new Governance(null){
+    var policy=new MoriartyTest.FixturePolicy(){
       @Override Controls controls(){return new Controls(true,true,true,true,true,true,true,4,20,0,0);}
       @Override public boolean reserve(long id,String name,Prompts task){return id!=8;}
     };
@@ -45,7 +42,7 @@ class InvestigationTest {
     assertFalse(r.explain(8,Prompts.MATCH,"Check labels",evidence).assisted());
     assertFalse(r.explain(1,Prompts.MATCH,"person@example.invalid",evidence).assisted());
     assertEquals(List.of("openai/gpt-oss-120b","demo/a:free"),calls);
-    assertFalse(r.model("cloudflare").ready());
+    assertFalse(r.keys().get("cloudflare"));
     assertFalse(r.status().toString().contains("fixture"));
   }
 }
