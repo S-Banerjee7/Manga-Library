@@ -1,6 +1,6 @@
 # Installation and recovery
 
-On the Moriarty development branch, even a local start applies V28 to the selected database. Use an empty disposable target or an isolated verified restore. Keep credentials for remote ranking unset and check the [upgrade requirements](BACKUP_AND_RECOVERY.md#v28-moriarty) before connecting an existing database.
+On the Moriarty development branch, even a local start applies V28 to the selected database. Use an empty disposable target or an isolated verified restore. Keep credentials for external analysis unset and check the [upgrade requirements](BACKUP_AND_RECOVERY.md#v28-moriarty) before connecting an existing database.
 
 See [operations](docs/OPERATIONS.md) for a setup decision, migration and rotation steps, [configuration](docs/CONFIGURATION.md) for startup values and [release checks](docs/RELEASE.md) before any upgrade. The root image embeds the client. Compose uses a separate web gateway.
 

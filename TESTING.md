@@ -1,6 +1,12 @@
 # Verification report
 
-## Moriarty V28 · 30 December 2026
+## V28 integration verification · 30 December 2026
+
+[Switch and source checkpoint e7fc52f](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52682814424) passed 120 Java tests with zero skips, including 11 upgrade cases, plus 14 frontend tests, build, contract checks, browser regression and dependency audit. Chromium passed 19 cases. The clean administrator install runs separately and the live provider scenario is opt-in. [Packaged application 8858fb0](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52683297982) passed isolated MySQL restore, rollback, isolation and administrator checks. The frontend still reports a bundle size advisory. Flyway reports a compatibility notice for MySQL 8.4.
+
+Check the latest revision in Actions before release. New coverage includes account independence, conflicting editions and phone email wrapping. Run Maven verification before Playwright to generate the synthetic messages used by the digest browser test. No real messages are sent. Chromium does not simulate Gmail’s own style changes. Real inference, delivery, provider availability and production readiness require separate evidence.
+
+## Earlier Moriarty V28 checkpoint · 30 December 2026
 
 Implementation [3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) has tree `ceb1f56638470fc022b945b9a9cf2e8443920799`. The following results are from isolated development runs across this milestone. See the [brief audit](docs/MORIARTY.md#brief-audit--30-december-2026) and [release checklist](docs/RELEASE.md).
 

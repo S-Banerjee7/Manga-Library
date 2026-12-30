@@ -22,7 +22,12 @@ const presets:Record<string,string[]>={
 export function SourceManager(){
   const [pages,setPages]=useState([0]);
   const registry=useData<Revision[]>("admin/sources?before="+pages[pages.length-1]);
-  const [item,setItem]=useState<Revision>(),[config,set]=useState(initial);
+  const [item,setItem]=useState<Revision>(),[config,set]=useState(()=>{
+    const params=new URLSearchParams(location.search);
+    const edition=params.get("edition")||"",format=params.get("format")||"";
+    return /^[0-9a-f-]{36}$/.test(edition)&&["manga","manhwa","manhua","novel"].includes(format)
+      ?{...initial,edition,format}:initial;
+  });
   const [data,sample]=useState(""),[results,show]=useState<Sample[]>([]);
   const [synopsis,describe]=useState("");
   const [busy,working]=useState(false),[reviewed,review]=useState(false);
@@ -94,7 +99,8 @@ export function SourceManager(){
       <h2>{item?"Revision "+item.id:"Register an edition"}</h2>
       <small>Use public URLs only. Never paste tokens, private reader data or signed links.</small>
       {!item&&<>
-        <label>Find the edition<input value={term} disabled={busy} placeholder="Title or alias" onChange={e=>{search(e.target.value);suggest(undefined);if(selected){pick(undefined);edit({edition:""})}}}/></label>
+        {config.edition&&!selected&&<small>Selected edition · {config.format} · {config.edition} <button type="button" disabled={busy} onClick={()=>choose()}>Clear</button></small>}
+        <label>Find the edition<input value={term} disabled={busy} placeholder="Title or alias" onChange={e=>{search(e.target.value);suggest(undefined);if(config.edition){pick(undefined);edit({edition:""})}}}/></label>
         <label>Series or feed URL<input disabled={busy} value={config.endpoint} placeholder="https://…" onChange={e=>{suggest(undefined);edit({endpoint:e.target.value.trim(),key:"",remote:"",method:"link"});}}/></label>
         <button disabled={busy||(!term.trim()&&!config.endpoint)} onClick={lookup}>Check link and find titles</button>
         {suggestion&&<>

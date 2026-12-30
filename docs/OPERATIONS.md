@@ -1,6 +1,6 @@
 # Operate Glypharyn
 
-For the unreleased V28 branch start with [Moriarty configuration](CONFIGURATION.md#moriarty-ranking). To suspend assistance choose Admin → Moriarty, clear Enable Moriarty, save and confirm. Already dispatched requests may finish. Ordinary reading and reversal of eligible actions remain available. See [diagnostics](MORIARTY.md#troubleshooting).
+For the unreleased V28 branch start with [Moriarty configuration](CONFIGURATION.md#moriarty-ranking). To suspend assistance choose Admin → Moriarty, turn off **Everyone** and confirm. Already dispatched requests may finish. Ordinary reading and reversal of eligible actions remain available. See [diagnostics](MORIARTY.md#troubleshooting).
 
 Start with a private checkout of a reviewed commit. Record the commit, schema version and backup location separately from credentials. The repository contains application code. It cannot recreate a lost database or a lost recovery key.
 
@@ -89,7 +89,7 @@ For a personal move, use Backup & Restore and download your JSON locally before 
 
 ## Shared catalogue corrections
 
-1. Open **Admin → Moriarty** and enable review and the master switch. Keep the administrator’s own assistance enabled. Open **Case Files**. Expand a title and check its edition UUID, format, publication and count. Open Source Manager for registered revisions, permission and language. Similar names can represent independent adaptations.
+1. Open **Admin → Moriarty** and enable **Everyone**, then enable review and save the controls. Keep the administrator’s own assistance enabled. Open **Case Files**. Expand a title and check its edition UUID, format, publication and count. Choose **Check saved evidence** to compare related titles, credited authors, formats, chapter counts and conflicting labels. Expand **Compare saved covers** for a visual check. Use **Set up a source for this edition** to prefill the edition and format in Source Manager. Review permission and language before activation. Similar names can represent independent adaptations.
 2. **Check saved evidence** reads recorded aliases, origins and registered sources. **Compare with provider** requests fresh catalogue metadata when configured and permitted. The latter is an ordinary metadata request. Both replace pending choices for this edition. Neither applies a change.
 3. Select a verified value, choose a different offered value to revise it, or dismiss the current findings. **Select spacing fixes** replaces the selection on this page. Review the old and new values for up to 24 changes, then approve. A stale or expired choice requires fresh inspection. Changes affect shared presentation. Private progress and manual reader overrides remain independent.
 4. Open **Shared action history**. Check the actor, time, batch and changed fields. Select one, several or the batch on this page. Inspect Older if a batch crosses pages. Undo and verify the catalogue. Reverse newer corrections first when appropriate. Never force a change over newer data. Only already reversed rows older than 30 days qualify for cleanup. Cleanup is permanent.

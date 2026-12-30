@@ -389,6 +389,32 @@
         },
         "type": "object"
       },
+      "CaseEdition": {
+        "properties": {
+          "authors": {
+            "type": "string"
+          },
+          "format": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "publication": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "CaseInspection": {
         "properties": {
           "choices": {
@@ -397,9 +423,21 @@
             },
             "type": "array"
           },
+          "conflicts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "origins": {
             "items": {
               "$ref": "#/components/schemas/CaseOrigin"
+            },
+            "type": "array"
+          },
+          "related": {
+            "items": {
+              "$ref": "#/components/schemas/CaseEdition"
             },
             "type": "array"
           },

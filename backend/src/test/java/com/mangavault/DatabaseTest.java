@@ -743,8 +743,10 @@ class DatabaseTest {
         .andExpect(status().isOk()).andExpect(jsonPath("$.assisted").value(false));
     String cases="/api/admin/moriarty/cases";
     mvc.perform(get(cases).session(session)).andExpect(status().isOk());
+    jdbc.update("insert into catalogue(id,title,edition_uid,format) values(989113,'Silent River',uuid(),'novel')");
     String proposal=mvc.perform(post(cases+"/"+uid+"/inspect").session(session).with(csrf))
         .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+    assertTrue(new tools.jackson.databind.ObjectMapper().readTree(proposal).path("related").toString().contains("Silent River"));
     String token=new tools.jackson.databind.ObjectMapper().readTree(proposal).at("/choices/0/token").asString();
     String approval="{\"tokens\":[\""+token+"\"]}";
     mvc.perform(post(cases).session(session).with(csrf).contentType(json).content(approval)).andExpect(status().isOk());

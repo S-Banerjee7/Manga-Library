@@ -47,7 +47,7 @@ flowchart TD
   Security --> Moriarty[Project Moriarty]
   Moriarty --> Ranking
   Moriarty --> Core
-  Moriarty -.-> Router[Optional category ranking]
+  Moriarty -.-> Router[Optional analysis]
   Core --> Sources[Provider adapters]
   Security --> Mail[HTTPS email]
   Security --> Backup[Admin recovery]

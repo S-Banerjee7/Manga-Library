@@ -24,6 +24,8 @@ type Issue = {
 };
 type Evidence = {
   choices: Proposal[];
+  related: { id:number; title:string; format?:string; authors?:string; publication?:string; total?:number; reason:string }[];
+  conflicts: string[];
   sources: {
     source_key: string;
     state: string;
@@ -179,6 +181,26 @@ export function CaseFiles({ active }: { active: boolean }) {
                       Compare with provider
                     </button>
                   </div>
+                  {details && <>
+                    <Link to={"/admin?tab=sources&edition="+encodeURIComponent(uid)+"&format="+encodeURIComponent(row.format||"")}>Set up a source for this edition →</Link>
+                    {details.conflicts.length>0 && <small>Conflicting chapter destinations · {details.conflicts.join(", ")}. Check the source before linking.</small>}
+                    {details.related.length>0 && <div className="stack small">
+                      <strong>Compare editions</strong>
+                      <small>{row.title} · {[row.format,row.publication,row.total].filter(Boolean).join(" · ")}</small>
+                      {details.related.map(other=><div key={other.id}>
+                        <strong>{other.title}</strong> · {other.reason}
+                        <div>{[other.format,other.authors,other.publication,other.total&&other.total+" chapters"].filter(Boolean).join(" · ")}</div>
+                      </div>)}
+                      <details><summary>Compare saved covers</summary>
+                        <div className="row wrap">{[row,...details.related].map(item=>
+                          <figure key={item.id} style={{margin:0,maxWidth:120}}>
+                            <img width="96" height="134" style={{objectFit:"contain"}} loading="lazy" alt={item.title}
+                              src={"/api/covers/"+item.id} onError={e=>{e.currentTarget.hidden=true}}/>
+                            <figcaption>{item.format} · #{item.id}</figcaption>
+                          </figure>)}</div>
+                      </details>
+                    </div>}
+                  </>}
                   {details?.origins.map((o) => (
                     <small key={o.provider}>
                       {o.provider} · {o.remote_key}

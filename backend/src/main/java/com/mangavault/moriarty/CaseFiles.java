@@ -55,12 +55,14 @@ class CaseFiles {
     check(false);
     if(page<0 || page>50000)throw new IllegalArgumentException("Choose a page.");
     var rows=db.queryForList("""
-        with signals as (select c.id,count(*) over(partition by c.title,c.format) copies from catalogue c),
+        with signals as (select c.id,count(*) over(partition by c.title,c.format) copies,
+              count(*) over(partition by c.title) namesakes from catalogue c),
         flagged as (
         """+QUERY+"""
           where c.edition_uid is not null)
         select c.id,c.edition_uid,c.title,c.stamp,c.format,c.total,c.publication,
           concat_ws(' · ',if(s.copies>1,'Possible duplicate',null),
+          if(s.namesakes>s.copies,'Same title in another format',null),
           if(nullif(trim(c.aliases),'') is null,'No aliases',null),
           if(nullif(trim(c.publication),'') is null,'Unlisted publication status',null),
           if(c.total>0 and exists(select 1 from release_feeds f where f.feed_key=coalesce(c.managed_feed,concat('mu:',c.mu_id))
@@ -110,11 +112,26 @@ class CaseFiles {
         String field=FIELDS.get(i),value=next[i];
         if(value==null || value.isBlank() || value.equals(Objects.toString(row.get(field),null)) || value.length()>(i==0?500:14000)
             || field.equals("cover") && !value.startsWith("https://"))continue;
-        if(field.equals("cover"))com.mangavault.metadata.ReleaseClient.url(value);
+        if(field.equals("cover") && !Covers.allowed(value) &&
+            !value.matches("https://cdn[.]mangabaka[.]org/plain/w360/[a-zA-Z0-9_-]+=*[.]jpg"))continue;
         choices.add(offer(row,field,value,"Verified catalogue refresh #"+id));
       }
     }
-    return Map.of("choices",choices,"sources",db.queryForList("""
+    var related=db.queryForList("""
+        select id,title,format,authors,publication,total,
+          case when format<>? then 'Check adaptation or format'
+               when ? is not null and cover=? then 'Same cover and name'
+               else 'Check edition identity' end reason
+        from catalogue c where id<>? and (title=? or find_in_set(?,replace(aliases,', ',','))>0
+        or find_in_set(title,replace(?,', ',','))>0)
+        and not exists(select 1 from discovery_bans b where b.manga=c.id)
+        order by (title=?) desc,id limit 8
+        """,row.get("format"),row.get("cover"),row.get("cover"),id,title,title,row.get("aliases"),title);
+    var unresolved=db.queryForList("""
+        select distinct label from chapter_evidence where edition=? and chapter_id is null
+        order by label limit 30
+        """,String.class,edition.toString());
+    return Map.of("choices",choices,"related",related,"conflicts",unresolved,"sources",db.queryForList("""
         select s.source_key,s.state,s.problem,f.latest,s.checked,s.priority
         from source_registry s left join release_feeds f on f.feed_key=concat('registry:',s.live_id)
         where s.edition_uid=? order by s.priority,s.source_key limit 30

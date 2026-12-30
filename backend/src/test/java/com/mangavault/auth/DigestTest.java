@@ -5,6 +5,13 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class DigestTest {
   String site="https://example.org";
+  @Test void writeSyntheticBrowserExamples() throws java.io.IOException {
+    var target=java.nio.file.Files.createDirectories(java.nio.file.Path.of("target","mail-fixtures"));
+    String body="FROM THE LIBRARY DESK\n• Dropbox backup · Administrative · uploaded and verified. See Database & Backup.\n";
+    java.nio.file.Files.writeString(target.resolve("single.html"),Gmail.digestHtml(site,Gmail.digestSubject(body,"Updates"),body));
+    body+="• A reply on "+"LongTitle".repeat(18)+"\n"+site+"/title/8#discussion\nNEW ON YOUR SHELVES\n• A & B · Chapter 12a\n";
+    java.nio.file.Files.writeString(target.resolve("mixed.html"),Gmail.digestHtml(site,"New chapters and account updates",body));
+  }
   @Test void backupOutcomeIsExplicit(){
     String body="FROM THE LIBRARY DESK\n• Dropbox backup · Administrative · uploaded and verified. See Database & Backup.\n";
     String subject=Gmail.digestSubject(body,"Updates");

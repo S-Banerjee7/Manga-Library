@@ -10,7 +10,7 @@ The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticat
 | GET /api/reading/{id} | Latest 100 passes for an owned entry, open pass first. |
 | POST /api/reading/{id} | Send revision, action, requestId and the applicable session UID, label, target, full and confirm fields. Use a new UUID per action. Refresh on conflict. |
 | GET /api/admin/sources | Admin revision history, 25 per page. Pass the last version ID as before for older rows. |
-| POST /api/admin/sources | Admin preview, draft, test, activate, disable or archive. Preview is offline. Test uses the saved version and operator restrictions. |
+| POST /api/admin/sources | Admin suggest, preview, draft, test, activate, disable or archive. Suggest accepts a title or alias in data and an optional series address in config.endpoint. It reports local editions, duplicate bindings and supported capabilities. Preview is offline. Test uses the saved version and operator restrictions. |
 | GET /api/admin/capacity | Admin only. Returns limit, used and nonnegative remaining. Counts every account. |
 | GET /api/me | Includes welcome_step. Null indicates no automatic tour, 0–5 a pending step and 6 dismissal or completion. |
 | PUT /api/me/welcome | Signed-in reader with CSRF. Send {"step":2}. Only pending state changes. A completed reader cannot be re-enrolled this way. |
@@ -201,14 +201,14 @@ Use current IDs and revisions from your installation. Status 400 means invalid i
 
 ## Moriarty · V28 candidate
 
-All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs, queries or executable commands.
+All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs or executable commands. A suggested theme must match the supported vocabulary. Case inspection includes related editions and conflicting chapter labels for review.
 
 | Method and path | Contract |
 | --- | --- |
 | GET / PUT `/api/moriarty` | Effective feature gates and reader choices. Write the complete enabled, personal and external booleans. |
-| POST `/api/moriarty/ask` | Send text (1–240 characters) and external (default false). Returns answer and optional route, hits or owner-scoped entries. |
+| POST `/api/moriarty/ask` | Use text (1–240 characters) for questions. For explicit external analysis use external true with focus chat, or supply focus taste, chapters, catalogue or source with a subject ID. Chapters uses an owned entry. Catalogue and source require an administrator. Results can include notes, route, hits or owned entries. |
 | GET `/api/moriarty/taste/{manga}` | Unbanned catalogue ID outside the owner’s linked library. Missing or null score means insufficient evidence. |
-| POST `/api/moriarty/review` | Two to twelve arrays of categorical flags. Response is a permutation and an assisted flag. Existing match preview tokens remain authoritative. |
+| POST `/api/moriarty/review` | Two to twelve flag sets for ordering, or one to twelve with corresponding unique entries from fresh previews for individual or batch analysis. Returns order, assisted and optional explanations. Match preview tokens remain authoritative. |
 | POST `/api/moriarty/matches` | Selected match-assist tokens. Returns a durable batch UUID in receipt. |
 | POST `/api/moriarty/collection` | Existing shelf and 1–12 entries with id and revision. Returns a receipt. |
 | GET `/api/moriarty/history` | Latest 120 owner action rows. Eligibility is checked again on undo. |

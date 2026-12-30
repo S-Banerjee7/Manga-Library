@@ -2,7 +2,7 @@
 
 ## Unreleased · Project Moriarty · 30 December 2026
 
-Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. [Implementation 3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) is the V28 development checkpoint. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). The V28 candidate adds Case Files, verified chapter evidence, richer discovery and quota controls. V27 and V28 change the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
+Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. [Implementation 3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) was the earlier V28 development checkpoint. The integration follow-up adds shared chapter discovery, guided source registration, mobile email layouts, per-task analysis and independent site and reader controls. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). The V28 candidate adds Case Files, verified chapter evidence, richer discovery and quota controls. V27 and V28 change the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
 
 ## Reader interface and Lily follow-up · V26 compatible
 

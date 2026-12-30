@@ -2,6 +2,8 @@
 
 ## Unreleased · Moriarty · schema V28 · 30 December 2026
 
+- Separate the admin Everyone switch from My account for all readers. Add optional explanations for individual and bulk previews, taste, chat and chapter coverage. Preserve exclusions in suggested results.
+- Add a title and alias picker, source suggestions, shared chapter lists and English Wikisource results in Lily. Separate digest entries on phones and simplify backup notifications.
 - Add Case Files, source evidence, field-specific metadata corrections, dismissal, history, cleanup and guarded bulk undo. Preserve reviewed fields during automatic refreshes.
 - Store edition-scoped MangaDex chapter identifiers. Withhold conflicting destinations. Add coverage and numbering clues and evidence groups for batch review.
 - Add reader-specific Trending highlights, more varied eligible picks, comparison and catch-up questions, category-only picks ordering, temporary result reuse, provider diagnostics, cancellation, review reserves and reader reset credits.
