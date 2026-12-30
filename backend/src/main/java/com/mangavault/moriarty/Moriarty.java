@@ -129,14 +129,14 @@ class Moriarty {
       if(q.contains("for you")||q.contains("my picks")||q.contains("recommend me")){
         s.require(s.personal());
         var picks=insights.picks(id,q);
-        var themes=Prompts.themes(q);
+        var themes=Prompts.themes(Insights.filters(q).terms());
         if(Boolean.TRUE.equals(request.external) && s.external() && picks.size()>1 && !themes.isEmpty()){
           var result=router.order(id,Prompts.PICKS,new Prompts.Evidence(themes,picks.stream()
               .map(h->Prompts.themes(h.get("genres")+" "+h.get("tags")+" "+h.get("format"))).toList()));
           if(result.assisted())return Map.of("answer","I ordered your eligible picks by theme. The reasons come from your shelf.",
               "hits",result.order().stream().map(picks::get).toList(),"route","/picks");
         }
-        return Map.of("answer",picks.isEmpty()?"I need more evidence. Mark a few favourites first.":"These stand out in your current For You selection.","hits",picks,"route","/picks");
+        return Map.of("answer",picks.isEmpty()?"No matching picks yet. Try a broader theme or mark a few favourites.":"These stand out in your current For You selection.","hits",picks,"route","/picks");
       }
       if(q.contains("unread chapter") || q.contains("catch up") || q.contains("new chapters")){
         s.require(s.personal());

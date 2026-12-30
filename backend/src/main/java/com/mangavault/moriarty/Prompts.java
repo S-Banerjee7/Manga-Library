@@ -7,6 +7,7 @@ public enum Prompts {
   SEARCH("search.v1","Order candidate genre clusters by thematic relevance to the first line. Prefer central themes over incidental overlap."),
   PICKS("picks.v1","Order eligible suggestions by the requested themes. Preserve fit first and diversify closely related subgenres when equally relevant."),
   REVIEW("review.v1","Order edition checks by urgency for human investigation. Prioritize conflicting evidence, ambiguous editions and unusual numbering."),
+  INTERPRET("interpret.v1","Convert the requested story themes to up to three terms from the supplied vocabulary. The answer must be space-separated terms only. Use NONE when unclear. Do not include excluded themes or formats.",true),
   DISCOVER("discover.v2","Interpret partial names, aliases, archetypes, requested themes and exclusions. Prefer close matches. Explain uncertainty about missing plot details.",true),
   GUIDE("guide.v2","Explain the verified application fact or troubleshooting step. Stay within the supplied capabilities.",true),
   COMPARE("compare.v2","Compare creators, adaptations, themes and publication evidence. Shared names alone are inconclusive.",true),

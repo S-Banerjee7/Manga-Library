@@ -24,10 +24,11 @@ final class ReadingSources {
     if(value==null || !value.startsWith("https://"))return "";
     try{
       String key=ReleaseClient.identify(value);
+      if(key==null)return "";
       var location=URI.create(value);
       if(location.getRawFragment()!=null || location.getRawQuery()!=null &&
           !("wt".equals(key.split(":")[0]) && location.getRawQuery().matches("title_no=[0-9]{1,12}")))return "";
-      if(key!=null && Set.of("wt","mad","dex").contains(key.split(":")[0]))return key;
+      if(Set.of("wt","mad","dex").contains(key.split(":")[0]))return key;
     }catch(IllegalArgumentException ignored){}
     return "";
   }

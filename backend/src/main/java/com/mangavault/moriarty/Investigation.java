@@ -90,6 +90,22 @@ class Investigation {
         "External analysis unavailable. Use the local evidence above.","assisted",result.assisted());
   }
 
+  // Use a closed vocabulary for a second local lookup. Keep explicit filters authoritative.
+  static String refine(String question,String proposed){
+    var original=Insights.filters(question);
+    var keywords=new LinkedHashSet<String>();
+    for(String word:proposed.toLowerCase(Locale.ROOT).split(" +")){
+      var values=Prompts.themes(word);
+      if(values.size()!=1 || !values.iterator().next().name().equalsIgnoreCase(word))return "";
+      var signal=values.iterator().next();
+      if(signal.ordinal()<Prompts.Signal.MANGA.ordinal() && !original.excluded().contains(signal))keywords.add(word);
+    }
+    if(keywords.isEmpty() || keywords.size()>3)return "";
+    for(var theme:Prompts.themes(original.terms()))keywords.add(theme.name().toLowerCase(Locale.ROOT));
+    if(original.finished())keywords.add("completed");
+    for(var avoided:original.excluded())keywords.add("without "+avoided.name().toLowerCase(Locale.ROOT));
+    return String.join(" ",keywords);
+  }
   Object chat(long actor,String question,Object local){
     if(local instanceof Moriarty.Hint h){
       if(h.route()==null || h.route().startsWith("/admin"))return local;
@@ -104,7 +120,18 @@ class Investigation {
     boolean comparison=question.toLowerCase(Locale.ROOT).startsWith("compare ");
     var task=personal?Prompts.PERSONAL:comparison?Prompts.COMPARE:Prompts.DISCOVER;
     String field=map.containsKey("entries")?"entries":"hits";
-    if(!(map.get(field) instanceof List<?> rows) || rows.isEmpty())return local;
+    if(!(map.get(field) instanceof List<?> rows))return local;
+    if(rows.isEmpty()){
+      if(task!=Prompts.DISCOVER || !question.toLowerCase(Locale.ROOT).startsWith("find "))return local;
+      var vocabulary=EnumSet.range(Prompts.Signal.ACTION,Prompts.Signal.SLICE);
+      var interpretation=router.explain(actor,Prompts.INTERPRET,question,List.of(vocabulary));
+      if(!interpretation.assisted())return local;
+      String narrowed=refine(question,interpretation.answer());
+      if(narrowed.isEmpty())return local;
+      var replacements=insights.search(narrowed,false,actor).hits();
+      if(replacements.isEmpty())return local;
+      return Map.of("hits",replacements,"assisted",true,"answer","No direct match. Related results for “"+narrowed+"”.");
+    }
     if(task==Prompts.DISCOVER && rows.getFirst() instanceof Insights.Hit h &&
         question.replaceFirst("(?i)^find ","").strip().equalsIgnoreCase(h.title()))return local;
     var context=new ArrayList<Object>();

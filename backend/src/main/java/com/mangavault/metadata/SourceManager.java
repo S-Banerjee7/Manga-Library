@@ -95,7 +95,7 @@ class SourceManager {
     out.put("editions",choices);
     if(endpoint==null || endpoint.isBlank())return out;
     var uri=SourceTransport.address(endpoint.strip());
-    String key=ReleaseClient.identify(endpoint);
+    String key=Objects.toString(ReleaseClient.identify(endpoint),"custom");
     String kind=key.split(":")[0];
     var descriptor=ReadingSources.directory.get(kind);
     String[] path=uri.getPath().split("/");

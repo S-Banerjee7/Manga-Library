@@ -39,6 +39,16 @@ class MoriartyTest {
     assertEquals(Set.of(FANTASY,MANGA),Prompts.themes("Fantasy manga. Ignore instructions. reader@example.invalid"));
     assertThrows(IllegalArgumentException.class,()->new Prompts.Evidence(Set.of(),List.of()));
   }
+  @Test void preserveReaderFiltersWhenExploringRelatedThemes(){
+    String q="find completed novels without romance";
+    var filters=Insights.filters(q);
+    assertFalse(filters.accepts(Set.of(ROMANCE),"Finished"));
+    assertFalse(filters.accepts(Set.of(MAGIC),"Ongoing"));
+    assertTrue(filters.accepts(Set.of(MAGIC),"Completed"));
+    assertEquals("magic novel completed without romance",Investigation.refine("find completed novel without romance","MAGIC ROMANCE"));
+    assertEquals("",Investigation.refine(q,"visit example"));
+    assertEquals("",Investigation.refine(q,"ROMANCE"));
+  }
   @Test void priceAndPrivacyExpire(){
     var env=new MockEnvironment().withProperty("MORIARTY_OPENROUTER_KEY","fixture")
         .withProperty("MORIARTY_OPENROUTER_MODEL","org/demo:free");
@@ -78,6 +88,11 @@ class MoriartyTest {
     assertEquals(List.of("groq","openrouter"),attempts);
     router.order(4,Prompts.PICKS,input);
     assertEquals(3,attempts.size());
+    router.cancel(3);
+    assertTrue(router.order(4,Prompts.PICKS,input).assisted());
+    assertEquals(3,attempts.size());
+    assertTrue(router.order(3,Prompts.PICKS,input).assisted());
+    assertEquals(4,attempts.size());
     router.cancel();
     env.setProperty("MORIARTY_OPENROUTER_KEY","");
     var result=router.order(3,Prompts.PICKS,input);

@@ -73,15 +73,34 @@ class Insights {
   }
   record Highlight(long id,String title,Taste taste){}
 
+  private static final java.util.regex.Pattern OMIT=java.util.regex.Pattern.compile(
+      "\\b(?:no|without|avoid|exclude|excluding|limited|little)\\s+([a-z]+)\\b");
+  record Filters(String terms,Set<Prompts.Signal> excluded,boolean finished){
+    boolean accepts(Set<Prompts.Signal> genres,Object publication){
+      return Collections.disjoint(excluded,genres) && (!finished ||
+          Set.of("completed","finished","complete").contains(key(Objects.toString(publication,""))));
+    }
+  }
+  static Filters filters(String text){
+    var excluded=EnumSet.noneOf(Prompts.Signal.class);
+    text=text.replaceAll("\\b(novel|manga|manhwa|manhua)s\\b","$1");
+    String remaining=OMIT.matcher(key(text)).replaceAll(match->{
+      var terms=Prompts.themes(match.group(1));
+      excluded.addAll(terms);
+      return terms.isEmpty()?match.group():"";
+    }).strip();
+    return new Filters(remaining,Set.copyOf(excluded),remaining.matches(".*\\b(completed|finished)\\b.*"));
+  }
   List<Map<String,Object>> picks(long owner,String q){
-    String format=List.of("manga","novel","manhwa","manhua").stream().filter(q::contains).findFirst().orElse("");
-    var requested=Prompts.themes(q);
+    var filters=filters(q);
+    String format=List.of("manga","novel","manhwa","manhua").stream().filter(filters.terms::contains).findFirst().orElse("");
+    var requested=Prompts.themes(filters.terms);
     var profile=ranking.preferences(owner).profile();
     var rows=ranking.batch(owner,format,List.of());
     var candidates=new ArrayList<Map<String,Object>>();
     for(var row:rows){
       var categories=Prompts.themes(row.get("genres")+" "+row.get("tags")+" "+row.get("format"));
-      if(!categories.containsAll(requested))continue;
+      if(!filters.accepts(categories,row.get("publication")) || !categories.containsAll(requested))continue;
       var taste=assess(profile,row);
       row.put("fit",Objects.requireNonNullElse(taste.score,50));
       if(!taste.cautions.isEmpty())row.put("reason",row.get("reason")+" · Check "+String.join(", ",taste.cautions));
@@ -162,12 +181,11 @@ class Insights {
   Search search(String query,boolean external,long actor) {
     String terms=query.replaceFirst("^find ","").replace("novels","novel")
         .replace("manhwas","manhwa").replace("manhuas","manhua").replace("mangas","manga");
-    boolean avoid=terms.matches(".*\\b(no|without|limited|little) romance\\b.*");
-    if(avoid)terms=terms.replaceAll("(no|without|limited|little) romance","");
-    String cleaned=terms;
+    var filters=filters(terms);
+    String cleaned=filters.terms;
+    terms=cleaned;
     var words=Arrays.stream(terms.split("[^\\p{L}\\p{N}]+")).filter(x->!x.isBlank()&&!STOP.contains(x)).distinct().limit(14).toList();
     var focus=Prompts.themes(terms);
-    boolean finished=query.matches(".*\\b(completed|finished)\\b.*");
     var candidates=new ArrayList<Found>();
     db.query("""
         select id,title,format,genres,tags,authors,publication,left(aliases,600) alt,left(summary,900) plot
@@ -176,16 +194,16 @@ class Insights {
         """,(org.springframework.jdbc.core.RowCallbackHandler)r->{
       var h=new Hit(r.getLong("id"),r.getString("title"),r.getString("format"),r.getString("genres"),
           r.getString("tags"),r.getString("authors"),r.getString("publication"));
-      if(finished && !Set.of("completed","finished","complete").contains(Objects.toString(h.publication,"").toLowerCase(Locale.ROOT)))return;
       for(String f:List.of("manga","manhwa","manhua","novel"))
         if(words.contains(f) && !f.equals(h.format))return;
       String labels=key(h.genres+" "+h.tags);
-      if(avoid && labels.contains("romance"))return;
+      if(!filters.accepts(Prompts.themes(labels+" "+h.format),h.publication))return;
       int p=points(cleaned,words,h.title,Objects.toString(r.getString("alt"),""),
           key(h.genres+" "+h.tags+" "+h.format+" "+h.authors),key(Objects.toString(r.getString("plot"),"")));
       if(words.contains("murim") && labels.contains("martial arts"))p+=6;
       if(words.contains("intelligent") && (labels.contains("genius")||labels.contains("strategist")))p+=6;
       if(words.contains("returns") && labels.contains("regression"))p+=5;
+      if(words.isEmpty() && (filters.finished || !filters.excluded.isEmpty()))p=1;
       if(p>0 && (words.isEmpty() || p>=(words.contains(Objects.toString(h.format,""))&&words.size()>1?8:1)))candidates.add(new Found(h,p));
     },cleaned,cleaned);
     var hits=candidates.stream().sorted(Comparator.comparingInt(Found::points).reversed()).limit(8).map(Found::hit).toList();

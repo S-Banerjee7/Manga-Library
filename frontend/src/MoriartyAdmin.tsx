@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CaseFiles } from "./CaseFiles";
 import { save, useData } from "./api";
-import { MoriartyPower } from "./Moriarty";
+import { MoriartyPower, useMoriarty } from "./Moriarty";
 type Controls = {
   enabled: boolean;
   guide: boolean;
@@ -27,6 +27,7 @@ type Status = {
   usage: { actor: number; provider: string; task: string; attempts: number }[];
 };
 export function MoriartyAdmin() {
+  const mine=useMoriarty();
   const { data, error, refetch } = useData<Status>("admin/moriarty");
   if (!data) return <p>{error?.message || "Checking configuration…"}</p>;
   return (
@@ -38,11 +39,6 @@ export function MoriartyAdmin() {
           </h2>
           <button onClick={() => refetch()}>Refresh status</button>
         </div>
-        <MoriartyPower global enabled={data.controls.enabled} change={()=>{
-          const enabled=!data.controls.enabled;
-          if(confirm(enabled?"Enable Moriarty for everyone? Readers can opt out.":"Turn off Moriarty for everyone? Saved changes will remain."))
-            void save("admin/moriarty",{...data.controls,enabled},"PUT");
-        }}/>
         <p>
           {data.health.active} running ·{" "}
           {data.usage.reduce((n, r) => n + r.attempts, 0)} of{" "}
@@ -153,13 +149,21 @@ export function MoriartyAdmin() {
           </small>
         ))}
       </section>
-      <CaseFiles active={data.controls.enabled && data.controls.review} />
+      <CaseFiles active={!!mine && data.controls.enabled && data.controls.review} />
     </div>
   );
 }
 function ControlsPanel({ initial }: { initial: Controls }) {
   const [c, set] = useState(initial);
+  const dirty=JSON.stringify(c)!==JSON.stringify(initial);
   return (
+    <>
+        <MoriartyPower global enabled={initial.enabled} change={()=>{
+          const enabled=!initial.enabled;
+          if(dirty && !confirm("Discard unsaved control changes?"))return;
+          if(confirm(enabled?"Enable Moriarty for everyone? Readers can opt out.":"Turn off Moriarty for everyone? Saved changes will remain."))
+            void save("admin/moriarty",{...initial,enabled},"PUT");
+        }}/>
     <form
       className="stack"
       onSubmit={(e) => {
@@ -216,5 +220,6 @@ function ControlsPanel({ initial }: { initial: Controls }) {
       </div>
       <button className="casePill">Save controls</button>
     </form>
+    </>
   );
 }

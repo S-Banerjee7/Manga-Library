@@ -708,9 +708,19 @@ class DatabaseTest {
     var session=(org.springframework.mock.web.MockHttpSession)login.getRequest().getSession(false);
     mvc.perform(get("/api/moriarty").session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.global").value(false))
         .andExpect(jsonPath("$.enabled").value(true)).andExpect(jsonPath("$.external").value(false));
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("other-moriarty").roles("READER");
+    mvc.perform(get("/api/admin/moriarty").with(reader)).andExpect(status().isForbidden());
+    mvc.perform(put("/api/admin/moriarty").with(reader).with(csrf).contentType(json).content("{}"))
+        .andExpect(status().isForbidden());
+    mvc.perform(put("/api/moriarty").with(reader).with(csrf).contentType(json)
+        .content("{\"enabled\":false,\"personal\":false,\"external\":true}")).andExpect(status().isOk());
+    mvc.perform(get("/api/moriarty").session(session)).andExpect(jsonPath("$.enabled").value(true));
     String query="{\"text\":\"my unread\"}";
     mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());
     jdbc.update("update moriarty_control set enabled=1");
+    mvc.perform(get("/api/moriarty").with(reader)).andExpect(jsonPath("$.global").value(true))
+        .andExpect(jsonPath("$.enabled").value(false)).andExpect(jsonPath("$.external").value(false));
+    mvc.perform(post("/api/moriarty/ask").with(reader).with(csrf).contentType(json).content(query)).andExpect(status().isBadRequest());
     jdbc.update("insert into catalogue(id,title,edition_uid,aliases,format) values(989112,'Quiet  River',uuid(),'Silent River','manga')");
     String uid=jdbc.queryForObject("select edition_uid from catalogue where id=989112",String.class);
     jdbc.update("insert into moriarty_usage values(utc_date(),'fixture',?,'SEARCH',2)",other);
