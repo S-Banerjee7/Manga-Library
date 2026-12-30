@@ -64,24 +64,29 @@ Leave these unset until access, storage, attribution and sharing are approved. R
 
 ## Moriarty ranking
 
-The V28 build starts without any model configuration. Leave the six example values empty. After an authorized migration, use **Admin → Moriarty → Enable Moriarty → Save controls** to try local features. Confirm the change. Reader access and personal analysis default on once available. External ranking defaults off at both levels.
+The V28 build starts without any model configuration. Leave the provider credentials empty. After an authorized migration, use **Admin → Moriarty → Enable Moriarty → Save controls** to try local features. Confirm the change. Reader access and personal analysis default on once available. External ranking defaults off at both levels.
 
-| Private server variable | What to supply for optional external ranking |
+| Private server variable | What to supply for optional external analysis |
 | --- | --- |
 | MORIARTY_GROQ_KEY | API key from a dedicated [Groq project](https://console.groq.com/keys) on a verified free-only organization with zero data retention enabled |
-| MORIARTY_GROQ_MODEL | One reviewed model ID. The code accepts `openai/gpt-oss-20b`, `openai/gpt-oss-120b` or `qwen/qwen3.8-27b`. Confirm availability and applicable terms again. |
+| MORIARTY_GROQ_MODEL | One reviewed model ID. The code accepts `openai/gpt-oss-20b` or `openai/gpt-oss-120b`. Confirm availability and applicable terms again. |
 | MORIARTY_GROQ_FREE_ZDR_UNTIL | Last approved UTC day for that key, plan and model in YYYY-MM-DD format |
 | MORIARTY_OPENROUTER_KEY | Dedicated [OpenRouter key](https://openrouter.ai/settings/keys) with logging disabled, no paid access or automatic funding, training disabled and only approved zero-retention routes |
 | MORIARTY_OPENROUTER_MODEL | A currently listed, reviewed `publisher/model:free` ID that supports the required privacy controls. Avoid automatic model selectors. |
 | MORIARTY_OPENROUTER_FREE_ZDR_UNTIL | Same expiry rule as Groq. A missing, invalid, past or more than 30 days ahead date blocks the route. |
+| MORIARTY_GROQ_REASON_MODEL, MORIARTY_OPENROUTER_REASON_MODEL | Optional second approved model for complex tasks. Empty inherits the ordinary model. The same review must cover both. |
+| MORIARTY_CLOUDFLARE_ENABLED | Defaults false. Enable only on a dedicated Workers Free account with paid upgrades disabled and approval for inference. Turn off and restart to remove this route. |
+| MORIARTY_CLOUDFLARE_ACCOUNT, MORIARTY_CLOUDFLARE_KEY | Private account ID and scoped Workers AI token from the Cloudflare dashboard. Do not enable gateway logging. |
+| MORIARTY_CLOUDFLARE_MODEL, MORIARTY_CLOUDFLARE_REASON_MODEL | Reviewed Workers AI model. Use `@cf/meta/llama-3.3-70b-instruct-fp8-fast` or `@cf/meta/llama-3.1-8b-instruct-fast` only after checking availability. Second model optional. |
+| MORIARTY_CLOUDFLARE_FREE_ZDR_UNTIL | UTC review expiry as above. The master switch, personal consent and budgets also apply. |
 
 1. Read the [provider review](MORIARTY.md#provider-review). A review date is an operator attestation. The server cannot verify your live billing plan, upstream rights or retention settings. If the provider cannot enforce zero spend and the required privacy policy, leave the entire triple empty.
-2. Create a separate key in the provider console only after approval. Put the triple in the private server environment. Compose maps all six into the backend. Never use a Vite variable, client storage or a source token. Recreate the backend after a change. Revoke approval and clear the date before changing accounts, plans or models.
-3. In Admin → Moriarty check the model status, set low caps, choose provider order and enable only approved providers. Save. On an authorized synthetic reader, enable external ranking in Settings → Moriarty and explicitly request it on a multi-result theme query. Check the daily usage row and fallback. No automatic test prompt is sent.
+2. Create a separate key in the provider console only after approval. Put the triple in the private server environment. Compose maps these settings into the backend. Never use a Vite variable, client storage or a source token. Recreate the backend after a change. Revoke approval and clear the date before changing accounts, plans or models.
+3. In Admin → Moriarty check the model status, set low caps, choose provider order and enable only approved providers. Save. On an authorized synthetic reader, enable external analysis in Settings → Moriarty and explicitly request it on a multi-result theme query. Check the daily usage row and fallback. No automatic test prompt is sent.
 4. To stop, disable the provider in Admin and save. Remove the triple, revoke the key and restart the backend. Recheck local search. Revoke old keys immediately after suspected exposure. Never paste a response, token or authorization header into diagnostics.
 
 ### Budget example
 
-Start with the master and providers paused, four attempts per reader, twenty global and zero reserved. Saving a reserve of five leaves at most fifteen attempts for search and picks combined. Review can use any remaining global capacity. Per-provider ceilings and account limits still apply. The reserve is a database control. There is no background inference budget because there is no background model worker. Zero as a reader override suspends that reader’s external ranking until changed. **Reset allowance** credits today’s existing attempts once against the personal cap. Repeating it without new usage creates no extra credit.
+Start with the master and providers paused, four attempts per reader, twenty global and zero reserved. Saving a reserve of five leaves at most fifteen attempts for search and picks combined. Review can use any remaining global capacity. Per-provider ceilings and account limits still apply. The reserve is a database control. There is no background inference budget because there is no background model worker. Zero as a reader override suspends that reader’s external analysis until changed. **Reset allowance** credits today’s existing attempts once against the personal cap. Repeating it without new usage creates no extra credit.
 
 The provider choice sets the first preference among equally healthy routes. A slow or failed last response can move a route behind an alternative. **Refresh status** shows local attempts remaining and the latest timing or failure category. **Cancel active ranking** interrupts pending work and clears the ordering cache. A request already received upstream can still count. Saving global controls also cancels in-flight ranking. No setting permits billing.

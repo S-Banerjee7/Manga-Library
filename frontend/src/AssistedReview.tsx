@@ -132,7 +132,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     pause(false);
     setSaved([]);
     setReceipt(undefined);
-    order([]);
+    order([]);notes({});
   }
   async function load() {
     const seq = ++sequence.current;
@@ -196,18 +196,23 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
   const [recorded,record]=useState(false)
   const [ranking,rank]=useState(false)
   const [priorities,order]=useState<number[]>([])
-  async function prioritise(){
+  const [advice,notes]=useState<Record<number,string>>({})
+  async function prioritise(group=rows){
+    if(!window.confirm("Send the selected titles, chapter labels and preview candidates for external analysis? You still choose and approve every match."))return
     const seq=sequence.current
     rank(true)
     try{
-      const evidence=rows.map(r=>[
+      const evidence=group.map(r=>[
         duplicate(r)?"CONFLICT":!r.suggestions.length?"UNRESOLVED":r.suggestions.length>1?"AMBIGUOUS":r.suggestions[0].exact?"EXACT":"SIMILAR",
         /^\d+\.\d+$/.test(r.chapter)?"FRACTIONAL":/^\d*$/.test(r.chapter)?"STANDARD":"SPECIAL"
       ])
-      const result=await request<{order:number[];assisted:boolean}>("moriarty/review","POST",{rows:evidence})
+      const result=await request<{order:number[];assisted:boolean;notes:string[];answer:string}>("moriarty/review","POST",{rows:evidence,entries:group.map(r=>r.id)})
       if(sequence.current!==seq)return
-      if(result.assisted)order(result.order.map(i=>rows[i].id))
-      tell(result.assisted?"Review priority only. Your choices are unchanged.":"External ranking unavailable. Local checks remain in place.")
+      if(result.assisted){
+        if(group.length>1)order(result.order.map(i=>group[i].id))
+        notes(prev=>({...prev,...Object.fromEntries(group.map((r,i)=>[r.id,result.notes[i]]))}))
+      }
+      tell(result.assisted?"AI suggestion · "+result.answer:"External analysis unavailable. Local checks remain in place.")
     }catch{if(seq===sequence.current)tell("Local checks remain available.")}
     finally{rank(false)}
   }
@@ -369,7 +374,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
               <button onClick={()=>select(selected.filter(id=>!shown.some(r=>r.id===id)))}>Skip group</button>
             </div>
             <small>Skipping leaves the entries unlinked for future review. Select all eligible matches above includes hidden groups.</small>
-            {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={prioritise}>{ranking?"Comparing…":"Prioritise checks using external categories"}</button>}
+            {external&&rows.length>1&&<button disabled={ranking||!!priorities.length} onClick={()=>prioritise()}>{ranking?"Comparing…":"Investigate this batch with AI"}</button>}
           </div>}
           {(confirm ? picks : priorities.length?[...shown].sort((a,b)=>priorities.indexOf(a.id)-priorities.indexOf(b.id)):shown).map((r) => {
             const [first, ...others] = r.suggestions;
@@ -381,6 +386,8 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
                 <div className="assistPair">
                   <div>
                     <strong>{r.title}</strong>
+                    {external&&!confirm&&!r.error&&<button type="button" disabled={ranking||running} onClick={()=>prioritise([r])}>Investigate with AI</button>}
+                    {external&&advice[r.id]&&<small>AI suggestion · {advice[r.id]}</small>}
                     <small>
                       {[r.edition, r.chapter ? "Ch. " + r.chapter : "Unread"]
                         .filter(Boolean)

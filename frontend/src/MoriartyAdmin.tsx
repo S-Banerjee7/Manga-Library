@@ -20,6 +20,7 @@ type Status = {
   health: {
     active: number;
     last?: Record<string, { outcome: string; latencyMs: number }>;
+    reasoning?: { name:string;model:string;ready:boolean }[];
     models: { name: string; model: string; ready: boolean; retryAt?: string }[];
   };
   readers: { id: number; label: string; credited: number; cap?: number }[];
@@ -47,7 +48,7 @@ export function MoriartyAdmin() {
           disabled={!data.health.active}
           onClick={() => void save("admin/moriarty/cancel", {})}
         >
-          Cancel active ranking
+          Cancel active analysis
         </button>
         <ControlsPanel key={data.controls.revision} initial={data.controls} />
       </section>
@@ -59,6 +60,7 @@ export function MoriartyAdmin() {
             {m.ready
               ? "Configured"
               : "Check credentials, model and review date"}{" "}
+            <small>Complex tasks · {data.health.reasoning?.find(r=>r.name===m.name)?.model || "No reviewed model"}</small>
             {data.health.last?.[m.name] && (
               <small>
                 Last attempt · {data.health.last[m.name].outcome} ·{" "}

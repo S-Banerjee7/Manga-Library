@@ -21,6 +21,28 @@ export function useMoriarty() {
 export function Signature() {
   return <Professor />;
 }
+export function Explain({focus,subject}:{focus:"taste"|"source"|"chapters"|"catalogue";subject:number}){
+  const policy=useMoriarty();
+  const [note,show]=useState(""),[busy,set]=useState(false);
+  if(!policy?.external || (focus==="taste" ? !policy.personal||!policy.taste : !policy.review||focus==="chapters"&&!policy.personal))return null;
+  const material=focus==="taste"?"edition details and matching or conflicting preferences":
+    focus==="chapters"?"the format and saved chapter labels":"catalogue details, related editions and active source evidence";
+  async function explain(){
+    if(!window.confirm("Send "+material+" to an enabled AI provider for advice? No changes will be made."))return;
+    set(true);
+    try{
+      const value=await request<Reply>("moriarty/ask","POST",{focus,subject,external:true});
+      show((value.assisted?"AI suggestion · ":"")+value.answer);
+    }catch(err){show((err as Error).message);}
+    finally{set(false);}
+  }
+  return <div className="stack small">
+    <button type="button" className="casePill" disabled={busy} onClick={explain}><Signature />
+      {busy?"Checking evidence…":focus==="taste"?"Explain this fit with AI":focus==="catalogue"?"Investigate this edition with AI":"Compare saved sources with AI"}
+    </button>
+    {note&&<p role="status">{note}</p>}
+  </div>
+}
 type Taste = {
   score: number | null;
   verdict: string;
@@ -83,6 +105,7 @@ export function TasteAnalysis({ id }: { id: number }) {
             {result.confidence} · An estimate from shared genres, tags, creators
             and format. Missing metadata can change the result.
           </small>
+          <Explain key={id} focus="taste" subject={id}/>
         </div>
       )}
     </div>
@@ -98,6 +121,8 @@ type EntryChoice = {
   latest?: string;
 };
 type Reply = {
+  assisted?: boolean;
+  notes?: string[];
   answer: string;
   route?: string;
   hits?: Comic[];
@@ -193,7 +218,7 @@ const steps = [
   ],
   [
     "Private by default",
-    "Questions and Taste Analysis stay on this server. Optional external ranking uses categories only with your permission. When models are unavailable, local tools continue.",
+    "Ordinary questions and taste estimates stay here. External analysis asks before sending your question or selected evidence. Local tools work independently.",
   ],
 ];
 function Tour({ close }: { close: () => void }) {
@@ -275,12 +300,14 @@ export function Assistant({
             previous.reply.hits?.length
           ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
           : text.trim();
+    if(external&&!window.confirm("Send this question and relevant title, theme or library evidence to an enabled provider? Follow-ups may include your previous search. Leave out private details."))return;
     wait(true);
     type("");
     let reply: Reply;
     try {
       reply = await request<Reply>("moriarty/ask", "POST", {
         text: query,
+        focus: external?"chat":undefined,
         external,
       });
     } catch (e) {
@@ -355,8 +382,9 @@ export function Assistant({
               {thread.map(({ q, reply }, i) => (
                 <article className="stack small" key={i + q}>
                   <small>{q}</small>
+                  {reply.assisted&&<small>AI interpretation · Check against the records below</small>}
                   <p>{reply.answer}</p>
-                  {reply.hits?.map((c) => (
+                  {reply.hits?.map((c,index) => (
                     <Link
                       key={c.id}
                       onClick={close}
@@ -369,7 +397,7 @@ export function Assistant({
                       }
                     >
                       {c.title} · {c.format}
-                      <small>{c.reason || c.genres}</small>
+                      <small>{reply.notes?.[index] || c.reason || c.genres}</small>
                     </Link>
                   ))}
                   {reply.entries && policy?.personal && (
@@ -412,7 +440,7 @@ export function Assistant({
                 disabled={busy || !question.trim()}
                 onClick={() => ask(question, true)}
               >
-                Rank search or picks by theme externally
+                Ask with external analysis
               </button>
             )}
             <small>
@@ -580,16 +608,13 @@ export function MoriartySettings() {
             [
               "Allow assistance when available",
               "Use my shelf for private analysis and reviews",
-              "Allow optional external ranking",
+              "Allow optional external analysis",
             ][i]
           }
         </label>
       ))}
       <small>
-        Personal analysis uses your shelf on this server. External ranking can
-        send theme, format or match evidence categories to Groq or OpenRouter
-        only when you request it. Titles, questions and account details stay out
-        of model requests. Switching assistance off revokes external consent.
+        Local analysis uses your shelf here. When you explicitly choose external analysis, Groq, OpenRouter or Cloudflare may receive the question, title details, chapter labels, relevant preferences or selected review evidence. An alternate provider may retry. Leave out private details. Switching assistance off revokes permission.
       </small>
       <div className="row wrap">
         <AskButton />

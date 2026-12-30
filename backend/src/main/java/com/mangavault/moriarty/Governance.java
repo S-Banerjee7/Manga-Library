@@ -75,9 +75,21 @@ public class Governance {
   @Transactional
   public boolean reserve(long id, String provider, Prompts task) {
     State s=state(id,true);
-    if(!s.global || !s.enabled || !s.external || (task==Prompts.REVIEW ? !s.review || !s.personal : !s.guide || task==Prompts.PICKS && !s.personal))return false;
+    if(!s.global || !s.enabled || !s.external)return false;
+    if(!switch(task){
+      case REVIEW,MATCH -> s.review && s.personal;
+      case CATALOGUE,SOURCE -> s.review;
+      case TASTE -> s.taste && s.personal;
+      case PICKS,PERSONAL -> s.guide && s.personal;
+      default -> s.guide;
+    })return false;
     var c=controls();
-    if(!(provider.equals("groq") ? c.groq : c.openrouter))return false;
+    if(!switch(provider){
+      case "groq" -> c.groq;
+      case "openrouter" -> c.openrouter;
+      case "cloudflare" -> Boolean.parseBoolean(System.getenv("MORIARTY_CLOUDFLARE_ENABLED"));
+      default -> false;
+    })return false;
     int cap=db.queryForObject("""
         select if(a.role='ADMIN',101,coalesce(r.cap,?)+if(r.reset_day=utc_date(),r.reset_at_count,0)) from accounts a
         left join moriarty_reader r on r.owner=a.id where a.id=? and not a.banned
@@ -85,10 +97,10 @@ public class Governance {
     var day=db.queryForObject("select utc_date()",java.sql.Date.class);
     var allowed=db.queryForObject("""
         select coalesce(sum(attempts),0)<? and coalesce(sum(if(actor=?,attempts,0)),0)<?
-          and (? or coalesce(sum(if(task<>'REVIEW',attempts,0)),0)<?)
+          and (? or coalesce(sum(if(task not in ('REVIEW','MATCH','SOURCE','CATALOGUE'),attempts,0)),0)<?)
           and coalesce(sum(if(provider=?,attempts,0)),0)<20
         from moriarty_usage where day_utc=?
-        """,Boolean.class,c.dailyCap,id,cap,task==Prompts.REVIEW,c.dailyCap-c.reviewReserve,provider,day);
+        """,Boolean.class,c.dailyCap,id,cap,task.investigation(),c.dailyCap-c.reviewReserve,provider,day);
     if(!Boolean.TRUE.equals(allowed))return false;
     db.update("delete from moriarty_usage where day_utc<date_sub(utc_date(),interval 6 day)");
     db.update("""

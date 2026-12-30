@@ -1,3 +1,4 @@
+import { Explain } from "./Moriarty";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { request, save, useData } from "./api";
@@ -11,6 +12,7 @@ type Proposal = {
   after: string;
 };
 type Issue = {
+  id:number;
   edition_uid: string;
   title: string;
   issue: string;
@@ -169,6 +171,7 @@ export function CaseFiles({ active }: { active: boolean }) {
                       .join(" · ")}
                   </small>
                   <div className="row wrap">
+                    <Explain focus="catalogue" subject={row.id}/>
                     <button disabled={busy} onClick={() => inspect(uid, false)}>
                       Check saved evidence
                     </button>

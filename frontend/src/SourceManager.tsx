@@ -1,3 +1,4 @@
+import {Explain} from "./Moriarty";
 import {useState} from "react";
 import {notify,request,useData} from "./api";
 
@@ -103,7 +104,7 @@ export function SourceManager(){
           {suggestion.editions.map(e=><button disabled={busy} key={e.edition_uid} aria-pressed={config.edition===e.edition_uid} onClick={()=>{pick(e);edit({edition:e.edition_uid,format:e.format});}}>
             {e.title} · {e.format} · {e.authors||"Unknown author"} · #{e.id}</button>)}
         </>}
-        {selected&&<strong>Selected · {selected.title} · {selected.format}</strong>}
+        {selected&&<><strong>Selected · {selected.title} · {selected.format}</strong><Explain key={selected.id} focus="source" subject={selected.id}/></>}
       </>}
       <label>Use this source for<select disabled={busy} value={config.method} onChange={ev=>{
         const method=ev.target.value,[rows,label,title]=presets[method];

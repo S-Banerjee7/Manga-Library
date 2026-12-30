@@ -35,7 +35,7 @@ export const publications: Record<string, string> = {
 };
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
-import {useMoriarty} from "./Moriarty";
+import {Explain,useMoriarty} from "./Moriarty";
 import { coverage,joinChapters, type Chapter } from "./chapterLinks";
 type Feed = {
   saved?:EnglishPage;
@@ -610,6 +610,7 @@ export function Releases({ e }: { e: Entry }) {
           </small>
           {policy?.review&&policy.personal&&<details className="caseEvidence">
             <summary>Compare chapter coverage</summary>
+            <Explain key={e.id} focus="chapters" subject={e.id}/>
             <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} English labels · {blocked.size} conflicting labels</p>
             {flags.length>0&&<p>{flags.join(" · ")}</p>}
             <small>{uncertain?"Numbering or editions disagree. Supplemental links withheld. ":""}Missing means no destination in the loaded lists. Unresolved means a conflict, incomplete list or pending check. Chapter progress is independent.</small>

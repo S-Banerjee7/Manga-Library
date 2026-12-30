@@ -2297,6 +2297,12 @@
               "$ref": "#/components/schemas/MoriartyModel"
             },
             "type": "array"
+          },
+          "reasoning": {
+            "items": {
+              "$ref": "#/components/schemas/MoriartyModel"
+            },
+            "type": "array"
           }
         },
         "type": "object"
@@ -2404,6 +2410,9 @@
           "answer": {
             "type": "string"
           },
+          "assisted": {
+            "type": "boolean"
+          },
           "entries": {
             "items": {
               "$ref": "#/components/schemas/MoriartyChoice"
@@ -2413,6 +2422,12 @@
           "hits": {
             "items": {
               "$ref": "#/components/schemas/Comic"
+            },
+            "type": "array"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -2786,6 +2801,13 @@
           "external": {
             "type": "boolean"
           },
+          "focus": {
+            "type": "string"
+          },
+          "subject": {
+            "format": "int64",
+            "type": "integer"
+          },
           "text": {
             "type": "string"
           }
@@ -3153,8 +3175,17 @@
       },
       "Result": {
         "properties": {
+          "answer": {
+            "type": "string"
+          },
           "assisted": {
             "type": "boolean"
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "order": {
             "items": {
@@ -3184,6 +3215,13 @@
       },
       "ReviewInput": {
         "properties": {
+          "entries": {
+            "items": {
+              "format": "int64",
+              "type": "integer"
+            },
+            "type": "array"
+          },
           "rows": {
             "items": {
               "items": {

@@ -16,6 +16,8 @@ class Moriarty {
   final Owner owner;
   final Governance policy;
   final Router router;
+  final Investigation investigation;
+  final com.mangavault.metadata.MatchAssist matches;
   final Insights insights;
   final com.mangavault.library.Library library;
 
@@ -24,7 +26,7 @@ class Moriarty {
   @GetMapping("/moriarty")
   Governance.State assistance(){return policy.state(owner.id(),false);}
   @PutMapping("/moriarty")
-  void changeAssistance(@RequestBody Governance.Preferences preferences){policy.preferences(owner.id(),preferences);}
+  void changeAssistance(@RequestBody Governance.Preferences preferences){policy.preferences(owner.id(),preferences);router.cancel();}
   @GetMapping("/moriarty/taste/{manga}")
   Insights.Taste analyseTaste(@PathVariable long manga){
     var s=assistance();
@@ -37,7 +39,7 @@ class Moriarty {
     state.require(state.taste() && state.personal());
     return insights.highlights(owner.id(),ids);
   }
-  record Question(String text,Boolean external){}
+  record Question(String text,Boolean external,String focus,Long subject){}
   record Hint(String answer,String route){}
   static Hint guidance(String q){
     String words=q.replace('’',(char)39).replaceAll("[?!.,]","").strip();
@@ -66,11 +68,27 @@ class Moriarty {
   Object askMoriarty(@RequestBody Question request){
     long id=owner.id();
     var s=assistance();
+    if(request.focus!=null && !request.focus.equals("chat")){
+      s.require(Boolean.TRUE.equals(request.external) && request.subject!=null);
+      return investigation.inspect(id,s,request.focus,request.subject);
+    }
     s.require(s.guide());
     if(request.text==null || request.text.isBlank() || request.text.length()>240)
       throw new IllegalArgumentException("Use a short question, up to 240 characters.");
+    boolean analyse="chat".equals(request.focus) && s.external() && Boolean.TRUE.equals(request.external);
+    var local=answer(id,s,analyse?new Question(request.text,false,null,null):request);
+    if(!analyse)return local;
+    try{return investigation.chat(id,request.text,local);}
+    catch(RuntimeException unavailable){return local;}
+  }
+  private Object answer(long id,Governance.State s,Question request){
     String q=Parser.key(request.text);
-    if(q.startsWith("my library") || q.startsWith("search my library") || q.startsWith("in my library")){
+    q=q.replaceFirst("^(?:please )?(?:show me |list |what are |can you find |which are )?(?:all )?my (?:finished|completed)(?: titles| series| books)?[?]?$","my completed")
+        .replaceFirst("^(?:show me |list |what are )?(?:my )?(?:reading statistics|reading stats)[?]?$","my stats")
+        .replaceFirst("^(?:please )?(?:suggest|recommend)(?! me) ","recommend me ")
+        .replaceFirst("^(?:find|show me|list) (.+) (?:in|from) my (?:shelf|library)[?]?$","my library $1")
+        .replaceFirst("^(?:make|prepare|create) (?:a )?(?:reading list|collection) (?:of|from|with) (?:my )?","my library ");
+    if(!q.contains("unread chapter") && (q.startsWith("my library") || q.startsWith("search my library") || q.startsWith("in my library"))){
       s.require(s.personal());
       var filters=new HashMap<String,String>();
       filters.put("size","12");
@@ -147,13 +165,27 @@ class Moriarty {
         result.assisted()?"I reordered these catalogue matches by theme.":"These are the closest local matches I found.","route","/explore");
   }
 
-  record ReviewInput(List<Set<Prompts.Signal>> rows){}
+  record ReviewInput(List<Set<Prompts.Signal>> rows,List<Long> entries){}
   @PostMapping("/moriarty/review")
   Router.Result prioritiseReview(@RequestBody ReviewInput request){
     var s=assistance();s.reviewing();s.require(s.external());
     if(request.rows==null || request.rows.stream().anyMatch(r->r==null || r.isEmpty() ||
         r.stream().anyMatch(v->v==null || v.ordinal()<Prompts.Signal.EXACT.ordinal())))
       throw new IllegalArgumentException("Check the review evidence.");
+    if(request.entries!=null){
+      long actor=owner.id();
+      if(request.entries.isEmpty() || request.entries.size()>12 || request.entries.size()!=request.rows.size()
+          || new HashSet<>(request.entries).size()!=request.entries.size())throw new IllegalArgumentException("Check the selection.");
+      var cases=new ArrayList<Object>();
+      for(Long entry:request.entries){
+        var row=db.queryForMap("select title,edition,chapter,revision from entries where id=? and owner=? and manga is null and sync_state='review'",entry,actor);
+        var evidence=matches.evidence(actor,entry,((Number)row.get("revision")).longValue());
+        if(evidence==null)throw new IllegalArgumentException("Refresh the preview before investigating.");
+        cases.add(Map.of("title",Investigation.clip(row.get("title"),120),"edition",Investigation.clip(row.get("edition"),24),
+            "chapter",Investigation.clip(row.get("chapter"),60),"flags",request.rows.get(cases.size()),"choices",evidence));
+      }
+      return router.explain(actor,Prompts.MATCH,"Review the supplied matching candidates. Defer every blocked or uncertain match.",cases);
+    }
     return router.order(owner.id(),Prompts.REVIEW,new Prompts.Evidence(Set.of(),request.rows));
   }
 

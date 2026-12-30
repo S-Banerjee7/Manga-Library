@@ -721,6 +721,16 @@ class DatabaseTest {
         .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
     for(var text:java.util.List.of("unread chapters","find manga","compare Quiet River vs Quiet River","for you","case files"))
       mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content("{\"text\":\""+text+"\"}")).andExpect(status().isOk());
+    mvc.perform(post("/api/admin/sources").session(session).with(csrf).contentType(json)
+        .content("{\"action\":\"suggest\",\"data\":\"Silent River\",\"revision\":0,\"version\":0,\"reviewed\":false}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.editions[0].edition_uid").value(uid));
+    String probe="{\"focus\":\"catalogue\",\"subject\":989112,\"external\":true}";
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(probe))
+        .andExpect(status().isBadRequest());
+    mvc.perform(put("/api/moriarty").session(session).with(csrf).contentType(json)
+        .content("{\"enabled\":true,\"personal\":true,\"external\":true}")).andExpect(status().isOk());
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(probe))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.assisted").value(false));
     String cases="/api/admin/moriarty/cases";
     mvc.perform(get(cases).session(session)).andExpect(status().isOk());
     String proposal=mvc.perform(post(cases+"/"+uid+"/inspect").session(session).with(csrf))
