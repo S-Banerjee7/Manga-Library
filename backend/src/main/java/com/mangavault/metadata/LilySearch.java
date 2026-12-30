@@ -35,7 +35,7 @@ public class LilySearch {
     return URLEncoder.encode(term,StandardCharsets.UTF_8).replace("+","%20");
   }
   public Map<String,Object> begin(long owner,long chat,String term,boolean catalog,boolean dex){
-    if(!catalog && term.startsWith("https://") && ReadingSources.series(term).isEmpty())
+    if(term.contains("://") && (catalog || ReadingSources.series(term).isEmpty()))
       return TelegramBot.message(chat,"Use a MangaDex, WEBTOON or MADNovels series URL, or search by title.");
     if(term.isBlank() || term.length()>(!catalog && term.startsWith("https://")?900:160))
       return TelegramBot.message(chat,"Try "+(catalog?"/catalog":"/find")+" Garden with a title up to 160 characters.");
@@ -176,9 +176,12 @@ public class LilySearch {
 
   private static Map<String,Object> chapters(long chat,String title,ReleaseClient.Page page,
       String cmd,int batch,int index,Map<String,String> back){
-    var items=Releases.sorted(page.items().stream().filter(r->{
+    var available=page.items().stream().filter(r->{
       try{return ReleaseClient.url(r.readerUrl())!=null;}catch(IllegalArgumentException invalid){return false;}
-    }).toList());
+    }).toList();
+    var destinations=new HashMap<String,String>();
+    for(var item:available)destinations.merge(item.label(),item.readerUrl(),(left,right)->left.equals(right)?left:"");
+    var items=Releases.sorted(available.stream().filter(r->!destinations.get(r.label()).isEmpty()).toList());
     var rows=new ArrayList<List<Map<String,String>>>();
     boolean saved=cmd.contains(" saved ");
     String prefix=saved?cmd:cmd+batch+" ";

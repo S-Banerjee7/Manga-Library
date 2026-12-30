@@ -2,7 +2,7 @@ import { Professor } from "./Professor";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, ChevronDown, RotateCcw, X } from "lucide-react";
-import { useData, save, request, type Comic } from "./api";
+import { useUI, useData, save, request, type Comic } from "./api";
 import "./moriarty.css";
 
 type Policy = {
@@ -25,10 +25,8 @@ export function Explain({focus,subject}:{focus:"taste"|"source"|"chapters"|"cata
   const policy=useMoriarty();
   const [note,show]=useState(""),[busy,set]=useState(false);
   if(!policy?.external || (focus==="taste" ? !policy.personal||!policy.taste : !policy.review||focus==="chapters"&&!policy.personal))return null;
-  const material=focus==="taste"?"edition details and matching or conflicting preferences":
-    focus==="chapters"?"the format and saved chapter labels":"catalogue details, related editions and active source evidence";
   async function explain(){
-    if(!window.confirm("Send "+material+" to an enabled AI provider for advice? No changes will be made."))return;
+    if(!window.confirm("Use external AI for this analysis?"))return;
     set(true);
     try{
       const value=await request<Reply>("moriarty/ask","POST",{focus,subject,external:true});
@@ -218,7 +216,7 @@ const steps = [
   ],
   [
     "Private by default",
-    "Ordinary questions and taste estimates stay here. External analysis asks before sending your question or selected evidence. Local tools work independently.",
+    "Ask locally or choose external AI. Change your preferences in Settings any time.",
   ],
 ];
 function Tour({ close }: { close: () => void }) {
@@ -300,7 +298,7 @@ export function Assistant({
             previous.reply.hits?.length
           ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
           : text.trim();
-    if(external&&!window.confirm("Send this question and relevant title, theme or library evidence to an enabled provider? Follow-ups may include your previous search. Leave out private details."))return;
+    if(external&&!window.confirm("Use external AI for this question?"))return;
     wait(true);
     type("");
     let reply: Reply;
@@ -571,51 +569,40 @@ function History() {
     </div>
   );
 }
+export function MoriartyPower({global=false,enabled,change,disabled=false}:{
+  global?:boolean;enabled:boolean;change:()=>void;disabled?:boolean;
+}){
+  const busy=useUI(s=>s.saving);
+  return <button type="button" className="professorSwitch" role="switch"
+    aria-checked={enabled} aria-label={global?"Moriarty for everyone":"Moriarty for my account"}
+    onClick={change} disabled={disabled||busy}>
+    <Professor />
+    <span className="powerName">Moriarty<small>{global?"Everyone":"My account"}</small></span>
+    <span className="powerState">{enabled?"On":"Off"}</span>
+    <span className="powerTrack" aria-hidden="true"/>
+  </button>;
+}
 export function MoriartySettings() {
   const { data: p } = useData<Policy>("moriarty");
   const [history, open] = useState(false);
+  const busy=useUI(s=>s.saving);
   if (!p) return null;
+  function change(k:"enabled"|"personal"|"external"){
+    if(!p)return;
+    void save("moriarty",{enabled:p.enabled,personal:p.personal,
+      external:k==="enabled" ? false : p.external,[k]:!p[k]},"PUT");
+  }
   return (
-    <section className="panel stack" id="moriarty">
-      <h2 className="row">
-        <Signature /> Moriarty
-      </h2>
-      <p>
-        {p.global
-          ? "Local assistance is available."
-          : "The administrator has paused assistance. Your preferences and earlier changes are preserved."}
-      </p>
-      {(["enabled", "personal", "external"] as const).map((k, i) => (
-        <label className="row" key={k}>
-          <input
-            type="checkbox"
-            disabled={k !== "enabled" && !p.enabled}
-            checked={p[k]}
-            onChange={(e) =>
-              save(
-                "moriarty",
-                {
-                  enabled: p.enabled,
-                  personal: p.personal,
-                  external: p.external,
-                  [k]: e.target.checked,
-                },
-                "PUT",
-              )
-            }
-          />
-          {
-            [
-              "Allow assistance when available",
-              "Use my shelf for private analysis and reviews",
-              "Allow optional external analysis",
-            ][i]
-          }
-        </label>
-      ))}
-      <small>
-        Local analysis uses your shelf here. When you explicitly choose external analysis, Groq, OpenRouter or Cloudflare may receive the question, title details, chapter labels, relevant preferences or selected review evidence. An alternate provider may retry. Leave out private details. Switching assistance off revokes permission.
-      </small>
+    <section className="panel stack" id="moriarty" aria-label="Moriarty">
+      <MoriartyPower enabled={p.enabled} change={()=>change("enabled")}/>
+      {!p.global&&<small>Paused by the administrator. Your choice is saved.</small>}
+      {p.enabled&&<>
+        <label className="row"><input type="checkbox" disabled={busy} checked={p.personal}
+          onChange={()=>change("personal")}/>Personalize with my library</label>
+        <label className="row"><input type="checkbox" disabled={busy} checked={p.external}
+          onChange={()=>change("external")}/>Allow external AI when I ask</label>
+      </>}
+      <small><a href="/privacy.html#moriarty">Privacy details</a></small>
       <div className="row wrap">
         <AskButton />
         <button onClick={() => open(!history)} aria-expanded={history}>

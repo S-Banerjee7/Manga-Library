@@ -233,12 +233,6 @@ function Preferences() {
       </section>
       <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
-      <p>{document.title} suggests titles based on what you read and like. When you search or check for new chapters, other sites may receive the title or series number.</p>
-      <details>
-        <summary>Which sites get this information?</summary>
-        <p>MangaBaka helps find titles. MangaUpdates and, when enabled, Kitsu can also receive your search. MangaUpdates and MangaDex use the series number to check for new chapters. MangaDex may also receive the title to find English chapters.</p>
-        <p>If enabled, WEBTOON, NovelUpdates and MADNovels can also check for chapters. You can always update your progress by hand.</p>
-      </details>
       <a href="/privacy.html">Read the privacy policy →</a>
       <Link to="/backup">Backup & restore →</Link>
       <Button

@@ -44,7 +44,7 @@ record SourceMapping(String key,String method,String edition,String format,Strin
       check(chapter.contains("{chapter}") && SourceTransport.address(expand(chapter,1,"12.5a")).getHost().equals(address.getHost()),
           "Use a same-host chapter template with {chapter}.");
     }
-    if(manual()) {check(chapter.isBlank(),"Use the series URL for a browser link.");return;}
+    if(manual()) {check(!chapter.equals("{link}"),"Choose a feed before mapping its links.");return;}
     check(!rows.isBlank() && !label.isBlank() && (!identity.isBlank() || endpoint.contains("{id}")),
         "Specify a series identifier in the endpoint or map it from each row.");
     for(String field:List.of(rows,label,title,synopsis,identity)) if(!field.isEmpty()){

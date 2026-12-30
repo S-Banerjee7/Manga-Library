@@ -174,7 +174,7 @@ export default function Review() {
   };
   return (
     <div className="stack">
-      <AssistedReview Editor={InlineMatch} tracked={policy?.personal&&policy.review} external={policy?.external}/>
+      <AssistedReview Editor={InlineMatch} tracked={policy?.personal&&policy.review} external={policy?.external&&policy.personal&&policy.review}/>
       <div className="reviewFilter">
         <label>
           Queue

@@ -26,7 +26,7 @@ class Moriarty {
   @GetMapping("/moriarty")
   Governance.State assistance(){return policy.state(owner.id(),false);}
   @PutMapping("/moriarty")
-  void changeAssistance(@RequestBody Governance.Preferences preferences){policy.preferences(owner.id(),preferences);router.cancel();}
+  void changeAssistance(@RequestBody Governance.Preferences preferences){long id=owner.id();policy.preferences(id,preferences);router.cancel(id);}
   @GetMapping("/moriarty/taste/{manga}")
   Insights.Taste analyseTaste(@PathVariable long manga){
     var s=assistance();

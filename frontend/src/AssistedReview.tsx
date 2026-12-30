@@ -198,7 +198,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
   const [priorities,order]=useState<number[]>([])
   const [advice,notes]=useState<Record<number,string>>({})
   async function prioritise(group=rows){
-    if(!window.confirm("Send the selected titles, chapter labels and preview candidates for external analysis? You still choose and approve every match."))return
+    if(!window.confirm("Use external AI to review these matches?"))return
     const seq=sequence.current
     rank(true)
     try{
@@ -273,7 +273,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           {!rows.length && !running && (
             <>
               <small>
-                Unlinked titles across your whole library. Checking sends each title to enabled catalogue providers. Your names and chapters stay as saved.
+                Review unmatched titles. Your names and progress stay as saved.
               </small>
               <label>
                 Choose a batch

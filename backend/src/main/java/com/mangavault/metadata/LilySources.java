@@ -101,6 +101,7 @@ public class LilySources {
     if(supplement) try {
       for(int page=1;page<=3;page++){
         var links=readers.links(entry,page);
+        if(links.conflicts().contains(label))break;
         for(var row:links.items()) if(label.equals(row.label())) found.add(row.readerUrl());
         if(!found.isEmpty() || !links.more()) break;
       }

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { CaseFiles } from "./CaseFiles";
 import { save, useData } from "./api";
-import { Signature } from "./Moriarty";
+import { MoriartyPower } from "./Moriarty";
 type Controls = {
   enabled: boolean;
   guide: boolean;
@@ -34,12 +34,16 @@ export function MoriartyAdmin() {
       <section className="panel stack">
         <div className="row between wrap">
           <h2 className="row">
-            <Signature /> Moriarty
+            Moriarty controls
           </h2>
           <button onClick={() => refetch()}>Refresh status</button>
         </div>
+        <MoriartyPower global enabled={data.controls.enabled} change={()=>{
+          const enabled=!data.controls.enabled;
+          if(confirm(enabled?"Enable Moriarty for everyone? Readers can opt out.":"Turn off Moriarty for everyone? Saved changes will remain."))
+            void save("admin/moriarty",{...data.controls,enabled},"PUT");
+        }}/>
         <p>
-          {data.controls.enabled ? "Available" : "Paused"} ·{" "}
           {data.health.active} running ·{" "}
           {data.usage.reduce((n, r) => n + r.attempts, 0)} of{" "}
           {data.controls.dailyCap} attempts today (UTC)
@@ -84,13 +88,11 @@ export function MoriartyAdmin() {
           </p>
         ))}
         <small>
-          Readiness checks local settings only. Both services require a
-          free-only account, zero retention and reader consent. A failed attempt
-          counts. No background inference runs.
+          Configuration only. Failed attempts count.
         </small>
         <h3>Daily allowances</h3>
         <small>
-          Leave blank for the default. Zero blocks external ranking.
+          Leave blank for the default. Zero blocks external AI.
           Administrators share the global and provider limits.
         </small>
         {data.readers.map((r) => (
@@ -162,20 +164,11 @@ function ControlsPanel({ initial }: { initial: Controls }) {
       className="stack"
       onSubmit={(e) => {
         e.preventDefault();
-        if (
-          initial.enabled === c.enabled ||
-          confirm(
-            c.enabled
-              ? "Enable Moriarty for eligible readers?"
-              : "Pause Moriarty? Already dispatched requests may finish. Saved changes remain.",
-          )
-        )
-          void save("admin/moriarty", c, "PUT");
+        void save("admin/moriarty", c, "PUT");
       }}
     >
       {(
         [
-          "enabled",
           "guide",
           "taste",
           "review",
@@ -192,7 +185,6 @@ function ControlsPanel({ initial }: { initial: Controls }) {
           />
           {
             [
-              "Enable Moriarty",
               "Guide and search",
               "Taste Analysis",
               "Match and catalogue review",

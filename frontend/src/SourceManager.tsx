@@ -31,7 +31,7 @@ export function SourceManager(){
   async function lookup(){
     working(true);
     try{
-      const result=await request<Suggestion>("admin/sources","POST",{action:"suggest",key:"",revision:0,data:term,config});
+      const result=await request<Suggestion>("admin/sources","POST",{action:"suggest",key:"",revision:0,version:0,reviewed:false,data:term,config});
       suggest(result);
       if(result.key)edit({key:result.key,remote:result.remote||"series",language:result.language||"en",
         method:result.online?"series":"link",chapter:"",bearer:false,pages:1});
@@ -75,9 +75,9 @@ export function SourceManager(){
       <div className="row wrap between"><h2>Source Manager</h2>
         <button disabled={busy} onClick={()=>choose()}>New source</button></div>
       <details><summary>Built-in sources</summary>
-        <p>MangaBaka and Kitsu provide catalogue details. MangaUpdates supplies catalogue and release data. MangaDex supplies release lists. Built-in adapters retain their own attribution and availability rules.</p>
+        <p>MangaBaka and Kitsu provide catalogue details. MangaUpdates supplies catalogue and release data. MangaDex supplies English chapters. Lily also supports English Wikisource subpages. WEBTOON and MADNovels need a series address and authorized access. Built-in adapters retain their own attribution and availability rules.</p>
       </details>
-      <p>Built-in catalogue and chart settings stay above. Register an edition link or test a release feed here. A draft leaves the current revision running.</p>
+      <p>Built-in catalogue and chart settings stay above. Register an edition link or test a release feed here. Enter a title and a public URL below. Checking them only searches this catalogue. A draft leaves the current revision running.</p>
       {registry.isError&&<button onClick={()=>registry.refetch()}>Retry loading sources</button>}
       {!registry.data?.length&&<small>No revisions on this page.</small>}
       {registry.data?.map(r=><button key={r.id} className="stack" disabled={busy} aria-pressed={item?.id===r.id} onClick={()=>choose(r)}>
@@ -94,7 +94,7 @@ export function SourceManager(){
       <h2>{item?"Revision "+item.id:"Register an edition"}</h2>
       <small>Use public URLs only. Never paste tokens, private reader data or signed links.</small>
       {!item&&<>
-        <label>Find the edition<input value={term} disabled={busy} placeholder="Title or alias" onChange={e=>{search(e.target.value);suggest(undefined)}}/></label>
+        <label>Find the edition<input value={term} disabled={busy} placeholder="Title or alias" onChange={e=>{search(e.target.value);suggest(undefined);if(selected){pick(undefined);edit({edition:""})}}}/></label>
         <label>Series or feed URL<input disabled={busy} value={config.endpoint} placeholder="https://…" onChange={e=>{suggest(undefined);edit({endpoint:e.target.value.trim(),key:"",remote:"",method:"link"});}}/></label>
         <button disabled={busy||(!term.trim()&&!config.endpoint)} onClick={lookup}>Check link and find titles</button>
         {suggestion&&<>

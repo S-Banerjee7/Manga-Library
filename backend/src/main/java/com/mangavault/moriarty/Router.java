@@ -24,7 +24,13 @@ class Router {
   private final Semaphore slots=new Semaphore(2);
   private final Map<String,Instant> retry=new ConcurrentHashMap<>();
   private final Set<String> active=ConcurrentHashMap.newKeySet();
-  private final Map<String,FutureTask<Result>> running=new ConcurrentHashMap<>();
+  private final Map<FutureTask<Result>,Long> running=new ConcurrentHashMap<>();
+  private final Map<Long,Long> readerVersion=new ConcurrentHashMap<>();
+  synchronized void cancel(long id){
+    readerVersion.merge(id,1L,Long::sum);
+    running.forEach((job,owner)->{if(owner==id)job.cancel(true);});
+    recent.asMap().keySet().removeIf(key->key.actor==id);
+  }
   private final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
   private record Key(long actor,Prompts task,Object input){}
   private final com.github.benmanes.caffeine.cache.Cache<Key,Result> recent=
@@ -32,7 +38,7 @@ class Router {
           .expireAfterWrite(Duration.ofMinutes(10)).build();
   synchronized void cancel(){
     generation.incrementAndGet();
-    running.values().forEach(job->job.cancel(true));
+    running.keySet().forEach(job->job.cancel(true));
     recent.invalidateAll();
   }
   record Health(long latencyMs,String outcome){}
@@ -148,7 +154,7 @@ class Router {
   }
   private Result run(long id,Prompts task,Object input,int n,boolean deep){
     var baseline=new Result(IntStream.range(0,n).boxed().toList(),false);
-    long epoch=generation.get();
+    long epoch=generation.get(), readerEpoch=readerVersion.getOrDefault(id,0L);
     // Do not retain raw questions or reader evidence as keys.
     Object fingerprint=input;
     if(input instanceof Brief brief){
@@ -167,22 +173,22 @@ class Router {
       if(!slots.tryAcquire()){active.remove(name);break;}
       boolean launched=false;
       try{
-        if(epoch!=generation.get())break;
+        if(epoch!=generation.get() || readerEpoch!=readerVersion.getOrDefault(id,0L))break;
         if(System.nanoTime()>=deadline || !policy.reserve(id,name,task))continue;
         long started=System.nanoTime();
         var pending=new FutureTask<>(()->input instanceof Brief brief?
             advice(complete(m,task,brief.data,1000),brief.count):
             new Result(call(m,task,(Prompts.Evidence)input),true));
         synchronized(this){
-          if(epoch!=generation.get())break;
-          running.put(name,pending);
-          Thread.startVirtualThread(()->{try{pending.run();}finally{running.remove(name,pending);slots.release();active.remove(name);}});
+          if(epoch!=generation.get() || readerEpoch!=readerVersion.getOrDefault(id,0L))break;
+          running.put(pending,id);
+          Thread.startVirtualThread(()->{try{pending.run();}finally{running.remove(pending);slots.release();active.remove(name);}});
         }
         launched=true;
         try{
           var result=pending.get(Math.min(TimeUnit.SECONDS.toNanos(4),deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
           synchronized(this){
-            if(epoch!=generation.get())break;
+            if(epoch!=generation.get() || readerEpoch!=readerVersion.getOrDefault(id,0L))break;
             diagnostics.put(name,new Health(TimeUnit.NANOSECONDS.toMillis(System.nanoTime()-started),input instanceof Brief?"Valid analysis":"Valid order"));
             var ranked=result;
             recent.put(cacheKey,ranked);

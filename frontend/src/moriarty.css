@@ -170,3 +170,51 @@ svg.professor.portrait {
 .caseDialog .caseLog .portrait + h3 {
   text-align: center;
 }
+
+button.professorSwitch {
+  display:flex;
+  align-items:center;
+  text-align:left;
+  gap:clamp(7px,2vw,14px);
+  width:100%;
+  height:auto;
+  min-height:74px;
+  padding:12px clamp(10px,3vw,20px);
+  color:#e1e6ec;
+  background:linear-gradient(110deg,#19232e,#0f151b);
+  border:1px solid #465364;
+  border-radius:16px;
+  box-shadow:inset 0 1px 0 #ffffff09;
+}
+button.professorSwitch[aria-checked=true] {
+  background:radial-gradient(ellipse at 0% 100%,#17433977,transparent 70%),linear-gradient(105deg,#121d22,#0c161b);
+  border-color:#337769;
+}
+button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3px}
+.professorSwitch .professor {width:34px;height:36px;flex:none}
+.professorSwitch .powerName {font:600 1.17rem/1.32 Georgia,serif;flex:1;white-space:normal}
+.professorSwitch .powerName small {display:block;color:#c4cfd5;font:500 .78rem/1.6 system-ui,sans-serif}
+.powerState {font-weight:600;font-size:.88rem}
+.powerTrack {
+  position:relative;
+  flex:0 0 42px;
+  background:#53606c;
+  height:24px;
+  border-radius:20px;
+}
+.powerTrack::before {
+  content:"";
+  position:absolute;
+  inset:3px auto auto 3px;
+  width:18px;
+  height:18px;
+  background:#f5f8fb;
+  border-radius:50%;
+}
+.professorSwitch[aria-checked=true] .powerState {color:#8af1ce}
+.professorSwitch[aria-checked=true] .powerTrack {background:#7de8c3}
+.professorSwitch[aria-checked=true] .powerTrack::before {transform:translateX(18px);background:#10231e}
+@media(prefers-reduced-motion:no-preference){
+  .powerTrack::before {transition:transform .16s ease-out}
+}
+@media(max-width:360px){.professorSwitch .powerState {display:none}}

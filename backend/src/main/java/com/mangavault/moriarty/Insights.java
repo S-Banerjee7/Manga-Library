@@ -172,7 +172,7 @@ class Insights {
     db.query("""
         select id,title,format,genres,tags,authors,publication,left(aliases,600) alt,left(summary,900) plot
         from catalogue c where not exists(select 1 from discovery_bans b where b.manga=c.id)
-        order by (title=?) desc,refreshed desc,id limit 600
+        order by (title=?) desc,(find_in_set(?,replace(aliases,', ',','))>0) desc,refreshed desc,id limit 600
         """,(org.springframework.jdbc.core.RowCallbackHandler)r->{
       var h=new Hit(r.getLong("id"),r.getString("title"),r.getString("format"),r.getString("genres"),
           r.getString("tags"),r.getString("authors"),r.getString("publication"));
@@ -187,7 +187,7 @@ class Insights {
       if(words.contains("intelligent") && (labels.contains("genius")||labels.contains("strategist")))p+=6;
       if(words.contains("returns") && labels.contains("regression"))p+=5;
       if(p>0 && (words.isEmpty() || p>=(words.contains(Objects.toString(h.format,""))&&words.size()>1?8:1)))candidates.add(new Found(h,p));
-    },cleaned);
+    },cleaned,cleaned);
     var hits=candidates.stream().sorted(Comparator.comparingInt(Found::points).reversed()).limit(8).map(Found::hit).toList();
     if(external && !focus.isEmpty() && hits.size()>1 && hits.stream().noneMatch(h->key(h.title).equals(cleaned))){
       var result=router.order(actor,Prompts.SEARCH,new Prompts.Evidence(focus,

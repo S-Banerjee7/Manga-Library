@@ -51,6 +51,11 @@ class SourceManager {
       MangaBaka.requireSource(key.split(":")[0]);
       var listed=key.startsWith("dex:")?releases.client.page(key,1):releases.linked(m.endpoint(),1);
       check(Releases.highest(listed.items())!=null,"No numbered chapters at this address.");
+      var unique=new HashMap<String,String>();
+      for(var release:listed.items())if(release.readerUrl()!=null){
+        String seen=unique.putIfAbsent(release.label(),release.readerUrl());
+        check(seen==null || seen.equals(release.readerUrl()),"Conflicting chapter links. Keep this series as a browser link.");
+      }
       return new SourcePreview(Releases.sorted(listed.items()),"");
     }
     var rows=new ArrayList<Release>();

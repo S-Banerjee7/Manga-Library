@@ -20,7 +20,7 @@ class CaseFiles {
   final Catalogue catalogue;
   final MetadataProvider provider;
   // Bits mirror Catalogue.write. Never accept a field name or provider value from the browser.
-  static final List<String> FIELDS=List.of("title","aliases","genres","tags","summary","cover");
+  static final List<String> FIELDS=List.of("title","aliases","genres","tags","summary","cover","publication","total");
   private final Cache<String,Proposal> proposals=Caffeine.newBuilder().maximumSize(240)
       .expireAfterWrite(Duration.ofMinutes(15)).build();
   record Proposal(String token,long actor,String edition,String stamp,String field,String before,String after,String reason){}
@@ -45,7 +45,7 @@ class CaseFiles {
   Proposal offer(Map<String,Object> row,String field,String value,String reason){
     String token=UUID.randomUUID().toString();
     var p=new Proposal(token,owner.id(),(String)row.get("edition_uid"),(String)row.get("stamp"),
-        field,(String)row.get(field),value,reason);
+        field,Objects.toString(row.get(field),null),value,reason);
     proposals.put(token,p);
     return p;
   }
@@ -68,6 +68,8 @@ class CaseFiles {
           if(binary trim(c.title)<>binary c.title or c.title like '%  %','Title spacing',null),
           if(nullif(trim(c.cover),'') is null,'Missing cover',null),
           if(nullif(trim(coalesce(nullif(c.summary,''),c.managed_summary)),'') is null,'Missing synopsis',null),
+          if(nullif(trim(c.tags),'') is null,'No tags',null),
+          if(c.total is null or c.total<1,'No published count',null),
           if(nullif(trim(c.genres),'') is null,'No genres',null),
           if(nullif(trim(c.format),'') is null,'Unknown format',null),
           if(exists(select 1 from source_registry r where r.edition_uid=c.edition_uid and r.problem is not null),'Source check failed',null),
@@ -103,10 +105,10 @@ class CaseFiles {
       try{fresh=catalogue.refresh(id);}catch(RuntimeException ex){throw new IllegalArgumentException("No verified provider response. Retry later.");}
       if(fresh.id()!=id || !Objects.equals(fresh.format(),row.get("format")) ||
           fresh.muId()!=null && row.get("mu_id")!=null && !fresh.muId().equals(row.get("mu_id")))throw new IllegalStateException();
-      String[] next={fresh.title(),fresh.aliases(),fresh.genres(),fresh.tags(),fresh.summary(),fresh.cover()};
+      String[] next={fresh.title(),fresh.aliases(),fresh.genres(),fresh.tags(),fresh.summary(),fresh.cover(),fresh.publication(),fresh.total()==null || fresh.total()<1?null:fresh.total().toString()};
       for(int i=0;i<next.length;i++){
         String field=FIELDS.get(i),value=next[i];
-        if(value==null || value.isBlank() || value.equals(row.get(field)) || value.length()>(i==0?500:14000)
+        if(value==null || value.isBlank() || value.equals(Objects.toString(row.get(field),null)) || value.length()>(i==0?500:14000)
             || field.equals("cover") && !value.startsWith("https://"))continue;
         if(field.equals("cover"))com.mangavault.metadata.ReleaseClient.url(value);
         choices.add(offer(row,field,value,"Verified catalogue refresh #"+id));
@@ -143,7 +145,9 @@ class CaseFiles {
         }else{
           int bit=bit(p.field);
           pinned=(((Number)row.get("reviewed_fields")).intValue()&bit)!=0;
-          db.update("update catalogue set "+p.field+"=?,reviewed_fields=reviewed_fields | ? where edition_uid=?",p.after,bit,p.edition);
+          // Provider-owned status and totals can change after this correction.
+          if(bit>=64)db.update("update catalogue set "+p.field+"=? where edition_uid=?",p.after,p.edition);
+          else db.update("update catalogue set "+p.field+"=?,reviewed_fields=reviewed_fields | ? where edition_uid=?",p.after,bit,p.edition);
         }
         db.update("""
             insert into moriarty_cases(batch,actor,edition,field_name,evidence,previous_value,approved_value,was_pinned)
@@ -178,7 +182,10 @@ class CaseFiles {
         int bit=bit(field);
         if(!db.queryForList("select id from moriarty_cases where edition=? and field_name=? and id>? and undone is null",edition,field,id).isEmpty())
           throw new IllegalStateException();
-        if(db.update("update catalogue set "+field+"=?,reviewed_fields=if(?,reviewed_fields,reviewed_fields & ~?) "+
+        if(bit>=64){
+          if(db.update("update catalogue set "+field+"=? where edition_uid=? and binary cast("+field+" as char)=binary ?",
+              a.get("previous_value"),edition,a.get("approved_value"))!=1)throw new IllegalStateException();
+        }else if(db.update("update catalogue set "+field+"=?,reviewed_fields=if(?,reviewed_fields,reviewed_fields & ~?) "+
             "where edition_uid=? and binary "+field+"=binary ? and reviewed_fields & ?",
             a.get("previous_value"),a.get("was_pinned"),bit,edition,a.get("approved_value"),bit)!=1)throw new IllegalStateException();
       }
