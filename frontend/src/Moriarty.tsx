@@ -1,3 +1,4 @@
+import {compareThemes,readingPlan} from "./readingTools";
 import { Professor } from "./Professor";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
@@ -126,6 +127,68 @@ type Reply = {
   hits?: Comic[];
   entries?: EntryChoice[];
 };
+function CompareResults({hits,personal}:{hits:Comic[];personal:boolean}){
+  const [ids,choose]=useState<number[]>([]);
+  const [fit,setFit]=useState<Record<number,Taste>>({});
+  const [busy,setBusy]=useState(false);
+  const [error,warn]=useState(false);
+  const selected=hits.filter(c=>ids.includes(c.id));
+  const {common,differences}=compareThemes(selected);
+  const scored=selected.filter(c=>fit[c.id]?.score!=null)
+    .sort((a,b)=>fit[b.id].score!-fit[a.id].score!);
+  const best=scored.length===selected.length && scored.length>1 && fit[scored[0].id].score!>=60 &&
+    fit[scored[0].id].score!>fit[scored[1].id].score! ?scored[0]:undefined;
+  async function compare(){
+    warn(false);setBusy(true);
+    try{
+      const pairs=await Promise.all(selected.map(async c=>[c.id,fit[c.id]??await request<Taste>("moriarty/taste/"+c.id)] as const));
+      setFit(Object.fromEntries(pairs));
+    }catch{warn(true)}
+    finally{setBusy(false)}
+  }
+  return <details className="caseEvidence">
+    <summary>Compare titles</summary>
+    <div className="stack small">
+      <small>Choose two or three editions.</small>
+      {hits.map(c=><label key={c.id}><input type="checkbox" checked={ids.includes(c.id)}
+        disabled={busy || (ids.length===3&&!ids.includes(c.id))}
+        onChange={ev=>{warn(false);choose(ev.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}}/>
+        {c.title} · {c.format}</label>)}
+      {selected.length>1&&<>
+        {common.length>0&&<p>Shared themes · {common.join(", ")}</p>}
+        {selected.map((c,i)=><div key={c.id}>
+          <strong>{c.title}</strong>
+          <p>{[c.format,c.authors,c.publication,c.total!=null?c.total+" chapters listed":"",differences[i].join(", ")].filter(Boolean).join(" · ")}</p>
+          {personal&&fit[c.id]&&<small>{fit[c.id].score!=null?fit[c.id].score+"% fit · ":""}
+            {fit[c.id].verdict} {fit[c.id].confidence}</small>}
+        </div>)}
+        {personal&&selected.some(c=>!fit[c.id])&&<button className="casePill" disabled={busy} onClick={compare}>
+          {busy?"Comparing…":"Compare my fit"}</button>}
+        {error&&<small>Fit unavailable. Check the editions and try again.</small>}
+        {personal&&best&&<p>Start with {best.title}. {fit[best.id].matches.slice(0,2).join(" · ")}</p>}
+      </>}
+    </div>
+  </details>
+}
+
+function ReadingPlan({entries,close}:{entries:EntryChoice[];close:()=>void}){
+  const [budget,change]=useState(5);
+  const {plan,unknown,total}=readingPlan(entries,budget);
+  return <details className="caseEvidence">
+    <summary>Plan a reading session</summary>
+    <div className="stack small">
+      <label>Chapter budget<select value={budget} onChange={e=>change(Number(e.target.value))}>
+        {[1,3,5,10,20].map(n=><option key={n}>{n}</option>)}
+      </select></label>
+      {total>0&&<small>About {total} chapters across these results. Shortest gaps first, assuming consecutive numbers.</small>}
+      {plan.map(r=><Link key={r.id} to={"/title/"+r.id} onClick={close}><strong>{r.title}</strong>
+        <small>From Ch. {r.chapter} · Read {r.amount} of about {r.gap}</small></Link>)}
+      {unknown>0&&<small>Check numbering manually for {unknown} of {entries.length} titles.</small>}
+      <small>Links can be incomplete. Planning leaves your progress unchanged.</small>
+    </div>
+  </details>
+}
+
 function Prepare({ entries }: { entries: EntryChoice[] }) {
   const { data } = useData<Record<string, number>>("collections");
   const [name, set] = useState(""),
@@ -204,11 +267,11 @@ function Prepare({ entries }: { entries: EntryChoice[] }) {
 const steps = [
   [
     "A second opinion",
-    "I’m Moriarty. I compare catalogue evidence. Lily still looks after your Telegram library. Try “Find fantasy manhwa” or “My unread” here.",
+    "Try “Find fantasy manhwa”. Choose Compare titles to look at two or three editions, or ask about a single result.",
   ],
   [
     "Read the evidence",
-    "Open a new title from Discover, For You or Trending and select Taste Analysis. The percentage estimates fit. In Trending, find your matches without moving the chart. In For You, ask why a pick fits.",
+    "Open Taste Analysis for a personal estimate. Ask “Unread chapters” and choose Plan a reading session to fit a few chapters into your day.",
   ],
   [
     "Retain control",
@@ -227,8 +290,11 @@ function Tour({ close }: { close: () => void }) {
       <small>
         FIELD GUIDE · {step + 1} / {steps.length}
       </small>
-      <h3>{steps[step][0]}</h3>
-      <p>{steps[step][1]}</p>
+      <div className="caseGuideText">
+        {steps.map(([heading,body],i)=><div key={heading} aria-hidden={step!==i}>
+          <h3>{heading}</h3><p>{body}</p>
+        </div>)}
+      </div>
       <div className="row between">
         <button onClick={close}>Skip</button><button disabled={!step} onClick={()=>advance(step-1)}>Previous</button>
         <button
@@ -441,6 +507,8 @@ export function Assistant({
                   <small className="caseQuestion">{q}</small>
                   {reply.assisted&&<small>AI interpretation · Check against the records below</small>}
                   <p>{reply.answer}</p>
+                  {reply.hits && reply.hits.length>1&&<CompareResults hits={reply.hits} personal={!!(policy?.personal&&policy.taste)}/>}
+                  {policy?.personal && reply.entries?.some(e=>e.latest)&&<ReadingPlan entries={reply.entries} close={close}/>}
                   {reply.hits?.map((c,index) => (
                     <div className="caseHit" key={c.id}>
                     <Link
@@ -653,7 +721,7 @@ export function MoriartySettings() {
       {guide&&<Tour close={()=>showGuide(false)}/>}
       <div className="row wrap">
         <AskButton />
-        <button onClick={()=>showGuide(!guide)}>Moriarty guide</button>
+        <button aria-expanded={guide} onClick={()=>showGuide(!guide)}>Moriarty guide</button>
         <button onClick={() => open(!history)} aria-expanded={history}>
           Action history & undo
         </button>

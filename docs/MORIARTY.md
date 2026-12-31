@@ -12,7 +12,7 @@ A compatibility percentage is an estimate of fit. It cannot establish identity, 
 
 ### Prompts and limits
 
-Versioned prompts restrict model choices to supplied candidates. Private results can be reused briefly per actor. The website keeps a rolling window in tab storage scoped to the current session, subject and preference. Closing the panel preserves it. The defaults are 20 exchanges and 120 idle minutes, configurable within 1–40 and 5–720. A request can use a shorter slice of recent questions and candidates. Clear starts over. This is not permanent chat storage.
+Versioned prompts restrict model choices to supplied candidates. Private results can be reused briefly per actor. The website keeps a rolling window in tab storage scoped to the current session, subject and preference. Closing the panel preserves it. The defaults are 20 exchanges and 120 idle minutes, configurable within 1–40 and 5–720. Follow-ups can draw on three recent questions, an older search and up to eight result IDs. Explicit title questions start a separate scope. The comparison panel reads supplied genres and retrieves personal fit on request. Session planning uses only listed whole-number gaps and never writes progress. Clear starts over. This is not permanent chat storage.
 
 ## Provider review
 

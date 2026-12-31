@@ -31,7 +31,7 @@ Completed and Dropped leave Chapter Manager. A completed title can still receive
 | --- | --- |
 | **Project Glypharyn** | Website, catalogue, identity, permissions, reader data and recovery |
 | **Project Lily** | Lily the Librarian, private Telegram commands, progress and notifications |
-| **Project Moriarty** | Optional [search, guidance, Taste Analysis and assisted review](#using-moriarty) in the V28 development build |
+| **Project Moriarty** | Optional [search, guidance, Taste Analysis and assisted review](#using-moriarty) in the V29 development build |
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Provider review](PROVIDERS.md) · [Verification](TESTING.md)
 
@@ -331,6 +331,10 @@ See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the 
 Everyone has **Settings → Moriarty → My account**. Administrators also have **Admin panel → Moriarty → Everyone**. Pausing everyone preserves individual choices. Turn **Use external AI** off for local help. Read the privacy page for details.
 
 Open the Professor emblem and ask “How do I connect Lily?” or “How many chapters did I read this month?” or use **Ask about this title**. Closing the panel keeps the current conversation in this tab until it expires. Clear it to start fresh. Find the guide, action history and eligible undo choices in Settings. Check proposed changes before approving. Review a stale proposal again.
+
+In a search result, open **Compare titles** and choose two or three editions. Check their listed themes, creators and publication details. **Compare my fit** uses your Taste Analysis when available. Moriarty suggests a starting point only when all the selected titles have estimates and one has a clear lead with at least 60% fit.
+
+Ask for **Unread chapters** and open **Plan a reading session**. Choose a chapter budget to see the shortest gaps first. These estimates use whole chapter numbers from the returned titles. Check special numbering and missing translations on the title page. Planning never marks anything read.
 
 ## Lily on Telegram
 

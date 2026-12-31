@@ -265,3 +265,7 @@ button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3
 .caseDialog .caseHit{display:grid;gap:4px;min-width:0;grid-template-columns:minmax(0,1fr)}
 .caseDialog .caseHit button{justify-self:start;color:#a7e3cc;min-height:40px}
 .caseDialog .caseScope{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none;display:block}
+/* All guide steps share a track sized by the longest translated copy. */
+.caseGuideText{display:grid;grid-template-columns:minmax(0,1fr)}
+.caseGuideText>div{grid-area:1/1}
+.caseGuideText>[aria-hidden="true"]{visibility:hidden;pointer-events:none}

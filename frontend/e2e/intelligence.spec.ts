@@ -7,7 +7,15 @@ for (const width of [320,1440]) test("C3, appearance controls and six-scene tour
   const options={lily:true,professor:true,website:true,minutes:120,exchanges:20,intelligence:"Maximum",quota:"Dynamic",revision:0};
   await page.route("**/api/**",async r=>{
     const path=new URL(r.request().url()).pathname.slice(5);
+    if(path==="moriarty/ask"&&r.request().postDataJSON().text==="Unread chapters"){
+      return r.fulfill({json:{answer:"New releases",entries:[
+        {id:701,revision:2,title:"Fireflies",chapter:"4",latest:"14"},
+        {id:702,revision:1,title:"Moonlight",chapter:"7",latest:"86a"}]}});
+    }
     const data:Record<string,unknown>={
+      collections:{},
+      "moriarty/taste/101":{score:83,confidence:"Good overlap",matches:["Comedy"],cautions:[],verdict:"Familiar territory."},
+      "moriarty/taste/102":{score:61,confidence:"Some overlap",matches:["Romance"],cautions:[],verdict:"Something different."},
       session:{authenticated:true,csrf:"sample",conversation:"mock-session"},
       me:{role:"ADMIN",username:"Aster",welcome_step:null},
       "account/time-zone":r.request().method()==="GET"?["Asia/Kolkata"]:{zone:"Asia/Kolkata"},
@@ -50,6 +58,19 @@ for (const width of [320,1440]) test("C3, appearance controls and six-scene tour
   await page.goto("/settings");
   await expect(page.getByRole("link",{name:"About & credits"})).toHaveAttribute("href","/about.html#credits");
   await expect(page.getByText("Privacy details",{exact:true})).toHaveCount(0);
+  const guide=page.locator(".caseGuide");
+  const replay=page.getByRole("button",{name:"Moriarty guide"});
+  await replay.click();
+  const original=await guide.evaluate(el=>el.clientHeight);
+  for(const name of ["Next","Previous","Next","Next","Next"]){
+    await guide.getByRole("button",{name,exact:true}).click();
+    expect(await guide.evaluate(el=>el.clientHeight)).toBe(original);
+    await expect(guide.getByRole("heading")).toHaveCount(1);
+  }
+  await guide.getByRole("button",{name:"Finish"}).click();
+  await replay.click();
+  await expect(guide.getByRole("heading")).toHaveText("A second opinion");
+  await guide.getByRole("button",{name:"Skip"}).click();
   await page.getByRole("button",{name:"Profile & password"}).click();
   await expect.poll(()=>page.evaluate(()=>!!document.activeElement?.closest("#accountProfile"))).toBe(true);
   await page.getByRole("button",{name:"Open Moriarty"}).click();
@@ -63,6 +84,12 @@ for (const width of [320,1440]) test("C3, appearance controls and six-scene tour
   await page.getByRole("button",{name:"Close Moriarty"}).click();
   await page.getByRole("button",{name:"Open Moriarty"}).click();
   await expect(page.locator(".caseLog")).toContainText("The Salt Archive");
+  await page.getByText("Compare titles",{exact:true}).click();
+  const comparison=page.locator(".caseLog details").filter({hasText:"Compare titles"});
+  await comparison.getByRole("checkbox").first().check();
+  await comparison.getByRole("checkbox").last().check();
+  await comparison.getByRole("button",{name:"Compare my fit"}).click();
+  await expect(comparison).toContainText("Start with The Salt Archive");
   await page.getByRole("button",{name:"Ask about The Salt Archive"}).click();
   await expect(page.getByRole("button",{name:"Leave title conversation"})).toContainText("The Salt Archive");
   const next=page.waitForRequest(r=>r.url().endsWith("/moriarty/ask"));
@@ -88,6 +115,13 @@ for (const width of [320,1440]) test("C3, appearance controls and six-scene tour
   await page.getByRole("button",{name:"New conversation"}).click();
   await expect(page.getByRole("button",{name:"Leave title conversation"})).toHaveCount(0);
   await expect(page.locator(".caseLog")).not.toContainText("The Salt Archive");
+  await page.getByRole("button",{name:"Close Moriarty"}).click();
+  await page.getByRole("button",{name:"Open Moriarty"}).click();
+  await page.getByRole("button",{name:"Unread chapters",exact:true}).click();
+  await page.getByText("Plan a reading session").click();
+  await page.getByLabel("Chapter budget").selectOption("3");
+  await expect(page.locator(".caseLog")).toContainText("Read 3 of about 10");
+  await expect(page.locator(".caseLog")).toContainText("Check numbering manually for 1 of 2");
   await page.getByRole("button",{name:"Close Moriarty"}).click();
   await page.getByText("Replay welcome tour").click();
   const tour=page.locator(".atlas");
