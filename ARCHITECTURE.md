@@ -1,5 +1,9 @@
 # Architecture
 
+## V30 reading delivery
+
+A common policy checks per-reader events and revalidates per-channel claims. Short transactions record intent before outbound calls. The web service owns the sweep and handles ambiguous acknowledgements separately from definite failures. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## V29 development
 
 [Governance and routing](docs/MORIARTY.md) are shared between HTTP and Telegram. Durable model settings, aggregate-friendly attempt records and background artwork live in MySQL. Session conversation state and active work are transient. Routes consume only constrained task input, and mutation endpoints recheck identity and evidence. See [scope and verification limits](docs/INTELLIGENCE.md).

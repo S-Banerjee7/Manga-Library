@@ -42,7 +42,7 @@ Registration starts closed with a default limit of five accounts including the a
 
 ## Development
 
-**Project Glypharyn** runs the library. **Lily** connects Telegram. [Moriarty](docs/MORIARTY.md) offers optional analysis. This V29 development branch adds a model registry, channel controls and independent artwork. Read the [coverage checklist](docs/INTELLIGENCE.md), [setup](docs/CONFIGURATION.md#moriarty-ranking) and [release steps](docs/RELEASE.md) before any upgrade.
+**Project Glypharyn** runs the library. **Lily** connects Telegram. [Moriarty](docs/MORIARTY.md) offers optional analysis. This V30 development branch adds a model registry, channel controls and independent artwork. Read the [coverage checklist](docs/INTELLIGENCE.md), [setup](docs/CONFIGURATION.md#moriarty-ranking) and [release steps](docs/RELEASE.md) before any upgrade.
 
 [Architecture](ARCHITECTURE.md) · [API](API_DOCUMENTATION.md) · [Tests](TESTING.md) · [Roadmap](ROADMAP.md) · [Release checklist](docs/RELEASE.md)
 

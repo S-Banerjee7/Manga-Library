@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · V30
+
+Add shared reading notifications, independent channel claims, a separate Mail configuration and notifications area, per-reader timing and limits, nine email templates, queue controls and an on-demand Lily challenge. Add chained Telegram shelf filtering and confirmed collection additions. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Unreleased · V29
 
 Shared reviewed models, separate website and Lily controls, scoped conversation history, whole-queue review, Lily reading sessions, C3 admin emblem, independent artwork and a stable six-scene welcome tour. See [remaining work](docs/INTELLIGENCE.md).

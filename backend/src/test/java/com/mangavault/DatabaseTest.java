@@ -853,5 +853,7 @@ class DatabaseTest {
     jdbc.update("update release_feeds set listed_label='5' where feed_key='mu:coastal'");
     news.collect();
     assertEquals(3,jdbc.queryForObject("select count(*) from reading_delivery where owner=?",Integer.class,user));
+    jdbc.update("update entries set alerts_excluded=false where id=?",entry);
+    com.mangavault.telegram.ReadingProbe.exercise(jdbc,user,entry);
   }
 }

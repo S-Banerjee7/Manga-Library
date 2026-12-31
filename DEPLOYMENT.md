@@ -1,6 +1,6 @@
 # Installation and recovery
 
-This development branch applies V29 at startup, even with all providers disabled. Use an isolated verified restore or an empty disposable target. See [release checks](docs/RELEASE.md) and [recovery](BACKUP_AND_RECOVERY.md#v29-registry-and-artwork).
+This development branch applies V29 and V30 at startup, even with all providers disabled. Use an isolated verified restore or an empty disposable target. See [release checks](docs/RELEASE.md) and [recovery](BACKUP_AND_RECOVERY.md#v29-registry-and-artwork).
 
 See [operations](docs/OPERATIONS.md) for a setup decision, migration and rotation steps, [configuration](docs/CONFIGURATION.md) for startup values and [release checks](docs/RELEASE.md) before any upgrade. The root image embeds the client. Compose uses a separate web gateway.
 

@@ -1,5 +1,7 @@
 # One Render service and Enzonic MySQL
 
+The V30 candidate adds persisted delivery settings and queues. Verify one writer before reconnecting any channel. A sleeping service may dispatch late. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Upgrading from Flyway 16–26
 
 V29 adds [registry and artwork state](BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep provider keys absent during isolated recovery. See [configuration](docs/CONFIGURATION.md#moriarty-ranking) for the only four optional inference settings.

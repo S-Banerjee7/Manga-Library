@@ -69,12 +69,12 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | N26 | Chat and memory | 5 | Extension requested | Partial · Tab context survives close, bounded questions and recent candidates. Compact retrieval keeps an earlier search and three recent questions. No generated summary. |
 | N27 | Model registry and quotas | 3 | Extension requested | Partial · See registry and budget notes. No automatic quota reconciliation. |
 | N28 | Separate voices | 9 | Extension requested | Partial · Separate persona instructions and lore. Evaluate real responses. |
-| N29 | Natural language | 9 | Extension requested | Partial · Commands and selected natural phrases. Multilingual intent coverage incomplete. |
+| N29 | Natural language | 9 | Extension requested | Partial · Chained shelf filtering, tentative novel matches and confirmed collection membership. Multilingual and broader intent coverage incomplete. |
 | N30a | Forwarding and sessions | 9 | Extension requested | Partial · Text forwards, batch preview and timed reading sessions. No screenshot or document extraction. |
 | N30b | Chapter finder | 9 | Extension requested | Partial · Chapter jump and paged source lists. Broader novel resolution pending. |
-| N31 | Alerts and bundles | 9 | Extension requested | Partial · Existing tracking and exclusions. New threshold and bundle rules outstanding. |
+| N31 | Alerts and bundles | 9 | Extension requested | Partial · [V30 policies, linked thresholds, schedules and per-channel queues](READING_DELIVERY.md). Season, translation and alternate events need human verification. Live delivery untested. |
 | N32 | Recommendations and feedback | 9 | Extension requested | Partial · Existing suggestions and mystery pick. Full feedback loop pending. |
-| N33 | Optional challenges and roulette | 9 | Extension requested | Partial · Mystery reveal and forgotten shelf. Opt-in challenges outstanding. |
+| N33 | Optional challenges and roulette | 9 | Extension requested | Partial · Mystery reveal, forgotten shelf and on-demand monthly three-title challenge. Anniversary and mood work remains. |
 | N34 | Professor handoff | 9 | Extension requested | Partial · Professor switch and return to Lily. Real chat round trip unverified. |
 | N35 | Dashboard | 9 | Extension requested | Implemented · Library, active and favourite counts, reading and discovery shortcuts, activity, settings and conditional Professor access. |
 | N36 | Admin reports | 9 | Extension requested | Partial · Telegram-specific attempt and success trends. Scheduled health reports pending. |

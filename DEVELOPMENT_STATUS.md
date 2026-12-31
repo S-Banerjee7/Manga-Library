@@ -1,8 +1,10 @@
 # Development status · Current release
 
+V30 is under development on draft PR #21. The six-scene welcome tour stays in place. Live provider, outbound notification and deployment verification remain open. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Development · 31 December 2026
 
-V29 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
+V30 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
 
 ## Historical record
 

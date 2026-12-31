@@ -120,6 +120,7 @@ public class TelegramBot {
       /alerts sets your tracking preferences. Use /tracking to edit the custom list. /latest checks chapter listings for your selections. Tap Refresh to see updated results or try /latest Garden for one library title.
 
       /session Garden sets up a reading session. Tell me “Finished 3 more” and review before saving. /why Garden checks your alerts. Try /forgotten or /mystery for a book already on your shelf.
+      Try “Show completed manhwa”, “Only those rated above four”, then “Which have novels?”. Review before adding to a collection. /challenge shows your monthly reading goal.
       /professor opens Moriarty when available. /lily clears the conversation and brings you back.
       /weekly and /month summarize your reading. /export lets you choose a personal library file and asks before sending it here."""
     };
@@ -232,6 +233,7 @@ public class TelegramBot {
         "/progress","/status","/reread","/read","/undo","/cancel","/unlink","/save","/remove","/chapter","/plus","/confirm",
         "/backup","/backups","/dbstatus","/backupstatus","/library","/track","/tracking","/choose","/mark","/weekly","/month","/latest","/recent","/add","/pausechat").contains(command)?command:"Reading note";
     settings.event(owner,slot,command.equals("/export")?"/export":action);
+    if(command.equals("/cancel"))desk.shelf.clear(desk.key(owner,chat));
     if(command.equals("/cancel")||command.equals("/export"))
       db.update("update telegram_links set export_nonce=null where chat_id=?",chat);
     if(command.equals("/export")){
@@ -269,6 +271,8 @@ public class TelegramBot {
           (command.equals("/progress")?" See your place, next chapter and tracking options.":""));
     switch (command) {
       case "/why" -> {return arg.isBlank()?message(chat,"Try /why Garden or /why #42."):desk.why(owner,chat,arg);}
+      case "/challenge" -> {return desk.shelf.challenge(owner,chat);}
+      case "/put","/skipput" -> {return desk.shelf.confirm(desk.key(owner,chat),arg,command.equals("/put"));}
       case "/forgotten" -> {return desk.forgotten(owner,chat);}
       case "/mystery","/reveal" -> {return desk.mystery(owner,chat,command.equals("/reveal"));}
       case "/begin","/session" -> {return arg.isBlank()?message(chat,"Try /session Garden."):desk.session(owner,chat,arg,command.equals("/begin"));}
@@ -276,6 +280,7 @@ public class TelegramBot {
       case "/desk" -> {
         var rows=new ArrayList<List<Map<String,String>>>();
         rows.add(List.of(tap("Manage alerts","/alerts"),tap("Clear chat context","/lily")));
+        rows.add(List.of(tap("Monthly challenge","/challenge")));
         if(admin(owner))rows.add(List.of(tap("Disconnect","/unlink")));
         rows.add(List.of(tap("Back","/start")));
         return buttons(chat,admin(owner)?"Reader settings":"Reader settings · Manage connections in Settings on the website.",rows);

@@ -1,5 +1,9 @@
 # REST API
 
+## V30 reading delivery
+
+GET and POST /api/account/reading-delivery access only the current reader. The administrator-only /api/admin/reading-delivery supports GET for policies and POST for confirmed revision-checked changes. Below that path use GET /log and /editions and POST /sample, /announce and /queue. Sample sends require both send and confirmed. All mutations require the existing session and CSRF token. See [request models](docs/openapi.json). See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Registry and artwork · V29
 
 See [OpenAPI](docs/openapi.json). Admin GET /api/admin/moriarty/registry returns revisioned options, routes, credential presence, seven days of UTC metrics grouped by days_ago and chapter counts. PUT a complete route with revision -1 to register disabled or its current revision to edit. PUT /options under the registry for channel policy. POST /discover?provider=groq or another supported adapter for available candidates. POST /test with a saved enabled route for a synthetic probe. Mutations require a current CSRF token. Reload after a stale edit.

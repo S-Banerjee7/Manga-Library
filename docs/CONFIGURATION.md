@@ -1,5 +1,7 @@
 # Configuration reference
 
+Admin → Mail separates Gmail setup from reading policies. Initial sender credentials are unchanged. See [reading delivery and verification](READING_DELIVERY.md).
+
 Use [the example](../.env.example) for a fresh private installation. Run **python3 scripts/init.py** once to generate unique passwords. It refuses to overwrite an existing file. Never paste secrets in Git, issues, command lines, client code or screenshots. Examples use reserved domains. Treat database endpoints, account addresses and all credentials as private.
 
 All rows take effect at process startup. In Compose, edit the private .env and run **docker compose up -d --build --wait**. A restart alone retains the old environment. For native operation export the desired values into the launching process. For a hosted change use the service environment and an approved deploy of the intended commit. Saving values alone does not change a running process. Changing these settings does not migrate, copy or delete existing data.

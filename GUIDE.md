@@ -1,5 +1,9 @@
 # Glypharyn · Reader and operator guide
 
+## Reading alerts
+
+Open Settings → Lily’s updates → Reading alerts & schedules. Choose the channel, select alert types and set quiet hours. Try /challenge in Lily for an optional monthly goal. To organize related novels, try “Show completed manhwa”, “Only those rated above four”, “Which have novels?” and “Add the unread novels to Originals”. Check the suggested editions before confirming. The search uses local titles and aliases and does not prove an adaptation relationship. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Getting started
 
 New readers can skip the welcome tour or pick up from the last saved step. Every reader can open **Settings → Welcome tour → Replay welcome tour** at any time, including after finishing or skipping. Replay starts at the beginning and leaves your saved step alone. The sample story never enters your library. Open **Settings → Account → Profile & password** to manage your name, picture and password in place.

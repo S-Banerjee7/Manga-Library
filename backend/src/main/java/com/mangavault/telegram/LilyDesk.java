@@ -15,6 +15,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 class LilyDesk {
   final DeliveryPolicy deliveryPolicy;
+  final LilyShelf shelf;
   final Governance policy;
   final Moriarty professor;
   final Library library;
@@ -22,6 +23,7 @@ class LilyDesk {
   record Key(long owner,long chat,long linked){}
   record Turn(String text,List<Long> titles){}
   static final class ThreadState {
+    List<LilyShelf.Entry> selection=List.of();
     volatile boolean consulting;
     List<Long> recentTitles(){
       return questions.reversed().stream().map(Turn::titles).filter(ids->!ids.isEmpty()).findFirst().orElse(List.of());
@@ -155,6 +157,7 @@ class LilyDesk {
   Map<String,Object> mode(long id,long chat,boolean on){
     var k=key(id,chat);
     conversations.invalidate(k);
+    shelf.clear(k);
     if(!on)return dashboard(id,chat,"Lily here. ");
     if(!available(id,true))return message(chat,"The Professor is away. Use /start to browse your library.");
     conversations.get(k,x->new ThreadState()).consulting=true;
@@ -175,10 +178,21 @@ class LilyDesk {
     var state=conversations.get(k,x->new ThreadState());
     synchronized(state){
       if(state.touched.plusSeconds(s.minutes()*60L).isBefore(Instant.now())){
-        state.questions.clear();state.consulting=false;
+        state.questions.clear();state.consulting=false;state.selection=List.of();shelf.clear(k);
       }
       boolean consult=once||state.consulting;
       if(!available(id,consult)){conversations.invalidate(k);return message(chat,"Try /library, /find or /help.");}
+      if(s.personal()){
+        var local=shelf.chain(k,state,raw);
+        if(local!=null){
+          if(!k.equals(key(id,chat))||conversations.getIfPresent(k)!=state||!available(id,consult))return message(chat,"This conversation has ended.");
+          state.touched=Instant.now();
+          state.questions.addLast(new Turn(raw,List.of()));
+          while(state.questions.size()>s.exchanges())state.questions.removeFirst();
+          return local;
+        }
+      }
+      state.selection=List.of();
       String text=refine(raw,state.questions.isEmpty()?"":state.questions.getLast().text);
       if(!consult&&text.matches("who (are you|r u)\\??|hi|hello|hey"))return dashboard(id,chat,"");
       if(!consult&&text.matches(".*(your|lily.?s) (birthday|bithday|bday).*"))return message(chat,com.mangavault.common.Characters.lilyReply());

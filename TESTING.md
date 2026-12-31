@@ -1,8 +1,10 @@
 # Verification report
 
+V30 exercises native MySQL restart persistence, channel separation and a simulated transport. Check real receipt independently before rollout. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Development · 31 December 2026
 
-V29 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
+V30 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
 
 ## Historical record
 

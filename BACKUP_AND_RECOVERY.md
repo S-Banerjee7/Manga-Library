@@ -1,5 +1,9 @@
 # Database backup and disaster recovery
 
+## V30 reading delivery
+
+Preserve the V29 registry and artwork plus delivery settings, channel records, alert visibility flags and original cursors. Hosted upgrades from V28 or V29 require an independently verified pre-upgrade snapshot and a single writer. Rehearse without credentials. Inspect outstanding claims and any post-snapshot sends before reconnecting. For rollback restore the matching snapshot into a separate empty database, reconcile later writes and point only the matching earlier application at that database. Never downgrade a migrated schema in place. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## V29 registry and artwork
 
 Before migration, verify the source revision, stop competing writers and verify a fresh encrypted hosted backup. Keep a separate empty rollback destination. Rehearse privately in isolation without outbound delivery or provider credentials. V29 extends the Moriarty switches and defaults and adds model_routes, model_calls and background_art. Compare reader inventories, evidence, preferences, route revisions and artwork bytes by surface and variant. Confirm disabled routes remain disabled. Test public login art, private dashboard art and bundled fallback. Restoring an earlier schema needs its matching build first.
