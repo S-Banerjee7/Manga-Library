@@ -766,6 +766,22 @@ class DatabaseTest {
     mvc.perform(post("/api/admin/moriarty/reset/"+other).session(session).with(csrf)).andExpect(status().isOk());
     assertEquals(2,jdbc.queryForObject("select reset_at_count from moriarty_reader where owner=?",Integer.class,other));
     assertEquals(2,jdbc.queryForObject("select attempts from moriarty_usage where actor=?",Integer.class,other));
+    jdbc.update("insert into model_calls(actor,provider,model,task,channel,outcome) values(?,'fixture','test','SEARCH','Website','Timed out')",other);
+    jdbc.update("update moriarty_usage set attempts=3 where actor=?",other);
+    mvc.perform(get("/api/admin/moriarty").session(session)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.readers[?(@.id=="+other+")].credited").value(org.hamcrest.Matchers.contains(3)));
+    jdbc.update("insert into model_calls(actor,provider,model,task,channel,outcome,opened) values(?,'fixture','older','SEARCH','Telegram','Success',date_sub(utc_date(),interval 1 day))",other);
+    mvc.perform(get(registry).session(session)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.metrics[?(@.model=='older')].days_ago").value(org.hamcrest.Matchers.contains(1)));
+    String activity="{\"text\":\"How many chapters did I read this month?\"}";
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json).content(activity))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.route").value("/history"))
+        .andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("Last month in full")));
+    mvc.perform(post("/api/moriarty/ask").with(reader).with(csrf).contentType(json).content(activity))
+        .andExpect(status().isBadRequest());
+    mvc.perform(post("/api/moriarty/ask").session(session).with(csrf).contentType(json)
+        .content("{\"text\":\"Tell me about it\",\"subject\":99999991}"))
+        .andExpect(status().isOk()).andExpect(jsonPath("$.answer").value(org.hamcrest.Matchers.containsString("no longer available")));
     mvc.perform(post("/api/moriarty/highlights").session(session).with(csrf).contentType(json).content("[989112]"))
         .andExpect(status().isOk()).andExpect(jsonPath("$.count").value(1));
     for(var text:java.util.List.of("unread chapters","find manga","compare Quiet River vs Quiet River","for you","case files"))

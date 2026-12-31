@@ -19,6 +19,7 @@ public class Moriarty {
   final Investigation investigation;
   final com.mangavault.metadata.MatchAssist matches;
   final Insights insights;
+  final com.mangavault.telegram.CalendarReport calendar;
   final com.mangavault.library.Library library;
 
   final JdbcTemplate db;
@@ -91,6 +92,13 @@ public class Moriarty {
   Object converse(long id,Governance.State s,Question request,boolean lily){
     String text=request.text.strip();
     String q=Parser.key(text);
+    if(!q.startsWith("find ") && q.matches(".*\\b(week|month|year)\\b.*") &&
+        q.matches(".*\\b(my (reading|activity|stats|progress|analytics)|did i read|have i read|chapters gained|chapter increases|release stats|reading activity)\\b.*")){
+      s.require(s.personal());
+      var period=q.matches(".*\\bweek\\b.*")?"week":q.matches(".*\\byear\\b.*")?"year":"month";
+      boolean releases=q.contains("release stats")||q.contains("chapter increases");
+      return new Hint(calendar.comparison(id,period,releases),releases?"/updates":"/history");
+    }
     if(!q.startsWith("find ")){
       var hint=guidance(q);
       if(hint!=null)return hint;
@@ -105,7 +113,11 @@ public class Moriarty {
     if(!subjects.isEmpty()){
       var evidence=new ArrayList<Object>();
       for(long subject:subjects){
-        var facts=new LinkedHashMap<>(investigation.catalogue(subject));
+        Map<String,Object> facts;
+        try{facts=new LinkedHashMap<>(investigation.catalogue(subject));}
+        catch(org.springframework.dao.EmptyResultDataAccessException unavailable){
+          return new Hint("That selection is no longer available. Search again to refresh the list.",null);
+        }
         if(s.personal())facts.put("reading",db.queryForList("select chapter,status from entries where owner=? and manga=?",id,subject));
         evidence.add(facts);
       }
@@ -134,7 +146,7 @@ public class Moriarty {
   public Response telegram(long id,String question,boolean professor,List<String> recent,List<Long> ids){
     var state=policy.state(id,false,true);
     state.require(state.guide()&&(!professor||policy.options().professor()));
-    Object local=ScopedValue.where(Router.TELEGRAM,true).call(()->converse(id,state,
+    Object local=ScopedValue.where(Router.TELEGRAM,true).where(Router.LIBRARIAN,!professor).call(()->converse(id,state,
       new Question(Investigation.clip(question,240),state.external(),"chat",null,recent,ids),!professor));
     if(local instanceof Hint hint)return new Response(hint.answer,List.of(),List.of());
     var result=(Map<?,?>)local;
@@ -272,7 +284,10 @@ public class Moriarty {
     var c=policy.controls();
     return Map.of("controls",c,"health",router.status(),
         "readers",db.queryForList("""
-            select a.id,coalesce(a.display_name,'Reader') label,r.cap,if(r.reset_day=utc_date(),r.reset_at_count,0) credited from accounts a
+            select a.id,coalesce(a.display_name,'Reader') label,r.cap,
+              if(r.reset_day=utc_date(),r.reset_at_count,0) +
+              (select count(*) from model_calls m where m.actor=a.id and m.opened>=utc_date()
+                and m.outcome not in ('Success','Running')) credited from accounts a
             left join moriarty_reader r on r.owner=a.id where a.role<>'ADMIN' order by a.id
             """),"usage",db.queryForList("select actor,provider,task,attempts from moriarty_usage where day_utc=utc_date()"));
   }

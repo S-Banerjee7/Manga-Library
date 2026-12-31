@@ -13,7 +13,13 @@ for (const width of [320,1440]) test("C3, appearance controls and Professor tour
       "account/time-zone":r.request().method()==="GET"?["Asia/Kolkata"]:{zone:"Asia/Kolkata"},
       inbox:[],notices:{items:[]},"access/options":{},"admin/readers":[],
       moriarty:{global:true,enabled:true,personal:true,external:false,guide:true,review:true,taste:true},
-      "admin/moriarty/registry":{options,routes:[],keys:{},metrics:[],coverage:{}},
+      "admin/moriarty":{controls:{enabled:true,guide:true,taste:true,review:true,groq:false,openrouter:false,preferGroq:false,readerCap:1000,dailyCap:5000,reviewReserve:2,revision:0},health:{active:0},readers:[{id:7,label:"River",cap:null,credited:0}],usage:[]},
+      "admin/moriarty/cases":[{id:101,title:"The Salt Archive",issue:"Check spacing",format:"manga",edition_uid:"00000000-0000-4000-8000-000000000001",dismiss:"sample"}],
+      "admin/moriarty/cases/history":[],
+      "moriarty/ask":{answer:"Two matches.",hits:[{id:101,title:"The Salt Archive",format:"manga",genres:"Comedy"},{id:102,title:"Aster Tide and the Quiet Islands of the South",format:"novel",genres:"Romance"}]},
+      "admin/moriarty/registry":{options,routes:[],keys:{},metrics:[{days_ago:0,channel:"Telegram",model:"sample",provider:"fixture",task:"GUIDE",outcome:"Success",attempts:2},
+        {days_ago:1,channel:"Telegram",model:"sample",provider:"fixture",task:"GUIDE",outcome:"Timed out",attempts:1},
+        {days_ago:1,channel:"Website",model:"sample",provider:"fixture",task:"GUIDE",outcome:"Success",attempts:5}],coverage:{}},
       "background/dashboard/desktop":{x:50,y:50,shade:20},
     };
     return path in data?r.fulfill({json:data[path]}):r.fulfill({status:404,json:{}});
@@ -24,10 +30,42 @@ for (const width of [320,1440]) test("C3, appearance controls and Professor tour
   await expect.poll(()=>icon.evaluate(e=>(e as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
   await expect(page.locator(".intelligenceAdmin .lilyMark")).toHaveAttribute("width","44");
   await expect(page.getByText("Ask Moriarty in Telegram")).toBeVisible();
+  await page.getByText("Inference attempts · 2 of 2 successful").click();
+  await page.getByRole("combobox",{name:"Period",exact:true}).selectOption("7");
+  await expect(page.locator(".modelActivity summary")).toContainText("2 of 3 successful");
+  await expect(page.locator(".modelDay")).toHaveCount(7);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.locator(".adminTabs").getByText("Appearance").click();
   await expect(page.getByText("Original artwork")).toBeVisible();
+  await page.goto("/admin?tab=moriarty");
+  await page.locator(".caseEvidence summary").filter({hasText:"The Salt Archive"}).click();
+  for(const name of ["Match and catalogue review","Dismiss this finding"]){
+    const box=page.getByRole("checkbox",{name});
+    await expect(box).toBeVisible();
+    expect((await box.boundingBox())!.width).toBeLessThanOrEqual(24);
+    expect(await box.evaluate(el=>el.closest("label")!.clientHeight)).toBeLessThan(100);
+  }
+  await expect(page.getByRole("button",{name:"Reset allowance"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   await page.goto("/settings");
+  await expect(page.getByRole("link",{name:"About & credits"})).toHaveAttribute("href","/about.html#credits");
+  await expect(page.getByText("Privacy details",{exact:true})).toHaveCount(0);
+  await page.getByRole("button",{name:"Profile & password"}).click();
+  await expect.poll(()=>page.evaluate(()=>!!document.activeElement?.closest("#accountProfile"))).toBe(true);
+  await page.getByRole("button",{name:"Open Moriarty"}).click();
+  await page.getByRole("textbox",{name:"Question"}).fill("Find a comedy");
+  await page.getByRole("button",{name:"Send question"}).click();
+  for(const name of ["Romance","Comedy"]){
+    const genre=page.getByRole("log").getByText(name,{exact:true});
+    await expect(genre).toBeVisible();
+    expect((await genre.boundingBox())!.height).toBeLessThan(32);
+  }
+  await page.getByRole("button",{name:"Close Moriarty"}).click();
+  await page.getByRole("button",{name:"Open Moriarty"}).click();
+  await expect(page.locator(".caseLog")).toContainText("The Salt Archive");
+  await page.getByRole("button",{name:"New conversation"}).click();
+  await expect(page.locator(".caseLog")).not.toContainText("The Salt Archive");
+  await page.getByRole("button",{name:"Close Moriarty"}).click();
   await page.getByText("Replay welcome tour").click();
   const tour=page.locator(".atlas");
   const anchors=tour.locator(".atlasTop img, .atlasTop strong, .atlasTop button, .atlasControls, .atlasDots");

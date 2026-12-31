@@ -245,10 +245,10 @@ function Tour({ close }: { close: () => void }) {
 }
 type Exchange={q:string;reply:Reply};
 const memoryKey="glypharyn.conversation";
-function recalled(scope:string):{thread:Exchange[],at:number}{
+function recalled(scope:string,minutes:number,limit:number):{thread:Exchange[],at:number}{
   try{
     const old=JSON.parse(sessionStorage.getItem(memoryKey)||"null");
-    if(old?.scope===scope && Date.now()-old.at<old.ttl && Array.isArray(old.thread)) return old;
+    if(old?.scope===scope && Date.now()-old.at<Math.min(old.ttl,minutes*60000) && Array.isArray(old.thread)) return {at:old.at,thread:old.thread.slice(-limit)};
   }catch{ /* Browser storage may be disabled. */ }
   return {thread:[],at:0};
 }
@@ -265,7 +265,7 @@ export function Assistant({
     [busy, wait] = useState(false),
     [context, scopeTitle]=useState(subject);
   const scope=conversationId()+":"+String(context??"general")+":"+String(policy?.personal);
-  const snapshot=useRef(recalled(scope));
+  const snapshot=useRef(recalled(scope,policy?.minutes??120,policy?.exchanges??20));
   const [thread, set] = useState<Exchange[]>(snapshot.current.thread);
   const version = useRef(0);
   const log = useRef<HTMLDivElement>(null);
@@ -290,7 +290,7 @@ export function Assistant({
     log.current?.scrollTo({ top: log.current.scrollHeight });
     const timer = setTimeout(clear, Math.max(0,snapshot.current.at+(policy?.minutes??120)*60000-Date.now()));
     return () => clearTimeout(timer);
-  }, [thread]);
+  }, [thread,policy?.minutes]);
   async function ask(text: string, external = !!policy?.external) {
     if (!text.trim() || busy) return;
     const ticket = ++version.current;
@@ -321,7 +321,7 @@ export function Assistant({
         text: query,
         focus:"chat",subject:context,
         previous:thread.slice(-4).map(t=>t.q),
-        candidates:thread.at(-1)?.reply.hits?.map(h=>h.id).slice(0,8),
+        candidates:thread.findLast(turn=>turn.reply.hits?.length)?.reply.hits?.map(h=>h.id).slice(0,8),
         external,
       });
     } catch (e) {

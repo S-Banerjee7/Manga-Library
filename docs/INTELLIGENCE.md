@@ -42,27 +42,27 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | O36 | Implementation workflow | 11 | Scoped integration, documentation, CI, recovery testing and reviewed merge | Partial · Branch checks only. Hosted rehearsal and release decision remain separate. |
 | O37 | Overall expectations | 11 | The system has usable local workflows | Partial · The open rows below remain in scope. |
 | N1 | AI navigation | 10 | Reported UI issue | Implemented · AI group and accessible Professor shortcut. Mobile layout review continues. |
-| N2 | Coverage comparison | 6 | Reported UI issue | Partial · Saved edition, destination and dispute counts. Need before/after resolution sample. |
+| N2 | Coverage comparison | 6 | Reported UI issue | Implemented · Chapter counts and conflicts remain visible locally. Optional analysis now uses saved policy directly. |
 | N3 | Chat results | 10 | Reported UI issue | Partial · Popup results and title actions. Keyboard and long-content checks remain. |
 | N4 | Discovery | 8 | Reported UI issue | Partial · Discovery candidates and related themes. No complete research pipeline. |
 | N5 | Guide controls | 10 | Reported UI issue | Implemented · Settings guide with replay. Confirm keyboard and short viewport navigation. |
 | N6 | Scoped titles | 5 | Reported UI issue | Partial · Title-scoped conversation. Expand non-library evidence. |
 | N7 | Settings guide | 10 | Reported UI issue | Implemented · Settings contains guide, action history and undo. |
 | N8 | Personal recommendations | 8 | Reported UI issue | Partial · Existing preference ranking. Negative signals and diversity need evaluation. |
-| N9 | Analytics | 8 | Reported UI issue | Open · Add grounded comparisons over reading periods. |
+| N9 | Analytics | 8 | Reported UI issue | Local · CalendarReport answers reader-specific week, month and year comparisons for progress and releases. Deeper pattern analysis remains. |
 | N10 | Bulk review | 6 | Reported UI issue | Partial · Whole queue, selectable previews, pause and guarded approval. Persistent jobs pending. |
 | N11 | Source linking | 6 | Reported UI issue | Partial · Source Manager handoff and saved links. Automatic verified multi-source mapping incomplete. |
-| N12 | Admin wrapping | 10 | Reported UI issue | Partial · Narrow layout rules and checkbox sizing. Test dense real cases separately. |
-| N13 | Profile focus | 10 | Reported UI issue | Implemented · Access scrolls to the account panel and focuses its first input. Confirm keyboard navigation. |
-| N14 | Privacy links | 10 | Reported UI issue | Partial · Chat footer removed. Keep public legal access. Review other entry points. |
+| N12 | Admin wrapping | 10 | Reported UI issue | Local · Narrow checkbox and Case Files dismissal checks passed. Dense real cases remain unmeasured. |
+| N13 | Profile focus | 10 | Reported UI issue | Local · Profile & password opens, scrolls and focuses the first available input at both test widths. |
+| N14 | Privacy links | 10 | Reported UI issue | Local · Removed redundant links from the assistant and Lily panel. Public privacy access retained. |
 | N15 | Tour stability | 10 | Reported UI issue | Local · See tour geometry and motion tests below. |
 | N16 | Personal choice | 5 | Reported UI issue | Implemented · Simplified Settings. Prior personal data restrictions still apply. |
-| N17 | Usage telemetry | 10 | Reported UI issue | Partial · Attempts, outcomes, latency and reported tokens. No provider-native accounting. |
+| N17 | Usage telemetry | 10 | Reported UI issue | Partial · Daily and seven-day attempts, outcomes, latency and reported tokens. No provider-native accounting. |
 | N18 | Activity grouping | 10 | Reported UI issue | Partial · Suppress routine events and adjacent duplicates. Detailed admin view retained. |
-| N19 | Result wrapping | 10 | Reported UI issue | Partial · Flexible cards and wrap rules. Long localized genre tests pending. |
+| N19 | Result wrapping | 10 | Reported UI issue | Local · Comedy and Romance fit on one line at both test widths. Internationalization checks remain. |
 | N20 | Artwork overrides | 10 | Reported UI issue | Local · Separate artwork slots, normalized uploads, previous version and reset. Hosted redeploy unverified. |
-| N21 | Attribution | 10 | Reported UI issue | Partial · Destination provenance retained. Review provider-specific credit placement. |
-| N22 | Source controls | 6 | Reported UI issue | Partial · Existing source controls. No self-repair or arbitrary site onboarding. |
+| N21 | Attribution | 10 | Reported UI issue | Implemented · Reader lists omit source boilerplate. About & credits in Settings retains attribution, licence and changes. |
+| N22 | Source controls | 6 | Reported UI issue | Implemented · Built-in selectors now explain outages, changing services and when an adapter is required. New protocols still require reviewed code. |
 | N23 | Cases and graph | 7 | Extension requested | Partial · Existing edition inspections and corrections. No full relationship graph. |
 | N24 | Reading DNA | 8 | Extension requested | Partial · Existing Taste profile. No complete evolving trait model. |
 | N25 | Reading tools | 8 | Extension requested | Open · Complete comparison, reading planner and backlog analysis. |
@@ -76,8 +76,8 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | N32 | Recommendations and feedback | 9 | Extension requested | Partial · Existing suggestions and mystery pick. Full feedback loop pending. |
 | N33 | Optional challenges and roulette | 9 | Extension requested | Partial · Mystery reveal and forgotten shelf. Opt-in challenges outstanding. |
 | N34 | Professor handoff | 9 | Extension requested | Partial · Professor switch and return to Lily. Real chat round trip unverified. |
-| N35 | Dashboard | 9 | Extension requested | Partial · Start shortcuts. Complete reader dashboard metrics outstanding. |
-| N36 | Admin reports | 9 | Extension requested | Partial · Today’s attempts and shared diagnostics. Scheduled health reports pending. |
+| N35 | Dashboard | 9 | Extension requested | Implemented · Library, active and favourite counts, reading and discovery shortcuts, activity, settings and conditional Professor access. |
+| N36 | Admin reports | 9 | Extension requested | Partial · Telegram-specific attempt and success trends. Scheduled health reports pending. |
 | N37 | Telegram inference | 9 | Extension requested | Partial · Shared routing in Telegram. No live inference or Telegram delivery evidence. |
 
 ## Verification record · 31 December 2026
@@ -93,7 +93,9 @@ The [V29 operator guide](MORIARTY.md) is the model register. No production crede
 | Operate the service | DatabaseTest plus 12 upgrade and 3 restore cases. Registry rows, call records and artwork survive isolated recovery. | Recheck with actual provider accounts, a hosted restart, verified backup and rollback destination before cutover. |
 | Covers | A public MangaUpdates sample of 25 search records included four PNGs previously filtered out. One PNG and one JPEG fetched successfully. The adapter now accepts validated PNGs from the same constrained CDN. | Count complete page loads across representative editions, including retired art. The two spot checks are not a delivery rate. |
 
-The normal Maven run passed 76 tests and skipped 38 Docker tests. A separate disposable native MySQL 8.4 run replaced container provisioning only and exercised 23 DatabaseTest cases and all 15 upgrade and restore cases. Frontend build and 14 unit tests passed. Playwright ran three welcome scenarios and two intelligence layouts with mocked API data. This is not a live Telegram, Render or provider test.
+The normal Maven run passed 78 tests and skipped 38 Docker tests. A separate disposable native MySQL 8.4 run replaced container provisioning only and exercised 23 DatabaseTest cases and all 15 upgrade and restore cases. Frontend build and 14 unit tests passed. Playwright ran three welcome scenarios and two intelligence layouts with mocked API data. The browser checks cover the C3 admin panel, Telegram-only activity filter, both time ranges, admin checkbox dimensions, Case Files, profile focus, genre wrapping, reopening and clearing the assistant, and tour navigation. An early test used the wrong label selector for the period dropdown. The final checks use its accessible role. This is not a live Telegram, Render or provider test.
+
+InvestigationTest supplies simulated JSON, including a malformed answer, an alternate approved model, HTTP retry timing and distinct Lily and Professor cache entries. DatabaseTest also checks elapsed day grouping, credits for failed attempts, stale catalogue references and a monthly question after opt-out. These tests do not establish the quality of real model output.
 
 ## Visual regressions
 

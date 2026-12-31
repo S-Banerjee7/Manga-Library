@@ -45,4 +45,31 @@ class InvestigationTest {
     assertFalse(r.keys().get("cloudflare"));
     assertFalse(r.status().toString().contains("fixture"));
   }
+
+  @Test void modelFailureCanUseAnApprovedSiblingAndVoicesStaySeparate(){
+    var policy=new MoriartyTest.FixturePolicy(){
+      @Override Controls controls(){return new Controls(true,true,true,true,true,true,true,4,20,0,0);}
+      @Override public boolean reserve(long id,String name,Prompts task){return true;}
+    };
+    var seen=new java.util.concurrent.CopyOnWriteArrayList<String>();
+    var router=new Router(policy,new MockEnvironment().withProperty("MORIARTY_GROQ_KEY","fixture"),new ObjectMapper()){
+      @Override String complete(Model model,Prompts task,String data,int tokens){
+        seen.add(model.model()+"/"+instruction(task).contains("Speak as Lily"));
+        return model.model().endsWith("20b")&&!model.model().endsWith("120b")?"invalid":response;
+      }
+    };
+    var titles=List.of("Garden","Blue garden");
+    assertTrue(ScopedValue.where(Router.LIBRARIAN,true).call(()->router.explain(1,Prompts.DISCOVER,"Garden",titles)).assisted());
+    assertTrue(router.explain(1,Prompts.DISCOVER,"Garden",titles).assisted());
+    assertEquals(List.of("openai/gpt-oss-20b/true","openai/gpt-oss-120b/true","openai/gpt-oss-120b/false"),seen);
+  }
+  @Test void cooldownHonoursHttpDatesAndMalformedHeaders(){
+    var now=java.time.Instant.parse("2026-12-31T00:00:00Z");
+    java.util.function.Function<String,Long> delay=value->Router.retrySeconds(
+      java.net.http.HttpHeaders.of(java.util.Map.of("Retry-After",List.of(value)),(a,b)->true),now);
+    assertEquals(60L,delay.apply("Thu, 31 Dec 2026 00:01:00 GMT"));
+    assertEquals(120L,delay.apply("unknown"));
+    assertEquals(86400L,delay.apply("1000000"));
+    assertEquals(1L,delay.apply("0"));
+  }
 }

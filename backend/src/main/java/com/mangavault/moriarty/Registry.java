@@ -30,9 +30,10 @@ class Registry {
   Object registryStatus(){
     return Map.of("options",policy.options(),"routes",policy.routes(),"keys",router.keys(),
       "metrics",db.queryForList("""
-        select provider,model,task,channel,outcome,count(*) attempts,round(avg(elapsed_ms)) latency,
+        select datediff(utc_date(),date(opened)) days_ago,provider,model,task,channel,outcome,count(*) attempts,round(avg(elapsed_ms)) latency,
         sum(input_tokens) inputs,sum(output_tokens) outputs,max(opened) recent
-        from model_calls where opened>=utc_date() group by provider,model,task,channel,outcome order by recent desc
+        from model_calls where opened>=date_sub(utc_date(),interval 6 day)
+        group by days_ago,provider,model,task,channel,outcome order by recent desc
         """),"coverage",db.queryForMap("""
         select count(distinct edition) editions,count(distinct chapter_id) destinations,
         count(case when chapter_id is null then 1 end) conflicts,

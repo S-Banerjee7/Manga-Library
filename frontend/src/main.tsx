@@ -236,6 +236,7 @@ function Preferences() {
       <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
       <a href="/privacy.html">Read the privacy policy →</a>
+      <div className="row wrap"><a href="/about.html#credits">About &amp; credits</a><a href="/terms.html">Terms</a></div>
       <Link to="/backup">Backup & restore →</Link>
       <Button
         variant="outline"
@@ -447,25 +448,7 @@ function Shell() {
             <Route path="/updates" element={new URLSearchParams(search).has("reply")?<Conversation/>:<Updates />} />
           </Routes>
         </Suspense>
-        <footer>
-          Catalogue data via{" "}
-          <a
-            href="https://mangabaka.org/about/data-license"
-            target="_blank"
-            rel="noreferrer"
-          >
-            MangaBaka · CC BY-NC-SA 4.0
-          </a>{" "}
-          · Releases via{" "}
-          <a href="https://www.mangaupdates.com/" rel="noreferrer">
-            MangaUpdates
-          </a>{" "}
-          and{" "}
-          <a href="https://mangadex.org/" rel="noreferrer">
-            MangaDex
-          </a>{" "}
-          · Artwork belongs to its respective owners.{" "}<a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
-        </footer>
+
       </motion.main>
       <div className="dock">
         {[...links.slice(0,3),links[12]].map(([p, name, Icon], i) => (

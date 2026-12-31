@@ -4,7 +4,7 @@ import { save, request, useData } from "./api";
 const path="admin/moriarty/registry";
 type Route={provider:string;model:string;priority:number;specialty:string;approved:boolean;enabled:boolean;retired:boolean;ceiling:number;revision:number};
 type Options={website:boolean;lily:boolean;professor:boolean;minutes:number;exchanges:number;intelligence:string;quota:string;revision:number};
-type Report={provider:string;model:string;channel:string;task:string;attempts:number;outcome:string;latency?:number;inputs?:number;outputs?:number};
+type Report={days_ago:number;provider:string;model:string;channel:string;task:string;attempts:number;outcome:string;latency?:number;inputs?:number;outputs?:number};
 type Data={options:Options;routes:Route[];keys:Record<string,boolean>;metrics:Report[];coverage:{editions:number;catalogue:number;destinations:number;conflicts:number}};
 export function LilyMark({size=22}:{size?:number}){
   return <img className="lilyMark" src="/lily.svg" width={size} height={size} alt="" aria-hidden="true"/>
@@ -59,6 +59,37 @@ function Provider({name,data}:{name:string;data:Data}){
     </div>
   </details>
 }
+function Activity({rows,refresh}:{rows:Report[];refresh:()=>void}){
+  const [range,select]=useState(1);
+  const calls=rows.filter(m=>m.days_ago<range);
+  const sum=(list:Report[])=>list.reduce((total,m)=>total+m.attempts,0);
+  const attempts=sum(calls),success=sum(calls.filter(m=>m.outcome==="Success"));
+  const pending=sum(calls.filter(m=>m.outcome==="Running"));
+  const days=Array.from({length:range},(_,i)=>{
+    const age=range-1-i, day=calls.filter(m=>m.days_ago===age);
+    return {age,total:sum(day),passed:sum(day.filter(m=>m.outcome==="Success"))};
+  });
+  const maximum=Math.max(1,...days.map(d=>d.total));
+  return <details className="modelActivity">
+    <summary>Inference attempts · {success} of {attempts} successful</summary>
+    <div className="row wrap">
+      <label>Period<select value={range} onChange={e=>select(+e.target.value)}>
+        <option value={1}>Today</option><option value={7}>Last 7 days</option>
+      </select></label>
+      <button onClick={refresh}>Refresh diagnostics</button>
+    </div>
+    <p>UTC · {pending} running · {attempts-success-pending} unsuccessful. Retries count separately.</p>
+    {range>1&&days.map(d=><div className="modelDay" key={d.age}>
+      <span>{d.age?d.age+"d ago":"Today"}</span>
+      <span className="modelTrack" aria-hidden="true"><i style={{width:(100*d.total/maximum)+"%"}}>
+        <i style={{width:(100*d.passed/(d.total||1))+"%"}}/></i></span>
+      <span aria-label={d.passed+" successful out of "+d.total}>{d.passed} / {d.total}</span>
+    </div>)}
+    {attempts===0&&<p>No calls recorded for this period.</p>}
+    {calls.map((m,i)=><p key={i}><b>{m.channel} · {m.task} · {m.outcome}</b><br/>
+      {m.provider} · {m.model}<br/>{m.days_ago?m.days_ago+"d ago":"Today"} · {m.attempts} attempts · {m.latency??"—"} ms average · {m.inputs??"—"} in / {m.outputs??"—"} out</p>)}
+  </details>
+}
 export function Registry({lily=false}:{lily?:boolean}){
   const {data,error,refetch}=useData<Data>(path);
   if(!data)return <p>{error?.message||"Checking routes…"}</p>
@@ -71,9 +102,6 @@ export function Registry({lily=false}:{lily?:boolean}){
       <small>Enable the provider and review each route before testing. Tests use a public sample and count towards limits.</small>
       {Object.keys(data.keys).map(name=><Provider key={name} name={name} data={data}/>)}
       <h3>Saved chapter evidence</h3><p>{c.editions} editions with evidence across {c.catalogue} catalogue records · {c.destinations} distinct destinations · {c.conflicts} disputed labels</p></>}
-    <details><summary>Today’s inference attempts · {calls.reduce((n,x)=>n+x.attempts,0)} UTC</summary>
-      {calls.map((m,i)=><p key={i}><b>{m.channel} · {m.task} · {m.outcome}</b><br/>{m.provider} · {m.model}<br/>{m.attempts} attempts · {m.latency??"—"} ms average · {m.inputs??"—"} in / {m.outputs??"—"} out</p>)}
-      <button onClick={()=>refetch()}>Refresh diagnostics</button>
-    </details>
+    <Activity rows={calls} refresh={()=>void refetch()}/>
   </section>
 }

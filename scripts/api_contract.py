@@ -214,7 +214,7 @@ if not any(p["name"]=="focus" for p in params):
 # Springdoc merges nested records named State and Selection across controllers.
 model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean minutes:integer exchanges:integer")
 model("ProviderKeys","groq:boolean cloudflare:boolean openrouter:boolean")
-model("ModelMetric","provider model task channel outcome attempts:integer latency:number inputs:integer outputs:integer recent")
+model("ModelMetric","days_ago:integer provider model task channel outcome attempts:integer latency:number inputs:integer outputs:integer recent")
 model("ChapterCoverage","editions:integer destinations:integer conflicts:integer catalogue:integer")
 model("ModelRegistry","options:Options routes:Route[] keys:ProviderKeys metrics:ModelMetric[] coverage:ChapterCoverage","options routes keys metrics coverage")
 model("ProviderDiscovery","models:string[]","models")

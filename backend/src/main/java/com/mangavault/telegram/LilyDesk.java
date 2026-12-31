@@ -22,6 +22,9 @@ class LilyDesk {
   record Turn(String text,List<Long> titles){}
   static final class ThreadState {
     volatile boolean consulting;
+    List<Long> recentTitles(){
+      return questions.reversed().stream().map(Turn::titles).filter(ids->!ids.isEmpty()).findFirst().orElse(List.of());
+    }
     volatile Instant touched=Instant.now();
     final Deque<Turn> questions=new ArrayDeque<>();
   }
@@ -170,7 +173,7 @@ class LilyDesk {
       String text=refine(raw,state.questions.isEmpty()?"":state.questions.getLast().text);
       if(!consult&&text.matches("who (are you|r u)\\??|hi|hello|hey"))return dashboard(id,chat,"");
       if(!consult&&text.matches(".*(your|lily.?s) (birthday|bithday|bday).*"))return message(chat,com.mangavault.common.Characters.lilyReply());
-      List<Long> ids=state.questions.isEmpty()?List.of():state.questions.getLast().titles;
+      List<Long> ids=state.recentTitles();
       var reply=professor.telegram(id,text,consult,state.questions.reversed().stream().limit(4).map(Turn::text).toList().reversed(),ids);
       if(!k.equals(key(id,chat))||conversations.getIfPresent(k)!=state||!available(id,consult))return message(chat,"This conversation has ended.");
       state.touched=Instant.now();

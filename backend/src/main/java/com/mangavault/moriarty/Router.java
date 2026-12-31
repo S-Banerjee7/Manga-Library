@@ -32,7 +32,7 @@ class Router {
     recent.asMap().keySet().removeIf(key->key.actor==id);
   }
   private final java.util.concurrent.atomic.AtomicLong generation=new java.util.concurrent.atomic.AtomicLong();
-  private record Key(long actor,Prompts task,Object input){}
+  private record Key(long actor,Prompts task,Object input,boolean lily){}
   private final com.github.benmanes.caffeine.cache.Cache<Key,Result> recent=
       com.github.benmanes.caffeine.cache.Caffeine.newBuilder().maximumSize(60)
           .expireAfterWrite(Duration.ofMinutes(10)).build();
@@ -52,6 +52,7 @@ class Router {
     return env.getProperty("MORIARTY_"+name.toUpperCase(Locale.ROOT)+"_KEY","").strip();
   }
   static final ScopedValue<Boolean> TELEGRAM=ScopedValue.newInstance();
+  static final ScopedValue<Boolean> LIBRARIAN=ScopedValue.newInstance();
   static final ScopedValue<Long> CALL=ScopedValue.newInstance();
   final Map<Long,int[]> tokens=new ConcurrentHashMap<>();
   Map<String,Boolean> keys(){
@@ -135,10 +136,24 @@ class Router {
   List<Integer> call(Model model,Prompts task,Prompts.Evidence input) throws Exception {
     return validated(complete(model,task,input.payload(),384),input.rows().size());
   }
+  static String instruction(Prompts task){
+    if(!LIBRARIAN.orElse(false)||task==Prompts.INTERPRET||!task.instruction.contains("JSON object"))return task.instruction;
+    return task.instruction+" Speak as Lily, a warm, concise librarian. Use the reader’s language. Keep the required JSON structure.";
+  }
+  static long retrySeconds(HttpHeaders headers,Instant now){
+    var raw=headers.firstValue("Retry-After").orElse("120").strip();
+    try{return Math.clamp(Long.parseLong(raw),1L,86400L);}
+    catch(NumberFormatException ignored){
+      try{
+        var when=ZonedDateTime.parse(raw,java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME).toInstant();
+        return Math.clamp(Duration.between(now,when).getSeconds(),1L,86400L);
+      }catch(java.time.DateTimeException invalid){return 120;}
+    }
+  }
   String complete(Model model,Prompts task,String data,int tokens) throws Exception {
     Map<String,Object> payload=new HashMap<>();
     payload.put("model",model.model);
-    payload.put("messages",List.of(Map.of("role","system","content",task.instruction),
+    payload.put("messages",List.of(Map.of("role","system","content",instruction(task)),
         Map.of("role","user","content",data)));
     payload.put("temperature",0);
     payload.put("max_tokens",tokens);
@@ -151,7 +166,7 @@ class Router {
     var response=Client.HTTP.send(request,HttpResponse.BodyHandlers.ofInputStream());
     try(var stream=response.body()){
       if(response.statusCode()!=200){
-        long delay=response.headers().firstValueAsLong("Retry-After").orElse(120);
+        long delay=retrySeconds(response.headers(),Instant.now());
         int code=response.statusCode();
         String bucket=code==401||code==403||code==429?model.name:model.name+"/"+model.model;
         retry.put(bucket,Instant.now().plusSeconds(Math.max(1,Math.min(delay,86400))));
@@ -209,19 +224,25 @@ class Router {
           .digest(brief.data.getBytes(java.nio.charset.StandardCharsets.UTF_8)));}
       catch(java.security.NoSuchAlgorithmException unavailable){return baseline;}
     }
-    var cacheKey=new Key(id,task,fingerprint);
+    boolean lily=LIBRARIAN.orElse(false);
+    var cacheKey=new Key(id,task,fingerprint,lily);
     var cached=recent.getIfPresent(cacheKey);
     if(!probe&&cached!=null)return cached;
     int seconds=task.investigation()?45:deep?25:task==Prompts.SEARCH?8:18;
     long deadline=System.nanoTime()+TimeUnit.SECONDS.toNanos(seconds);
     String channel=probe?"Test":TELEGRAM.orElse(false)?"Telegram":"Website";
+    // Give independent providers a chance before trying another model in the same pool.
     var pools=new HashSet<String>();
+    var ordered=new ArrayList<Model>();
+    var alternates=new ArrayList<Model>();
+    for(var route:routes)(pools.add(route.name)?ordered:alternates).add(route);
+    ordered.addAll(alternates);
     int attempts=0;
-    for(var m:routes){
+    for(var m:ordered){
       String name=m.name;
       if(attempts>=3)break;
       if(retry.getOrDefault(name,Instant.MIN).isAfter(Instant.now()))continue;
-      if(m.retryAt!=null&&m.retryAt.isAfter(Instant.now())||!pools.add(name)||!active.add(name))continue;
+      if(m.retryAt!=null&&m.retryAt.isAfter(Instant.now())||!active.add(name))continue;
       if(!slots.tryAcquire()){active.remove(name);break;}
       boolean launched=false;
       long callId=0,started=System.nanoTime();
@@ -229,10 +250,10 @@ class Router {
       try{
         if(epoch!=generation.get()||readerEpoch!=readerVersion.getOrDefault(id,0L)||started>=deadline)break;
         callId=policy.begin(id,name,task,m.model,channel);
-        if(callId==0){pools.remove(name);continue;}
+        if(callId==0)continue;
         attempts++;
         final long token=callId;
-        var pending=new FutureTask<>(()->ScopedValue.where(CALL,token).call(()->input instanceof Brief brief?
+        var pending=new FutureTask<>(()->ScopedValue.where(CALL,token).where(LIBRARIAN,lily).call(()->input instanceof Brief brief?
             advice(complete(m,task,brief.data,1500),brief.count):
             new Result(call(m,task,(Prompts.Evidence)input),true)));
         synchronized(this){

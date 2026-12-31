@@ -2,7 +2,7 @@
 
 ## Registry and artwork · V29
 
-See [OpenAPI](docs/openapi.json). Admin GET /api/admin/moriarty/registry returns revisioned options, routes, credential presence, daily metrics and chapter counts. PUT a complete route with revision -1 to register disabled or its current revision to edit. PUT /options under the registry for channel policy. POST /discover?provider=groq or another supported adapter for available candidates. POST /test with a saved enabled route for a synthetic probe. Mutations require a current CSRF token. Reload after a stale edit.
+See [OpenAPI](docs/openapi.json). Admin GET /api/admin/moriarty/registry returns revisioned options, routes, credential presence, seven days of UTC metrics grouped by days_ago and chapter counts. PUT a complete route with revision -1 to register disabled or its current revision to edit. PUT /options under the registry for channel policy. POST /discover?provider=groq or another supported adapter for available candidates. POST /test with a saved enabled route for a synthetic probe. Mutations require a current CSRF token. Reload after a stale edit.
 
 GET /api/background/{surface}/{variant} selects login or dashboard and desktop or mobile. Only the two login assets allow anonymous requests. Admin GET under /api/admin/background returns the previous version. PUT there with base64 content, x and y from 0 to 100 and shade from 0 to 90. Null content restores the bundled default. The authenticated session also returns a random conversation namespace.
 

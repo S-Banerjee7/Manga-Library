@@ -326,7 +326,7 @@ See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the 
 
 Everyone has **Settings → Moriarty → My account**. Administrators also have **Admin panel → Moriarty → Everyone**. Pausing everyone preserves individual choices. Turn **Use external AI** off for local help. Read the privacy page for details.
 
-Open the Professor emblem and ask “How do I connect Lily?” or use **Ask about this title**. Closing the panel keeps the current conversation in this tab until it expires. Clear it to start fresh. Find the guide, action history and eligible undo choices in Settings. Check proposed changes before approving. Review a stale proposal again.
+Open the Professor emblem and ask “How do I connect Lily?” or “How many chapters did I read this month?” or use **Ask about this title**. Closing the panel keeps the current conversation in this tab until it expires. Clear it to start fresh. Find the guide, action history and eligible undo choices in Settings. Check proposed changes before approving. Review a stale proposal again.
 
 ## Lily on Telegram
 

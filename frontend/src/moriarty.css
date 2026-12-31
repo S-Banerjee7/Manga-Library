@@ -248,3 +248,10 @@ button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3
 .lilyMark{object-fit:contain;flex:none}
 :disabled .lilyMark{opacity:.5}
 @media(prefers-reduced-motion:no-preference){.lilyMark{transition:transform .2s}a:hover .lilyMark{transform:rotate(-6deg) translateY(-2px)}}
+
+.modelActivity summary { padding-block: .6rem; }
+.modelActivity p { overflow-wrap: anywhere; line-height: 1.55; }
+.modelDay { display:grid; grid-template-columns:4.5em minmax(0,1fr) auto; align-items:center; gap:.7em; font-size:.9rem; padding-block:.25em; font-variant-numeric:tabular-nums }
+.modelTrack, .modelTrack i { display:block; height:8px; border-radius:6px; background:#84989b26 }
+.modelTrack>i { background:#946025 }
+.modelTrack>i>i { background:#38bb92 }

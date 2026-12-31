@@ -14,7 +14,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-class CalendarReport {
+public class CalendarReport {
   final JdbcTemplate db;
   final Owner owner;
 
@@ -72,6 +72,16 @@ class CalendarReport {
         (day.isBefore(c.period.start)?c.before:c.now).add(day,rs.getLong(2),rs.getString(3),delta);
     },user,earliest-(releases?0:172800),until.atStartOfDay(zone).toEpochSecond()+(releases?0:172800));
     return totals;
+  }
+  /** Use the same reader-local boundaries and undo rules as the Analytics screen. */
+  public String comparison(long reader,String period,boolean releases){
+    var today=LocalDate.now(ReaderTime.zone(db,reader));
+    var chosen=periods(today).stream().filter(p->p.name.equalsIgnoreCase(period)).findFirst().orElseThrow();
+    var c=read(reader,List.of(chosen),today.plusDays(1),releases).getFirst();
+    String unit=releases?"reported chapter increases":"chapters gained";
+    String detail=releases?"":" · "+c.now.days.size()+" active days";
+    return "This "+period+" so far · "+number(c.now.gain)+" "+unit+detail+" · "+c.now.titles.size()+" titles. "
+        +"Last "+period+" in full · "+number(c.before.gain)+" "+unit+".";
   }
   @GetMapping("/api/calendar")
   List<Board> calendar(@RequestParam(defaultValue="false")boolean releases){

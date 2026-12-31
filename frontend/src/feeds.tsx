@@ -385,6 +385,8 @@ export function Feed({ format }: { format: string }) {
         <small>
           {term
             ? "Results for “" + term + "”"
+            : hot && (mode === "local" || data?.sources.includes("Local · 30 days of chapter updates"))
+              ? "30 days of chapter updates"
             : data?.sources.length
               ? "Browse series"
               : "Discover"}

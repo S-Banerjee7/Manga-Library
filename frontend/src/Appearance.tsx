@@ -58,8 +58,11 @@ export function ChartSettings(){
     }catch(e){notify((e as Error).message);void refetch()}
     finally{setBusy(false)}
   }
-  return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
+  return <details className="panel charts" onToggle={e=>{if(e.target===e.currentTarget)expand(e.currentTarget.open)}}>
     <summary>Global trending sources</summary>
+    <details><summary>What if a chart goes offline?</summary>
+      <p>Turn off the unavailable chart and move another to First. Local trends still work. Enable a returning chart to test it again. A new chart service needs a reviewed integration.</p>
+    </details>
     <p>For all readers on the website and Telegram. The first source leads when combined. New sources must pass a live test.</p>
     {isError?<button onClick={()=>refetch()}>Retry sources</button>:!data?<small>Loading…</small>:
       [...data.sources,...Object.keys(labels).filter(id=>!data.sources.includes(id))].map(id=>{
@@ -90,8 +93,11 @@ export function CatalogueSettings(){
     }catch(e){notify((e as Error).message);void refetch()}
     finally{setBusy(false)}
   }
-  return <details className="panel charts" onToggle={e=>expand(e.currentTarget.open)}>
+  return <details className="panel charts" onToggle={e=>{if(e.target===e.currentTarget)expand(e.currentTarget.open)}}>
     <summary>Catalogue sources</summary>
+    <details><summary>Adding or repairing a source</summary>
+      <p>Use Source Manager for supported series links. If a catalogue moves, keep saved editions and verify the new address before changing any links. A new catalogue API needs an integration and a sample search test.</p>
+    </details>
     <p>Saved editions stay available during provider outages. MangaUpdates can fill gaps if MangaBaka fails.</p>
     {isError?<button onClick={()=>refetch()}>Retry</button>:data&&<>
       <label className="row"><input type="checkbox" checked={data.combine} disabled={busy} onChange={()=>change("combine")}/>Combine MangaUpdates and MangaBaka in manual search</label>

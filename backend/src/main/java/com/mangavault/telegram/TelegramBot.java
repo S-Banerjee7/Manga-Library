@@ -273,7 +273,13 @@ public class TelegramBot {
       case "/mystery","/reveal" -> {return desk.mystery(owner,chat,command.equals("/reveal"));}
       case "/begin","/session" -> {return arg.isBlank()?message(chat,"Try /session Garden."):desk.session(owner,chat,arg,command.equals("/begin"));}
       case "/endsession" -> {desk.sessions.invalidate(desk.key(owner,chat));return message(chat,"Session ended. Your saved chapter is unchanged.");}
-      case "/desk" -> {return buttons(chat,"Reader settings",List.of(List.of(tap("Manage alerts","/alerts"),tap("Clear chat context","/lily")),List.of(tap("Disconnect","/unlink"),tap("Back","/start"))));}
+      case "/desk" -> {
+        var rows=new ArrayList<List<Map<String,String>>>();
+        rows.add(List.of(tap("Manage alerts","/alerts"),tap("Clear chat context","/lily")));
+        if(admin(owner))rows.add(List.of(tap("Disconnect","/unlink")));
+        rows.add(List.of(tap("Back","/start")));
+        return buttons(chat,admin(owner)?"Reader settings":"Reader settings · Manage connections in Settings on the website.",rows);
+      }
       case "/lily" -> {return desk.mode(owner,chat,false);}
       case "/batch","/discard" -> {return desk.apply(owner,chat,arg,command.equals("/batch"));}
       case "/professor" -> {
