@@ -211,7 +211,7 @@ export function MailCentre({children}:{children:React.ReactNode}){
         </details>
       </div>
       <details className="panel" open={templates} onToggle={e=>openTemplates(e.currentTarget.open)}><summary><Palette size={18}/> Email templates</summary>
-        <label>Template<select value={kind} onChange={e=>choose(e.target.value as Kind)}>{kinds.map(k=><option value={k} key={k}>{types[k]}</option>)}</select></label>
+        <label>Template<select aria-label="Template" value={kind} onChange={e=>choose(e.target.value as Kind)}>{kinds.map(k=><option value={k} key={k}>{types[k]}</option>)}</select></label>
         <Editor key={kind+data.template.revision} kind={kind} saved={data.template} original={data.original}/>
       </details>
       <details className="panel"><summary><BookOpen size={18}/> Confirm a catalogue event</summary><Announce/></details>

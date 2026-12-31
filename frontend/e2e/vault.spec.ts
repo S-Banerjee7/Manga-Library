@@ -273,7 +273,9 @@ test("Mail separates credentials, template previews and channel policies",async(
   await page.getByText("Shared policy",{exact:true}).click();
   await expect(page.getByLabel("Attempts per handoff")).toHaveValue("3");
   await page.getByText("Email templates",{exact:true}).click();
-  await page.getByLabel("Template",{exact:true}).selectOption("Digest");
+  const template = page.getByRole("combobox",{name:"Template",exact:true});
+  await template.selectOption("Digest");
+  await expect(template).toHaveValue("Digest");
   const frame=page.frameLocator('iframe[title="Sample notification"]');
   await expect(frame.getByText("Glass Orchard")).toBeVisible();
   await expect(page.getByLabel("Subject",{exact:true})).toHaveValue("Your reading digest");
