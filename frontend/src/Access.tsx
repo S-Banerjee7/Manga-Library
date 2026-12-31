@@ -1,3 +1,4 @@
+import {ReaderDelivery} from "./Delivery";
 import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
 import {ChartSettings} from "./Appearance";
@@ -158,6 +159,7 @@ export function AccountSecurity(){
       {me?.email_retry&&<small>Delivery paused. Lily will retry after {stampAt(me.email_retry)}.</small>}
       {!state?.email&&verified&&(general||chapters!=="off")&&<button onClick={()=>save("account/delivery",{expectedRevision,general:false,chapters:"off"})}>Disable chapter and account emails</button>}
       <NotificationTopics email={verified&&!!state?.email}/>
+      <ReaderDelivery/>
       <small>You’ll still get verification and password reset emails when you request them.</small>
     </section>
     <section className="panel stack settingsDanger"><details onToggle={()=>setDeletePassword("")}><summary className="danger">Danger zone · Delete account</summary>

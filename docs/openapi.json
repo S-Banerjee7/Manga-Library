@@ -26,6 +26,21 @@
         },
         "type": "object"
       },
+      "Action": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "id": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
       "Activity": {
         "properties": {
           "comments": {
@@ -253,6 +268,35 @@
           },
           "total": {
             "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "Announcement": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          },
+          "edition": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "Chapter",
+              "Threshold",
+              "Season",
+              "Series",
+              "Translation",
+              "Alternate",
+              "Reminder",
+              "Milestone",
+              "Digest"
+            ],
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -1237,6 +1281,56 @@
         ],
         "type": "object"
       },
+      "DeliveryUpdate": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "Website",
+              "Telegram",
+              "Email"
+            ],
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "global": {
+            "$ref": "#/components/schemas/SystemRules"
+          },
+          "kind": {
+            "enum": [
+              "Chapter",
+              "Threshold",
+              "Season",
+              "Series",
+              "Translation",
+              "Alternate",
+              "Reminder",
+              "Milestone",
+              "Digest"
+            ],
+            "type": "string"
+          },
+          "reader": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          },
+          "scope": {
+            "type": "string"
+          },
+          "template": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "type": "object"
+      },
       "Dump": {
         "properties": {
           "available": {
@@ -2179,6 +2273,9 @@
           },
           "linked": {
             "type": "boolean"
+          },
+          "sender": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -2886,6 +2983,26 @@
         },
         "type": "object"
       },
+      "Preference": {
+        "properties": {
+          "channel": {
+            "enum": [
+              "Website",
+              "Telegram",
+              "Email"
+            ],
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "rules": {
+            "$ref": "#/components/schemas/Rules"
+          }
+        },
+        "type": "object"
+      },
       "Preferences": {
         "properties": {
           "enabled": {
@@ -3500,6 +3617,82 @@
         },
         "type": "object"
       },
+      "Rules": {
+        "properties": {
+          "bundles": {
+            "type": "boolean"
+          },
+          "frequency": {
+            "type": "string"
+          },
+          "instant": {
+            "type": "boolean"
+          },
+          "quietFrom": {
+            "type": "string"
+          },
+          "quietTo": {
+            "type": "string"
+          },
+          "scheduled": {
+            "type": "boolean"
+          },
+          "threshold": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "time": {
+            "type": "string"
+          },
+          "types": {
+            "items": {
+              "enum": [
+                "Chapter",
+                "Threshold",
+                "Season",
+                "Series",
+                "Translation",
+                "Alternate",
+                "Reminder",
+                "Milestone",
+                "Digest"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      },
+      "Sample": {
+        "properties": {
+          "confirmed": {
+            "type": "boolean"
+          },
+          "kind": {
+            "enum": [
+              "Chapter",
+              "Threshold",
+              "Season",
+              "Series",
+              "Translation",
+              "Alternate",
+              "Reminder",
+              "Milestone",
+              "Digest"
+            ],
+            "type": "string"
+          },
+          "send": {
+            "type": "boolean"
+          },
+          "template": {
+            "$ref": "#/components/schemas/Theme"
+          }
+        },
+        "type": "object"
+      },
       "Score": {
         "properties": {
           "id": {
@@ -3870,6 +4063,51 @@
         },
         "type": "object"
       },
+      "SystemRules": {
+        "properties": {
+          "attempts": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "cooldownHours": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "groupSize": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "prioritize": {
+            "type": "boolean"
+          },
+          "retryMinutes": {
+            "format": "int32",
+            "type": "integer"
+          },
+          "types": {
+            "items": {
+              "enum": [
+                "Chapter",
+                "Threshold",
+                "Season",
+                "Series",
+                "Translation",
+                "Alternate",
+                "Reminder",
+                "Milestone",
+                "Digest"
+              ],
+              "type": "string"
+            },
+            "type": "array",
+            "uniqueItems": true
+          }
+        },
+        "type": "object"
+      },
       "TableSize": {
         "properties": {
           "bytes": {
@@ -4025,6 +4263,44 @@
           },
           "is_bot": {
             "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "Theme": {
+        "properties": {
+          "brand": {
+            "type": "string"
+          },
+          "chapters": {
+            "type": "boolean"
+          },
+          "color": {
+            "type": "string"
+          },
+          "compact": {
+            "type": "boolean"
+          },
+          "font": {
+            "type": "string"
+          },
+          "intro": {
+            "type": "string"
+          },
+          "latest": {
+            "type": "boolean"
+          },
+          "logo": {
+            "type": "string"
+          },
+          "next": {
+            "type": "boolean"
+          },
+          "progress": {
+            "type": "boolean"
+          },
+          "subject": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -4504,7 +4780,7 @@
         "x-access": "authenticated"
       },
       "post": {
-        "operationId": "change_2",
+        "operationId": "change_3",
         "requestBody": {
           "content": {
             "application/json": {
@@ -4835,6 +5111,132 @@
         ],
         "tags": [
           "access"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/account/reading-delivery": {
+      "get": {
+        "operationId": "preferences",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "authenticated"
+      },
+      "post": {
+        "operationId": "change_2",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Preference"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
         ],
         "x-access": "authenticated"
       }
@@ -5590,7 +5992,7 @@
     },
     "/api/admin/catalogue-options": {
       "get": {
-        "operationId": "settings_1",
+        "operationId": "settings_2",
         "responses": {
           "200": {
             "content": {
@@ -6596,7 +6998,7 @@
     },
     "/api/admin/log": {
       "get": {
-        "operationId": "log",
+        "operationId": "log_1",
         "responses": {
           "200": {
             "content": {
@@ -8281,6 +8683,605 @@
         ],
         "tags": [
           "moderation"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery": {
+      "get": {
+        "operationId": "settings_1",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "default": "Email",
+              "enum": [
+                "Website",
+                "Telegram",
+                "Email"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reader",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "default": "Chapter",
+              "enum": [
+                "Chapter",
+                "Threshold",
+                "Season",
+                "Series",
+                "Translation",
+                "Alternate",
+                "Reminder",
+                "Milestone",
+                "Digest"
+              ],
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      },
+      "post": {
+        "operationId": "save_1",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeliveryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery/announce": {
+      "post": {
+        "operationId": "announce",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Announcement"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery/editions": {
+      "get": {
+        "operationId": "editions",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery/log": {
+      "get": {
+        "operationId": "log",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "search",
+            "required": false,
+            "schema": {
+              "default": "",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reader",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "channel",
+            "required": false,
+            "schema": {
+              "enum": [
+                "Website",
+                "Telegram",
+                "Email"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": false,
+            "schema": {
+              "enum": [
+                "Chapter",
+                "Threshold",
+                "Season",
+                "Series",
+                "Translation",
+                "Alternate",
+                "Reminder",
+                "Milestone",
+                "Digest"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "from",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "until",
+            "required": false,
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery/queue": {
+      "post": {
+        "operationId": "action",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Action"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/reading-delivery/sample": {
+      "post": {
+        "operationId": "sample",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Sample"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "delivery-api"
         ],
         "x-access": "administrator"
       }

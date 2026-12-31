@@ -831,4 +831,27 @@ class DatabaseTest {
     assertEquals("Garden",jdbc.queryForObject("select shelves from entries where id=?",String.class,second));
     assertNull(jdbc.queryForObject("select shelves from entries where id=?",String.class,foreign));
   }
+  @Test @org.springframework.transaction.annotation.Transactional
+  void deliverySeparatesChannelsAndReaderPermissions() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role,email_chapters,verified_email,chat_chapters) values('delivery-fixture','sample','READER','library','synthetic@example.org',true)");
+    long user=jdbc.queryForObject("select id from accounts where username='delivery-fixture'",Long.class);
+    var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("delivery-fixture");
+    mvc.perform(get("/api/admin/reading-delivery").with(reader)).andExpect(status().isForbidden());
+    mvc.perform(get("/api/account/reading-delivery").with(reader)).andExpect(status().isOk()).andExpect(jsonPath("$.list.length()").value(3));
+    jdbc.update("insert into telegram_links(owner,slot,chat_id,paused) values(?,1,1938,0),(?,2,1939,1)",user,user);
+    jdbc.update("insert into lily_preferences(owner,alerts,shared_lists) values(?,8,true) on duplicate key update alerts=8,shared_lists=true",user);
+    long entry=library.add(user,new Library.Add("Coastal View","3",null));
+    jdbc.update("update entries set status='Reading',feed_override='mu:coastal' where id=?",entry);
+    jdbc.update("insert into release_feeds(feed_key,latest,listed_label,ordered_parts) values('mu:coastal','3','3',true)");
+    news.collect();
+    jdbc.update("update release_feeds set listed_label='4' where feed_key='mu:coastal'");
+    news.collect();news.collect();
+    assertEquals(List.of("Email Queued","Telegram Queued","Website Published"),jdbc.queryForList(
+      "select concat(channel,' ',state) from reading_delivery where owner=? order by channel",String.class,user));
+    mvc.perform(get("/api/inbox").with(reader)).andExpect(jsonPath("$[0].label").value("4"));
+    jdbc.update("update entries set alerts_excluded=true where id=?",entry);
+    jdbc.update("update release_feeds set listed_label='5' where feed_key='mu:coastal'");
+    news.collect();
+    assertEquals(3,jdbc.queryForObject("select count(*) from reading_delivery where owner=?",Integer.class,user));
+  }
 }

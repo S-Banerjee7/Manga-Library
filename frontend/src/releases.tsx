@@ -420,6 +420,7 @@ export function Latest({
   );
 }
 export function Releases({ e }: { e: Entry }) {
+  useEffect(()=>{if(window.location.hash==="#chapters")document.getElementById("chapters")?.scrollIntoView({block:"start"})},[e.id]);
   const policy=useMoriarty();
   const path = "library/" + e.id + "/releases",
     auto = !!e.feed && /^(mu|dex|nu|wt|mad):/.test(e.feed);
@@ -493,7 +494,7 @@ export function Releases({ e }: { e: Entry }) {
           ? "Manual list"
           : "No source yet";
   return (
-    <section className="panel stack releases">
+    <section id="chapters" style={{scrollMarginTop:"6rem"}} className="panel stack releases">
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>

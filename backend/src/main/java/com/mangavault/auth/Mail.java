@@ -12,6 +12,9 @@ import tools.jackson.databind.ObjectMapper;
 import static com.mangavault.common.Brand.NAME;
 
 public interface Mail {
+  enum Result { Accepted, Retry, Rejected, Uncertain }
+  default Result reading(String recipient,String subject,String plain,String html){return Result.Rejected;}
+  default String sender(){return "";}
   String site();
   void digest(String recipient,String body)throws Exception;
   boolean ready();
@@ -26,6 +29,7 @@ class Gmail implements Mail {
   final Environment env;
   final HttpClient http=HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(6)).build();
   String value(String k){return env.getProperty(k,"").strip();}
+  public String sender(){return ready()?value("MAIL_FROM").substring(0,1)+"•••@gmail.com":"";}
   public String site(){return value("PUBLIC_URL").isEmpty()?value("RENDER_EXTERNAL_URL"):value("PUBLIC_URL");}
   public boolean ready(){
     return "gmail".equals(value("MAIL_PROVIDER")) && value("MAIL_FROM").matches("[A-Za-z0-9._+-]+@gmail\\.com")
@@ -33,7 +37,8 @@ class Gmail implements Mail {
         .stream().noneMatch(k->value(k).isBlank());
   }
   static final class ProviderError extends java.io.IOException {
-    ProviderError(boolean refresh,int status){super((refresh?"OAuth":"Gmail API")+" HTTP "+status);}
+    final int status;
+    ProviderError(boolean refresh,int status){super((refresh?"OAuth":"Gmail API")+" HTTP "+status);this.status=status;}
   }
   String post(String url,String body,String access) throws Exception{
     var b=HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(12))
@@ -182,6 +187,28 @@ class Gmail implements Mail {
     String message="From: "+NAME+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
       "\r\nSubject: "+NAME+" - "+subject+"\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\""+boundary+"\"\r\n\r\n"+
       part(boundary,"plain",subject+"\n\n"+code+"\n\n"+body+"\n"+url)+part(boundary,"html",html)+"--"+boundary+"--\r\n";
+    submit(message,bearer);
+  }
+  public Result reading(String recipient,String subject,String plain,String html){
+    String access;
+    if(!ready())return Result.Retry;
+    try{
+      if(!Access.address(recipient).equals(recipient))return Result.Rejected;
+      access=bearer();
+    }catch(ProviderError ex){return ex.status==429||ex.status>=500?Result.Retry:Result.Rejected;}
+    catch(Exception unavailable){return Result.Retry;}
+    String boundary="glyph-"+UUID.randomUUID();
+    String encoded="=?UTF-8?B?"+Base64.getEncoder().encodeToString(subject.getBytes(UTF_8))+"?=";
+    String message="From: "+NAME+" <"+value("MAIL_FROM")+">\r\nTo: "+recipient+
+      "\r\nSubject: "+encoded+"\r\nMIME-Version: 1.0\r\nContent-Type: multipart/alternative; boundary=\""+boundary+"\"\r\n\r\n"+
+      part(boundary,"plain",plain)+part(boundary,"html",html)+"--"+boundary+"--\r\n";
+    try{submit(message,access);return Result.Accepted;}
+    catch(ProviderError ex){
+      if(ex.status==429||ex.status==401)return Result.Retry;
+      return ex.status>=500||ex.status==408?Result.Uncertain:Result.Rejected;
+    }catch(Exception unknown){return Result.Uncertain;}
+  }
+  void submit(String message,String bearer)throws Exception{
     post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send",
       json.writeValueAsString(Map.of("raw",Base64.getUrlEncoder().withoutPadding().encodeToString(message.getBytes(UTF_8)))),bearer);
   }

@@ -14,6 +14,7 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 class LilyDesk {
+  final DeliveryPolicy deliveryPolicy;
   final Governance policy;
   final Moriarty professor;
   final Library library;
@@ -95,7 +96,7 @@ class LilyDesk {
     if(row==null)return message(chat,"Try /why with the title’s #number from /search.");
     long id=number(row,"id");
     String reason=db.queryForObject("""
-        select case when e.status='Dropped' then 'Dropped titles are paused.'
+        select case when e.status in ('Dropped','Completed') then 'Completed and dropped titles are paused.'
           when e.alerts_excluded then 'Muted across all chapter lists.'
           when not a.chat_chapters then 'Telegram chapter delivery is off.'
           when not coalesce(
@@ -109,10 +110,18 @@ class LilyDesk {
         left join lily_preferences p on p.owner=e.owner left join lily_tracking t on t.entry_id=e.id
         left join reader_marks r on r.owner=e.owner and r.manga=e.manga where e.owner=? and e.id=?
         """,String.class,owner,id);
-    if(reason.endsWith(" · "))reason+=Objects.toString(row.get("latest"),"unknown");
+    if(reason.endsWith(" · ")){
+      var rules=deliveryPolicy.effective(owner,DeliveryPolicy.Channel.Telegram);
+      if(!rules.allows(DeliveryPolicy.Kind.Chapter))
+        reason=rules.allows(DeliveryPolicy.Kind.Threshold)?"Threshold alerts · "+rules.threshold()+" linked chapters.":"Telegram reading alerts are off.";
+      else reason+=Objects.toString(row.get("latest"),"unknown")+(rules.bundle()?" · Scheduled digest":"");
+    }
     var latest=db.queryForList("""
-        select case when i.id<=l.delivered then 'Already processed or skipped' else 'Not processed yet' end result,i.label
-        from lily_inbox i join telegram_links l on l.owner=i.owner where i.owner=? and i.entry_id=? and l.chat_id=?
+        select case when i.routed then coalesce(d.state,'No eligible send recorded')
+          when i.id<=l.delivered then 'Already processed or skipped' else 'Not processed yet' end result,i.label
+        from lily_inbox i join telegram_links l on l.owner=i.owner
+        left join reading_delivery d on d.release_id=i.id and d.channel='Telegram' and d.slot=l.slot
+          and d.created>=l.connected where i.owner=? and i.entry_id=? and l.chat_id=?
         order by i.id desc limit 1
         """,owner,id,chat);
     return buttons(chat,name(row)+"\n"+reason+"\n"+(latest.isEmpty()?"No recorded release alert for this entry.":

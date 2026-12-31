@@ -206,10 +206,10 @@ class Access {
   private String adminInbox(){
     return db.queryForObject("select verified_email from accounts where id=? and role='ADMIN' and not banned",String.class,owner.id());
   }
-  record MailHealth(boolean configured,boolean linked,long errors,Probe connection,Probe delivery){}
+  record MailHealth(boolean configured,boolean linked,long errors,Probe connection,Probe delivery,String sender){}
   @GetMapping("/admin/gmail/health")
   MailHealth mailHealth(){
-    return new MailHealth(mail.ready(),adminInbox()!=null,mailErrors(),authCheck,sendCheck);
+    return new MailHealth(mail.ready(),adminInbox()!=null,mailErrors(),authCheck,sendCheck,mail.sender());
   }
   @PostMapping("/admin/gmail/check")
   Probe checkGmail(){return diagnose(false);}

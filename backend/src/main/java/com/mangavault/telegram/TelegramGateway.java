@@ -70,6 +70,16 @@ class TelegramGateway {
     }
   }
 
+  static final class Refused extends IllegalStateException {
+    final int status;
+    Refused(int status){this.status=status;}
+  }
+  com.mangavault.auth.Mail.Result reading(Map<String,Object> body){
+    if(username==null)return com.mangavault.auth.Mail.Result.Retry;
+    try{call("sendMessage",body);return com.mangavault.auth.Mail.Result.Accepted;}
+    catch(Refused ex){return ex.status==429?com.mangavault.auth.Mail.Result.Retry:com.mangavault.auth.Mail.Result.Rejected;}
+    catch(RuntimeException ambiguous){return com.mangavault.auth.Mail.Result.Uncertain;}
+  }
   boolean send(Map<String,Object> message) {
     if(username==null) return false;
     try {
@@ -146,6 +156,7 @@ class TelegramGateway {
         if(error.contains("message is not modified"))return mapper.readTree("true");
         if(error.contains("message to edit not found")||error.contains("message can't be edited"))throw new Uneditable();
       }
+      if (response.statusCode()>=400 && response.statusCode()<500 && response.statusCode()!=408)throw new Refused(response.statusCode());
       if (response.statusCode()!=200) throw new IllegalStateException();
       var json = mapper.readTree(response.body());
       if (!json.path("ok").asBoolean(false)) throw new IllegalStateException();

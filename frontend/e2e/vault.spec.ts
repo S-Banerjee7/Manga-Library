@@ -265,3 +265,22 @@ test("settings shortcuts stay above security on small and wide screens",async({p
   await expect(security.getByPlaceholder("Enter the code from your email")).toBeVisible();
   await expect(security.getByText(/Expires in/)).toBeVisible();
 });
+
+test("Mail separates credentials, template previews and channel policies",async({page})=>{
+  await page.setViewportSize({width:320,height:720});
+  await page.goto("/admin?tab=gmail");
+  await page.getByRole("button",{name:"Email Notifications",exact:true}).click();
+  await page.getByText("Shared policy",{exact:true}).click();
+  await expect(page.getByLabel("Attempts per handoff")).toHaveValue("3");
+  await page.getByText("Email templates",{exact:true}).click();
+  await page.getByLabel("Template",{exact:true}).selectOption("Digest");
+  const frame=page.frameLocator('iframe[title="Sample notification"]');
+  await expect(frame.getByText("Glass Orchard")).toBeVisible();
+  await expect(page.getByLabel("Subject",{exact:true})).toHaveValue("Your reading digest");
+  await page.getByText("Queue & delivery activity",{exact:true}).click();
+  await expect(page.getByRole("button",{name:"Apply filters"})).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await page.setViewportSize({width:1440,height:900});
+  await page.getByRole("button",{name:"Desktop",exact:true}).click();
+  await expect(frame.getByText("Manage alerts",{exact:false})).toBeVisible();
+});

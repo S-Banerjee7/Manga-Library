@@ -1,3 +1,4 @@
+import {MailCentre} from "./Delivery";
 import {Appearance} from "./Backgrounds";
 import {Palette as ArtIcon} from "lucide-react";
 import {LilyMark,Registry} from "./Registry";
@@ -33,7 +34,7 @@ import { Readers, passwordHint } from "./controls";
 import { Badges } from "./badges";
 
 type Check={ok:boolean;message:string;at:string};
-type MailStatus={configured:boolean;linked:boolean;errors:number;connection?:Check;delivery?:Check};
+type MailStatus={sender?:string;configured:boolean;linked:boolean;errors:number;connection?:Check;delivery?:Check};
 function MailChecks(){
   const health=useData<MailStatus>("admin/gmail/health");
   const [busy,setBusy]=useState("");
@@ -59,7 +60,7 @@ function MailChecks(){
     {health.isError?<p role="alert">Couldn’t refresh Gmail status. Please retry.</p>:!state?<p>Checking settings…</p>:<>
       <dl className="dbStats">
         <div><dt>Sender settings</dt><dd>{state.configured?"Configured":"Incomplete"}</dd>
-        <small>{state.errors} account mail errors since restart</small></div>
+        <small>Glypharyn · {state.sender||"Sender unavailable"}</small><small>{state.errors} account mail errors since restart</small></div>
         {detail("Connection",state.connection)}{detail("Test email",state.delivery)}
       </dl>
       <small>Checks reset on restart. Check connection refreshes the Google sign-in without sending mail.
@@ -434,7 +435,7 @@ export default function Admin() {
             ["bans", "Banned titles", Ban],
             ["telegram", "Lily", LilyMark],
             ["appearance","Appearance",ArtIcon],
-            ["gmail","Gmail",Mail],
+            ["gmail","Mail",Mail],
             ["log", "Activity log", Activity],
             ["departures","Deleted accounts",UserPlus],
           ] as const
@@ -465,7 +466,7 @@ export default function Admin() {
             @{r.username} <small>{r.chats}/2 chats · Manage →</small></Link>)}
         </div>
       ) : tab==="gmail" ? <section className="stack">
-          <MailChecks/>
+          <MailCentre><MailChecks/>
           <h2>Gmail connections</h2>
           {connections.isError?<button onClick={()=>connections.refetch()}>Retry Gmail list</button>:connections.data?.map(r=>
             <article key={r.id} className="panel stack gmailBox">
@@ -474,7 +475,7 @@ export default function Admin() {
               {r.email_retry&&<small>Delivery delayed · retry pending</small>}
               {r.role==="ADMIN"?<Link to="/settings#gmail">Manage in Settings →</Link>:r.verified_email&&<Disconnect key={r.verified_email} id={r.id} email={r.verified_email}/>}
             </article>)}
-        </section> : tab==="departures" ? <section className="panel stack">
+        </MailCentre></section> : tab==="departures" ? <section className="panel stack">
           <h2>Reader deletions</h2><small>Latest 100 self-deletions. Earlier signup details may be unknown.</small>
           {departures.isError?<button onClick={()=>departures.refetch()}>Retry</button>:!departures.data?<div className="skeleton"/>:
             !departures.data.length?<p>No recorded deletions.</p>:departures.data.map(d=>
