@@ -255,3 +255,13 @@ button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3
 .modelTrack, .modelTrack i { display:block; height:8px; border-radius:6px; background:#84989b26 }
 .modelTrack>i { background:#946025 }
 .modelTrack>i>i { background:#38bb92 }
+.caseDialog[open] {
+  position:fixed;
+  top:var(--visible-top,0px);
+  bottom:calc(100dvh - var(--available-height,100dvh) - var(--visible-top,0px));
+  max-height:calc(var(--available-height,100dvh) - 12px);
+}
+.caseDialog>section {max-height:min(88dvh,calc(var(--available-height,100dvh) - 16px))}
+.caseDialog .caseHit{display:grid;gap:4px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.caseDialog .caseHit button{justify-self:start;color:#a7e3cc;min-height:40px}
+.caseDialog .caseScope{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none;display:block}

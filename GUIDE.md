@@ -302,11 +302,15 @@ Use the arrow beside a sort field to reverse it. Choose a page number or enter i
 
 The chapter label stores the exact text such as 12.5 or Special A. Position controls the record order. History tracks changes to your reading position. The cover picker accepts images up to 8 MiB and saves a resized JPEG in the library and JSON backup.
 
+## Check chapter links
+
+Open **Compare chapter coverage** on a title. The counts refer to loaded chapters, including links from the main list and additional English matches. **Show gaps** narrows the list to chapters without a usable link. Where available, load older chapters or change the reading source. A range such as 0–6 remains a single label. Changing this filter never edits progress.
+
 ## Assisted matching
 
 **Checking** means a background lookup is queued or awaiting retry. **Suggested matches** contains provisional links waiting for confirmation. **Later** holds titles you set aside.
 
-In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Review a group or choose the whole queue. The app works through groups of up to 12. Online lookups send each title to the enabled catalogue sources. Pause finishes the current lookup. Leave this page to discard unsaved previews.
+In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Review a group or choose the whole queue. The app works through groups of up to 12. Online lookups send each title to the enabled catalogue sources. Pause finishes the current lookup. Choose **Discard scan** to start over. If you navigate away, return in the same tab and choose **Restore** while the preview is still in memory. The list is checked again before resuming. Changes to a checked entry invalidate the preview. Selections and confirmations always start empty. Reloading the tab or signing out clears the preview.
 
 Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Use **Compare & choose** to pick a specific result in the dialog. **Search manually** opens a full editor in place. Its **Use match** action saves that one entry immediately. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
 

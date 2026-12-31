@@ -154,6 +154,7 @@ async function perform<T>(
 let conversation="";
 export function conversationId(){return conversation}
 export function forgetConversation(){
+  client.removeQueries({queryKey:["match-preview"]});
   conversation="";
   try{sessionStorage.removeItem("glypharyn.conversation")}catch{}
 }

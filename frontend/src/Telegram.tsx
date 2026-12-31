@@ -16,6 +16,39 @@ const options = [[1,"Favorites"],[2,"Bookmarks"],[4,"Custom list"],[8,"Full libr
 
 const statusOptions = [[16,"Reading"],[32,"Rereading"],[64,"Plan to Read"],[128,"On Hold"],[256,"Completed"],[512,"Unclassified"]] as const;
 
+const actions:Record<string,string>={
+  backup:"Backup requested",backups:"Backup history requested",backupstatus:"Backup status requested",dbstatus:"Database status requested",
+  birthday:"Birthday question",start:"Reading menu",menu:"Reading menu",help:"Help requested",admin:"Admin menu",
+  alerts:"Alert settings",search:"Library search",find:"Chapter search",dex:"Chapter search",catalog:"Catalogue search",
+  catalogue:"Catalogue search",trending:"Trending request",bookinfo:"Title details",foryou:"Recommendations requested",
+  progress:"Progress check",status:"Reading status",reread:"Reread request",read:"Chapter update requested",
+  undo:"Undo requested",unlink:"Disconnect requested",save:"Save requested",remove:"Removal requested",
+  chapter:"Chapter links",plus:"Chapter update requested",library:"Library request",track:"Tracking settings",
+  tracking:"Tracking settings",mark:"Progress change requested",weekly:"Weekly report requested",month:"Monthly report requested",
+  latest:"New chapter check",recent:"Recent reading",add:"Add title requested",pausechat:"Pause requested",export:"Export requested"
+};
+const changes:Record<string,string>={
+  block:"Access blocked",allow:"Access allowed",toggle:"Alerts updated",preferences:"Alerts updated",
+  recap:"Recap preference updated",exclude:"Title muted",include:"Title unmuted",track:"Tracking added",
+  untrack:"Tracking removed",pause:"Connection paused",resume:"Connection resumed",rename:"Connection renamed",
+  unlink:"Chat disconnected",cancel:"Connection request cancelled",revoke:"Connections revoked"
+};
+export function activity(events:Status["events"],admin:boolean){
+  const groups=new Map<string,{label:string;day:string;count:number}>();
+  for(const [i,event] of events.entries()){
+    const day=date(event.created);
+    const action=event.action;
+    const label=admin?(event.slot?"Chat "+event.slot+" · ":"")+action:
+      action==="Chat linked"?action:action.startsWith("/")?actions[action.slice(1)]:
+      /^(Admin|Settings) · /.test(action)?changes[action.split(" · ")[1]]:undefined;
+    if(!label)continue;
+    const key=admin?String(i):day+"|"+label;
+    const old=groups.get(key);
+    if(old)old.count++;
+    else groups.set(key,{label,day,count:1});
+  }
+  return Array.from(groups.values());
+}
 export function Telegram({reader,name}:{reader?:number;name?:string}) {
   const [pair,setPair]=useState<Pair>();
   const [busy,lock]=useState(false);
@@ -66,6 +99,7 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
   if(isError)return <button onClick={()=>refetch()}>Retry Telegram settings</button>;
   if(!d)return <div className="skeleton"/>;
   const disabled=busy||saving;
+  const recent=activity(d.events??[],!!reader);
   const active=d.state==="ready"&&!d.blocked&&d.links.some(chat=>!chat.paused);
   const excluded=d.excluded??[];
   const muted=new Set(excluded.map(e=>e.id));
@@ -194,9 +228,9 @@ export function Telegram({reader,name}:{reader?:number;name?:string}) {
       </div>
     </details>
     <details><summary><History/> Recent activity</summary>
-      <small>See up to 30 actions from the past month. Messages and files aren’t shown.</small>
-      <div className="lilyLog">{d.events.filter(e=>reader||!/^([/]lookup|reading note)$/i.test(e.action)).filter((e,i,list)=>reader||!i||e.action!==list[i-1].action).map((event,i)=>
-        <div key={i} className="row wrap between"><span>{reader&&event.slot?"Chat "+event.slot+" · ":""}{reader?event.action:event.action.replace(/^\//,"").replace(/^./,x=>x.toUpperCase())}</span><small>{date(event.created)}</small></div>)}</div>
+      <small>{reader?"Up to 30 actions from the past month.":"Recent requests and changes, grouped by day."}</small>
+      <div className="lilyLog">{recent.length?recent.map(({label,day,count},i)=>
+        <div key={i} className="row wrap between"><span>{label}{count>1?" × "+count:""}</span><small>{day}</small></div>):<small>No recent activity to show.</small>}</div>
       <button onClick={()=>refetch()}>Refresh activity</button>
     </details>
     {!reader && <details><summary>How to update a chapter</summary>

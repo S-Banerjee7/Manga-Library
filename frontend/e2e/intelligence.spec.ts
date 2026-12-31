@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-for (const width of [320,1440]) test("C3, appearance controls and Professor tour at "+width, async ({ page }) => {
+for (const width of [320,1440]) test("C3, appearance controls and six-scene tour at "+width, async ({ page }) => {
   await page.setViewportSize({width,height:width===320?660:900});
   const errors:string[]=[];
   page.on("pageerror",err=>errors.push(err.message));
@@ -63,7 +63,30 @@ for (const width of [320,1440]) test("C3, appearance controls and Professor tour
   await page.getByRole("button",{name:"Close Moriarty"}).click();
   await page.getByRole("button",{name:"Open Moriarty"}).click();
   await expect(page.locator(".caseLog")).toContainText("The Salt Archive");
+  await page.getByRole("button",{name:"Ask about The Salt Archive"}).click();
+  await expect(page.getByRole("button",{name:"Leave title conversation"})).toContainText("The Salt Archive");
+  const next=page.waitForRequest(r=>r.url().endsWith("/moriarty/ask"));
+  await page.getByRole("textbox",{name:"Question"}).fill("Does it have a novel?");
+  await page.getByRole("button",{name:"Send question"}).click();
+  expect((await next).postDataJSON()).toMatchObject({subject:101,previous:[]});
+  await expect(page.locator(".caseLog")).toContainText("Does it have a novel?");
+  await page.getByRole("button",{name:"Close Moriarty"}).click();
+  await page.getByRole("button",{name:"Open Moriarty"}).click();
+  await expect(page.getByRole("button",{name:"Leave title conversation"})).toContainText("The Salt Archive");
+  if(width===320){
+    await page.evaluate(()=>{
+      Object.defineProperty(window.visualViewport,"height",{value:330,configurable:true});
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    });
+    const box=await page.getByRole("textbox",{name:"Question"}).boundingBox();
+    expect(box!.y+box!.height).toBeLessThanOrEqual(330);
+    await page.evaluate(()=>{
+      Reflect.deleteProperty(window.visualViewport!,"height");
+      window.visualViewport!.dispatchEvent(new Event("resize"));
+    });
+  }
   await page.getByRole("button",{name:"New conversation"}).click();
+  await expect(page.getByRole("button",{name:"Leave title conversation"})).toHaveCount(0);
   await expect(page.locator(".caseLog")).not.toContainText("The Salt Archive");
   await page.getByRole("button",{name:"Close Moriarty"}).click();
   await page.getByText("Replay welcome tour").click();
@@ -87,15 +110,12 @@ for (const width of [320,1440]) test("C3, appearance controls and Professor tour
     await tour.getByRole("button",{name:"Next",exact:true}).click();
     await checkFrame();
   }
-  await expect(tour).toContainText("Meet the Professor");
-  await tour.getByText("What should I read next?").click();
-  await expect(tour).toContainText("The Salt Archive");
-  await tour.getByRole("button",{name:"Next",exact:true}).click();
+  await expect(tour.locator(".atlasDots")).toHaveAttribute("aria-label","Step 6 of 6");
   await expect(tour).toContainText("The next page is yours");
   await checkFrame();
   await tour.getByRole("button",{name:"Back"}).click();
   await checkFrame();
-  await expect(tour).toContainText("Meet the Professor");
+  await expect(tour).toContainText("A note from Lily");
   await page.emulateMedia({reducedMotion:"reduce"});
   await expect(tour.locator(".atlasCopy")).toHaveCSS("animation-name","none");
   await tour.getByRole("button",{name:"Close"}).click();

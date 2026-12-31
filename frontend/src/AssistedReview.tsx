@@ -2,7 +2,7 @@ import {reviewEvidence} from "./reviewEvidence";
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ScanSearch, ArrowRight, Undo2, ExternalLink } from "lucide-react";
-import { request, save, useUI } from "./api";
+import { client, conversationId, request, save, useUI } from "./api";
 import { Button } from "./components/ui/button";
 import "./assisted.css";
 
@@ -35,6 +35,16 @@ type Result = {
 };
 type Row = Item & Result;
 const limit = 12;
+// Keep only previews in this tab's query cache. Never restore a confirmation or selection.
+type ScanCheckpoint = {at:number; whole:boolean; begun:number; rows:Row[]};
+const checkpointKey=()=>["match-preview",conversationId()];
+function checkpoint(){
+  if(!conversationId())return;
+  const saved=client.getQueryData<ScanCheckpoint>(checkpointKey());
+  if(saved && Date.now()-saved.begun < 18*60_000)return saved;
+}
+function discardCheckpoint(){client.removeQueries({queryKey:checkpointKey(),exact:true})}
+
 
 function Choice({ candidate: c }: { candidate: Candidate }) {
   return (
@@ -67,9 +77,12 @@ function Choice({ candidate: c }: { candidate: Candidate }) {
 
 type FullReviewProps={id:number;done:(changed?:boolean)=>void};
 export default function AssistedReview({Editor,tracked,external}:{tracked?:boolean;external?:boolean;Editor?:import("react").ComponentType<FullReviewProps>}={}) {
+  const [resumeCount,offerResume]=useState(()=>checkpoint()?.rows.length??0);
+  const begun=useRef(0);
   const [manualId,openManual]=useState<number>();
   function finishManual(changed?:boolean){
     if(changed){
+      discardCheckpoint();
       select(prev=>prev.filter(id=>id!==manualId));
       setRows(prev=>prev.map(x=>x.id!==manualId?x:{...x,token:undefined,reason:"Updated separately",suggestions:[]}));
     }
@@ -78,6 +91,11 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
   const [editing,edit]=useState<Row>();
   function choose(r:Row,c:Candidate){
     if(!c.choice)return;
+    if(manualTargets.has(c.id) && !(r.manual && r.suggestions[0]?.id===c.id)){
+      tell("This edition was already chosen. Check the two titles before linking.");
+      edit(undefined);
+      return;
+    }
     setRows(prev=>prev.map(x=>x.id!==r.id?x:{...x,manual:true,reason:undefined,token:c.choice,
       suggestions:[c,...x.suggestions.filter(y=>y.id!==c.id)]}));
     select(prev=>[...new Set([...prev,r.id])]);
@@ -101,20 +119,19 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     panel = useRef<HTMLElement>(null);
   useEffect(
     () => () => {
+      stop.current=true;
       sequence.current++;
     },
     [],
   );
   const entries = queue?.slice(offset,whole?undefined:offset + limit) ?? [];
-  const duplicate = (r: Row) =>
-    r.token &&
-    !r.manual &&
-    rows.some(
-      (other) =>
-        other.id !== r.id &&
-        other.token &&
-        other.suggestions[0].id === r.suggestions[0].id,
-    );
+  const targets=new Map<number,number>(),manualTargets=new Set<number>();
+  for(const row of rows)if(row.token && row.suggestions[0]){
+    const id=row.suggestions[0].id;
+    if(row.manual)manualTargets.add(id);
+    targets.set(id,(targets.get(id)??0)+1);
+  }
+  const duplicate=(r:Row)=>!!r.token && !r.manual && (targets.get(r.suggestions[0]?.id)??0)>1;
   const eligible = rows.filter((r) => r.token && !duplicate(r));
   const [group,filterGroup]=useState("")
   const evidenceFor=(r:Row)=>reviewEvidence(r,!!duplicate(r))
@@ -135,15 +152,33 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     setReceipt(undefined);
     order([]);notes({});
   }
-  async function load() {
+  async function load(restore=false) {
     const seq = ++sequence.current;
     reset();
     setQueue(undefined);
+    setWhole(false);
     startAt(0);
     setRunning(true);
     try {
       const list = await request<Item[]>("match-assist/queue");
-      if (seq === sequence.current) setQueue(list);
+      if (seq !== sequence.current) return;
+      setQueue(list);
+      const saved=restore?checkpoint():undefined;
+      offerResume(0);
+      if(saved && saved.rows.every((row,i)=>{
+        const current=list[saved.at+i];
+        return current && current.id===row.id && current.revision===row.revision &&
+          current.title===row.title && current.edition===row.edition && current.chapter===row.chapter;
+      })){
+        startAt(saved.at);
+        setWhole(saved.whole);
+        begun.current=saved.begun;
+        setRows(saved.rows);
+        tell("Previous checks restored. Review your choices again before linking.");
+      }else{
+        discardCheckpoint();
+        if(restore)tell("The list changed or the preview expired. Check the current list again.");
+      }
     } catch (e) {
       if (seq === sequence.current) tell((e as Error).message);
     } finally {
@@ -154,7 +189,14 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     if (!queue || running) return;
     const seq = ++sequence.current;
     stop.current = false;
-    if (!resume) reset();
+    if (!resume) {
+      reset();
+      begun.current=Date.now();
+      discardCheckpoint();
+    }
+    const owner=conversationId();
+    const checked=resume?rows.slice():[];
+    let cacheable=!checked.some(r=>r.error||r.manual);
     setRunning(true);
     pause(false);
     startAt(at);
@@ -170,7 +212,12 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           revision: item.revision,
         });
         if (seq !== sequence.current) return;
-        setRows((prev) => [...prev, { ...item, ...data }]);
+        checked.push({...item,...data});
+        const snapshot=checked.slice();
+        setRows(snapshot);
+        if(owner && owner===conversationId() && cacheable){
+          client.setQueryData<ScanCheckpoint>(checkpointKey(),{at,whole,begun:begun.current,rows:snapshot});
+        }
         failures = 0;
       } catch (e) {
         if (seq !== sequence.current) return;
@@ -183,6 +230,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
             reason: (e as Error).message,
           },
         ]);
+        cacheable=false;
         if (++failures >= 2) {
           tell("Two checks failed. Try again later or reload the list.");
           break;
@@ -228,6 +276,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
   async function apply() {
     if(running||busy)return;
     setRunning(true);
+    discardCheckpoint();
     const receipts:string[]=[],linked:number[]=[];
     stop.current=false;
     for(let offset=0;offset<picks.length&&!stop.current;offset+=limit){
@@ -250,15 +299,23 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     if(!receipt||running||busy)return;
     setRunning(true);
     const remaining=receipt.slice();
-    while(remaining.length){
+    stop.current=false;
+    while(remaining.length && !stop.current){
       const id=remaining.at(-1)!;
       if(!await save(recorded?"moriarty/undo":"match-assist/undo",recorded?{batch:id,actions:[]}:{receipt:id},"POST","")){
         setReceipt(remaining);
         setSaved(saved.slice(0,remaining.length*limit));
         tell("Undo stopped at a changed batch. Check the remaining links individually.");
-        setRunning(false);return;
+        pause(false);setRunning(false);return;
       }
       remaining.pop();
+    }
+    if(remaining.length){
+      setReceipt(remaining);
+      setSaved(saved.slice(0,remaining.length*limit));
+      pause(false);setRunning(false);
+      tell("Undo paused. Continue with the remaining links.");
+      return;
     }
     await load();tell("Matches undone. Your list has been refreshed.");
   }
@@ -274,11 +331,17 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           Assisted matching
         </h3>
         {!running && !confirm && !selected.length && (
-          <Button disabled={busy} onClick={load}>
+          <Button disabled={busy} onClick={()=>load()}>
             {queue ? "Reload list" : "Review in batches"}
           </Button>
         )}
       </div>
+      {!queue && !running && resumeCount>0 && <div className="row wrap">
+        <Button disabled={busy} onClick={()=>load(true)}>Restore {resumeCount} checked</Button>
+        <button onClick={()=>{discardCheckpoint();offerResume(0)}}>Discard scan</button>
+      </div>}
+      {queue && !running && !busy && !receipt && !confirm && rows.length>0 && <button
+        onClick={()=>{discardCheckpoint();reset()}}>Discard scan</button>}
       {!queue ? (
         <small>
           Compare unlinked titles with the catalogue, including alternative names.

@@ -1,5 +1,3 @@
-import {Professor} from "./Professor";
-import {useMoriarty} from "./Moriarty";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Bookmark, Heart, Plus } from "lucide-react";
@@ -66,9 +64,6 @@ export default function Welcome({
   replay: boolean;
   close: () => void;
 }) {
-  const includeProfessor=!!useMoriarty()?.guide;
-  const [extra,interlude]=useState(false),[demo,tryDemo]=useState(false);
-  const professor=includeProfessor&&extra;
   const [step, set] = useState(start);
   const [added, add] = useState(false),
     [chapter, read] = useState(12);
@@ -84,16 +79,7 @@ export default function Welcome({
     ref.current?.scrollTo(0, 0);
   }, [step]);
   const last = step === scenes.length - 1;
-  const [label, title, copy] = professor?["Moriarty · Optional","Meet the Professor","Ask Moriarty about a story or narrow down your next read. Try a sample question, then find his emblem beside Search."]:scenes[step];
-  function move(delta:number){
-    if(professor){interlude(false);if(delta>0)go(5);return}
-    if(includeProfessor&&((step===4&&delta===1)||(step===5&&delta===-1))){
-      set(4);interlude(true);return;
-    }
-    go(step+delta,true)
-  }
-  const position=step+(professor||includeProfessor&&step===5?1:0);
-  const total=scenes.length+Number(includeProfessor);
+  const [label, title, copy] = scenes[step];
   function go(next: number, open = false) {
     const end = next === scenes.length;
     if (!replay) {
@@ -127,12 +113,12 @@ export default function Welcome({
       }}
       onKeyDown={(ev) => {
         ev.stopPropagation();
-        if (ev.key === "ArrowRight" && !last) move(1);
-        if (ev.key === "ArrowLeft" && step > 0) move(-1);
+        if (ev.key === "ArrowRight" && !last) go(step + 1);
+        if (ev.key === "ArrowLeft" && step > 0) go(step - 1);
       }}
     >
       <div className="atlasFrame" data-scene={step}>
-        {professor?<div className="atlasDetective atlasSky"><Professor portrait/></div>:<picture key={step} className="atlasArt">
+        <picture key={step} className="atlasArt">
           <source media="(min-width: 721px)" srcSet={desktopArt[step]} />
           <img
             className="atlasSky"
@@ -148,7 +134,7 @@ export default function Welcome({
               e.currentTarget.hidden = true;
             }}
           />
-        </picture>}
+        </picture>
         <div className="atlasTop">
           <strong>
             <img alt="" src="/glyph.svg" width="34" height="34" />
@@ -160,7 +146,7 @@ export default function Welcome({
         </div>
         <div
           className="atlasCopy"
-          key={"copy" + position}
+          key={"copy" + step}
           aria-live="polite"
           aria-atomic="true"
         >
@@ -170,10 +156,6 @@ export default function Welcome({
           </span>
           <h2 id="atlasTitle">{title}</h2>
           <p>{copy}</p>
-          {professor&&<>
-            <button className="atlasTry" onClick={()=>tryDemo(!demo)} aria-expanded={demo}>What should I read next?</button>
-            {demo&&<small>“You enjoyed Aster Tide. Try The Salt Archive for another mystery at sea.” · Sample only</small>}
-          </>}
           {step === 1 && (
             <button
               className="atlasTry"
@@ -207,21 +189,21 @@ export default function Welcome({
         <div className="atlasControls">
           <button
             disabled={step === 0}
-            onClick={() => move(-1)}
+            onClick={() => go(step - 1)}
             aria-label="Back"
           >
             <ArrowLeft />
           </button>
           <div
             className="atlasDots"
-            aria-label={"Step " + (position + 1) + " of " + total}
+            aria-label={"Step " + (step + 1) + " of " + scenes.length}
             role="img"
           >
-            {Array.from({length:total},(_,i) => (
-              <i key={i} data-lit={position === i} />
+            {scenes.map(([key], i) => (
+              <i key={key} data-lit={step === i} />
             ))}
           </div>
-          <button className="atlasNext" onClick={() => move(1)}>
+          <button className="atlasNext" onClick={() => go(step + 1, true)}>
             {last ? (replay ? "Done" : "Open my library") : "Next"}{" "}
             <ArrowRight />
           </button>

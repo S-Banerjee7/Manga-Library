@@ -86,3 +86,39 @@ test.each([0,1])("choose identical-looking edition %i by provider, then confirm 
     expect(calls).toEqual([JSON.stringify({tokens:["explicit"+index]})]);
   }finally{HTMLDialogElement.prototype.showModal=previous}
 });
+
+test("resume across navigation validates revisions and never restores a selection",async()=>{
+  const {session,forgetConversation,client}=await import("./api");
+  let revision=1, owner="reader-a", checks=0;
+  vi.stubGlobal("fetch",async(url:string)=>{
+    if(url.endsWith("session"))return Response.json({authenticated:true,csrf:"test",conversation:owner});
+    if(url.endsWith("time-zone"))return Response.json({zone:"UTC"});
+    if(url.endsWith("queue"))return Response.json([{id:10,revision,title:"Lake",chapter:"1"}]);
+    if(url.endsWith("preview")){
+      checks++;
+      return Response.json({token:"t",suggestions:[{id:30,title:"Lake",format:"novel",evidence:"Lake",exact:true}]});
+    }
+    throw Error("Unexpected write");
+  });
+  const open=()=>render(<MemoryRouter><AssistedReview/></MemoryRouter>);
+  try{
+    await session();
+    let app=open();
+    fireEvent.click(screen.getByText("Review in batches"));
+    fireEvent.click(await screen.findByText("Check 1 title"));
+    fireEvent.click(await screen.findByLabelText("Select all eligible matches"));
+    app.unmount();
+    owner="reader-b";await session();app=open();
+    expect(screen.queryByText("Restore 1 checked")).toBeNull();
+    app.unmount();
+    owner="reader-a";await session();app=open();
+    fireEvent.click(screen.getByText("Restore 1 checked"));
+    expect((await screen.findByLabelText("Select all eligible matches") as HTMLInputElement).checked).toBe(false);
+    expect(checks).toBe(1);
+    app.unmount();revision++;open();
+    fireEvent.click(screen.getByText("Restore 1 checked"));
+    await screen.findByText(/list changed or the preview expired/);
+    expect(screen.queryByLabelText("Select all eligible matches")).toBeNull();
+    expect(checks).toBe(1);
+  }finally{forgetConversation();client.clear()}
+});

@@ -13,7 +13,7 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | O7 | Intelligence escalation strategy | 4 | Local evidence comes first | Partial · Task preference and bounded retries. No independent model comparison. |
 | O8 | Intelligent search | 8 | Searches names, aliases, themes, metadata and exclusions | Partial · Catalogue candidates and related terms. Deep recall and semantic search need benchmarks. |
 | O9 | Assisted Match Review | 6 | Individual review can compare title, format, aliases, chapter labels and candidate evidence | Partial · Investigation evidence and reviewed choices. No corpus accuracy estimate. |
-| O10 | Bulk Match Review | 6 | Batches of up to 12 with grouping, pause, resume, second opinions, confirmation and guarded undo | Partial · AssistedReview runs the list in groups. Resume does not survive navigation. |
+| O10 | Bulk Match Review | 6 | Batches of up to 12 with grouping, pause, resume, second opinions, confirmation and guarded undo | Partial · AssistedReview runs the list in groups. Recent previews survive same-tab navigation. Reload, sign-out or expiry clears them. |
 | O11 | Individual chapter linking | 6 | Raw chapter labels, exact mappings, conflict checks and saved English MangaDex evidence | Partial · ReleaseClient and saved evidence can resolve exact chapters. Unmapped editions remain. |
 | O12 | Intelligent Source Management | 6 | Guided source setup, edition lookup, supported mappings and coverage checks | Partial · Existing source templates and assisted setup. No general adapter generator. |
 | O13 | Intelligent Title Management and Catalogue Health | 7 | Case Files examines duplicates, metadata, source conflicts and possible corrections | Partial · Existing Case Files and reversible spacing proposals. Broader repair pending. |
@@ -36,14 +36,14 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | O30 | Moriarty's visual identity | 10 | The approved A5 Professor emblem distinguishes Moriarty from Lily | Implemented · A5 Professor emblem retained and C3 Lily added. |
 | O31 | Moriarty's personality and writing style | 10 | Separate guidance and character responses | Partial · Character responses and separate Telegram persona. More dialogue evaluation needed. |
 | O32 | Seamless design and user experience | 10 | Compact controls, mobile layouts and reduced motion | Partial · See screenshot checks below. |
-| O33 | Moriarty introduction and guide tour | 10 | Separate replayable Moriarty guide | Partial · Professor demo and Settings guide. Dedicated character art awaits approval. |
+| O33 | Moriarty introduction and guide tour | 10 | Separate replayable Moriarty guide | Deferred · Keep the guide in Settings. Hold all new welcome scenes for the next update unless requested sooner. |
 | O34 | Future Lily integration | 9 | Lily keeps independent commands | Partial · LilyDesk, shared models and independent existing commands. See N29–37. |
 | O35 | Preservation of existing Glypharyn functionality | 11 | Reader boundaries, upgrades, backups, application startup and regression tests are covered | Local · UpgradeTest and RestoreTest cover schema transitions and recovery. |
 | O36 | Implementation workflow | 11 | Scoped integration, documentation, CI, recovery testing and reviewed merge | Partial · Branch checks only. Hosted rehearsal and release decision remain separate. |
 | O37 | Overall expectations | 11 | The system has usable local workflows | Partial · The open rows below remain in scope. |
 | N1 | AI navigation | 10 | Reported UI issue | Implemented · AI group and accessible Professor shortcut. Mobile layout review continues. |
 | N2 | Coverage comparison | 6 | Reported UI issue | Implemented · Chapter counts and conflicts remain visible locally. Optional analysis now uses saved policy directly. |
-| N3 | Chat results | 10 | Reported UI issue | Partial · Popup results and title actions. Keyboard and long-content checks remain. |
+| N3 | Chat results | 10 | Reported UI issue | Partial · Popup results, title actions and visible viewport handling. Test with physical phone keyboards. |
 | N4 | Discovery | 8 | Reported UI issue | Partial · Discovery candidates and related themes. No complete research pipeline. |
 | N5 | Guide controls | 10 | Reported UI issue | Implemented · Settings guide with replay. Confirm keyboard and short viewport navigation. |
 | N6 | Scoped titles | 5 | Reported UI issue | Partial · Title-scoped conversation. Expand non-library evidence. |
@@ -58,7 +58,7 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | N15 | Tour stability | 10 | Reported UI issue | Local · See tour geometry and motion tests below. |
 | N16 | Personal choice | 5 | Reported UI issue | Implemented · Simplified Settings. Prior personal data restrictions still apply. |
 | N17 | Usage telemetry | 10 | Reported UI issue | Partial · Daily and seven-day attempts, outcomes, latency and reported tokens. No provider-native accounting. |
-| N18 | Activity grouping | 10 | Reported UI issue | Partial · Suppress routine events and adjacent duplicates. Detailed admin view retained. |
+| N18 | Activity grouping | 10 | Reported UI issue | Local · Group reader activity by action and day. Requests and completed settings changes have different labels. Admin entries stay separate. |
 | N19 | Result wrapping | 10 | Reported UI issue | Local · Comedy and Romance fit on one line at both test widths. Internationalization checks remain. |
 | N20 | Artwork overrides | 10 | Reported UI issue | Local · Separate artwork slots, normalized uploads, previous version and reset. Hosted redeploy unverified. |
 | N21 | Attribution | 10 | Reported UI issue | Implemented · Reader lists omit source boilerplate. About & credits in Settings retains attribution, licence and changes. |
@@ -66,7 +66,7 @@ Base is main c38be43, schema 28. O refers to the original specification. N refer
 | N23 | Cases and graph | 7 | Extension requested | Partial · Existing edition inspections and corrections. No full relationship graph. |
 | N24 | Reading DNA | 8 | Extension requested | Partial · Existing Taste profile. No complete evolving trait model. |
 | N25 | Reading tools | 8 | Extension requested | Open · Complete comparison, reading planner and backlog analysis. |
-| N26 | Chat and memory | 5 | Extension requested | Partial · Tab context survives close, bounded questions and recent candidates. No summary compaction. |
+| N26 | Chat and memory | 5 | Extension requested | Partial · Tab context survives close, bounded questions and recent candidates. Compact retrieval keeps an earlier search and three recent questions. No generated summary. |
 | N27 | Model registry and quotas | 3 | Extension requested | Partial · See registry and budget notes. No automatic quota reconciliation. |
 | N28 | Separate voices | 9 | Extension requested | Partial · Separate persona instructions and lore. Evaluate real responses. |
 | N29 | Natural language | 9 | Extension requested | Partial · Commands and selected natural phrases. Multilingual intent coverage incomplete. |
@@ -93,7 +93,7 @@ The [V29 operator guide](MORIARTY.md) is the model register. No production crede
 | Operate the service | DatabaseTest plus 12 upgrade and 3 restore cases. Registry rows, call records and artwork survive isolated recovery. | Recheck with actual provider accounts, a hosted restart, verified backup and rollback destination before cutover. |
 | Covers | A public MangaUpdates sample of 25 search records included four PNGs previously filtered out. One PNG and one JPEG fetched successfully. The adapter now accepts validated PNGs from the same constrained CDN. | Count complete page loads across representative editions, including retired art. The two spot checks are not a delivery rate. |
 
-The normal Maven run passed 78 tests and skipped 38 Docker tests. A separate disposable native MySQL 8.4 run replaced container provisioning only and exercised 23 DatabaseTest cases and all 15 upgrade and restore cases. Frontend build and 14 unit tests passed. Playwright ran three welcome scenarios and two intelligence layouts with mocked API data. The browser checks cover the C3 admin panel, Telegram-only activity filter, both time ranges, admin checkbox dimensions, Case Files, profile focus, genre wrapping, reopening and clearing the assistant, and tour navigation. An early test used the wrong label selector for the period dropdown. The final checks use its accessible role. This is not a live Telegram, Render or provider test.
+The normal Maven run passed 78 tests and skipped 38 Docker tests. A separate disposable native MySQL 8.4 run replaced container provisioning only and exercised 23 DatabaseTest cases and all 15 upgrade and restore cases. Frontend build and 18 unit tests passed. Playwright ran three welcome scenarios and two intelligence layouts with mocked API data. The browser checks cover the C3 admin panel, Telegram-only activity filter, both time ranges, admin checkbox dimensions, Case Files, profile focus, genre wrapping, reopening and clearing the assistant, and tour navigation. An early test used the wrong label selector for the period dropdown. The final checks use its accessible role. This is not a live Telegram, Render or provider test.
 
 InvestigationTest supplies simulated JSON, including a malformed answer, an alternate approved model, HTTP retry timing and distinct Lily and Professor cache entries. DatabaseTest also checks elapsed day grouping, credits for failed attempts, stale catalogue references and a monthly question after opt-out. These tests do not establish the quality of real model output.
 
@@ -101,9 +101,15 @@ InvestigationTest supplies simulated JSON, including a malformed answer, an alte
 
 The original narrow screenshots showed vertical checkbox text, cramped allowance rows, split genre words, duplicated privacy and guide links, a stale context notice and ambiguous chapter evidence. Keep screenshots private. Use synthetic readers for reruns.
 
-- The first geometry test missed the moving header because it watched only the footer. At 320 and 1440 CSS pixels the original logo shifted about 33 and 58 pixels. Explicit grid tracks, an independent art layer and a fixed logo box keep the wordmark, logo, Close, progress and footer anchored. The dialogue still rises 9 px over 350 ms, with reduced motion support. Both widths passed through the Professor sample, next and back.
-- The C3 quill over an open book appears in Lily administration. No Telegram profile or new character artwork changed. Use the A5 emblem for the optional Professor scene. Keep the existing Lily scenes.
+- The first geometry test missed the moving header because it watched only the footer. At 320 and 1440 CSS pixels the original logo shifted about 33 and 58 pixels. Explicit grid tracks, an independent art layer and a fixed logo box keep the wordmark, logo, Close, progress and footer anchored. The dialogue still rises 9 px over 350 ms, with reduced motion support. Check all six steps plus Back at both widths with Moriarty enabled.
+- The C3 quill over an open book appears in Lily administration. No Telegram profile or new character artwork changed. Keep the existing Lily scenes. Future work only after renewed direction — one or two optional Moriarty scenes with a fictional recommendation, separate copy and artwork review, and no changes to saved reader progress.
 - Remaining visual checks include virtual keyboards, magnification, long translated labels, real provider errors and high-density lists.
+
+### Reproduction and measured limits
+
+- A local synthetic list of 29 labels started with zero destinations. Supplying three example links for 0, 6 and 86 resolved exactly 0 and 6. The range labels 0-1 and 0-6 and suffix 86a stayed separate. Page conflicts and disputed padded aliases block supplemental links while preserving direct links. This is a fixture result, not a production coverage estimate.
+- Same-tab preview restoration checks the authenticated session, ordered IDs, revisions, editions, labels and title text. It keeps no approvals selected. A test switches readers and changes an entry revision. Server checks still apply at confirmation.
+- A packaged build with synthetic MySQL passed the recovery and isolation smoke script. Five readers made 75 mixed requests with median 18.1 ms and p95 38.3 ms in that run. Hosted latency remains unknown. The six-scene browser run passed 22 tests with the separate admin scenario passing on another fresh schema. The live metadata scenario was disabled.
 
 ## Continuation
 

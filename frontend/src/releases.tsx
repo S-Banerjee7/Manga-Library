@@ -36,7 +36,7 @@ export const publications: Record<string, string> = {
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
 import {Explain,useMoriarty} from "./Moriarty";
-import { coverage,joinChapters, type Chapter } from "./chapterLinks";
+import { resolveCoverage, type Chapter } from "./chapterLinks";
 type Feed = {
   saved?:EnglishPage;
   enabled: boolean;
@@ -424,6 +424,7 @@ export function Releases({ e }: { e: Entry }) {
   const path = "library/" + e.id + "/releases",
     auto = !!e.feed && /^(mu|dex|nu|wt|mad):/.test(e.feed);
   const [edit, show] = useState(false),
+    [gaps, showGaps] = useState(false),
     [q, filter] = useState(""),
     [reverse, flip] = useState(false),
     [limit, expand] = useState(100);
@@ -443,7 +444,7 @@ export function Releases({ e }: { e: Entry }) {
     void client.invalidateQueries({ queryKey: [path] });
   }, [e.checked, e.feed, path]);
   const stored=data?.saved;
-  const covered=stored?.series&&!!data?.items.length&&joinChapters(data.items,stored.items).every(r=>r.readerUrl)
+  const covered=stored?.series&&!!data?.items.length&&resolveCoverage(data.items,[stored],false).rows.every(r=>r.readerUrl)
   const supplement = !covered&&!!enabled && e.format !== "novel" &&
     (!!e.feed?.startsWith("mu:") || (!e.feed && (e.manga || 0)>0)) &&
     (!data?.items.length || data.items.some(row=>!row.readerUrl));
@@ -462,12 +463,11 @@ export function Releases({ e }: { e: Entry }) {
   const primary = data?.items || [];
   const sources=[...(pages||[]),...(saved?[saved]:[])];
   const conflict=sources.some(s=>s.series && s.series!==readerSeries)||!!(saved&&!saved.series);
-  const blocked=new Set(sources.flatMap(page=>page.conflicts||[]));
-  const english=conflict?[]:sources.flatMap(page=>page.series===readerSeries?page.items:[]).filter(r=>!blocked.has(r.label));
-  const flags=coverage(primary,english);
-  const uncertain=conflict||flags.some(v=>/shift|Inconsistent/.test(v));
-  const rows = joinChapters(primary,uncertain?[]:english);
-  const linked = rows.filter(r=>r.readerUrl).length;
+  const {rows,linked,fromSource,added,blocked,disputed,flags,uncertain,english}=
+    resolveCoverage(primary,sources,conflict);
+  const checking=!!data?.more || (supplement && (readers.isFetching||readers.hasNextPage||readers.isError));
+  const gapsOnly=gaps && linked<rows.length;
+  useEffect(()=>{showGaps(false)},[e.id,e.feed]);
   useEffect(()=>{
     // For a typical series, cover older chapters without fetching the whole archive.
     if (supplement && readers.hasNextPage && !readers.isFetching && !readers.isError &&
@@ -476,7 +476,7 @@ export function Releases({ e }: { e: Entry }) {
   }, [supplement, readers.hasNextPage, readers.isFetching, readers.isError, pages?.length,
       primary.length, linked, readers.fetchNextPage]);
   const matches = rows.filter((r) =>
-      (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
+      (!gapsOnly||!r.readerUrl) && (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
     );
   if (reverse) matches.reverse();
   const readLabels = new Set(data?.readLabels);
@@ -611,10 +611,23 @@ export function Releases({ e }: { e: Entry }) {
           <details className="caseEvidence">
             <summary>Compare chapter coverage</summary>
             {policy?.review&&policy.personal&&<Explain key={e.id} focus="chapters" subject={e.id}/>}
-            <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} additional English labels · {blocked.size} conflicting labels</p>
-            {flags.length>0&&<p>{flags.join(" · ")}</p>}
-            <small>{uncertain?"Numbering or editions disagree. Supplemental links withheld. ":""}Missing means no destination in the loaded lists. Unresolved means a conflict, incomplete list or pending check. Chapter progress is independent.</small>
+            <div className="stack small">
+              <strong>{linked} of {rows.length} loaded chapters have links</strong>
+              <small>{fromSource} from the main list · {added} from English matches</small>
+              {blocked.size>0&&<p>Conflicting links for {[...blocked].slice(0,5).join(", ")}{blocked.size>5?" and "+(blocked.size-5)+" more":""}. Choose the edition before relying on these labels.</p>}
+              {uncertain?<p>Edition or numbering differs. Extra links are on hold.</p>:
+                checking?<p>The list is incomplete. Check older chapters before treating gaps as missing.</p>:
+                !english.length&&linked<rows.length&&supplement?<p>No matching English links were found. Check the edition or add a reading source.</p>:null}
+              {flags.length>0&&<small>{flags.join(" · ")}. Original labels are preserved.</small>}
+              {linked<rows.length&&<div className="row wrap">
+                <button type="button" aria-pressed={gapsOnly} onClick={()=>{filter("");expand(100);showGaps(!gapsOnly)}}>
+                  {gapsOnly?"Show all chapters":"Show gaps ("+(rows.length-linked)+")"}
+                </button>
+                <button type="button" onClick={()=>show(true)}>Edit reading source</button>
+              </div>}
+            </div>
           </details>
+          {gapsOnly&&<button onClick={()=>{filter("");showGaps(false)}}>Showing gaps · Clear filter</button>}
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
@@ -632,7 +645,7 @@ export function Releases({ e }: { e: Entry }) {
                       {caption} <ExternalLink size={14}/>
                     </a> : caption}
                   </span>
-                  <small>{r.date} {r.readerUrl?"":uncertain||blocked.has(r.label)||readers.isFetching||readers.hasNextPage||readers.isError||data?.more?"Unresolved":"Missing link"}</small>
+                  <small>{r.date} {r.readerUrl?"":uncertain||disputed(r.label)||checking?"Unresolved":"Missing link"}</small>
                   <button
                     disabled={current||e.status==="Dropped"} title={e.status==="Dropped"?"Change status to unlock progress":undefined}
                     onClick={() =>

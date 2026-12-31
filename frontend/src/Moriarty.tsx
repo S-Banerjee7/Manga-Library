@@ -2,7 +2,7 @@ import { Professor } from "./Professor";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, ChevronDown, RotateCcw, X } from "lucide-react";
-import { conversationId, useUI, useData, save, request, type Comic } from "./api";
+import { notify, conversationId, useUI, useData, save, request, type Comic } from "./api";
 import "./moriarty.css";
 
 type Policy = {
@@ -243,12 +243,27 @@ function Tour({ close }: { close: () => void }) {
     </section>
   );
 }
-type Exchange={q:string;reply:Reply};
+type Exchange={q:string;prompt?:string;reply:Reply};
+function recentQuestions(thread:Exchange[]){
+  const recent=thread.slice(-3).map(t=>t.prompt??t.q);
+  // Keep an older search with its exclusions, without sending an old transcript.
+  const search=thread.slice(0,-3).findLast(t=>t.reply.hits?.length);
+  if(search)recent.unshift((search.prompt??search.q).slice(0,160));
+  return recent;
+}
 const memoryKey="glypharyn.conversation";
-function recalled(scope:string,minutes:number,limit:number):{thread:Exchange[],at:number}{
+function recalled(owner:string,subject:number|undefined,minutes:number,limit:number):{
+  thread:Exchange[];at:number;context?:number;focusName?:string;
+}{
+  if(!conversationId())return {thread:[],at:0};
   try{
     const old=JSON.parse(sessionStorage.getItem(memoryKey)||"null");
-    if(old?.scope===scope && Date.now()-old.at<Math.min(old.ttl,minutes*60000) && Array.isArray(old.thread)) return {at:old.at,thread:old.thread.slice(-limit)};
+    if(!old)return {thread:[],at:0};
+    if(old.owner!==owner || !(Date.now()-old.at<Math.min(old.ttl,minutes*60000))){
+      sessionStorage.removeItem(memoryKey);
+    }else if(Array.isArray(old.thread) && (subject===undefined || old.context===subject)){
+      return {at:old.at,thread:old.thread.slice(-limit),context:old.context,focusName:old.focusName};
+    }
   }catch{ /* Browser storage may be disabled. */ }
   return {thread:[],at:0};
 }
@@ -261,24 +276,48 @@ export function Assistant({
 }) {
   const policy = useMoriarty();
   const ref = useRef<HTMLDialogElement>(null);
+  const owner=[conversationId(),policy?.personal,policy?.external].join(":");
+  const [initialHistory]=useState(()=>recalled(owner,subject,policy?.minutes??120,policy?.exchanges??20));
   const [question, type] = useState(initial),
     [busy, wait] = useState(false),
-    [context, scopeTitle]=useState(subject);
-  const scope=conversationId()+":"+String(context??"general")+":"+String(policy?.personal);
-  const snapshot=useRef(recalled(scope,policy?.minutes??120,policy?.exchanges??20));
+    [context, scopeTitle]=useState(subject??(initial?undefined:initialHistory.context));
+  const [focusName,renameFocus]=useState(title??initialHistory.focusName);
+  const scope=[conversationId(),context??"general",policy?.personal,policy?.external].join(":");
+
+  const snapshot=useRef(initial && subject==null && initialHistory.context!=null?{at:0,thread:[] as Exchange[]}:initialHistory);
   const [thread, set] = useState<Exchange[]>(snapshot.current.thread);
   const version = useRef(0);
   const log = useRef<HTMLDivElement>(null);
+  const currentScope=useRef(scope);
+  useEffect(()=>{
+    if(currentScope.current!==scope){
+      currentScope.current=scope;
+      clear();
+    }
+  },[scope]);
   function clear() {
     version.current++;
+    snapshot.current={thread:[],at:0};
     try{sessionStorage.removeItem(memoryKey)}catch{}
     set([]);
     type("");
     wait(false);
   }
   useEffect(() => {
-    ref.current?.showModal();
+    const dialog=ref.current;
+    dialog?.showModal();
+    const viewport=window.visualViewport;
+    function fit(){
+      if(!dialog||!viewport)return;
+      dialog.style.setProperty("--available-height",viewport.height+"px");
+      dialog.style.setProperty("--visible-top",viewport.offsetTop+"px");
+    }
+    fit();
+    viewport?.addEventListener("resize",fit);
+    viewport?.addEventListener("scroll",fit);
     return () => {
+      viewport?.removeEventListener("resize",fit);
+      viewport?.removeEventListener("scroll",fit);
       version.current++;
     };
   }, []);
@@ -288,13 +327,14 @@ export function Assistant({
   useEffect(() => {
     if (!thread.length) return;
     log.current?.scrollTo({ top: log.current.scrollHeight });
-    const timer = setTimeout(clear, Math.max(0,snapshot.current.at+(policy?.minutes??120)*60000-Date.now()));
+    const timer = setTimeout(()=>{clear();scopeTitle(undefined);renameFocus(undefined)}, Math.max(0,snapshot.current.at+(policy?.minutes??120)*60000-Date.now()));
     return () => clearTimeout(timer);
   }, [thread,policy?.minutes]);
   async function ask(text: string, external = !!policy?.external) {
     if (!text.trim() || busy) return;
     const ticket = ++version.current;
-    const previous = thread.at(-1);
+    const previous=thread.findLast(turn=>turn.reply.hits?.length);
+    const lastSearch=previous?.prompt??previous?.q??"";
     const query =
       previous?.reply.hits?.length &&
       /^compare (the )?(first two|them)$/i.test(text.trim()) &&
@@ -308,11 +348,15 @@ export function Assistant({
               text.trim(),
             ) &&
             previous.reply.hits?.length
-          ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
+          ? (lastSearch + " " + text.trim().split(" ").at(-1))
           : previous?.reply.hits?.length && /^(remove .*?with |without |exclude |no )/i.test(text.trim())
-          ? (previous.q+" without "+text.trim().replace(/^(remove .*?with |without |exclude |no )/i,"")).slice(0,240)
+          ? (lastSearch+" without "+text.trim().replace(/^(remove .*?with |without |exclude |no )/i,""))
           : text.trim();
 
+    if(query.length>240){
+      notify("Try a shorter question.");
+      return;
+    }
     wait(true);
     type("");
     let reply: Reply;
@@ -320,17 +364,17 @@ export function Assistant({
       reply = await request<Reply>("moriarty/ask", "POST", {
         text: query,
         focus:"chat",subject:context,
-        previous:thread.slice(-4).map(t=>t.q),
-        candidates:thread.findLast(turn=>turn.reply.hits?.length)?.reply.hits?.map(h=>h.id).slice(0,8),
+        previous:recentQuestions(thread),
+        candidates:context==null?previous?.reply.hits?.map(h=>h.id).slice(0,8):undefined,
         external,
       });
     } catch (e) {
       reply = { answer: (e as Error).message };
     }
     if (ticket === version.current) {
-      const next=[...thread,{q:query,reply}].slice(-(policy?.exchanges??20));
+      const next=[...thread,{q:text.trim(),prompt:query,reply}].slice(-(policy?.exchanges??20));
       snapshot.current={thread:next,at:Date.now()};
-      if(conversationId())try{sessionStorage.setItem(memoryKey,JSON.stringify({...snapshot.current,scope,ttl:(policy?.minutes??120)*60000}))}catch{}
+      if(conversationId())try{sessionStorage.setItem(memoryKey,JSON.stringify({...snapshot.current,owner,context,focusName,ttl:(policy?.minutes??120)*60000}))}catch{}
       set(next);
       wait(false);
     }
@@ -352,7 +396,7 @@ export function Assistant({
           </h2>
           <div className="row">
 
-            <button aria-label="New conversation" title="New conversation" onClick={clear}>
+            <button aria-label="New conversation" title="New conversation" onClick={()=>{clear();scopeTitle(undefined);renameFocus(undefined)}}>
               <RotateCcw />
             </button>
             <button onClick={close} aria-label="Close Moriarty">
@@ -360,7 +404,7 @@ export function Assistant({
             </button>
           </div>
         </div>
-        {context!=null&&<button className="caseScope" onClick={()=>{clear();scopeTitle(undefined)}}>{title} ×</button>}
+        {context!=null&&<button className="caseScope" aria-label="Leave title conversation" onClick={()=>{clear();scopeTitle(undefined);renameFocus(undefined)}}>{focusName} ×</button>}
           <>
             <div className="caseLog stack" ref={log} role="log">
               {!thread.length && (
@@ -398,8 +442,8 @@ export function Assistant({
                   {reply.assisted&&<small>AI interpretation · Check against the records below</small>}
                   <p>{reply.answer}</p>
                   {reply.hits?.map((c,index) => (
+                    <div className="caseHit" key={c.id}>
                     <Link
-                      key={c.id}
                       onClick={close}
                       to={
                         "/discover/" +
@@ -412,6 +456,11 @@ export function Assistant({
                       <strong>{c.title}</strong><small>{c.format}</small>
                       <small>{reply.notes?.[index] || c.reason || c.genres}</small>
                     </Link>
+                    <button type="button" aria-label={"Ask about "+c.title} disabled={busy} onClick={()=>{
+                      clear();scopeTitle(c.id);renameFocus(c.title);
+                      ref.current?.querySelector("input")?.focus();
+                    }}>Ask about this title</button>
+                    </div>
                   ))}
                   {reply.entries && policy?.personal && (
                     <Prepare entries={reply.entries} />

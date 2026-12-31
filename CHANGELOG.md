@@ -2,7 +2,7 @@
 
 ## Unreleased · V29
 
-Shared reviewed models, separate website and Lily controls, scoped conversation history, whole-queue review, Lily reading sessions, C3 admin emblem, independent artwork and an optional Professor tour example. See [remaining work](docs/INTELLIGENCE.md).
+Shared reviewed models, separate website and Lily controls, scoped conversation history, whole-queue review, Lily reading sessions, C3 admin emblem, independent artwork and a stable six-scene welcome tour. See [remaining work](docs/INTELLIGENCE.md).
 
 ## Unreleased · Moriarty · schema V28 · 30 December 2026
 
