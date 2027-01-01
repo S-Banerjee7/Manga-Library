@@ -34,6 +34,8 @@ type Result = {
   error?: boolean;
 };
 type Row = Item & Result;
+type Job={run?:string;at:number;whole:boolean;total:number;checked:number};
+const jobPath="match-assist/job";
 const limit = 12;
 // Keep only previews in this tab's query cache. Never restore a confirmation or selection.
 type ScanCheckpoint = {at:number; whole:boolean; begun:number; rows:Row[]};
@@ -79,6 +81,23 @@ type FullReviewProps={id:number;done:(changed?:boolean)=>void};
 export default function AssistedReview({Editor,tracked,external}:{tracked?:boolean;external?:boolean;Editor?:import("react").ComponentType<FullReviewProps>}={}) {
   const [resumeCount,offerResume]=useState(()=>checkpoint()?.rows.length??0);
   const begun=useRef(0);
+  const [job,setJob]=useState<Job>();
+  useEffect(()=>{
+    const actor=conversationId();
+    if(!actor)return;
+    let gone=false;
+    request<Job>(jobPath).then(data=>{if(!gone&&actor===conversationId())setJob(data)})
+      .catch(()=>{if(!gone)tell("Saved review unavailable. Reload to try again.")});
+    return ()=>{gone=true};
+  },[]);
+  async function discard(){
+    setRunning(true);
+    try{
+      if(job?.run)await request(jobPath+"/discard","POST",{run:job.run});
+      discardCheckpoint();setJob(undefined);offerResume(0);reset();
+    }catch(e){tell((e as Error).message)}
+    finally{setRunning(false)}
+  }
   const [manualId,openManual]=useState<number>();
   function finishManual(changed?:boolean){
     if(changed){
@@ -152,7 +171,7 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     setReceipt(undefined);
     order([]);notes({});
   }
-  async function load(restore=false) {
+  async function load(restore=false,stored?:Job) {
     const seq = ++sequence.current;
     reset();
     setQueue(undefined);
@@ -163,6 +182,13 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
       const list = await request<Item[]>("match-assist/queue");
       if (seq !== sequence.current) return;
       setQueue(list);
+      if(stored?.run){
+        if(list.slice(stored.at,stored.whole?undefined:stored.at+limit).length!==stored.total){
+          tell("The list changed. Discard the old scan and check again.");return;
+        }
+        await scan(stored.at,false,stored,list);
+        return;
+      }
       const saved=restore?checkpoint():undefined;
       offerResume(0);
       if(saved && saved.rows.every((row,i)=>{
@@ -185,8 +211,8 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
       if (seq === sequence.current) setRunning(false);
     }
   }
-  async function scan(at: number, resume = false) {
-    if (!queue || running) return;
+  async function scan(at: number, resume = false,stored?:Job,source=queue) {
+    if (!source || (running&&!stored)) return;
     const seq = ++sequence.current;
     stop.current = false;
     if (!resume) {
@@ -203,16 +229,32 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     tell("");
     panel.current?.scrollIntoView?.({ block: "start" });
     let failures = 0;
-    const list = queue.slice(at, whole?undefined:at + limit);
+    const all=stored?.whole??whole;
+    setWhole(all);
+    const list = source.slice(at, all?undefined:at + limit);
+    let active=stored??(resume?job:undefined);
+    if(owner&&!active?.run){
+      try{
+        if(job?.run&&job.checked&&!window.confirm("Replace the saved review with this scan?")){
+          setRunning(false);return;
+        }
+        active=await request<Job>(jobPath,"POST",{at,whole:all,replace:job?.run});
+        if(seq!==sequence.current||owner!==conversationId())return;
+        setJob(active);
+      }catch(e){tell((e as Error).message);setRunning(false);return}
+    }
+    if(stored)tell("Rechecking saved results. Choose titles again before linking.");
     for (const item of list.slice(resume ? rows.length : 0)) {
       if (stop.current || seq !== sequence.current) break;
       try {
-        const data = await request<Result>("match-assist/preview", "POST", {
+        const data = await request<Result>(active?.run?jobPath+"/step":"match-assist/preview", "POST", {
+          ...(active?.run?{run:active.run,position:checked.length}:{}),
           id: item.id,
           revision: item.revision,
         });
         if (seq !== sequence.current) return;
         checked.push({...item,...data});
+        if(active?.run)setJob({...active,checked:Math.max(active.checked,checked.length)});
         const snapshot=checked.slice();
         setRows(snapshot);
         if(owner && owner===conversationId() && cacheable){
@@ -221,6 +263,10 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
         failures = 0;
       } catch (e) {
         if (seq !== sequence.current) return;
+        if(active?.run){
+          tell((e as Error).message+" Resume to retry, or discard this scan.");
+          break;
+        }
         setRows((prev) => [
           ...prev,
           {
@@ -277,6 +323,10 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
     if(running||busy)return;
     setRunning(true);
     discardCheckpoint();
+    if(job?.run){
+      try{await request(jobPath+"/discard","POST",{run:job.run});setJob(undefined)}
+      catch(e){tell((e as Error).message);setRunning(false);return}
+    }
     const receipts:string[]=[],linked:number[]=[];
     stop.current=false;
     for(let offset=0;offset<picks.length&&!stop.current;offset+=limit){
@@ -336,12 +386,16 @@ export default function AssistedReview({Editor,tracked,external}:{tracked?:boole
           </Button>
         )}
       </div>
-      {!queue && !running && resumeCount>0 && <div className="row wrap">
+      {job?.run&&!running&&!rows.length&&<div className="row wrap">
+        <Button disabled={busy} onClick={()=>load(false,job)}>Resume saved review · {job.checked}/{job.total}</Button>
+        <button onClick={()=>void discard()}>Discard scan</button>
+      </div>}
+      {!job?.run && !queue && !running && resumeCount>0 && <div className="row wrap">
         <Button disabled={busy} onClick={()=>load(true)}>Restore {resumeCount} checked</Button>
         <button onClick={()=>{discardCheckpoint();offerResume(0)}}>Discard scan</button>
       </div>}
       {queue && !running && !busy && !receipt && !confirm && rows.length>0 && <button
-        onClick={()=>{discardCheckpoint();reset()}}>Discard scan</button>}
+        onClick={()=>void discard()}>Discard scan</button>}
       {!queue ? (
         <small>
           Compare unlinked titles with the catalogue, including alternative names.

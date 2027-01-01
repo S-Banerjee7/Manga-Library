@@ -33,6 +33,7 @@ final class MysqlSnapshot {
         try(var schema=s.executeQuery("select version from flyway_schema_history where success=1 and version is not null order by installed_rank desc limit 1")){
           if(schema.next()){
             int v=Integer.parseInt(schema.getString(1));
+            if(v>=32 && !tables.containsAll(List.of("review_jobs","review_steps","lily_report_settings","lily_reports")))throw new SQLException("Incomplete review inventory");
             if(v>=31 && !tables.containsAll(List.of("code_limits","lily_features","lily_feature_events","route_checks")))throw new SQLException("Incomplete capability inventory");
             if(v>=30 && !tables.containsAll(List.of("reading_delivery","delivery_settings")))throw new SQLException("Incomplete delivery inventory");
             if(v>=29 && !tables.containsAll(List.of("model_routes","model_calls","background_art")))throw new SQLException("Incomplete intelligence inventory");
@@ -54,7 +55,7 @@ final class MysqlSnapshot {
             if(!r.next())throw new SQLException();
             out.write(r.getString(2)+";\n");
           }
-          if(table.equals("access_tokens")||table.equals("code_limits"))continue;
+          if(table.equals("access_tokens")||table.equals("code_limits")||table.equals("review_jobs")||table.equals("review_steps"))continue;
           s.setFetchSize(Integer.MIN_VALUE);
           try(var r=s.executeQuery("SELECT * FROM "+name)){
             var meta=r.getMetaData();

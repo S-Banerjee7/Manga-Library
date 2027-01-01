@@ -349,14 +349,22 @@ public class Router {
             inspection(send(m,task,file.data,1200,file.image,"File")):input instanceof Brief brief?
             advice(complete(m,task,brief.data,1500),brief.count):
             new Result(call(m,task,(Prompts.Evidence)input),true)));
+        Thread worker;
         synchronized(this){
           if(epoch!=generation.get()||readerEpoch!=readerVersion.getOrDefault(id,0L))break;
           running.put(pending,id);
-          Thread.startVirtualThread(()->{try{pending.run();}finally{running.remove(pending);slots.release();active.remove(name);}});
+          worker=Thread.startVirtualThread(()->{try{pending.run();}finally{running.remove(pending);slots.release();active.remove(name);}});
         }
         launched=true;
         try{
-          var result=pending.get(Math.min(TimeUnit.SECONDS.toNanos(task.investigation()?34:deep?17:12),deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
+          Result result;
+          try{
+            result=pending.get(Math.min(TimeUnit.SECONDS.toNanos(task.investigation()?34:deep?17:12),deadline-System.nanoTime()),TimeUnit.NANOSECONDS);
+          }finally{
+            // FutureTask signals completion before the worker releases the provider slot.
+            // Never wait on a cancelled or timed-out transport.
+            if(pending.isDone()&&!pending.isCancelled())worker.join();
+          }
           synchronized(this){
             if(epoch!=generation.get()||readerEpoch!=readerVersion.getOrDefault(id,0L))break;
             outcome="Success";

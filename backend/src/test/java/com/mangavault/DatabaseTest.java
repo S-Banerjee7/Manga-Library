@@ -465,6 +465,7 @@ class DatabaseTest {
   }
 
   @Autowired com.mangavault.telegram.LilyNews news;
+  @Autowired com.mangavault.telegram.LilyReports reports;
   @Test
   @org.springframework.transaction.annotation.Transactional
   void inboxIgnoresFirstObservationLagCorrectionsAndRereads() {
@@ -738,6 +739,15 @@ class DatabaseTest {
     mvc.perform(put(registry).with(reader).with(csrf).contentType(json).content(route)).andExpect(status().isForbidden());
     mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isBadRequest());
     jdbc.update("insert into route_checks values('groq','openai/gpt-oss-20b','Text','Passed',now())");
+    String reportPath="/api/admin/lily/reports";
+    mvc.perform(get(reportPath).with(reader)).andExpect(status().isForbidden());
+    String schedule="{\"enabled\":true,\"hour\":0,\"revision\":0,\"confirmed\":true}";
+    mvc.perform(post(reportPath).with(reader).with(csrf).contentType(json).content(schedule)).andExpect(status().isForbidden());
+    mvc.perform(post(reportPath).session(session).with(csrf).contentType(json).content(schedule)).andExpect(status().isOk());
+    var stamp=java.time.Instant.now();
+    reports.collectAt(stamp);
+    reports.collectAt(stamp);
+    mvc.perform(get(reportPath).session(session)).andExpect(status().isOk()).andExpect(jsonPath("$.days.length()").value(1));
     String capabilities="/api/admin/lily/features";
     mvc.perform(get(capabilities).with(reader)).andExpect(status().isForbidden());
     var enable="""

@@ -1,5 +1,9 @@
 # Database backup and disaster recovery
 
+## V32 review and reporting
+
+On a normal restart, a saved review is available to its owner for seven days. A disaster restore retains the tables but deliberately drops transient scan results. Start a new scan after recovery. Verify daily report schedules, history, Lily feature choices, account and delivery preferences, and channel claims against the backup. Recheck local dependencies and provider eligibility before enabling outbound services. Keep the previous database isolated and use only one writer.
+
 ## V31 verification and capability checks
 
 The schema includes request budgets and capability records. New snapshots omit temporary authentication challenges and code counters. After recovery request fresh codes. Inspect queued, retrying and uncertain deliveries before reconnecting senders. Never replay an uncertain handoff.
