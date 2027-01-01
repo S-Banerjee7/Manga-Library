@@ -1237,6 +1237,44 @@
         },
         "type": "object"
       },
+      "CoverageSample": {
+        "properties": {
+          "absent": {
+            "type": "integer"
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "additional": {
+            "type": "integer"
+          },
+          "conflicts": {
+            "type": "integer"
+          },
+          "host": {
+            "type": "string"
+          },
+          "labels": {
+            "type": "integer"
+          },
+          "linked": {
+            "type": "integer"
+          },
+          "missing": {
+            "type": "integer"
+          },
+          "repeated": {
+            "type": "integer"
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "tested": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Create": {
         "properties": {
           "password": {
@@ -10130,6 +10168,82 @@
         "security": [
           {
             "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "source-manager"
+        ],
+        "x-access": "administrator"
+      }
+    },
+    "/api/admin/sources/coverage": {
+      "get": {
+        "operationId": "compareSamples",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "version",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CoverageSample"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
             "session": []
           }
         ],

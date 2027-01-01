@@ -42,6 +42,58 @@ class SourceManager {
     SourcePreview preview(){return new SourcePreview(items.stream().limit(10).toList(),synopsis);}
   }
 
+  record CoverageSample(long revision,String host,String tested,int labels,int linked,int missing,
+                        int conflicts,int repeated,int additional,int absent,boolean active){}
+  record Measured(Set<String> links,int labels,int conflicts,int repeated){}
+  static Measured measure(List<Release> items){
+    var byLabel=new HashMap<String,Set<String>>();
+    var byLink=new HashMap<String,Set<String>>();
+    int duplicates=0;
+    for(var release:items){
+      String label=Objects.toString(release.label(),"").strip();
+      if(label.isEmpty())continue;
+      var urls=byLabel.computeIfAbsent(label,k->new HashSet<>());
+      String link=release.readerUrl();
+      if(link==null||!link.startsWith("https://"))continue;
+      if(!urls.add(link))duplicates++;
+      byLink.computeIfAbsent(link,k->new HashSet<>()).add(label);
+    }
+    var matched=new HashSet<String>();
+    int conflicts=0;
+    for(var row:byLabel.entrySet()){
+      var links=row.getValue();
+      if(links.size()==1&&byLink.get(links.iterator().next()).size()==1)matched.add(row.getKey());
+      else if(!links.isEmpty())conflicts++;
+    }
+    return new Measured(matched,byLabel.size(),conflicts,duplicates);
+  }
+  record SampleRow(long id,String host,String tested,Measured m,boolean active){}
+  @GetMapping("/coverage")
+  List<CoverageSample> compareSamples(@RequestParam long version){
+    var samples=db.query("""
+        select v.id,v.config_json,v.tested,v.sample,v.id=r.live_id
+        from source_versions chosen join source_registry src on src.source_key=chosen.source_key
+        join source_registry r on r.edition_uid=src.edition_uid join source_versions v on v.source_key=r.source_key
+        where chosen.id=? and v.tested is not null and v.sample is not null and octet_length(v.sample)<=524288
+        and json_unquote(json_extract(v.config_json,'$.method'))<>'link'
+        and json_unquote(json_extract(v.config_json,'$.language'))=json_unquote(json_extract(chosen.config_json,'$.language'))
+        order by (v.id=chosen.id) desc,(v.id=r.live_id) desc,v.tested desc,v.id desc limit 8
+        """,(r,i)->new SampleRow(r.getLong(1),sampleHost(json.readValue(r.getString(2),SourceMapping.class)),
+          r.getString(3),measure(json.readValue(r.getString(4),SourcePreview.class).items),r.getBoolean(5)),version);
+    if(samples.isEmpty()||samples.getFirst().id!=version)return List.of();
+    var base=samples.getFirst().m.links;
+    return samples.stream().map(row->{
+      var m=row.m;
+      int shared=(int)m.links.stream().filter(base::contains).count();
+      return new CoverageSample(row.id,row.host,row.tested,m.labels,m.links.size(),m.labels-m.links.size()-m.conflicts,
+          m.conflicts,m.repeated,m.links.size()-shared,base.size()-shared,row.active);
+    }).toList();
+  }
+
+  static String sampleHost(SourceMapping m){
+    return java.net.URI.create(m.expand(m.endpoint(),1,"")).getHost();
+  }
+
   private SourcePreview fetch(SourceMapping m) {
     m.validate();
     if(m.manual())return new SourcePreview(m.parse(json,""),"");
