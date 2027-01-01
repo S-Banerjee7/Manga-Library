@@ -44,10 +44,18 @@ public class LilyReports {
   public void collect(){collectAt(Instant.now());}
   public void collectAt(Instant instant){
     db.update("delete from lily_reports where created<utc_timestamp()-interval 32 day limit 50");
-    for(long id:db.queryForList("""
+    long cursor=0;
+    while(true){
+      var page=db.queryForList("""
         select s.owner from lily_report_settings s join accounts a on a.id=s.owner
-        where s.enabled and a.role='ADMIN' and not a.banned limit 5
-        """,Long.class)){
+        where s.enabled and a.role='ADMIN' and not a.banned and s.owner>? order by s.owner limit 64
+        """,Long.class,cursor);
+      if(page.isEmpty())return;
+      for(long id:page)collectFor(instant,id);
+      cursor=page.getLast();
+    }
+  }
+  private void collectFor(Instant instant,long id){
       var now=instant.atZone(ReaderTime.zone(db,id));
       db.update("""
           insert into lily_reports
@@ -61,6 +69,5 @@ public class LilyReports {
           where s.owner=? and s.enabled and a.role='ADMIN' and not a.banned and s.hour_local<=?
           on duplicate key update created=lily_reports.created
           """,now.toLocalDate(),id,now.getHour());
-    }
   }
 }

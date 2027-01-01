@@ -33,6 +33,7 @@ import {
 import {
   type Comic,
   type Entry,
+  statusBlocked,
   type Page,
   type Stats,
   statuses,
@@ -1033,7 +1034,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             Reading status
             <select key={e.status} name="status" defaultValue={e.status}>
               {statuses.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} disabled={statusBlocked(e, s)}>{s}</option>
               ))}
             </select>
           </label>

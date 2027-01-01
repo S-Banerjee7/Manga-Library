@@ -483,6 +483,43 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void unreadGuardsApplyAcrossChannelsAndKeepRealZero() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('unread-check','fixture','USER')");
+    long user=jdbc.queryForObject("select id from accounts where username='unread-check'",Long.class);
+    long id=library.add(user,new Library.Add("Unstarted fixture","",null));
+    assertEquals(1,library.list(user,Map.of("unread","true")).total());
+    for(String status:List.of("On Hold","Dropped","Rereading")){
+      assertThrows(IllegalArgumentException.class,()->library.quick(user,id,new Library.Quick(0,status,null,null,true),"Telegram"));
+      assertThrows(IllegalArgumentException.class,()->library.edit(user,id,
+          new Library.Edit(0L,status,null,false,"","",null,"Unstarted fixture"),true,false));
+    }
+    assertThrows(IllegalArgumentException.class,()->reading.apply(user,id,
+        new Reading.Command(0,"start",null,"0","12",true,true,UUID.randomUUID().toString()),"Website"));
+    assertTrue(library.history(user,id).isEmpty());
+    assertTrue(reading.passes(user,id).isEmpty());
+    assertEquals(0,((Number)library.one(user,id).get("revision")).longValue());
+    library.chapter(user,id,null,new Library.Chapter("Prologue",true,1));
+    assertTrue(Library.started(library.one(user,id)));
+    assertEquals(0,library.list(user,Map.of("unread","true")).total());
+    for(String label:List.of("0","0.5","1","100")){
+      long key=library.add(user,new Library.Add("Saved "+label,label,null));
+      library.quick(user,key,new Library.Quick(0,"On Hold",null,null,false),"Website");
+      if(label.startsWith("0")){
+        library.quick(user,key,new Library.Quick(1,"Plan to Read",null,null,false),"Telegram");
+        library.move(user,new Library.Step(key,2,"set","1",null),"Website");
+        assertEquals("Reading",library.one(user,key).get("status"));
+        assertEquals("Plan to Read",library.history(user,key).get(1).get("previous"));
+      }else{
+        assertThrows(IllegalArgumentException.class,()->library.quick(user,key,
+            new Library.Quick(1,"Plan to Read",null,null,false),"Website"));
+        assertEquals(1,library.history(user,key).size());
+      }
+    }
+    assertEquals(0,library.list(user,Map.of("unread","true")).total());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void readingControlsAreSharedAndNeverRewriteChapters() {
     jdbc.update("insert into accounts(username,password_hash,role) values('status-reader','fixture','USER')");
     long user=jdbc.queryForObject("select id from accounts where username='status-reader'",Long.class);
@@ -508,7 +545,7 @@ class DatabaseTest {
     telegram.handle(1,8805,889,"/status confirm "+token);
     assertEquals(0,library.list(user,managed).total());
     assertEquals(1,library.list(user,Map.of()).total());
-    assertEquals("012.5a",library.history(user,id).getFirst().get("previous"));
+    assertEquals("On Hold",library.history(user,id).getFirst().get("previous"));
     assertEquals("Dropped",library.history(user,id).getFirst().get("current_label"));
     assertTrue(telegram.handle(1,8806,889,"/read #"+id+" 25").toString().contains("Dropped"));
     jdbc.update("update release_feeds set listed_label='15' where feed_key='mu:beacon'");
@@ -516,7 +553,7 @@ class DatabaseTest {
     assertEquals(List.of("14"),jdbc.queryForList("select label from lily_inbox where entry_id=? and dismissed",String.class,id));
     library.quick(user,id,new Library.Quick(3,"Reading",null,null,false),"Website");
     assertEquals("012.5a",library.one(user,id).get("chapter"));
-    assertEquals("Resumed",library.history(user,id).getFirst().get("current_label"));
+    assertEquals("Reading",library.history(user,id).getFirst().get("current_label"));
     assertEquals("Dropped",library.history(user,id).getFirst().get("previous"));
     jdbc.update("update release_feeds set listed_label='16' where feed_key='mu:beacon'");
     news.collect();
@@ -527,7 +564,8 @@ class DatabaseTest {
     assertEquals("On Hold",library.one(user,id).get("status"));
     library.move(user,new Library.Step(id,5,"set","17",null));
     assertEquals("Reading",library.one(user,id).get("status"));
-    assertEquals(5,library.history(user,id).size());
+    assertEquals(7,library.history(user,id).size());
+    assertEquals("On Hold",library.history(user,id).get(1).get("previous"));
     assertEquals("17",library.one(user,id).get("chapter"));
   }
 

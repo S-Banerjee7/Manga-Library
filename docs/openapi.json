@@ -1619,6 +1619,20 @@
           "shelves": {
             "type": "string"
           },
+          "started": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
           "status": {
             "type": "string"
           },

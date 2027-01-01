@@ -59,7 +59,7 @@ class LilyShelf {
     if(first.matches()){
       String status=first.group(1).toLowerCase(Locale.ROOT);
       String format=Objects.toString(first.group(2),"").toLowerCase(Locale.ROOT).replace("novels","novel");
-      current=read(owner," and (case when ?='unread' then e.chapter='' when ? in ('favorites','favourites') then e.favorite else lower(e.status)=? end) "+
+      current=read(owner," and (case when ?='unread' then not "+com.mangavault.library.Library.STARTED_SQL+" when ? in ('favorites','favourites') then e.favorite else lower(e.status)=? end) "+
         " and (?='' or lower(coalesce(nullif(e.edition,''),c.format,''))=?) order by e.modified desc,e.id limit 12",status,status,status,format,format);
     }else if(current.isEmpty()){
       return message(chat,"Choose a shelf first. Try “Show completed manhwa”.");

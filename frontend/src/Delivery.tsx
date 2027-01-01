@@ -183,7 +183,9 @@ function Announce(){
 export function MailCentre({children}:{children:React.ReactNode}){
   const [templates,openTemplates]=useState(false),[access,openAccess]=useState(false);
   const [config,show]=useState(true),[channel,select]=useState<Channel>("Email"),[reader,pick]=useState(0),[kind,choose]=useState<Kind>("Chapter");
-  const q=useData<Settings>(admin+"?channel="+channel+"&reader="+reader+"&kind="+kind,undefined,!config);
+  // A template switch must not unmount the open panel or reset unrelated policy edits.
+  const q=useData<Settings>(admin+"?channel="+channel+"&reader="+reader+"&kind=Chapter",undefined,!config);
+  const sample=useData<Settings>(admin+"?channel=Email&reader=0&kind="+kind,undefined,!config&&templates);
   const data=q.data;
   return <div className="dl stack">
     <div className="dlTabs"><button aria-pressed={config} onClick={()=>show(true)}><Mail size={17}/>Email Configuration</button>
@@ -212,7 +214,9 @@ export function MailCentre({children}:{children:React.ReactNode}){
       </div>
       <details className="panel" open={templates} onToggle={e=>openTemplates(e.currentTarget.open)}><summary><Palette size={18}/> Email templates</summary>
         <label>Template<select aria-label="Template" value={kind} onChange={e=>choose(e.target.value as Kind)}>{kinds.map(k=><option value={k} key={k}>{types[k]}</option>)}</select></label>
-        <Editor key={kind+data.template.revision} kind={kind} saved={data.template} original={data.original}/>
+        {templates&&(sample.isError?<button onClick={()=>void sample.refetch()}>Retry template</button>:
+          !sample.data?<small role="status">Loading template…</small>:
+          <Editor key={kind+sample.data.template.revision} kind={kind} saved={sample.data.template} original={sample.data.original}/>)}
       </details>
       <details className="panel"><summary><BookOpen size={18}/> Confirm a catalogue event</summary><Announce/></details>
       <details className="panel"><summary><Activity size={18}/> Queue & delivery activity</summary><Monitor readers={data.readers}/></details>

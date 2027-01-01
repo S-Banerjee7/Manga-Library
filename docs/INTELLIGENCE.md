@@ -142,3 +142,21 @@ Follow the earlier O and N rows alongside these milestones. Keep the welcome art
 Compare at most eight tested samples of the same edition and language, each at most 512 KiB. Exclude manual browser links. Use distinct nonempty labels as the denominator and count only one-to-one HTTPS mappings. A repeated pair counts once. Reject competing links and destinations shared across labels. Extra and absent counts compare linked labels with the selected revision. A saved link does not prove a live chapter or a correct match. Keep unavailable datasets unknown. In the next review compare the same permitted, independently labelled titles before and after. Report precision, rejected cases, wrong editions, gaps and unknowns separately.
 
 Before completion, re-read every section of the original 2.0 specification and check all O, N and A rows against the current branch. Only the added Moriarty welcome scenes and artwork are on hold. Map new requirements to existing ones, make conflicts explicit and retest affected workflows across the web app, Lily, Moriarty, Mail, all notification channels, authentication, reader isolation, migrations and restore. A visible control alone is insufficient.
+
+### PR 21 supplement · January acceptance ledger
+
+All original O, N and A rows remain in scope. Only the additional Moriarty tour scenes and art remain deferred.
+
+| Section | Required evidence | State at intake |
+|---|---|---|
+| S0–1 | Verify draft head, privacy boundaries and CI | 8884bb80 had 138 backend and 21 frontend passes. Browser 22 passed, 2 skipped, Mail selector failed. |
+| S2 | Variable admission and login budgets, over-capacity, concurrent requests and fair delivery above five readers | Partial. Check report pagination and notification fan-out. |
+| S3 | Format persistence, duplicate-safe creation, navigate to durable ID, baseline vs intentional gains, clear ratings | Partial. Verify full round trips. |
+| S4 | Shared transitions, start evidence, actual prior status, Plan guard, inactivity, corrections, atomic undo and reread | New rule applies to Dropped, On Hold, Rereading and separate reread starts. Exercise blank, 0, 0.5 and checklist cases. |
+| S5 | Compare calendar periods, date-only stability, legacy and all-time buckets | Partial. Verify DST and period boundaries in reports and UI. |
+| S6 | Never started versus verified chapters remaining and unknown availability | Partial. No redundant Not Started filter. |
+| S7.1–4 | Provider permissions, free quotas, identity scoring, English aliases, normalized scores | Open audit. No inference from listings alone. |
+| S7.5–6 | Exact chapter union, source admin, recovery, coverage and latency on named examples | Saved sample comparison only. Live quality unknown. |
+| S8 | Card hierarchy, release badges, Discover filters and durable personal features | Partial. Mobile and desktop checks pending. |
+| S9 | Lily activity and shared conversational presentation | Partial. Check bot and web parity with AI disabled. |
+| S10–12 | Isolated regression, upgrade and restore, linked evidence and review of reference screens | Pending. Never commit private data or reference images. |

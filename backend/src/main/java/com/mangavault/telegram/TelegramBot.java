@@ -764,6 +764,8 @@ public class TelegramBot {
       if(revision!=Long.parseLong(parts[1]))throw new IllegalStateException();
       String next=Library.STATUSES.get(Integer.parseInt(parts[2]));
       if(next.equals(e.get("status")))return detail(chat,e,"Already "+next+".\n");
+      String problem=Library.statusProblem(e,next);
+      if(problem!=null)return message(chat,problem);
       if(next.equals("Dropped")) {
         String code=nonce();
         clearRemoval(chat);
@@ -780,6 +782,7 @@ public class TelegramBot {
     var rows=new ArrayList<List<Map<String,String>>>();
     var icons=List.of("◇","📖","✅","🕓","⏸","🚫","🔁");
     for(int i:List.of(1,2,3,4,6,5)){
+      if(Library.statusProblem(e,Library.STATUSES.get(i))!=null)continue;
       if(rows.isEmpty()||rows.getLast().size()==2)rows.add(new ArrayList<>());
       rows.getLast().add(tap(icons.get(i)+" "+Library.STATUSES.get(i),"/status #"+id+" "+revision+" "+i));
     }
@@ -807,6 +810,7 @@ public class TelegramBot {
       else {
         boolean start=action.equals("start")||action.equals("begin");
         String[] bounds=value.split(" / ",2);
+        if(start && !Library.started(entry))return message(chat,"Save reading progress before starting a reread.");
         if(start && bounds.length!=2) return message(chat,"Use "+cmd+"start 0 / 200");
         if(!start && open.isEmpty()) return detail(chat,entry,"No open pass.\n");
         reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,start?"start":action,
@@ -818,7 +822,8 @@ public class TelegramBot {
     String info=name(entry)+" · Ordinary "+Objects.toString(entry.get("chapter"),"")+
         "\nFix ordinary position without activity\n"+cmd+"fix 20";
     var rows=new ArrayList<List<Map<String,String>>>();
-    if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
+    if(open.isEmpty()&&!Library.started(entry)) info+="\nSave reading progress before starting a reread.";
+    else if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
         "\nConfirm this edition’s beginning and endpoint for a full pass\n"+cmd+"begin 0 / 200";
     else {
       var p=open.get();

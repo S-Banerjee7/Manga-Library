@@ -20,9 +20,21 @@ export type Comic = {
   score?: number;
   reason?: string;
 };
+export function hasStarted(e: Entry) {
+  return Boolean(e.chapter?.trim() || Number(e.started));
+}
+
+export function statusBlocked(e: Entry, next: string) {
+  if (next === e.status) return false;
+  if (next === "Plan to Read" && e.chapter?.trim())
+    return !/^0{1,18}(?:\.[0-9]{1,12})?$/.test(e.chapter);
+  return ["On Hold", "Dropped", "Rereading"].includes(next) && !hasStarted(e);
+}
+
 export type Entry = Comic & {
   managed_link?:string; highest_position?:string;
   chapter: string;
+  started?: boolean | number;
   edition?: string;
   can_undo_match?: boolean;
   source_label?: string;

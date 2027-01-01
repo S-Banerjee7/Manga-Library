@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Entry, save, useData, useUI } from "./api";
+import { type Entry, hasStarted, save, useData, useUI } from "./api";
 
 type Pass = {
   uid:string; current_label:string; start_label:string; original_target:string;
@@ -77,7 +77,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
         <button disabled={busy} onClick={()=>apply("partial","Close as a partial reread?")}>Finish partial pass</button>
         <button disabled={busy} onClick={()=>apply("abandon","Abandon this reread? Recorded activity stays in history.")}>Abandon</button>
       </div>
-    </div>:<details>
+    </div>:!hasStarted(e)?<small>Save progress before starting a reread.</small>:<details>
       <summary>Start a separate reread</summary>
       <div className="stack">
         <small>Keep your ordinary chapter and alert threshold. This is optional, even with Rereading status.</small>

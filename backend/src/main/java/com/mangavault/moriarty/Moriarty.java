@@ -242,9 +242,9 @@ public class Moriarty {
       }
       if(q.contains("unread")||q.contains("my completed")||q.contains("my favourites")||q.contains("my favorites")){
         s.require(s.personal());
-        String filter=q.contains("unread")?"chapter='' and status not in ('Completed','Dropped')":
+        String filter=q.contains("unread")?"not "+com.mangavault.library.Library.STARTED_SQL:
             q.contains("completed")?"status='Completed'":"favorite=true";
-        var rows=db.queryForList("select id,revision,title,shelves from entries where owner=? and "+filter+" order by modified desc,id limit 12",id);
+        var rows=db.queryForList("select id,revision,title,shelves from entries e where owner=? and "+filter+" order by modified desc,id limit 12",id);
         return Map.of("answer",rows.isEmpty()?"No matching titles on your shelf.":"Up to twelve recent matches. Choose any to add to an existing collection.",
             "entries",rows,"route","/library");
       }

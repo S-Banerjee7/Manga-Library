@@ -36,8 +36,30 @@ public class Library {
       " from entries e left join catalogue c on c.id=e.manga left join release_feeds rf on"
           + " rf.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id)) left join artwork a on"
           + " a.entry_id=e.id ";
+  // An explicitly saved "0" is a chapter. A blank position or a pass start alone isn't.
+  public static final String STARTED_SQL =
+      "(nullif(trim(e.chapter),'') is not null or exists(select 1 from chapters ch where ch.entry_id=e.id and ch.is_read=1)"
+      + " or exists(select 1 from history ph where ph.entry_id=e.id and ph.source='reread' and not ph.undone))";
+
+  public static boolean started(Map<String,Object> row) {
+    return !Objects.toString(row.get("chapter"),"").isBlank() || Boolean.TRUE.equals(row.get("started"))
+        || (row.get("started") instanceof Number n && n.intValue()!=0);
+  }
+
+  public static String statusProblem(Map<String,Object> row,String next) {
+    if(Set.of("On Hold","Dropped","Rereading").contains(next) && !started(row))
+      return "Save reading progress before choosing "+next+".";
+    String chapter=Objects.toString(row.get("chapter"),"");
+    if("Plan to Read".equals(next) && !chapter.isBlank()) {
+      BigDecimal position=Parser.number(chapter);
+      if(position==null || position.compareTo(BigDecimal.ONE)>=0)
+        return "Plan to Read needs a blank position or a chapter below 1.";
+    }
+    return null;
+  }
+
   static final String COLUMNS =
-      "select e.*, (e.local_bookmark or exists(select 1 from reader_marks rm where rm.owner=e.owner"
+      "select e.*, "+STARTED_SQL+"+0 as started, (e.local_bookmark or exists(select 1 from reader_marks rm where rm.owner=e.owner"
           + " and rm.manga=e.manga and rm.bookmark)) bookmark, c.edition_uid,c.managed_link,c.title canonical,c.aliases,c.cover,(a.entry_id is not null)"
           + " has_art,coalesce(e.summary_override,nullif(c.summary,''),c.managed_summary) summary,rf.latest"
           + " source_label,rf.listed_label"
@@ -105,8 +127,8 @@ public class Library {
     }
     if ("true".equals(f.get("alertBookmarks"))) sql+=" and (e.local_bookmark or exists(select 1 from reader_marks b where b.owner=e.owner and b.manga=e.manga and b.bookmark))";
     if ("true".equals(f.get("tracked"))) sql+=" and exists(select 1 from lily_tracking lt where lt.entry_id=e.id)";
-    if ("true".equals(f.get("unread"))) sql+=" and e.chapter=''";
-    if ("true".equals(f.get("started"))) sql+=" and e.chapter<>''";
+    if ("true".equals(f.get("unread"))) sql+=" and not "+STARTED_SQL;
+    if ("true".equals(f.get("started"))) sql+=" and "+STARTED_SQL;
     for (String key :
         List.of("status", "format", "sync_state", "rating", "shelves", "genres", "tags")) {
       String val = f.getOrDefault(key, "");
@@ -279,7 +301,7 @@ public class Library {
   }
 
   public Map<String, Object> lock(long owner, long id, long rev) {
-    var e = db.queryForMap("select * from entries where owner=? and id=? for update", owner, id);
+    var e = db.queryForMap("select e.*, "+STARTED_SQL+"+0 as started from entries e where e.owner=? and e.id=? for update", owner, id);
     if (((Number) e.get("revision")).longValue() != rev) throw new IllegalStateException();
     return e;
   }
@@ -380,13 +402,14 @@ public class Library {
   private void transition(Map<String,Object> old,String next,boolean confirmed,String origin) {
     if(!STATUSES.contains(next)) throw new IllegalArgumentException("Unknown reading status");
     if(next.equals(old.get("status"))) return;
+    String problem=statusProblem(old,next);
+    if(problem!=null) throw new IllegalArgumentException(problem);
     boolean drop="Dropped".equals(next), resume="Dropped".equals(old.get("status"));
     if(drop && !confirmed) throw new IllegalArgumentException("Confirm dropping this title first.");
     Object id=old.get("id"), owner=old.get("owner");
     db.update("update entries set status_since=now(6) where id=?",id);
     if(drop) db.update("update rereads set phase='paused' where entry_id=? and phase='active'",id);
-    if(resume) event(id,"Dropped","Resumed",origin);
-    if(drop || "On Hold".equals(next)) event(id,old.get("chapter"),next,origin);
+    event(id,old.get("status"),next,origin);
     if(drop || resume) {
       // Don't deliver a backlog after resuming, including a pre-library bookmark alert.
       db.update("update lily_inbox set dismissed=true,opened=true where owner=? and (entry_id=? or manga=?)",
@@ -516,8 +539,15 @@ public class Library {
 
   private void change(long id, String old, String label, String source,String origin,String reversal) {
     Parser.validate("entry", label);
-    if("manual".equals(source) && !label.isEmpty())
-      db.update("update entries set status='Reading',status_since=now(6) where id=? and status in ('Unclassified','On Hold','Plan to Read')",id);
+    if("manual".equals(source) && !label.isEmpty()) {
+      String status=db.queryForObject("select status from entries where id=? for update",String.class,id);
+      BigDecimal position=Parser.number(label);
+      if("Unclassified".equals(status) || "On Hold".equals(status) ||
+          ("Plan to Read".equals(status) && position!=null && position.compareTo(BigDecimal.ONE)>=0)) {
+        db.update("update entries set status='Reading',status_since=now(6) where id=?",id);
+        event(id,status,"Reading",origin);
+      }
+    }
     db.update(
         "insert into history(entry_id,previous,current_label,source,origin,prior_read) select"
             + " id,chapter,?,?,?,last_read from entries where id=? and chapter=?",

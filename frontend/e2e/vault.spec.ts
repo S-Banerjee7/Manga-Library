@@ -61,6 +61,7 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   await expect(page.getByLabel("Reading status")).toBeVisible();
   await button("Rate 4.5").click();
   await expect(button("Clear rating")).toHaveText("4.5");
+  const initialStatus=await page.getByLabel("Reading status").inputValue();
   await page.getByLabel("Reading status").selectOption("Reading");
   await page.getByLabel("Notes").fill("Keep this note");
   await button("Save details").click();
@@ -131,7 +132,10 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
       status: "Reading",
       notes: "Keep this note",
     });
-    expect(restored.history.length).toBe(5);
+    expect(restored.history.filter((h:any)=>h.source!=="status")).toHaveLength(5);
+    const changes=restored.history.filter((h:any)=>h.source==="status");
+    expect(changes.map((h:any)=>[h.previous,h.current_label])).toEqual(
+      initialStatus==="Reading"?[]:[[initialStatus,"Reading"]]);
     expect(restored.sessions[0]).toMatchObject({uid:backup.sessions[0].uid,current_label:"12.5a",phase:"paused"});
     expect(restored.history.map((h:any)=>[h.event_uid,h.session_uid,h.report_day,h.reverses]))
       .toEqual(backup.history.map((h:any)=>[h.event_uid,h.session_uid,h.report_day,h.reverses]));

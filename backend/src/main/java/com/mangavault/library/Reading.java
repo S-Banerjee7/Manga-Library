@@ -82,6 +82,7 @@ public class Reading {
         """,String.class,id);
     String before,after,session,reverse=null,source="pass-"+c.action;
     if("start".equals(c.action)){
+      require(Library.started(entry),"Save reading progress before starting a reread.");
       before=position(c.label);
       after=position(c.target);
       session=event;

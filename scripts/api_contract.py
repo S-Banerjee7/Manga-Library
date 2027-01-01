@@ -133,7 +133,7 @@ model("Comment","id:integer parent:integer reply_to:integer body name author_rol
 model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
-model("Entry","id:integer title original_title custom_alert:flag canonical format chapter edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
+model("Entry","id:integer title original_title custom_alert:flag canonical format chapter started:flag edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
 model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses")
 model("Release","label date title readerUrl")
 model("SourceMapping","key method edition format language remote endpoint chapter rows label title synopsis identity permission pages:integer hours:integer priority:integer bearer:boolean")
