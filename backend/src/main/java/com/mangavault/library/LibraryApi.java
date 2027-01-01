@@ -33,7 +33,7 @@ class LibraryApi {
 
   @PostMapping("/library")
   long add(@RequestBody Add a) {
-    return service.add(owner.id(), a);
+    return service.create(owner.id(), a, "Website");
   }
 
   @GetMapping("/library/{id}")

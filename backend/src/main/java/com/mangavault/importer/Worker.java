@@ -54,7 +54,7 @@ class Worker {
                       owner,
                       key(title));
               if (existing.isEmpty()) {
-                target = library.add(owner, new Library.Add(title, label, null));
+                target = library.create(owner, new Library.Add(title, label, null), "Import");
                 revision = 0L;
                 result = "applied";
               } else {

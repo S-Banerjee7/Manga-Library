@@ -132,7 +132,8 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
       status: "Reading",
       notes: "Keep this note",
     });
-    expect(restored.history.filter((h:any)=>h.source!=="status")).toHaveLength(5);
+    expect(restored.history.filter((h:any)=>!["initial","status"].includes(h.source))).toHaveLength(5);
+    expect(restored.history.filter((h:any)=>h.source==="initial").map((h:any)=>h.current_label)).toEqual(["121"]);
     const changes=restored.history.filter((h:any)=>h.source==="status");
     expect(changes.map((h:any)=>[h.previous,h.current_label])).toEqual(
       initialStatus==="Reading"?[]:[[initialStatus,"Reading"]]);
@@ -289,4 +290,32 @@ test("Mail separates credentials, template previews and channel policies",async(
   await page.setViewportSize({width:1440,height:900});
   await page.getByRole("button",{name:"Desktop",exact:true}).click();
   await expect(frame.getByText("Manage alerts",{exact:false})).toBeVisible();
+});
+
+test("local creation opens the persisted edition and distinguishes unread from chapter zero", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  for (const chapter of ["","0"]){
+    await page.getByRole("button",{name:"Add title",exact:true}).click();
+    const modal=page.locator("dialog.titleDialog");
+    await modal.getByLabel("Title",{exact:true}).fill("Edition fixture "+Date.now());
+    await modal.locator("select[name=format]").selectOption("manhwa");
+    await modal.getByLabel("Current chapter").fill(chapter);
+    await expect(modal.getByLabel("Publication status").locator("option").filter({hasText:"Ongoing"})).toHaveCount(1);
+    const result=page.waitForResponse(r=>r.url().endsWith("/api/titles") && r.request().method()==="POST");
+    await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+    const response=await result;
+    expect(response.ok()).toBeTruthy();
+    const id=await response.json();
+    await expect(modal).toHaveCount(0);
+    await expect(page).toHaveURL(new RegExp("/title/"+id+"$"));
+    const saved=await (await page.request.get("/api/library/"+id)).json();
+    expect(saved.edition).toBe("manhwa");
+    expect(!!saved.started).toBe(chapter==="0");
+    const status=page.locator("select[name=status]");
+    for(const name of ["Dropped","On Hold","Rereading"]){
+      const option=status.locator("option").filter({hasText:new RegExp("^"+name+"$")});
+      await expect(option).toHaveJSProperty("disabled",chapter==="");
+    }
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  }
 });

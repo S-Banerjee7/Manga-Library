@@ -430,9 +430,13 @@ public class TelegramBot {
       }
       case "/add" -> {
         if (arg.isBlank()) return message(chat,"Use /add followed by a title.");
-        var existing = library.list(owner,Map.of("name",arg,"size","8"));
-        if (existing.rows().stream().anyMatch(e->exact(e,arg))) return results(chat,existing);
-        long id = library.add(owner,new Library.Add(arg,"",null));
+        var typed=java.util.regex.Pattern.compile("(?i)^\\[(manga|manhwa|manhua|novel|oel|other)\\]\\s+(.+)$").matcher(arg);
+        boolean specified=typed.matches();
+        String name=specified?typed.group(2).trim():arg;
+        String format=specified?typed.group(1).toLowerCase(Locale.ROOT):null;
+        var existing = library.list(owner,Map.of("name",name,"size","8"));
+        if (existing.rows().stream().anyMatch(e->exact(e,name))) return results(chat,existing);
+        long id = library.create(owner,new Library.Add(name,"",null,format,false),"Telegram");
         return detail(chat,library.one(owner,id),"Added to your library.\n");
       }
       case "/plus", "/mark" -> {
@@ -630,7 +634,7 @@ public class TelegramBot {
       case "/read" -> { return preview(chat,entry,label,explicit); }
       case "/undo" -> {
         if("Dropped".equals(entry.get("status"))) return frozen(chat,entry);
-        String previous=db.queryForObject("select previous from history where entry_id=? and undone=0 and source='manual' order by id desc limit 1",String.class,id);
+        String previous=db.queryForObject("select previous from history where entry_id=? and undone=0 and source in ('manual','first') order by id desc limit 1",String.class,id);
         String code=nonce();
         clearRemoval(chat);
         db.update("update telegram_links set pending_title=null,pending_code=?,pending_id=?,pending_rev=?,pending_label='!undo',pending_until=timestampadd(minute,5,now()) where chat_id=?",code,id,revision,chat);

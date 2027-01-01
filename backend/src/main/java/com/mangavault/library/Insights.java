@@ -57,8 +57,9 @@ public class Insights {
             select e.id,e.title,e.chapter,c.title canonical,coalesce(c.format,e.edition,'Unknown') kind,
               coalesce(e.genre_override,c.genres) genre,coalesce(e.tag_override,c.tags) tags,
               coalesce(e.publication_override,c.publication,'unknown') publication,rf.latest,rf.problem,
-              e.manga,e.favorite,e.rating,e.sync_state
+              e.manga,e.favorite,e.rating,e.sync_state,
             """
+                + Library.STARTED_SQL + "+0 as started "
                 + Library.FROM
                 + " where e.owner=?",
             account);
@@ -77,16 +78,15 @@ public class Insights {
       if (row.get("rating") != null) rated++;
       if (Boolean.TRUE.equals(row.get("favorite"))
           || "1".equals(String.valueOf(row.get("favorite")))) favorites++;
-      String label = (String) row.get("chapter");
-      if (!label.isBlank()) started++;
+      if (Library.started(row)) started++;
       add(gaps, coverage(row));
     }
     var activity =
         db.queryForList(
             """
-            select h.report_day,h.entry_id,h.previous,h.current_label,unix_timestamp(h.happened) event_time,coalesce(c.title,e.title) title
+            select h.report_day,h.entry_id,h.source,h.previous,h.current_label,unix_timestamp(h.happened) event_time,coalesce(c.title,e.title) title
             from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-            where e.owner=? and h.source in ('manual','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
+            where e.owner=? and h.source in ('manual','first','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
             """,
             account,
             first.atStartOfDay(tz).toEpochSecond(),first,today);
@@ -104,7 +104,7 @@ public class Insights {
       Long id = ((Number) row.get("entry_id")).longValue();
       active.merge(id, 1, Integer::sum);
       names.put(id, (String) row.get("title"));
-      gain=gain.add(Releases.forwardGain((String)row.get("previous"),(String)row.get("current_label")));
+      gain=gain.add(Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
     }
     var trend = new LinkedHashMap<LocalDate, Integer>();
     int step = days == 365 ? 14 : days == 90 ? 3 : 1;

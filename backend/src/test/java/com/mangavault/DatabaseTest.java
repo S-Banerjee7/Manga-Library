@@ -483,6 +483,31 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void formatsAndExplicitFirstReadingSurviveIndependentChanges() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('format-check','fixture','USER')");
+    long user=jdbc.queryForObject("select id from accounts where username='format-check'",Long.class);
+    for(String format:List.of("manga","manhwa","manhua","novel","oel","other")){
+      var request=new Library.Add("Fixture "+format,"158",null,format,false);
+      long key=library.create(user,request,"Website");
+      assertEquals(format,library.one(user,key).get("edition"));
+      assertEquals("initial",library.history(user,key).getFirst().get("source"));
+      assertThrows(IllegalArgumentException.class,()->library.create(user,request,"Website"));
+    }
+    assertEquals(6,library.list(user,Map.of()).total());
+    assertThrows(IllegalArgumentException.class,()->library.create(user,
+        new Library.Add("Invalid","",null,"unlisted",false),"Website"));
+    long id=library.create(user,new Library.Add("Reading now","12.5",null,"novel",true),"Website");
+    var history=library.history(user,id);
+    assertEquals("first",history.getFirst().get("source"));
+    assertEquals("",history.getFirst().get("previous"));
+    assertEquals(12.5,((Number)((Map<?,?>)reading.lifetime(user).get("activity")).get("total")).doubleValue());
+    library.move(user,new Library.Step(id,1,"undo","",null),"Telegram");
+    assertFalse(Library.started(library.one(user,id)));
+    assertEquals(0,((Number)((Map<?,?>)reading.lifetime(user).get("activity")).get("total")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void unreadGuardsApplyAcrossChannelsAndKeepRealZero() {
     jdbc.update("insert into accounts(username,password_hash,role) values('unread-check','fixture','USER')");
     long user=jdbc.queryForObject("select id from accounts where username='unread-check'",Long.class);
@@ -509,6 +534,9 @@ class DatabaseTest {
         library.move(user,new Library.Step(key,2,"set","1",null),"Website");
         assertEquals("Reading",library.one(user,key).get("status"));
         assertEquals("Plan to Read",library.history(user,key).get(1).get("previous"));
+        library.move(user,new Library.Step(key,3,"undo","",null),"Telegram");
+        assertEquals("Plan to Read",library.one(user,key).get("status"));
+        assertEquals(label,library.one(user,key).get("chapter"));
       }else{
         assertThrows(IllegalArgumentException.class,()->library.quick(user,key,
             new Library.Quick(1,"Plan to Read",null,null,false),"Website"));
@@ -566,6 +594,12 @@ class DatabaseTest {
     assertEquals("Reading",library.one(user,id).get("status"));
     assertEquals(7,library.history(user,id).size());
     assertEquals("On Hold",library.history(user,id).get(1).get("previous"));
+    library.move(user,new Library.Step(id,6,"undo","",null),"Telegram");
+    assertEquals("On Hold",library.one(user,id).get("status"));
+    assertEquals("012.5a",library.one(user,id).get("chapter"));
+    var reversed=library.history(user,id);
+    assertEquals(reversed.get(2).get("event_uid"),reversed.get(0).get("reverses"));
+    assertEquals(reversed.get(3).get("event_uid"),reversed.get(1).get("reverses"));
     assertEquals("17",library.one(user,id).get("chapter"));
   }
 

@@ -73,6 +73,9 @@ export function TitleDialog({
     [disabled, disable] = useState(e?.feed === "off");
   const [readerPattern, pattern] = useState(e?.reader_pattern || "");
   const [through, setThrough] = useState("");
+  const [format, setFormat] = useState("");
+  const [position, setPosition] = useState("");
+  const saving = useUI((s) => s.saving);
   const [manual, labels] = useState(initial),
     [loading, busy] = useState(false);
   const [fields, set] = useState<Lookup>({
@@ -129,11 +132,14 @@ export function TitleDialog({
         className="stack"
         onSubmit={async (ev) => {
           ev.preventDefault();
-          const chapter = new FormData(ev.currentTarget).get("chapter");
+          const form = new FormData(ev.currentTarget);
+          const chapter = form.get("chapter");
           const result = await save(
             e ? "library/" + e.id + "/details" : "titles",
             {
               ...fields,
+              format: e ? undefined : format || null,
+              readNow: !e && form.get("intent") === "now",
               genre: e && !looked ? null : fields.genre,
               tags: e && !looked ? null : fields.tags,
               chapter,
@@ -148,6 +154,10 @@ export function TitleDialog({
             e ? "PUT" : "POST",
             e ? "Updated title" : "Added to library",
           );
+          if (!e && result && (typeof result !== "number" || !Number.isSafeInteger(result) || result < 1)) {
+            notify("Check your library before trying again.");
+            return;
+          }
           if (result) {
             close();
             if (!e) nav("/title/" + result);
@@ -176,8 +186,21 @@ export function TitleDialog({
             </label>
             <label>
               Current chapter
-              <input name="chapter" maxLength={100} placeholder="Last read" />
+              <input name="chapter" maxLength={100} placeholder="Last read" value={position} onChange={ev=>setPosition(ev.target.value)} />
             </label>
+            <label>Format
+              <select name="format" value={format} onChange={ev=>setFormat(ev.target.value)}>
+                <option value="">Automatic</option>
+                {["Manga","Manhwa","Manhua","Novel","Other","OEL"].map(name=>
+                  <option key={name} value={name.toLowerCase()}>{name}</option>)}
+              </select>
+            </label>
+            {position.trim() && <label>Starting position
+              <select name="intent" defaultValue="prior">
+                <option value="prior">Already read</option>
+                <option value="now">Record as reading now</option>
+              </select>
+            </label>}
           </div>
         )}
         <div className="sourceBox stack small">
@@ -325,11 +348,11 @@ export function TitleDialog({
         <label>
           Publication status
           <select
-            value={fields.publication}
+            value={fields.publication==="ongoing"?"releasing":fields.publication}
             onChange={(ev) => set({ ...fields, publication: ev.target.value })}
           >
             <option value="">Use catalogue status</option>
-            {Object.entries(publications).map(([k, v]) => (
+            {Object.entries(publications).filter(([key])=>key!=="ongoing").map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -363,7 +386,7 @@ export function TitleDialog({
             Use catalogue cover
           </button>
         )}
-        <Button disabled={loading}>
+        <Button disabled={loading || saving}>
           {e ? "Save source & details" : "Add to library"}
         </Button>
       </form>

@@ -62,6 +62,11 @@ public class Releases {
     return position(s).base;
   }
 
+  // A deliberate first reading has a known zero baseline. Do not reinterpret old blank labels.
+  public static BigDecimal recordedGain(String source,String from,String to) {
+    return forwardGain("first".equals(source) && "".equals(from) ? "0" : from,to);
+  }
+
   /** Recorded movement only. Blank is unknown and literal zero is a valid baseline. */
   public static BigDecimal forwardGain(String from,String to) {
     BigDecimal first=order(from), last=order(to);

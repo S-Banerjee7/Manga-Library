@@ -60,10 +60,10 @@ public class Reading {
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
         select h.previous,h.current_label,h.source,h.report_day from history h
-        join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','reread')
+        join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','first','reread')
         """,rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
-      gains.merge(bucket,Releases.forwardGain(rs.getString(1),rs.getString(2)),BigDecimal::add);
+      gains.merge(bucket,Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2)),BigDecimal::add);
     },reader);
     gains.put("total",gains.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add));
     return Map.of("activity",gains,"sessions",db.queryForList("""

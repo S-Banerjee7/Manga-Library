@@ -16,7 +16,9 @@ public class Library {
 
   public record Page(List<Map<String, Object>> rows, long total) {}
 
-  public record Add(String title, String chapter, Long manga) {}
+  public record Add(String title, String chapter, Long manga, String format, Boolean readNow) {
+    public Add(String title,String chapter,Long manga) { this(title,chapter,manga,null,null); }
+  }
 
   public record Edit(
       Long revision,
@@ -306,19 +308,50 @@ public class Library {
     return e;
   }
 
+  public long create(long owner,Add a,String origin) {
+    String label=Parser.clean(a.chapter);
+    // Serialize interactive creates for this owner. Restore and the import worker already own their transactions.
+    if(!"Import".equals(origin)){
+      db.queryForObject("select id from accounts where id=? for update",Long.class,owner);
+      if(!db.queryForList("""
+          select id from entries where owner=? and
+            ((title_key=? and (edition is null or ? is null or edition=?)) or manga=?)
+            limit 1 for update
+          """,owner,Parser.key(a.title),Matches.format(a.format),Matches.format(a.format),a.manga).isEmpty())
+        throw new IllegalArgumentException("Check your library for this title or choose a different edition.");
+    }
+    boolean now=Boolean.TRUE.equals(a.readNow);
+    if(now && Parser.number(label)==null) throw new IllegalArgumentException("Enter a numeric chapter to record reading now.");
+    long id=add(owner,new Add(a.title,now?"":label,a.manga,a.format,null));
+    if(now) move(owner,new Step(id,((Number)one(owner,id).get("revision")).longValue(),"set",label,null),origin);
+    else if(!label.isBlank()){
+      db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,'',?,'initial',?)",id,label,origin);
+      Reading.stamp(db,id,null,null,null);
+    }
+    return id;
+  }
+
+  void compatible(String format,Long manga) {
+    if(format!=null && manga!=null && !format.equals(db.queryForObject(
+        "select format from catalogue where id=?",String.class,manga)))
+      throw new IllegalArgumentException("Choose a matching edition for this format.");
+  }
+
   public long add(long owner, Add a) {
     String title = Parser.clean(a.title), label = Parser.clean(a.chapter);
     Parser.validate(title, label);
+    String format=Matches.format(a.format);
+    compatible(format,a.manga);
     db.update(
-        "insert into entries(owner,title,title_key,chapter,position_num,manga,sync_state)"
-            + " values(?,?,?,?,?,?,?)",
+        "insert into entries(owner,title,title_key,chapter,position_num,manga,sync_state,edition)"
+            + " values(?,?,?,?,?,?,?,?)",
         owner,
         title,
         Parser.key(title),
         label,
         Parser.number(label),
         a.manga,
-        a.manga == null ? "queued" : "matched");
+        a.manga == null ? "queued" : "matched",format);
     long id = db.queryForObject("select last_insert_id()", Long.class);
     if (a.manga != null) adoptFavorite(db, id);
     return id;
@@ -427,9 +460,18 @@ public class Library {
   }
 
   private void event(Object id,Object before,String after,String origin) {
+    event(id,before,after,origin,null,null);
+  }
+
+  // The paired status UUID travels with the existing event UUIDs across export and restore.
+  private static String statusId(String operation) {
+    return UUID.nameUUIDFromBytes(("reading-status/"+operation).getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
+  }
+
+  private void event(Object id,Object before,String after,String origin,String event,String reversal) {
     db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,?,?,'status',?)",
         id,before,after,origin);
-    Reading.stamp(db,id,null,null,null);
+    Reading.stamp(db,id,event,null,reversal);
   }
 
   public void holdInactive() {
@@ -459,6 +501,7 @@ public class Library {
     Parser.validate(title, "");
     Long manga = a.manga == null ? (Long) old.get("manga") : a.manga;
     boolean relink = !Objects.equals(old.get("manga"), manga);
+    if(relink && !restoring) compatible((String)old.get("edition"),manga);
     db.update(
         "update entries set"
             + " original_title=coalesce(original_title,title),title=?,title_key=?,status=?,rating=?,favorite=?,notes=?,shelves=?,manga=?,sync_state=?,revision=revision+1,modified=now(6)"
@@ -507,13 +550,14 @@ public class Library {
           case "undo" -> {
             var h =
                 db.queryForMap(
-                    "select h.* from history h where h.entry_id=? and not h.undone and h.source='manual' "+
+                    "select h.* from history h where h.entry_id=? and not h.undone and h.source in ('manual','first') "+
                     "and not exists(select 1 from history newer where newer.entry_id=h.entry_id and newer.id>h.id "+
-                    "and newer.session_uid is null and newer.source not in ('manual','undo','status')) order by h.id desc limit 1",
+                    "and newer.session_uid is null and newer.source not in ('manual','first','undo','status')) order by h.id desc limit 1",
                     s.id);
             if (!old.equals(h.get("current_label")))
               throw new IllegalArgumentException("Progress has since changed");
             reversal=Objects.toString(h.get("event_uid"),UUID.randomUUID().toString());
+            restorePairedStatus(s.id,e,h,reversal,origin);
             db.update("update history set undone=1,event_uid=? where id=?",reversal,h.get("id"));
             db.update("update entries set last_read=? where id=?", h.get("prior_read"), s.id);
             yield (String) h.get("previous");
@@ -521,6 +565,27 @@ public class Library {
           default -> throw new IllegalArgumentException("Unknown action");
         };
     if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal);
+  }
+
+  private void restorePairedStatus(long id,Map<String,Object> entry,Map<String,Object> progress,String operation,String origin) {
+    String receipt=statusId(operation);
+    var links=db.queryForList("""
+        select id,previous,current_label from history where entry_id=? and source='status'
+        and event_uid=? and id<? and not undone for update
+        """,id,receipt,progress.get("id"));
+    if(links.isEmpty()) return; // Never infer an automatic change from adjacent legacy events.
+    var link=links.getFirst();
+    String prior=(String)link.get("previous");
+    if(links.size()!=1 || !"Reading".equals(link.get("current_label")) ||
+        !"Reading".equals(entry.get("status")) ||
+        !Set.of("On Hold","Plan to Read","Unclassified").contains(prior) ||
+        Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select 1 from history where entry_id=? and id>? and source='status' and not undone)
+            """,Boolean.class,id,progress.get("id"))))
+      throw new IllegalArgumentException("Reading status has since changed. Use Fix a mistake.");
+    db.update("update history set undone=1 where id=?",link.get("id"));
+    db.update("update entries set status=?,status_since=now(6) where id=?",prior,id);
+    event(id,"Reading",prior,origin,null,receipt);
   }
 
   public void bulk(long owner, List<Step> steps) {
@@ -539,24 +604,27 @@ public class Library {
 
   private void change(long id, String old, String label, String source,String origin,String reversal) {
     Parser.validate("entry", label);
+    String operation=UUID.randomUUID().toString();
     if("manual".equals(source) && !label.isEmpty()) {
       String status=db.queryForObject("select status from entries where id=? for update",String.class,id);
       BigDecimal position=Parser.number(label);
       if("Unclassified".equals(status) || "On Hold".equals(status) ||
           ("Plan to Read".equals(status) && position!=null && position.compareTo(BigDecimal.ONE)>=0)) {
         db.update("update entries set status='Reading',status_since=now(6) where id=?",id);
-        event(id,status,"Reading",origin);
+        event(id,status,"Reading",origin,statusId(operation),null);
       }
     }
-    db.update(
+    boolean first="manual".equals(source) && old.isBlank() && Parser.number(label)!=null;
+    int changes=db.update(
         "insert into history(entry_id,previous,current_label,source,origin,prior_read) select"
             + " id,chapter,?,?,?,last_read from entries where id=? and chapter=?",
         label,
-        source,
+        first?"first":source,
         origin,
         id,
         old);
-    Reading.stamp(db,id,null,null,reversal);
+    if(changes!=1)throw new IllegalStateException("The reading position changed.");
+    Reading.stamp(db,id,operation,null,reversal);
     db.update(
         "update entries set"
             + " chapter=?,position_num=?,last_read=if(?='manual',now(6),last_read),modified=now(6),revision=revision+1"
