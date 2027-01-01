@@ -178,7 +178,7 @@ export default function Analytics() {
           {[
             [CalendarDays, "Active days", m.activeDays],
             [Flame, "Best streak", m.best + "d"],
-            [TrendingUp, "Forward progress", "+" + m.gain],
+            [TrendingUp, "Reading credit", "+" + m.gain],
             [Layers, "Titles updated", m.titles],
           ].map(([Icon, label, n]: any) => (
             <div key={label}>
@@ -191,9 +191,9 @@ export default function Analytics() {
           ))}
         </div>
         <small>Through today · {m.zone?.replaceAll("_"," ")} · {m.streak} consecutive {m.streak===1?"day":"days"} in this period
-          {m.activeDays>0&&<> · {(m.gain/m.activeDays).toLocaleString(undefined,{maximumFractionDigits:2})} chapters of forward progress per active day</>}
+          {m.activeDays>0&&<> · {(m.gain/m.activeDays).toLocaleString(undefined,{maximumFractionDigits:2})} chapters per active day</>}
         </small>
-        <small>Forward progress adds increases between known chapter numbers. A correction or reread can cover the same chapter twice. Undo removes the original update.</small>
+        <small>Each pass counts separately. Moving back removes the affected credit from its original date.</small>
         {m.updates ? (
           <>
             <small>
@@ -263,7 +263,7 @@ export default function Analytics() {
           </p>
         )}
         <small>
-          Only changes you make count. Undo removes a change. Moving from chapter 10 to 15 adds 5 to your progress, even if you skipped chapters.
+          Saved positions add no credit. Reading counts once per pass. Corrections and undo adjust the original days.
         </small>
         {m.leaders.length > 0 && (
           <>

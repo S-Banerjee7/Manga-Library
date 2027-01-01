@@ -2446,6 +2446,12 @@
           "activity": {
             "$ref": "#/components/schemas/ActivityTotals"
           },
+          "datedDays": {
+            "type": "integer"
+          },
+          "longest": {
+            "type": "integer"
+          },
           "sessions": {
             "items": {
               "$ref": "#/components/schemas/PassCount"

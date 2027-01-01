@@ -86,8 +86,8 @@ public class Insights {
             """
             select h.report_day,h.entry_id,h.active_gain,h.source,h.previous,h.current_label,unix_timestamp(h.happened) event_time,coalesce(c.title,e.title) title
             from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-            where e.owner=? and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0) and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
-            """,
+            where e.owner=? and %s and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
+            """.formatted(com.mangavault.library.Reading.ACTIVE),
             account,
             first.atStartOfDay(tz).toEpochSecond(),first,today);
     var daily = new TreeMap<LocalDate, Integer>();

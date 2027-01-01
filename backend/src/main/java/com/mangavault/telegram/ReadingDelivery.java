@@ -197,9 +197,9 @@ class ReadingDelivery {
       }
       if(milestones)for(var row:db.queryForList("""
         select distinct e.id,e.chapter from entries e join history h on h.entry_id=e.id and h.current_label=e.chapter
-        where e.owner=? and not h.undone and h.source in ('manual','first') and (h.active_gain is null or h.active_gain>0) and h.happened>timestampadd(minute,-60,utc_timestamp())
+        where e.owner=? and %s and h.source<>'reread' and h.happened>timestampadd(minute,-60,utc_timestamp())
         and e.chapter in ('10','25','50','100','200','500','1000') and not e.alerts_excluded limit 20
-        """,owner))
+        """.formatted(com.mangavault.library.Reading.ACTIVE),owner))
         extra(new Event(owner,num(row,"id"),null,null,Kind.Milestone,str(row,"chapter"),row.get("id")+":"+row.get("chapter")));
     }
   }

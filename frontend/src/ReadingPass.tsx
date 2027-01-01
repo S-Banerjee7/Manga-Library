@@ -7,20 +7,36 @@ type Pass = {
 };
 type Lifetime = {
   activity:Record<"ordinary"|"legacy"|"reread"|"total"|"verified"|"reported",number>;
+  datedDays:number;longest:number;
   sessions:{phase:string;amount:number}[];
 };
 
 export function LifetimeActivity(){
-  const {data}=useData<Lifetime>("reading");
-  if(!data)return null;
+  const {data,isError,refetch}=useData<Lifetime>("reading");
+  if(isError)return <button onClick={()=>refetch()}>Retry reading activity</button>;
+  if(!data)return <div className="skeleton"/>;
   const a=data.activity;
-  return <section className="panel stack">
+  const parts=[
+    {name:"Ordinary",amount:a.ordinary,color:"#55cfbc"},
+    {name:"Rereads",amount:a.reread,color:"#ac93ed"},
+    {name:"Earlier activity",amount:a.legacy,color:"#e4b464"},
+  ];
+  const number=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:12});
+  return <section className="panel stack" aria-label="Reading activity totals">
     <h2>All-time reading activity</h2>
-    <strong>{a.total} chapters recorded</strong>
-    <span>Ordinary {a.ordinary} · Rereads {a.reread} · Earlier activity {a.legacy}</span>
-    <span>Verified chapters {a.verified} · Reader-reported {a.reported}</span>
-    <small>Rereads are included once. Earlier records have no reliable session or original time zone. Each pass counts separately. Corrections remove credit.</small>
-    <span>{data.sessions.find(s=>s.phase==="full")?.amount||0} confirmed full passes · {data.sessions.find(s=>s.phase==="partial")?.amount||0} partial passes</span>
+    {a.total>0?<><strong style={{fontSize:"clamp(1.6rem,4vw,2.5rem)",overflowWrap:"anywhere"}}>{number(a.total)} chapters recorded</strong>
+      <div aria-hidden="true" style={{display:"flex",height:10,borderRadius:10,overflow:"hidden"}}>
+        {parts.map(p=><span key={p.name} style={{width:(100*p.amount/a.total)+"%",background:p.color}}/>)}
+      </div>
+      <div className="row wrap">{parts.map(p=><span key={p.name} style={{borderInlineStart:"3px solid "+p.color,paddingInlineStart:8}}>
+        {p.name} <b>{number(p.amount)}</b></span>)}</div>
+      {a.verified+a.reported>0&&<small>Verified chapters {number(a.verified)} · Reader-reported {number(a.reported)}</small>}
+      {data.datedDays>0&&<span>{data.datedDays} active days with recorded dates · Longest streak {data.longest} days</span>}
+    </>:<p>No credited reading yet. Saved positions stay separate.</p>}
+    {data.sessions.length>0&&<span>{data.sessions.find(s=>s.phase==="full")?.amount||0} confirmed full passes · {data.sessions.find(s=>s.phase==="partial")?.amount||0} partial passes</span>}
+    {a.legacy>0&&<details><summary>About earlier activity</summary>
+      <small>These records lack their original reporting date or time zone. They count toward the total and stay outside dated streaks.</small>
+    </details>}
   </section>;
 }
 

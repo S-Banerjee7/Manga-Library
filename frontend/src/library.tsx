@@ -1,7 +1,7 @@
 import {useBackground} from "./Backgrounds";
 import {AskButton} from "./Moriarty";
 import { ReadingPass } from "./ReadingPass";
-import {hourHere} from "./clock";
+import {hourHere,calendarDate,eventTime,readerZone} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
@@ -1102,7 +1102,11 @@ export function HistoryPage({ id }: { id?: number }) {
               {h.reverses?" · Undo":h.source==="initial"?" · Starting position":h.origin && h.source!=="manual" && h.source!=="first" && " · "+h.source}
               {h.activity_basis==="reported"?" · Reader-reported":h.activity_basis==="verified"?" · Verified chapters":""}
               {!!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
-            <time dateTime={h.happened}>{h.report_day || date(h.happened)}{h.undone ? " · Undone" : ""}</time>
+            <time dateTime={h.happened} style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>
+              {eventTime(h.happened||h.report_day)}{h.undone ? " · Undone" : ""}
+              {h.report_day&&h.happened&&h.report_zone&&h.report_zone!==readerZone&&
+                <small> · Recorded for {calendarDate(h.report_day)} ({h.report_zone})</small>}
+            </time>
           </div>
         ))
       ) : (
@@ -1153,7 +1157,7 @@ export function Updates() {
             <Link to={"/title/" + u.id}>{u.title}</Link>
             <span>{u.before_total} → <b>{u.after_total}</b></span>
             <UpdateSource update={u}/>
-            <time dateTime={u.detected}>{date(u.detected)}</time>
+            <time dateTime={u.detected}>{eventTime(u.detected)}</time>
           </div>
         ))}</div>
       ) : (

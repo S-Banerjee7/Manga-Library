@@ -186,3 +186,11 @@ This table amends the O, N, A and S rows above. Later owner decisions take prece
 
 - [ ] C1.8 Keep positions, reader reports and independently verified sequences distinct. Freeze report day, zone, pass, channel and basis. Import at 158 gives zero by default. Explicit 1–158 gives 158. Reporting 100 → 158 gives 58. No generated chapters. Reconcile later evidence without rewriting reported history.
 - [ ] C1.9 Count only active pass intervals. Gross forward movement of 81 in the correction fixture leaves 51 active, then 50 after undo. A second pass is independent. Exercise restart, export, old backups, late evidence, concurrent retries, website, Lily and approved Moriarty calls.
+
+### C1 checkpoint evidence · 1 January 2027
+
+| Scope | Branch evidence | Still required |
+|---|---|---|
+| C1.1–C1.5, C1.8–C1.9 | f2a80760 adds V33, ReadingSequence, history preferences, pass boundaries and reversal handling. 27521029 adds explicit counts, a separate reported basis and regression cases in DatabaseTest and vault.spec.ts. | Verify web, Lily, imports, later partial lists and exact eligibility. Resolve ambiguous corrections to unordered specials. Keep AI expansion paused. |
+| C1.6 | CalendarReport and CalendarBoards compare elapsed periods. Reading.ACTIVE centralizes inclusion. ReadingPass, clock and readingTools tests cover totals and civil dates. | Verify the current head in CI and browsers. Check source-change events independently. |
+| C1.7 | Run 53154165887 passed all 15 upgrade cases and 3 restore cases. Two other tests failed and fixes are in 27521029. | Recheck run 53154963656 and the latest branch run. Exercise populated V33 recovery with mixed evidence and settings. |

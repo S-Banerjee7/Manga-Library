@@ -12,3 +12,21 @@ test("reading plan separates unknown gaps and never budgets more than requested"
   expect(estimate.unknown).toBe(5);
   expect(rows[0].chapter).toEqual("1");
 });
+
+import {applyZone,calendarDate,eventTime,readerZone} from "./clock";
+test("reporting dates survive reader zone changes while timestamps are local",()=>{
+  const before=readerZone;
+  try{
+    for(const zone of ["America/New_York","Asia/Kolkata","Pacific/Kiritimati"]){
+      applyZone(zone);
+      expect(calendarDate("2026-12-31")).toBe("31 Dec 2026");
+      expect(eventTime("2027-01-01")).toBe("1 Jan 2027");
+      expect(eventTime("2027-02-29")).toBe("Date unavailable");
+    }
+    applyZone("America/New_York");
+    expect(eventTime("2026-03-08 06:30:00")).not.toBe(eventTime("2026-03-08 07:30:00"));
+    const east=eventTime("2027-01-01 01:00:00");
+    applyZone("Asia/Kolkata");
+    expect(eventTime("2027-01-01T01:00:00Z")).not.toBe(east);
+  }finally{applyZone(before)}
+});

@@ -292,9 +292,9 @@ public class LilyNews {
     var rows=db.queryForList("""
         select h.report_day,h.active_gain,h.source,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
         from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-        where e.owner=? and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0) and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)
+        where e.owner=? and %s and ((h.report_day is null and h.happened>=from_unixtime(?)
         and h.happened<from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
-        """,id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
+        """.formatted(com.mangavault.library.Reading.ACTIVE),id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
         month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond(),month.atDay(1),month.atEndOfMonth());
     BigDecimal gain=BigDecimal.ZERO;
     var titles=new LinkedHashMap<Object,String>();

@@ -150,7 +150,7 @@ model("Command","revision:integer action uid label target full:boolean confirm:b
 model("ReadingPass","entry_id:integer uid edition_key start_label current_label original_target target full_pass:flag eligible:flag phase started closed open_slot:integer")
 model("ActivityTotals","legacy:number ordinary:number reread:number total:number verified:number reported:number")
 model("PassCount","phase amount:integer")
-model("Lifetime","activity:ActivityTotals sessions:PassCount[]")
+model("Lifetime","activity:ActivityTotals sessions:PassCount[] datedDays:integer longest:integer")
 body("reading/{id}","Command")
 output("reading/{id}","ReadingPass[]")
 output("reading","Lifetime")

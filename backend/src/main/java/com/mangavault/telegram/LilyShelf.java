@@ -124,9 +124,9 @@ class LilyShelf {
     var start=YearMonth.now(zone).atDay(1);
     var result=db.queryForMap("""
       select count(distinct e.id) titles
-      from entries e join history h on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0)
+      from entries e join history h on e.id=h.entry_id where e.owner=? and %s
       and (h.report_day>=? and h.report_day<? or h.report_day is null and h.happened>=from_unixtime(?) and h.happened<from_unixtime(?))
-      """,owner,start,start.plusMonths(1),start.atStartOfDay(zone).toEpochSecond(),start.plusMonths(1).atStartOfDay(zone).toEpochSecond());
+      """.formatted(com.mangavault.library.Reading.ACTIVE),owner,start,start.plusMonths(1),start.atStartOfDay(zone).toEpochSecond(),start.plusMonths(1).atStartOfDay(zone).toEpochSecond());
     int total=(int)LilyNews.num(result,"titles");
     return buttons(chat,"This month · Read three different titles\n"+Math.min(3,total)+" of 3 · "+
       (total>=3?"You did it!":"Pick up any book, whenever you like.")+"\nCounts titles with recorded activity. No streak required.",

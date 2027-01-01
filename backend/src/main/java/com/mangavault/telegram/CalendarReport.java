@@ -72,9 +72,9 @@ public class CalendarReport {
         """:"""
         select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label,h.report_day,h.source,h.active_gain
         from history h join entries e on e.id=h.entry_id
-        where e.owner=? and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0) and not h.undone
+        where e.owner=? and %s
         and h.happened>=from_unixtime(?) and h.happened<from_unixtime(?)
-        """;
+        """.formatted(com.mangavault.library.Reading.ACTIVE);
     db.query(source,rs->{
       LocalDate day=!releases && rs.getDate(6)!=null?rs.getDate(6).toLocalDate():Instant.ofEpochSecond(rs.getLong(1)).atZone(zone).toLocalDate();
       if(!day.isBefore(until)) return;
@@ -120,7 +120,7 @@ public class CalendarReport {
       body+="\n\nYour reading calendar\n";
       for(var month:Month.values())body+=month.getDisplayName(java.time.format.TextStyle.SHORT,Locale.ENGLISH)
           +" · "+number(t.months.getOrDefault(month,BigDecimal.ZERO))+" chapters\n";
-      body+="\n"+t.edits+" recorded progress changes. Only forward moves between known chapter numbers count.\n";
+      body+="\n"+t.edits+" recorded progress changes. Includes verified and reader-reported activity after corrections.\n";
     }
     if(t.gain.signum()>0){
       body+="\nMost progress\n";

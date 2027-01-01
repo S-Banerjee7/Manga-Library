@@ -18,6 +18,11 @@ public class Reading {
   final JdbcTemplate db;
   final Library library;
 
+  // Every activity projection uses the same history alias. Pre-V33 rows keep
+  // their previous eligibility until their original meaning can be established.
+  public static final String ACTIVE="not h.undone and h.source in ('manual','first','reread') "+
+      "and (h.active_gain is null or h.active_gain>0)";
+
   public record Command(long revision,String action,String uid,String label,String target,
                         boolean full,boolean confirm,String requestId) {}
 
@@ -57,13 +62,15 @@ public class Reading {
 
   public Map<String,Object> lifetime(long reader) {
     var gains=new TreeMap<String,BigDecimal>();
+    var days=new TreeSet<LocalDate>();
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
         select h.previous,h.current_label,h.source,h.report_day,h.active_gain,h.activity_basis from history h
-        join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','first','reread')
-        """,rs->{
+        join entries e on e.id=h.entry_id where e.owner=? and %s
+        """.formatted(ACTIVE),rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
       BigDecimal amount=rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2));
+      if(amount.signum()>0&&rs.getDate(4)!=null)days.add(rs.getDate(4).toLocalDate());
       gains.merge(bucket,amount,BigDecimal::add);
       String basis=rs.getString(6);
       if("reported".equals(basis)||"verified".equals(basis))gains.merge(basis,amount,BigDecimal::add);
@@ -71,7 +78,14 @@ public class Reading {
     gains.put("total",gains.get("ordinary").add(gains.get("reread")).add(gains.get("legacy")));
     gains.putIfAbsent("verified",BigDecimal.ZERO);
     gains.putIfAbsent("reported",BigDecimal.ZERO);
-    return Map.of("activity",gains,"sessions",db.queryForList("""
+    int longest=0,run=0;
+    LocalDate last=null;
+    for(LocalDate day:days){
+      run=last!=null&&last.plusDays(1).equals(day)?run+1:1;
+      longest=Math.max(longest,run);
+      last=day;
+    }
+    return Map.of("activity",gains,"datedDays",days.size(),"longest",longest,"sessions",db.queryForList("""
         select r.phase,count(*) amount from rereads r join entries e on e.id=r.entry_id
         where e.owner=? group by r.phase
         """,reader));
