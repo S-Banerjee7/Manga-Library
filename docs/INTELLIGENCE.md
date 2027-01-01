@@ -114,3 +114,18 @@ The original narrow screenshots showed vertical checkbox text, cramped allowance
 ## Continuation
 
 Keep outstanding rows in scope. Prioritize exact source evidence and corpus tests, resumable review, reliable multi-turn answers and the remaining Lily actions. Re-run the browser cases and compare backup and restored counts after any new persistence change. Keep this branch out of production until the release review.
+
+## V31 additions and verification plan
+
+Follow the earlier O and N rows alongside these milestones. Keep the welcome artwork deferred.
+
+| Item | Baseline | Acceptance check | Progress |
+|---|---|---|---|
+| A1 · Account codes | Long email tokens and a fixed timer | Eight characters, five minutes by default, masked delivery, paste and expiry, atomic consumption, replacement and throttling | In progress |
+| A2 · Registry and evidence | Disabled routes cannot be tested | Separate public test, privacy, cost, modality, tools, structured output and actual availability. Reject confidential context. | In progress |
+| A3 · Lily files | Metadata only | Independently authorize and test image, text, PDF and OCR. Bound extraction and log outcomes. | In progress |
+| A4 · Session progress | Whole-number addition | Decimal and special labels follow the evidence. Decline gaps and stale sessions. | In progress |
+| A5 · Match Review | Browser state lost on reload | Persist work per reader. Resume without overwriting newer decisions. | Open |
+| A6 · Source Manager | Incomplete coverage and comparison | Redesign source selection, measure real exact links and incorrect matches separately. | Open |
+| A7 · Lily operations | Partial language and report support | Verify multilingual follow-ups, independent controls and scheduled admin summaries. | Open |
+| A8 · Mail and recovery | Pending queue and receipt limitations | Rehearse a pending delivery through recovery. Keep acceptance distinct from receipt. | Open |

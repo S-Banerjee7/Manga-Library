@@ -20,6 +20,20 @@ test("reader entry modes, capacity, recovery and public links on mobile",async({
   await button("Send verification code").click();
   await expect(page.getByText(/Expires in/)).toBeVisible();
   await expect(page.getByRole("button",{name:/Resend in/})).toBeDisabled();
+  const boxes=page.locator(".otpCells input");
+  await expect(boxes).toHaveCount(8);
+  await expect(page.getByText("r•••@example.invalid")).toBeVisible();
+  await boxes.first().press("A");
+  await expect(boxes.nth(1)).toBeFocused();
+  await boxes.nth(1).press("Backspace");
+  await expect(boxes.first()).toHaveValue("");
+  await boxes.first().evaluate(node=>{
+    const clipboardData=new DataTransfer();
+    clipboardData.setData("text","aBcd-2345");
+    node.dispatchEvent(new ClipboardEvent("paste",{clipboardData,bubbles:true,cancelable:true}));
+  });
+  await expect(boxes.last()).toHaveValue("5");
+  await expect(boxes.first()).toHaveValue("A");
   mode="public";full=true;
   await page.reload();
   await button("Create account").click();

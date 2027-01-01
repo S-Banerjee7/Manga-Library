@@ -18,6 +18,7 @@ class Access {
   final Owner owner;
   final Profiles profiles;
   final Mail mail;
+  final EmailCodes codes;
   final JdbcTemplate db;
   final Moderation moderation;
   final BCryptPasswordEncoder encoder;
@@ -35,7 +36,7 @@ class Access {
   }
   String mode(){return db.queryForObject("select mode from access_config where id=1",String.class);}
   @GetMapping("/access/options")
-  Object options(){return Map.of("mode",mode(),"email",mail.ready(),"full",profiles.full());}
+  Object options(){return Map.of("mode",mode(),"email",mail.ready(),"full",profiles.full(),"codeSeconds",codes.lifetime(),"resendSeconds",EmailCodes.RESEND);}
   // Only invitation redemption can opt out. Other requests omit this JSON field.
   record Form(String email,String purpose,String code,String username,String password,String displayName,Boolean skipBinding){
     Form(String email,String purpose,String code,String username,String password){
@@ -74,7 +75,8 @@ class Access {
     String email=address(raw);
     if(!mail.ready())throw new IllegalArgumentException("Email is not configured.");
     String key=purpose+"|"+email+Objects.toString(id,"");
-    if(sent.asMap().putIfAbsent(key,true)!=null)
+    if(EmailCodes.shortCode(purpose))codes.reserve(purpose,email);
+    else if(sent.asMap().putIfAbsent(key,true)!=null)
       throw new IllegalArgumentException("A code was recently requested. Wait two minutes before resending.");
     // Keep anonymous recovery and sign-up responses independent of mailbox membership.
     if(purpose.equals("reset")){
@@ -106,6 +108,13 @@ class Access {
         return;
       }
       throw new IllegalArgumentException("This Gmail address is already linked.");
+    }
+    if(EmailCodes.shortCode(purpose)){
+      String code=codes.generate();
+      String digest=encoder.encode(code);
+      mail.send(email,purpose,code);
+      codes.install(purpose,email,account,digest);
+      return;
     }
     String token=UUID.randomUUID().toString().replace("-","");
     db.update("delete from access_tokens where expires<now() or (purpose=? and mailbox=? and account_id <=> ?)",purpose,email,account);
@@ -168,10 +177,14 @@ class Access {
     return result.getFirst();
   }
   @PostMapping("/access/complete")
-  @Transactional
+  @Transactional(noRollbackFor=EmailCodes.Rejected.class)
   void complete(@RequestBody Form f){
     limit();
-    var row=redeem(f.code);
+    codes.peer(false);
+    // Allow already issued legacy links only while their original, stored digest is valid.
+    boolean legacy=f.code!=null&&f.code.matches("[0-9a-f]{32}");
+    var row=EmailCodes.shortCode(f.purpose)&&!legacy?
+        codes.consume(f.purpose,address(f.email),f.code):redeem(f.code);
     String purpose=(String)row.get("purpose");
     if(!purpose.equals(f.purpose))throw invalid();
     String email=address((String)row.get("mailbox"));

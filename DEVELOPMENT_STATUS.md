@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## V31 account verification
+
+Registration and password recovery use short codes and retain separate purpose, mailbox and expiry checks. The draft adds recovery coverage for pending delivery records and persistent administration. See [the checklist](docs/INTELLIGENCE.md).
+
 V30 is under development on draft PR #21. The six-scene welcome tour stays in place. Live provider, outbound notification and deployment verification remain open. See [reading delivery and verification](docs/READING_DELIVERY.md).
 
 ## Development · 31 December 2026

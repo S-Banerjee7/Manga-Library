@@ -1,5 +1,9 @@
 # Database backup and disaster recovery
 
+## V31 verification and capability checks
+
+The schema includes request budgets and capability records. New snapshots omit temporary authentication challenges and code counters. After recovery request fresh codes. Inspect queued, retrying and uncertain deliveries before reconnecting senders. Never replay an uncertain handoff.
+
 ## V30 reading delivery
 
 Preserve the V29 registry and artwork plus delivery settings, channel records, alert visibility flags and original cursors. Hosted upgrades from V28 or V29 require an independently verified pre-upgrade snapshot and a single writer. Rehearse without credentials. Inspect outstanding claims and any post-snapshot sends before reconnecting. For rollback restore the matching snapshot into a separate empty database, reconcile later writes and point only the matching earlier application at that database. Never downgrade a migrated schema in place. See [reading delivery and verification](docs/READING_DELIVERY.md).

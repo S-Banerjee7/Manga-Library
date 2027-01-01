@@ -1,6 +1,6 @@
 # Release verification
 
-This candidate targets V30 from the V28 baseline. Check the actual hosted commit and schema, obtain explicit release approval, retain the five-reader cap and follow [V29 recovery](../BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep auto-deploy off during review. Record approved and deployed commits separately.
+This candidate targets V31 from the V28 baseline. Check the actual hosted commit and schema, obtain explicit release approval, retain the five-reader cap and follow [V29 recovery](../BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep auto-deploy off during review. Record approved and deployed commits separately.
 
 ## Review the candidate
 

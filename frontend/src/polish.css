@@ -1124,3 +1124,15 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
 #title-mutes .muteTitle {flex:1;min-width:min(9rem,100%);overflow-wrap:anywhere}
 #title-mutes select,#title-mutes input {width:100%;min-width:0}
 #title-mutes .row {padding-block:.35rem;border-bottom:1px solid var(--border)}
+
+.codeBlock,.otpCard,.otpCells {min-width:0}
+.otpCard {display:grid;gap:.45rem}
+.otpCard small {overflow-wrap:anywhere}
+.otpCells {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:clamp(3px,.9vw,7px);margin:.45rem 0}
+.codeBlock .otpCells input {width:100%;min-width:0;padding:0;text-align:center;border-radius:9px;height:clamp(40px,11vw,54px);font:600 clamp(16px,4vw,22px) ui-monospace,monospace}
+.otpCells input[data-filled=true] {background:color-mix(in srgb,var(--accent) 14%,transparent);border-color:var(--accent)}
+@media (prefers-reduced-motion:no-preference){
+  .otpCells input {transition:box-shadow .16s,background .2s,border-color .2s}
+  .otpCells input[data-filled=true] {animation:codeSet .24s ease-out}
+  @keyframes codeSet {0% {transform:translateY(2px) scale(.94)} 60% {transform:translateY(-1px) scale(1.03)}}
+}

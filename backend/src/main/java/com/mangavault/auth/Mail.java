@@ -90,7 +90,8 @@ class Gmail implements Mail {
       case "invite" -> "Choose Use invitation. Choose your password, username and display name. Linking this mailbox is optional.";
       default -> "Return to Create account. Paste this code and choose your username and display name.";
     };
-    deliver(recipient,purpose,next+"\n\nYour code expires in 20 minutes. Use it only on "+site()+". Never share it with anyone. If you didn’t request this, ignore this email.",token,site()+route);
+    String ttl=EmailCodes.shortCode(kind)?(EmailCodes.lifetime(env)%60==0?EmailCodes.lifetime(env)/60+" min":EmailCodes.lifetime(env)+" seconds"):"20 minutes";
+    deliver(recipient,purpose,next+"\n\nYour code expires in "+ttl+". Use it only on "+site()+". Never share it with anyone. If you didn’t request this, ignore this email.",token,site()+route);
   }
   public void digest(String recipient,String body)throws Exception{
     if(body.startsWith("Your reading year · ")){
@@ -175,11 +176,11 @@ class Gmail implements Mail {
     String html="""
         <!doctype html><html><body style="margin:0;background:#f2f0fa;padding:20px 10px;font:16px/1.6 Arial,sans-serif;color:#272039">
         <div style="max-width:540px;margin:auto;border-radius:16px;background:white;overflow:hidden">
-        <div style="background:#201836;padding:20px 26px;color:#dac6ff;font-size:21px"><strong>%s</strong></div>
+        <div style="background:#352073;background-image:linear-gradient(115deg,#231343,#6835bf,#12676b);padding:20px 26px;color:#dac6ff;font-size:21px"><strong>%s</strong></div>
         <div style="padding:22px"><h1 style="font-size:22px;margin:0 0 18px">%s</h1>%s<p>%s</p>
         <a style="display:inline-block;background:#653dc0;border-radius:9px;padding:11px 20px;color:white;text-decoration:none" href="%s">%s</a>
         </div></div></body></html>
-        """.formatted(NAME,escape(subject),code.isEmpty()?"":"<div style='padding:16px;background:#f2edff;color:#50229b;word-break:break-all;font: bold 17px monospace'>"+escape(code)+"</div>",lines,escape(url),action);
+        """.formatted(NAME,escape(subject),code.length()==8?"<div style='border-radius:14px;background:#f1edff;border:1px solid #d6c8ff;text-align:center;padding:18px 2px'><div style='font:700 11px Arial;color:#6445b2;letter-spacing:2px;margin-bottom:8px'>ONE-TIME CODE</div><strong style='font:700 24px monospace;letter-spacing:4px;color:#43248e'>"+escape(code)+"</strong></div>":code.isEmpty()?"":"<div style='padding:16px;background:#f2edff;color:#50229b;word-break:break-all;font: bold 17px monospace'>"+escape(code)+"</div>",lines,escape(url),action);
     if(url.endsWith("#delivery")&&!subject.equals("Your year in chapters")){
       html=digestHtml(site(),subject,body);
       body=plainDigest(body);

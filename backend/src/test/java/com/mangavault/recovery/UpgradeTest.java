@@ -100,7 +100,7 @@ class UpgradeTest {
       if("30".equals(version))try(var r=s.executeQuery("select count(*) from reading_delivery d join delivery_settings s on s.reader=d.owner where d.state='Queued'")){
         assertTrue(r.next());assertEquals(1,r.getInt(1));
       }
-      assertEquals("30",flyway.info().current().getVersion().getVersion());
+      assertEquals("31",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){
         assertTrue(r.next());assertEquals(0,r.getInt(1));
       }

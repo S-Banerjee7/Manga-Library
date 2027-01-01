@@ -1,3 +1,4 @@
+import {CodeBoxes} from "./CodeBoxes";
 import {ReaderDelivery} from "./Delivery";
 import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
@@ -7,12 +8,12 @@ import {useEffect,useState} from "react";
 import {save, useData, notify} from "./api";
 import {ShieldCheck, KeyRound, Activity, Mail} from "lucide-react";
 
-type Options = {mode:string; email:boolean; full:boolean};
+type Options = {mode:string; email:boolean; full:boolean;codeSeconds?:number;resendSeconds?:number};
 const useOptions=()=>useData<Options>("access/options").data;
 function Field({label,value,set,secret=false}:{label:string;value:string;set:(s:string)=>void;secret?:boolean}){
   return <label>{label}<input type={secret?"password":"text"} autoComplete={secret?"new-password":"off"} spellCheck={false} value={value} onChange={e=>set(e.target.value)}/></label>
 }
-function useCode(){
+function useCode(ttl=1200,delay=120){
   const [expires,setExpiry]=useState(0),[now,tick]=useState(Date.now),[busy,wait]=useState(false);
   useEffect(()=>{
     if(!expires)return;
@@ -24,22 +25,22 @@ function useCode(){
     wait(true);
     try{
       if(!await save(path,body,"POST",message))return false;
-      tick(Date.now());setExpiry(Date.now()+1200000);return true;
+      tick(Date.now());setExpiry(Date.now()+ttl*1000);return true;
     }finally{wait(false)}
   }
   const left=Math.max(0,Math.ceil((expires-now)/1000));
-  const cooldown=Math.max(0,left-1080);
+  const cooldown=Math.max(0,left-ttl+delay);
   return {busy,send,clear:()=>setExpiry(0),sent:!!expires,expired:!!expires&&!left,cooldown,
     timer:left?Math.floor(left/60)+":"+String(left%60).padStart(2,"0"):"Expired"};
 }
-function Code({clock,code,set,resend}:{clock:ReturnType<typeof useCode>;code:string;set:(s:string)=>void;resend:()=>void}){
+function Code({clock,code,set,resend,email}:{email?:string;clock:ReturnType<typeof useCode>;code:string;set:(s:string)=>void;resend:()=>void}){
   return <div className="codeBlock">
-    <label>Verification code<input autoCapitalize="none" autoComplete="one-time-code" spellCheck={false} required
-      placeholder="Enter the code from your email" value={code} onChange={e=>set(e.target.value)}/></label>
+    {email?<CodeBoxes value={code} set={set} email={email} disabled={clock.busy||clock.expired}/>:<label>Verification code<input autoCapitalize="none" autoComplete="one-time-code" spellCheck={false} required
+      placeholder="Enter the code from your email" value={code} onChange={e=>set(e.target.value)}/></label>}
     {clock.sent&&<small>Check your Gmail inbox and Spam folder for the latest email.</small>}
     {clock.sent&&<div className="row between wrap"><small>{clock.expired?"Code expired":"Expires in "+clock.timer}</small>
       <button type="button" disabled={clock.busy||!!clock.cooldown} onClick={resend}>
-        {clock.busy?"Sending…":clock.cooldown?"Resend in "+clock.cooldown+"s":"Resend email"}</button></div>}
+        {clock.busy?"Sending…":clock.cooldown?"Resend in "+clock.cooldown+"s":"Resend code"}</button></div>}
   </div>
 }
 export function SignInHelp({screen,show}:{screen:string;show:(s:string)=>void}){
@@ -56,12 +57,13 @@ export function SignInHelp({screen,show}:{screen:string;show:(s:string)=>void}){
   </div>
 }
 function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
+  const state=useOptions();
   const reset=purpose==="reset",invite=purpose==="invite";
   const [email,e]=useState(""),[username,u]=useState(""),[password,p]=useState(""),[code,c]=useState("");
   const [displayName,d]=useState(""),[skipBinding,skip]=useState(false),[step,next]=useState(false),[busy,wait]=useState(false);
-  const clock=useCode();
+  const clock=useCode(state?.codeSeconds??300,state?.resendSeconds??60);
   async function send(){
-    if(await clock.send("access/request",{purpose,email:email.trim()},"Check your Gmail and Spam folders. If this address is already linked, use Sign in or Forgot your password.")){
+    if(await clock.send("access/request",{purpose,email:email.trim()},"If eligible, you’ll receive a code by email. Check your spam folder too.")){
       c("");next(true);
     }
   }
@@ -82,8 +84,8 @@ function AccessSteps({purpose,back}:{purpose:string;back:()=>void}){
       <h1>{step?(reset?"Choose a new password":"Your reader profile"):(reset?"Forgot your password?":invite?"Use invitation":"Create account")}</h1>
       <p>{step?(reset?"This signs you out on all devices and disconnects Lily on Telegram.":"Your username is for sign-in. You can change your display name anytime."):
         reset?"We’ll send a private code to your verified Gmail.":invite?"Use the code your administrator sent you.":"Start with a Gmail address and a password."}</p></div>
-    {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();e(ev.target.value)}}/></label>}
-    {((!step&&invite)||(step&&!invite))&&<Code clock={clock} code={code} set={c} resend={send}/>}
+    {!step&&!invite&&<label>Gmail address<input type="email" autoComplete="email" required value={email} onChange={ev=>{clock.clear();c("");e(ev.target.value)}}/></label>}
+    {((!step&&invite)||(step&&!invite))&&<Code email={invite?undefined:email} clock={clock} code={code} set={c} resend={send}/>}
     {((!step&&!reset)||(step&&reset))&&<><PasswordField label={reset?"New password":"Password"} autoComplete="new-password" required minLength={8} value={password} onChange={ev=>p(ev.target.value)}/><small>{passwordHint}</small></>}
     {step&&!reset&&<>
       <label>Username<input required autoCapitalize="none" autoComplete="username" maxLength={40} value={username} onChange={ev=>u(ev.target.value)}/><small>3–40 letters, digits, dots, dashes or underscores. Start with a letter or digit.</small></label>

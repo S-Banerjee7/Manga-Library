@@ -80,3 +80,5 @@ V29 uses four optional server variables. Remove legacy model, reason model, expi
 3. In Admin panel → Moriarty, refresh a provider catalogue, compare the exact ID and register it if absent. Check specialty, priority, daily ceiling and provider controls. Review free access and retention before enabling and saving a route. Check Everyone and My account as needed. A listing is not a successful answer.
 4. Use Test saved route with the public sample. Inspect today’s outcome and latency. Disable a failing or unapproved route. Test ordinary local search with all providers off. Verify website and Telegram policies independently. Never use real reader questions for testing.
 5. Recheck eligibility after plan or policy changes. Retire obsolete IDs manually. The former date variables no longer expire approvals. See [V29 coverage](INTELLIGENCE.md) for unverified work.
+
+GLYPHARYN_CODE_SECONDS sets registration and reset code expiry in seconds. Default 300, bounded to 60–900. Restart after changes. Invitation and linked-address codes remain separate.

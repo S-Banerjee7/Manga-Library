@@ -120,6 +120,9 @@ class RestoreTest {
       assertEquals(1,jdbc.queryForObject("select count(*) from notifications where message like 'Dropbox backup %uploaded but verification failed%' and message not like '%secret%' and owner=(select id from accounts where username='scheduleadmin')",Integer.class));
       jdbc.update("delete from accounts where username='scheduleadmin'");
       s.executeUpdate("update history set origin='Telegram' where entry_id=5");
+      s.executeUpdate("insert into reading_delivery(owner,channel,kind,event_key,state,due,attempts) values(444,'Email','Chapter','fixture','Retry',now(),1),(444,'Website','Chapter','fixture','Published',now(),0),(444,'Telegram','Chapter','fixture','Uncertain',now(),1)");
+      s.executeUpdate("insert into access_tokens values(repeat('a',64),'reset',444,'sample@example.org',timestampadd(minute,5,now()))");
+      s.executeUpdate("update lily_features set enabled=1,revision=2 where capability='Documents'");
       try(var writer=VaultArchive.encode(encrypted,key)){
         MysqlSnapshot.write(c,writer,stage->{
           if(stage.startsWith("Exporting table 1 of "))try(var live=open(source);var q=live.createStatement()){
@@ -137,6 +140,11 @@ class RestoreTest {
         assertTrue(r.next());assertEquals("fixture",r.getString(1));assertEquals("Telegram",r.getString(2));
         assertEquals("aGk=",r.getString(3));
       }
+      try(var delivery=s.executeQuery("select group_concat(concat(channel,state,attempts) order by channel) from reading_delivery where owner=444")){
+        assertTrue(delivery.next());assertEquals("EmailRetry1,TelegramUncertain1,WebsitePublished0",delivery.getString(1));
+      }
+      try(var codes=s.executeQuery("select count(*) from access_tokens")){assertTrue(codes.next());assertEquals(0,codes.getInt(1));}
+      try(var feature=s.executeQuery("select revision from lily_features where enabled and capability='Documents'")){assertTrue(feature.next());assertEquals(2,feature.getInt(1));}
       try(var profile=s.executeQuery("select display_name,avatar,body,welcome_step from accounts join comments on author=accounts.id where accounts.id=444")){
         assertTrue(profile.next());assertEquals("Test Reader",profile.getString(1));
         assertEquals("aGk=",profile.getString(2));assertEquals("Synthetic reply",profile.getString(3));
