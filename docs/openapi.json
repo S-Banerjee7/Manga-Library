@@ -78,10 +78,16 @@
           "ordinary": {
             "type": "number"
           },
+          "reported": {
+            "type": "number"
+          },
           "reread": {
             "type": "number"
           },
           "total": {
+            "type": "number"
+          },
+          "verified": {
             "type": "number"
           }
         },
@@ -1974,8 +1980,23 @@
       },
       "HistoryItem": {
         "properties": {
+          "active_gain": {
+            "type": "number"
+          },
+          "activity_basis": {
+            "type": "string"
+          },
           "chapter": {
             "type": "string"
+          },
+          "credit_from": {
+            "type": "number"
+          },
+          "credit_labels": {
+            "type": "string"
+          },
+          "credit_to": {
+            "type": "number"
           },
           "current_label": {
             "type": "string"
@@ -3752,6 +3773,9 @@
               "type": "string"
             },
             "type": "array"
+          },
+          "coverage": {
+            "type": "string"
           },
           "enabled": {
             "type": "boolean"

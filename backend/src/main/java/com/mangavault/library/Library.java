@@ -529,6 +529,13 @@ public class Library {
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
+    if("report".equals(s.action)){
+      String end=Parser.clean(s.label);
+      if(s.amount==null||s.amount<=0||end.isBlank()||old.equals(end))
+        throw new IllegalArgumentException("Choose a new endpoint and a positive chapter count.");
+      change(s.id,old,end,"manual",origin,null,s.amount);
+      return;
+    }
     if("boundary".equals(s.action)){
       if(started(e))throw new IllegalArgumentException("Start a separate reread to choose another starting point.");
       String start=Parser.clean(s.label);
@@ -609,6 +616,10 @@ public class Library {
   }
 
   private void change(long id, String old, String label, String source,String origin,String reversal) {
+    change(id,old,label,source,origin,reversal,null);
+  }
+
+  private void change(long id,String old,String label,String source,String origin,String reversal,Integer reported) {
     Parser.validate("entry", label);
     String operation=UUID.randomUUID().toString();
     if(("manual".equals(source)||"correction".equals(source)) && !label.isEmpty()) {
@@ -631,15 +642,16 @@ public class Library {
     Reading.stamp(db,id,operation,null,reversal);
     var sequence=new ReadingSequence(db,id,null);
     if(Set.of("manual","correction","undo").contains(source))
-      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source));
+      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source),reported);
     else sequence.reconcile(label);
     db.update(
         "update entries set"
-            + " chapter=?,position_num=?,last_read=if(?='manual',now(6),last_read),modified=now(6),revision=revision+1"
+            + " chapter=?,position_num=?,last_read=if(?,now(6),last_read),modified=now(6),revision=revision+1"
             + " where id=?",
         label,
         Parser.number(label),
-        source,
+        "manual".equals(source)&&Boolean.TRUE.equals(db.queryForObject(
+            "select active_gain>0 from history where entry_id=? and event_uid=?",Boolean.class,id,operation)),
         id);
   }
 

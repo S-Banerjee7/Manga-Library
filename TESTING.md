@@ -1,5 +1,11 @@
 # Verification report
 
+## Reading integrity draft
+
+[ad139b4c](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53152750105) passed 141 backend and 22 frontend tests plus 24 Chromium cases with 2 skipped. The documentation check covered 27 guides, 57 configuration keys, 146 API paths and V32. This predates V33.
+
+The V33 suite exercises the 81 gross / 51 active regression, rollback to 50, separate reread, synthetic 20–105 boundary, trusted and reported intervals, status checks, stale revisions and visibility. Check the isolated upgrade matrix, the latest workflow and the exact draft revision before relying on results. A scratch JVM check exercised 100 seeds of 100 cursor transitions with stub storage, including ordered and numeric updates and undo. It does not establish database or browser correctness.
+
 V30 exercises native MySQL restart persistence, channel separation and a simulated transport. Check real receipt independently before rollout. See [reading delivery and verification](docs/READING_DELIVERY.md).
 
 ## Development · 31 December 2026
@@ -315,3 +321,5 @@ The synthetic upgrade matrix restores separate archives from schemas 18 through 
 The first V25 run passed 87 backend tests and stopped on the API contract check. The next run passed that check and exposed a browser restore rejection of v5. The first V26 package passed in 512 MiB, with a single 248.2 MiB sample. Its browser run reproduced the file-picker issue. These intermediate results do not certify later changes.
 
 The V26 verification at `34061047a293` passed 93 backend tests, seven client tests and 19 browser scenarios. The clean-install admin and live-provider scenarios were skipped in that run. The [subsequent packaged run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52358226851) exercised the clean administrator scenario separately. It also checked failed replacement rollback, repeated merge, concurrent reread saves, source rollback and the Dropped pause. Five isolated readers issued 75 mixed requests with a 9.6 ms median and 14.7 ms p95. The container peaked at 259.1 MiB of 512 MiB. These measurements are for small test libraries on a hosted runner. They do not predict public capacity or prove live delivery. Recheck the final commit after any further edits.
+
+[Initial V33 run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53154165887) ran 145 backend tests. One assertion missed a legitimate status event and a saved baseline entered interval recalculation. The follow-up asserts exact history sources for both visibility settings and limits recalculation to credit and correction rows.

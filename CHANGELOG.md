@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased · PR 21 reading integrity
+
+Added initial position intent, separate reader-reported and chapter-list credits, inclusive reading boundaries, correction and undo handling, elapsed-period comparisons and history visibility preferences. See [coverage](docs/INTELLIGENCE.md) for open work.
+
 ## Unreleased · V30
 
 Add shared reading notifications, independent channel claims, a separate Mail configuration and notifications area, per-reader timing and limits, nine email templates, queue controls and an on-demand Lily challenge. Add chained Telegram shelf filtering and confirmed collection additions. See [reading delivery and verification](docs/READING_DELIVERY.md).

@@ -1,5 +1,13 @@
 # Glypharyn · Reader and operator guide
 
+## Saving a position and recording reading
+
+Adding a title or importing a list saves your current position. A saved 158 alone earns zero chapters. If you read from the beginning today, select that option when adding the title. Use the batch checkbox only if that is true for every new title.
+
+Open a title and choose **Reading progress → Log reading today**. Enter the last chapter and how many you just read. From 100 to 158, enter 158 and 58. If only the last eight were new reading, enter 158 and 8. With a known chapter list the count must agree with that sequence. Use **Fix a mistake** to move without new credit. Under **Start reading from chapter**, set an optional first chapter before starting. Marking a chapter fills known earlier chapters in that pass. Unmarking it also clears later ones.
+
+In Lily use the title’s reread controls and copy the current command with its revision. For example, `/reread #42@7 report 158 / 58` logs ordinary reading. A stale command has no effect. A reader report contributes to statistics even when chapter coverage is unknown. It creates no chapter links. See [reading rules](docs/READING_AND_SOURCES.md) for details.
+
 ## Reading alerts
 
 Open Settings → Lily’s updates → Reading alerts & schedules. Choose the channel, select alert types and set quiet hours. Try /challenge in Lily for an optional monthly goal. To organize related novels, try “Show completed manhwa”, “Only those rated above four”, “Which have novels?” and “Add the unread novels to Originals”. Check the suggested editions before confirming. The search uses local titles and aliases and does not prove an adaptation relationship. See [reading delivery and verification](docs/READING_DELIVERY.md).
@@ -73,7 +81,7 @@ Unlinked, paused and blocked chats receive only a generic verification prompt. T
 
 Send `Garden 10`, forward a post headed **Garden** with **Chapter 10** underneath, or forward a PDF named `[ch010] Garden.pdf`. Lily uses the text, caption or filename. She does not download the file. Check the title and edition, then tap **Save chapter** within five minutes. If your position was 5, the reply shows **5 → 10** and a gain of 5. A new preview replaces the old one. Tap **Cancel** or send `/cancel` to discard it. A conflicting web edit requires a new preview.
 
-When a forwarded title is missing, Lily previews its name and chapter. Check both and tap **Add & save** within five minutes to create it at that position. Cancel incorrect guesses and type the corrected title and chapter. Similar names may require choosing an existing edition. Reading History identifies new website and Telegram changes. Older manual changes have an unknown origin.
+When a forwarded title is missing, Lily previews its name and chapter. Check both and tap **Save position only** within five minutes to create it at that position. Choose **Read from start today** only if you read the whole range today. Cancel incorrect guesses and type the corrected title and chapter. Similar names may require choosing an existing edition. Reading History identifies new website and Telegram changes. Older manual changes have an unknown origin.
 
 | Send in a linked private chat | Result |
 | --- | --- |
@@ -106,7 +114,7 @@ Administrator chats also support `/unlink` to disconnect their own chat after a 
 
 Use **Settings → Telegram** to rename, pause, resume or disconnect chats. Combine **Favorites**, **Bookmarks**, **Custom list** and any number of reading statuses. Turn **Full library** off to restore your saved choices. Tapping another option while Full library is on restores those choices and toggles that option. In **Advanced**, mute chapters for a title across lists. Comments and account notices remain separate. Dropped also pauses replies. Completed can still receive chapter alerts. Use **Alert details** in Lily to see the active selection, exclusions and chat state. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
-The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity. For example 0 → 50 → 20 → 21 → 50 → 51 gives 81 forward steps and ends at 51. Edits include backward moves. A correction can overlap an earlier jump, so this figure cannot tell you how many distinct chapters you have read.
+The monthly recap is enabled by default. It counts chapters with active credit on the dates you read them. An ongoing month compares the elapsed days with the same number of days in the previous month, up to its end. A finished month compares full months. Corrections remove the affected credit. For example 0 → 50 → 20 → 21 → 50 → 51 leaves 51 chapters credited. Undoing the last update leaves 50. Each separate reread earns its own credit.
 
 In `/admin`, active errors include enabled release feeds in use and failing active managed sources. A cached error marked **unused** belongs to a feed outside the current polling list. No cleanup is needed. A disabled source stays paused. For an active failure check the site and series, allow the indicated retry time during active use, then check again. See **Source Manager** for managed feeds. Never enable a provider without permission.
 

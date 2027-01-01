@@ -6,7 +6,7 @@ type Pass = {
   target:string; full_pass:boolean; eligible:boolean; phase:string; open_slot?:number;
 };
 type Lifetime = {
-  activity:Record<"ordinary"|"legacy"|"reread"|"total",number>;
+  activity:Record<"ordinary"|"legacy"|"reread"|"total"|"verified"|"reported",number>;
   sessions:{phase:string;amount:number}[];
 };
 
@@ -18,6 +18,7 @@ export function LifetimeActivity(){
     <h2>All-time reading activity</h2>
     <strong>{a.total} chapters recorded</strong>
     <span>Ordinary {a.ordinary} · Rereads {a.reread} · Earlier activity {a.legacy}</span>
+    <span>Verified chapters {a.verified} · Reader-reported {a.reported}</span>
     <small>Rereads are included once. Earlier records have no reliable session or original time zone. Each pass counts separately. Corrections remove credit.</small>
     <span>{data.sessions.find(s=>s.phase==="full")?.amount||0} confirmed full passes · {data.sessions.find(s=>s.phase==="partial")?.amount||0} partial passes</span>
   </section>;
@@ -66,6 +67,20 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
     </details>:e.reading_start&&<small>Started from {e.reading_start}</small>}
     {isError && <button onClick={()=>refetch()}>Retry loading rereads</button>}
     {dropped && <small>Change Dropped to resume progress. A paused reread stays paused until you resume it.</small>}
+    <details>
+      <summary>Log reading today</summary>
+      <form className="stack" onSubmit={async ev=>{
+        ev.preventDefault();
+        const form=ev.currentTarget, values=new FormData(form);
+        if(await save("progress",[{id:e.id,revision:e.revision,action:"report",
+          label:values.get("end"),amount:Number(values.get("count"))}],"POST","Reading recorded"))form.reset();
+      }}>
+        <label>Last chapter read<input name="end" required maxLength={100} placeholder="158"/></label>
+        <label>Chapters read today<input name="count" type="number" inputMode="numeric" min="1" step="1" required placeholder="58"/></label>
+        <small>Count only new reading through this chapter. Without a chapter list, this is reader-reported.</small>
+        <button disabled={busy}>Record reading</button>
+      </form>
+    </details>
     <details>
       <summary>Fix a mistake</summary>
       <form className="stack" onSubmit={async ev=>{

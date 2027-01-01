@@ -116,7 +116,7 @@ class DatabaseTest {
     assertEquals("partial",sessions.getLast().get("phase"));
     assertEquals(totals,reading.lifetime(owner).get("activity"));
     var copy=jsonMapper.readValue(portability.export(owner,"json"),com.mangavault.backup.Portability.Backup.class);
-    for(var key:List.of("event_uid","session_uid","report_day","report_zone","reverses","undone","current_label"))
+    for(var key:List.of("event_uid","session_uid","report_day","report_zone","reverses","undone","current_label","activity_basis","credit_labels"))
       assertEquals(b.history().stream().map(h->h.get(key)).toList(),copy.history().stream().map(h->h.get(key)).toList());
     for(var key:List.of("uid","phase","current_label","started","closed"))
       assertEquals(b.sessions().stream().map(h->h.get(key)).toList(),copy.sessions().stream().map(h->h.get(key)).toList());
@@ -206,6 +206,15 @@ class DatabaseTest {
     assertFalse(intro.contains("December 2026"));
     assertEquals(com.mangavault.common.Characters.lilyReply(),telegram.handle(1,678,876,"/birthday").get("text"));
     assertTrue(intro.contains("Lily")&&!intro.contains("/search title"));
+    long book=((Number)row.get("id")).longValue();
+    String log="/reread #"+book+"@"+library.one(owner,book).get("revision")+" report 79 / 58";
+    telegram.handle(1,979,876,log);
+    var logged=library.history(owner,book).getFirst();
+    assertEquals("reported",logged.get("activity_basis"));
+    assertEquals(58,((Number)logged.get("active_gain")).intValue());
+    assertEquals("Telegram",logged.get("origin"));
+    telegram.handle(1,980,876,log);
+    assertEquals(logged.get("event_uid"),library.history(owner,book).getFirst().get("event_uid"));
     assertFalse(telegram.handle(1,569,876,"/help").toString().contains("/dbstatus"));
     jdbc.update("update accounts set role='MODERATOR' where id=?",owner);
     assertTrue(telegram.handle(1,570,876,"/help").toString().contains("/dbstatus"));
@@ -497,6 +506,76 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void verifiedListAfterReportDoesNotRecreditTheSamePass() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) values('late-coverage','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='late-coverage'",Long.class);
+    long id=library.create(owner,new Library.Add("Late evidence","100",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","158",58),"Website");
+    var original=library.history(owner,id).getFirst();
+    String key="dex:"+UUID.randomUUID();
+    var items=new java.util.ArrayList<Map<String,String>>();
+    for(int i=160;i>0;i--)
+      items.add(Map.of("label",""+i,"readerUrl","https://mangadex.org/chapter/"+UUID.randomUUID()));
+    jdbc.update("insert into release_feeds(feed_key,checked,releases,ordered_parts) values(?,now(),?,true)",key,jsonMapper.writeValueAsString(items));
+    jdbc.update("update entries set feed_override=? where id=?",key,id);
+    library.move(owner,new Library.Step(id,1,"set","160",null),"Telegram");
+    var events=library.history(owner,id);
+    for(String k:List.of("event_uid","report_day","report_zone","active_gain","activity_basis","origin"))
+      assertEquals(original.get(k),events.get(1).get(k));
+    assertEquals("verified",events.getFirst().get("activity_basis"));
+    var totals=(Map<?,?>)reading.lifetime(owner).get("activity");
+    assertEquals(58,((Number)totals.get("reported")).intValue());
+    assertEquals(2,((Number)totals.get("verified")).intValue());
+    assertEquals(60,((Number)totals.get("total")).intValue());
+    library.move(owner,new Library.Step(id,2,"correct","120",null),"Website");
+    assertEquals(20,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+    library.move(owner,new Library.Step(id,3,"undo","",null),"Telegram");
+    assertEquals(totals,reading.lifetime(owner).get("activity"));
+  }
+
+  @Test
+  void twoReadersOfTheSameRevisionCanAwardOnlyOneInterval() throws Exception {
+    String name="race-"+UUID.randomUUID().toString().substring(0,8);
+    jdbc.update("insert into accounts(username,password_hash,role) values(?,'fixture','READER')",name);
+    long user=jdbc.queryForObject("select id from accounts where username=?",Long.class,name);
+    try(var executor=java.util.concurrent.Executors.newFixedThreadPool(2)){
+      long id=library.create(user,new Library.Add("Race fixture","100",null),"Website");
+      var start=new java.util.concurrent.CyclicBarrier(2);
+      var attempts=new ArrayList<java.util.concurrent.Future<Boolean>>();
+      for(String channel:List.of("Website","Telegram")){
+        attempts.add(executor.submit(()->{
+          start.await(10,java.util.concurrent.TimeUnit.SECONDS);
+          try{
+            library.move(user,new Library.Step(id,0,"report","158",58),channel);
+            return true;
+          }catch(IllegalStateException stale){return false;}
+        }));
+      }
+      int committed=0;
+      for(var attempt:attempts)if(attempt.get(30,java.util.concurrent.TimeUnit.SECONDS))committed++;
+      assertEquals(1,committed);
+      assertEquals(1,library.history(user,id).stream().filter(h->"reported".equals(h.get("activity_basis"))).count());
+      assertEquals(58,((Number)((Map<?,?>)reading.lifetime(user).get("activity")).get("total")).intValue());
+    }finally{
+      jdbc.update("delete from entries where owner=?",user);
+      jdbc.update("delete from accounts where id=? and username=?",user,name);
+    }
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void reportedSuffixCanBeSmallerThanTheChangeInPosition() {
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.create(owner,new Library.Add("Small report","100",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","158",8),"Website");
+    assertEquals(8,((Number)library.history(owner,id).getFirst().get("active_gain")).intValue());
+    library.move(owner,new Library.Step(id,1,"correct","155",null),"Telegram");
+    assertEquals(5,((Number)library.history(owner,id).get(1).get("active_gain")).intValue());
+    assertThrows(IllegalArgumentException.class,()->library.move(owner,new Library.Step(id,2,"report","156",2),"Website"));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void positionAndReaderReportHaveDistinctProvenance() {
     jdbc.update("insert into accounts(username,password_hash,role) values('report-test','fixture','USER')");
     long user=jdbc.queryForObject("select id from accounts where username='report-test'",Long.class);
@@ -550,11 +629,11 @@ class DatabaseTest {
     assertEquals(86,checked.getAsInt());
     assertEquals(86,total.getAsInt());
     library.setHistoryView(user,new Library.HistoryChoice("hide"),false);
-    assertEquals(1,library.visibleHistory(user,id).size());
+    assertEquals(List.of("first","status"),library.visibleHistory(user,id).stream().map(h->h.get("source")).toList());
     library.setHistoryView(user,new Library.HistoryChoice("show"),false);
-    assertEquals(3,library.visibleHistory(user,id).size());
+    assertEquals(List.of("undo","correction","first","status"),library.visibleHistory(user,id).stream().map(h->h.get("source")).toList());
     assertEquals(86,total.getAsInt());
-    assertThrows(RuntimeException.class,()->library.bulk(user,List.of(step)));
+    assertThrows(IllegalStateException.class,()->library.bulk(user,List.of(step)));
   }
 
   @Test

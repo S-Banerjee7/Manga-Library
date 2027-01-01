@@ -810,7 +810,12 @@ public class TelegramBot {
     if(!action.isEmpty()){
       if(key.length!=2 || revision!=Long.parseLong(key[1]))
         return detail(chat,entry,"Your title changed. Open the controls again.\n");
-      if(action.equals("boundary"))
+      if(action.equals("report")){
+        String[] fields=value.split(" / ",2);
+        if(fields.length!=2||!fields[1].matches("[1-9][0-9]{0,8}"))
+          return message(chat,"Enter the last chapter and how many you read, e.g. "+cmd+"report 158 / 58");
+        library.move(owner,new Library.Step(id,revision,"report",fields[0],Integer.parseInt(fields[1])),"Telegram");
+      }else if(action.equals("boundary"))
         library.move(owner,new Library.Step(id,revision,"boundary",value,null),"Telegram");
       else if(action.equals("fix") && !value.isBlank())
         library.move(owner,new Library.Step(id,revision,"correct",value,null),"Telegram");
@@ -827,6 +832,7 @@ public class TelegramBot {
       return reread(owner,chat,"#"+id);
     }
     String info=name(entry)+" · Ordinary "+Objects.toString(entry.get("chapter"),"")+
+        "\nLog reading today · last chapter / chapters read\n"+cmd+"report 158 / 58"+
         "\nFix ordinary position without activity\n"+cmd+"fix 20";
     var rows=new ArrayList<List<Map<String,String>>>();
     if(open.isEmpty()&&!Library.started(entry)) info+="\nSave reading progress before starting a reread.\nOptional first chapter · "+cmd+"boundary 20";

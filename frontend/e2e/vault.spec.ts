@@ -321,3 +321,26 @@ test("local creation opens the persisted edition and distinguishes unread from c
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   }
 });
+
+test("an existing position and a report have separate credit on mobile", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Add title",exact:true}).click();
+  const modal=page.locator("dialog.titleDialog");
+  await modal.getByLabel("Title",{exact:true}).fill("Report fixture "+Date.now());
+  await modal.getByLabel("Current chapter").fill("100");
+  await expect(modal.locator("select[name=intent]")).toHaveValue("prior");
+  const created=page.waitForResponse(r=>r.url().endsWith("/api/titles") && r.request().method()==="POST");
+  await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+  const id=await (await created).json();
+  await expect(page).toHaveURL(new RegExp("/title/"+id+"$"));
+  await page.getByText("Log reading today",{exact:true}).click();
+  await page.getByLabel("Last chapter read",{exact:true}).fill("158");
+  await page.getByLabel("Chapters read today",{exact:true}).fill("58");
+  const recorded=page.waitForResponse(r=>r.url().endsWith("/api/progress")&&r.request().method()==="POST");
+  await page.getByRole("button",{name:"Record reading",exact:true}).click();
+  expect((await recorded).ok()).toBe(true);
+  const history=await (await page.request.get("/api/history?id="+id)).json();
+  expect(history.find((h:any)=>h.source==="initial").activity_basis).toBe("position");
+  expect(history[0]).toMatchObject({previous:"100",current_label:"158",activity_basis:"reported",active_gain:58});
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});

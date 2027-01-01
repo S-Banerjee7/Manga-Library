@@ -6,7 +6,20 @@ import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** All writes run under the parent entry lock, in the caller's transaction. */
-final class ReadingSequence {
+public final class ReadingSequence {
+  private static final tools.jackson.databind.ObjectMapper JSON=new tools.jackson.databind.ObjectMapper();
+  public static void describe(JdbcTemplate db,Map<String,Object> entry,Map<String,Object> result,List<String> candidates){
+    if(!(entry.get("id") instanceof Number id))return;
+    String cursor=Objects.toString(entry.get("chapter"),"");
+    result.put("coverage","unknown");
+    try{
+      ReadingSequence seq=new ReadingSequence(db,id.longValue(),null);
+      if(seq.verified && seq.ranked(cursor))result.put("coverage","verified");
+      result.put("readLabels",candidates.stream().filter(label->seq.includes(cursor,label)).toList());
+    }catch(IllegalArgumentException changed){
+      result.put("readLabels",List.of());
+    }
+  }
   private final JdbcTemplate db;
   private final long id;
   private final String start;
@@ -120,6 +133,9 @@ final class ReadingSequence {
   // A report and a verified list are different kinds of evidence. Freeze the actual
   // interval on each event so a later source refresh cannot reprice earlier reading.
   void record(String event,String before,String after,boolean earned,boolean undo){
+    record(event,before,after,earned,undo,null);
+  }
+  void record(String event,String before,String after,boolean earned,boolean undo,Integer reported){
     if(!undo && !after.isBlank()&&!eligible(after))
       throw new IllegalArgumentException("Choose a chapter at or after the start of this pass.");
     reconcile(after);
@@ -133,12 +149,21 @@ final class ReadingSequence {
         from=BigDecimal.valueOf(left-first);
         to=BigDecimal.valueOf(right-first);
         if(earned&&right>left){
-          try{evidence=new tools.jackson.databind.ObjectMapper().writeValueAsString(labels.subList(left,right));}
+          try{evidence=JSON.writeValueAsString(labels.subList(left,right));}
           catch(Exception ex){throw new IllegalStateException("Unable to preserve the reading interval.",ex);}
         }
       }
       boolean comparable=from!=null&&to!=null;
       BigDecimal gain=earned&&comparable?to.subtract(from).max(ZERO):ZERO;
+      if(reported!=null){
+        BigDecimal amount=BigDecimal.valueOf(reported);
+        if(!earned||reported<=0||!comparable||gain.compareTo(amount)<0)
+          throw new IllegalArgumentException("Enter a positive count within the new reading range.");
+        if(ordered && gain.compareTo(amount)!=0)
+          throw new IllegalArgumentException("Use the chapter list or set a starting chapter first.");
+        gain=amount;
+        from=to.subtract(amount);
+      }
       db.update("""
           update history set credit_from=?,credit_to=?,active_gain=?,activity_basis=?,credit_labels=?
           where entry_id=? and event_uid=?
@@ -147,7 +172,7 @@ final class ReadingSequence {
     }
     var rows=db.queryForList("""
         select id,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis from history
-        where entry_id=? and session_uid <=> ? and not undone and activity_basis is not null order by id desc
+        where entry_id=? and session_uid <=> ? and not undone and activity_basis in ('reported','verified','correction') order by id desc
         """,id,session);
     var changes=new ArrayList<Object[]>();
     String ceiling=null;
@@ -165,7 +190,7 @@ final class ReadingSequence {
         if(ceiling.isBlank())gain=ZERO;
         else if(row.get("credit_labels")!=null){
           try{
-            String[] frozen=new tools.jackson.databind.ObjectMapper().readValue(row.get("credit_labels").toString(),String[].class);
+            String[] frozen=JSON.readValue(row.get("credit_labels").toString(),String[].class);
             int count=0;
             for(String label:frozen){
               if(compare(label,ceiling)>0)break;

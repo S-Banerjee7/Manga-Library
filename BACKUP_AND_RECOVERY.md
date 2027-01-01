@@ -1,5 +1,11 @@
 # Database backup and disaster recovery
 
+## Draft V33 recovery
+
+The additive migration introduces per-entry starting boundaries, activity intervals, their original labels and basis, import intent and history visibility. Earlier rows keep their original meaning. Do not rerun historical migrations. A full snapshot includes the history defaults table, account overrides and queued job flags. A personal JSON export carries entry starts and credit events. It does not set site-wide defaults.
+
+On an isolated restore compare the original event IDs, session IDs, origin, date and zone, credit bounds, active gains and frozen labels. Check a corrected and an undone example and resume a paused reread. Confirm disabled transports remain disabled. Compare totals before enabling any workers. If validation fails, retain the original snapshot and investigate on a fresh copy. No production migration or rollback is authorized by this draft.
+
 ## V32 review and reporting
 
 On a normal restart, a saved review is available to its owner for seven days. A disaster restore retains the tables but deliberately drops transient scan results. Start a new scan after recovery. Verify daily report schedules, history, Lily feature choices, account and delivery preferences, and channel claims against the backup. Recheck local dependencies and provider eligibility before enabling outbound services. Keep the previous database isolated and use only one writer.

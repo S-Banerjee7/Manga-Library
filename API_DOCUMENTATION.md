@@ -1,5 +1,13 @@
 # REST API
 
+## Draft reading ledger
+
+Existing session and CSRF rules apply. Omit `readNow` or set it to false for a position. True means the new title was read through the supplied position today. Import jobs use `creditToday`, default false for new titles. Restore does not opt in.
+
+POST `/api/progress` accepts the same revision-bound array as quick updates. `boundary` assigns an optional first label before reading. `report` takes an end label and positive integer amount, such as `[{"id":42,"revision":7,"action":"report","label":"158","amount":58}]`. Use `correct` for a position change with no gain and `undo` for reversal. Reported counts cannot exceed the new interval. Known ordered records take precedence. Saved history includes the reporting zone, day, origin, session and activity basis. The verified and reported subtotals of GET `/api/reading` overlap ordinary and reread buckets and must never be added to the total again.
+
+GET `/api/history/preferences` returns preference and defaultVisible. PUT the same path with `{"preference":"inherit"}`, show or hide for the current reader. Administrators may PUT show or hide to `/api/admin/history/default`. Reader choice wins for display only. The initial default hides reversals. Raw history and personal exports retain them.
+
 ## V30 reading delivery
 
 GET and POST /api/account/reading-delivery access only the current reader. The administrator-only /api/admin/reading-delivery supports GET for policies and POST for confirmed revision-checked changes. Below that path use GET /log and /editions and POST /sample, /announce and /queue. Sample sends require both send and confirmed. All mutations require the existing session and CSRF token. See [request models](docs/openapi.json). See [reading delivery and verification](docs/READING_DELIVERY.md).

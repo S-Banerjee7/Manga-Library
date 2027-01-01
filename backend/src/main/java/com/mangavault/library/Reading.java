@@ -59,13 +59,18 @@ public class Reading {
     var gains=new TreeMap<String,BigDecimal>();
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
-        select h.previous,h.current_label,h.source,h.report_day,h.active_gain from history h
+        select h.previous,h.current_label,h.source,h.report_day,h.active_gain,h.activity_basis from history h
         join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','first','reread')
         """,rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
-      gains.merge(bucket,rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2)),BigDecimal::add);
+      BigDecimal amount=rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2));
+      gains.merge(bucket,amount,BigDecimal::add);
+      String basis=rs.getString(6);
+      if("reported".equals(basis)||"verified".equals(basis))gains.merge(basis,amount,BigDecimal::add);
     },reader);
-    gains.put("total",gains.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add));
+    gains.put("total",gains.get("ordinary").add(gains.get("reread")).add(gains.get("legacy")));
+    gains.putIfAbsent("verified",BigDecimal.ZERO);
+    gains.putIfAbsent("reported",BigDecimal.ZERO);
     return Map.of("activity",gains,"sessions",db.queryForList("""
         select r.phase,count(*) amount from rereads r join entries e on e.id=r.entry_id
         where e.owner=? group by r.phase

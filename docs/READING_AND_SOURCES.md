@@ -4,7 +4,7 @@ In the V28 candidate a repeated supplemental chapter label with different destin
 
 ## Reader controls
 
-The chapter on a title is your ordinary position. Use the regular chapter field to log reading. For a typo, choose **Reading progress → Fix a mistake**. A correction moves the cursor without earning activity. To reverse the most recent eligible update and its activity, use Undo before correcting anything. A correction or import can make an older undo unsafe. Check history in that case. Do not resubmit an old command with a newer revision.
+The chapter on a title is your ordinary position. Use the regular chapter field to log reading. For a typo, choose **Reading progress → Fix a mistake**. A correction moves the cursor without earning activity. To reverse the most recent eligible update and its activity, use Undo before correcting anything. Undo also reverses a recent correction. An intervening import can make an older undo unsafe. Check history in that case. Do not resubmit an old command with a newer revision.
 
 **Start a separate reread** keeps ordinary progress and release eligibility unchanged. The Rereading status still works on its own. Enter a starting label and a target. Use 0 before chapter one. If the edition begins with a prologue, use the actual label. Choose a full pass only when you can confirm the beginning and known endpoint. A passage from 50 through 200 stays partial.
 
@@ -15,7 +15,7 @@ The chapter on a title is your ordinary position. Use the regular chapter field 
 
 ## How the totals work
 
-History is the ledger. Sum positive numeric movement on non-undone ordinary and reread updates once. Imports, starting points, corrections, pauses, status changes, extensions, closing and undo rows add zero. Current and highest numeric positions are separate from activity. A reader-confirmed pass does not independently verify every chapter or indicate that publication ended.
+History is the ledger. Sum active credit on ordinary and reread updates once. A legacy event without a credit interval retains its recorded movement. Imports, starting points, corrections, pauses, status changes, extensions, closing and undo rows add zero. Current and highest numeric positions are separate from activity. A reader-confirmed pass does not independently verify every chapter or indicate that publication ended.
 
 | Input | Recorded movement |
 | --- | --- |
@@ -27,7 +27,7 @@ History is the ledger. Sum positive numeric movement on non-undone ordinary and 
 
 Numeric ranges use the final number where recognized. Labels without a reliable numeric base contribute no inferred movement. A saved starting position establishes no historical reading. Deleting a title removes its linked sessions and history, which also changes the retained library total. Export before removing titles.
 
-New events store their UTC time, effective zone and local day. Weeks begin Monday. A progress change and a positive gain are different measures. Active days track non-undone reading changes, including decreases. Streaks use consecutive calendar days. Undo excludes the original event on its original day. Legacy timestamps have no verified original zone and still use the current zone. Their movement is labelled earlier activity. Historical dates are never invented.
+New events store their UTC time, effective zone and local day. Weeks begin Monday. A progress change and a positive gain are different measures. For new events only days with active credit count. Reversing an interval removes its credit from the original days. Streaks use consecutive calendar days. Undo excludes the original event on its original day. Legacy timestamps have no verified original zone and still use the current zone. Their movement is labelled earlier activity. Historical dates are never invented.
 
 ## Source Manager
 
@@ -68,7 +68,7 @@ These are acceptance rules for ongoing work. Verify the checklist before relying
 
 | Reader operation | Position and records | Audit and activity |
 |---|---|---|
-| Add or import | Save the supplied position. Blank stays unread. | Default to crediting newly reported reading today. An explicit opt-out stores only a baseline. Restore never creates new gains. |
+| Add or import | Save the supplied position. Blank stays unread. | Save an existing position by default. Count reading only when explicitly selected. Restore never creates new gains. |
 | Read through a target | Fill known eligible records from the boundary through the target without a dialog. Keep records below a later boundary outside the pass. | Record one operation for the newly read interval. Retrying a committed update cannot duplicate it. |
 | Unmark or correct | Clear the selected record and the entire later suffix of this pass. Use the actual prior ordered record or empty. | Preserve the earlier events. Recalculate affected credit without recording another gain. |
 | Undo | Validate the current state, restore the prior cursor, boundary, sequence and linked status in one transaction. | Retain the reversal link. Never infer an automatic change from an adjacent legacy row. |

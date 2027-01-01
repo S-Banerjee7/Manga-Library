@@ -32,7 +32,7 @@ export function CalendarBoards({releases=false}:{releases?:boolean}){
       Comparable dates in the previous {selected.name.toLowerCase()} · {date(selected.prior)} – {date(selected.priorThrough)} · {format(selected.previous)}
       {selected.priorThrough!==selected.priorEnd&&<><br/>Full previous {selected.name.toLowerCase()} · {date(selected.prior)} – {date(selected.priorEnd)} · {format(selected.fullPrevious)}</>}
     </p>}
-    <small>{releases?"Reported chapter increases across your library":"Chapters gained between recorded numbers, excluding undos"} · Calendar periods in {readerZone.replaceAll("_"," ")} · <Link to="/analytics">Analytics →</Link></small>
+    <small>{releases?"Reported chapter increases across your library":"Active reading credit after corrections and undo"} · Calendar periods in {readerZone.replaceAll("_"," ")} · <Link to="/analytics">Analytics →</Link></small>
   </section>
 }
 

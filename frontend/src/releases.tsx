@@ -43,6 +43,7 @@ type Feed = {
   url?: string;
   items: Chapter[];
   readLabels: string[];
+  coverage?:string;
   more: boolean;
 };
 type EnglishPage = { conflicts?:string[]; series?: string; items: Chapter[]; more: boolean };
@@ -521,6 +522,7 @@ export function Releases({ e }: { e: Entry }) {
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
+          {data && <small>Chapter coverage · {data.coverage==="verified"?"Verified list":"Unknown"}</small>}
           {e.feed && /^(nu|mad):/.test(e.feed) &&
             <small>Recent listings only. Older chapters may be missing.</small>}
           <p>

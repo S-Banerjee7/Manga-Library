@@ -315,6 +315,7 @@ public class Releases {
             .map(Release::label)
             .filter(s -> s.equals(chapter) || order(s).signum() >= 0 && compare(chapter, s) >= 0)
             .toList());
+    com.mangavault.library.ReadingSequence.describe(db,entry,res,rows.stream().map(Release::label).toList());
     res.put(
         "more",
         key != null

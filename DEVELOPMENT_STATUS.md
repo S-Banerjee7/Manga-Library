@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## PR 21 · reading integrity in progress
+
+The V32 baseline ad139b4c passed the isolated workflow. V33 work began at f2a80760. Only the draft branch is targeted. Work in order through [C1–C5](docs/INTELLIGENCE.md). Verify data integrity, then catalogue and sources, then UI, before expanding assistant capabilities. The approved production state is unchanged by this work.
+
 ## V32 work in draft · 1 January 2027
 
 The active draft adds resumable, reader-driven Match Review checks and daily in-panel Lily reports. V31 adds route checks and independently controlled file readers. See the [coverage checklist](docs/INTELLIGENCE.md). This remains development work. No production send, provider-account or release verification is implied.
