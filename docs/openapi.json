@@ -387,9 +387,6 @@
       },
       "Batch": {
         "properties": {
-          "creditToday": {
-            "type": "boolean"
-          },
           "tokens": {
             "items": {
               "format": "uuid",
@@ -2067,6 +2064,9 @@
       },
       "ImportBatch": {
         "properties": {
+          "creditToday": {
+            "type": "boolean"
+          },
           "policy": {
             "type": "string"
           },
