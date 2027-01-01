@@ -21,6 +21,10 @@ public class ReadingEvidence {
   }
 
   public record Unit(String label,String identity,List<String> sources) {}
+  // Preserve partial page progress across bounded requests. Partial lists are never verified.
+  private record Pages(int next,List<Unit> units) {}
+  private final Cache<String,Pages> partial=Caffeine.newBuilder().maximumSize(16)
+      .expireAfterWrite(Duration.ofMinutes(10)).build();
   private record Link(String key,String url) {}
 
   private static List<Link> links(JdbcTemplate db,long id,long owner){
@@ -60,9 +64,14 @@ public class ReadingEvidence {
       boolean wt=key.startsWith("wt:") && link.url()!=null && key.equals(ReleaseClient.identify(link.url()));
       if(!(dex||wt)||!MangaBaka.allowed(dex?"dex":"wt")||fetched.getIfPresent(key)!=null)continue;
       try {
-        var list=new ArrayList<Unit>();
-        for(int page=1;page<=100 && System.nanoTime()<deadline;page++){
-          var batch=dex?client.page(key,page):pages.page(link.url(),page);
+        var resume=partial.getIfPresent(key);
+        var list=resume==null?new ArrayList<Unit>():new ArrayList<>(resume.units());
+        for(int page=resume==null?1:resume.next();page<=100;page++){
+          if(System.nanoTime()>=deadline){
+            partial.put(key,new Pages(page,List.copyOf(list)));
+            break;
+          }
+          var batch=dex?client.page(key,page,true):pages.evidencePage(link.url(),page);
           for(var release:batch.items()){
             Unit unit=unit(key,release.label(),release.readerUrl());
             if(unit==null)throw new IllegalArgumentException();
@@ -72,11 +81,13 @@ public class ReadingEvidence {
           if(!batch.more()){
             Collections.reverse(list);
             fetched.put(key,List.copyOf(list));
+            partial.invalidate(key);
             break;
           }
           if(batch.items().isEmpty())break;
         }
       }catch(RuntimeException unavailable){
+        partial.invalidate(key);
         // Incomplete pages cannot prove coverage. Keep any previously checked list.
       }
     }
@@ -99,6 +110,10 @@ public class ReadingEvidence {
         return new Unit(label,"wt:en:"+title+":"+episode,List.of(key));
     }
     return null;
+  }
+
+  public boolean loading(long id,long owner){
+    return links(db,id,owner).stream().anyMatch(link->partial.getIfPresent(link.key())!=null);
   }
 
   public List<Unit> sequence(long id,long owner){

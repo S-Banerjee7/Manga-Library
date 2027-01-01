@@ -353,3 +353,9 @@ Ask for **Unread chapters** and open **Plan a reading session**. Choose a chapte
 Use /start to find shortcuts, /lookup for a chapter, /session followed by a title to start reading and /batch for several updates. Review the proposed chapter changes before saving. Use /discard to abandon a pending batch. /forgotten looks for older titles, /mystery hides a pick until /reveal, and /why helps inspect alert eligibility. Use /professor to ask for help when available and /lily to return. Ordinary commands are available without an inference provider.
 
 Administrators can use **Admin panel → Lily** to adjust conversational help and the Professor handoff, inspect Telegram attempts and open shared model settings. Linked reader controls remain separate from model review. The quill and book identify Lily in the website interface.
+
+### Correcting a reading report
+
+Open **Reading progress → Fix a mistake** and enter the last chapter you actually finished. A known sequence fills or clears intervening chapters automatically. If an earlier report covered eight chapters and only five still count, enter **5** when asked. The other three come off the original day. Choose **Undo correction** to restore it.
+
+In Lily, use the revision shown by the title controls. Use `fix` for ordinary reading or `correct` for a separate reread. Supply a suffix such as ` / 5` only if Lily asks how many remain. An explicit reread count uses a command such as `read Winter special / 8`. A saved starting position by itself adds no activity.

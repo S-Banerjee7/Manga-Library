@@ -70,7 +70,10 @@ class LibraryApi {
 
   @GetMapping("/history")
   Object history(@RequestParam(required = false) Long id) {
-    return service.visibleHistory(owner.id(), id);
+    var rows=service.visibleHistory(owner.id(), id);
+    // Evidence belongs to recovery and undo. The reader needs only the basis and amounts here.
+    rows.forEach(row->row.remove("credit_labels"));
+    return rows;
   }
 
   @GetMapping("/history/preferences")

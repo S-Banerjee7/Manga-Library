@@ -724,7 +724,7 @@ public class Library {
     var entry=db.queryForMap("select * from entries where owner=? and id=? for update",owner,id);
     checkProgress(entry.get("status"));
     String old=(String)entry.get("chapter");
-    boolean toggle=false;
+    boolean toggle=false,renameOnly=false;
     if(c==null){
       if(db.update("delete from chapters where entry_id=? and id=?",id,key)!=1)throw new NoSuchElementException();
     }else{
@@ -734,9 +734,9 @@ public class Library {
         db.update("insert into chapters(entry_id,label,is_read,sort_no) values(?,?,false,?)",id,label,c.order);
         toggle=c.read;
       }else{
-        boolean prior=Boolean.TRUE.equals(db.queryForObject(
-            "select is_read from chapters where entry_id=? and id=? for update",Boolean.class,id,key));
-        toggle=prior!=c.read;
+        var prior=db.queryForMap("select is_read,sort_no from chapters where entry_id=? and id=? for update",id,key);
+        toggle=(Boolean.TRUE.equals(prior.get("is_read"))||"1".equals(String.valueOf(prior.get("is_read"))))!=c.read;
+        renameOnly=!toggle&&((Number)prior.get("sort_no")).intValue()==c.order;
         db.update("update chapters set label=?,sort_no=? where entry_id=? and id=?",label,c.order,id,key);
       }
       var pass=new ReadingSequence(db,id,null,evidence);
@@ -748,7 +748,7 @@ public class Library {
           return;
         }
       }
-      pass.reconcile(old);
+      if(!renameOnly)pass.reconcile(old);
     }
     db.update("update entries set modified=now(6),revision=revision+1 where id=?",id);
   }

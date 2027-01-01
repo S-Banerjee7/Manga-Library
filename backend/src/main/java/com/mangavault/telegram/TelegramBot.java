@@ -824,6 +824,9 @@ public class TelegramBot {
         if(!ordinary&&open.isEmpty())return detail(chat,entry,"No open pass.\n");
         String session=ordinary?null:(String)open.get().get("uid");
         String[] fields=value.split(" / ",2);
+        Object current=ordinary?entry.get("chapter"):open.get().get("current_label");
+        if(Objects.equals(current,com.mangavault.importer.Parser.clean(fields[0])))
+          return message(chat,"Already at that position.");
         String question=library.clarification(owner,id,revision,session,fields[0]);
         Integer retained=null;
         if(question!=null){

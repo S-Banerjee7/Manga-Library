@@ -32,6 +32,8 @@ public final class ReadingSequence {
   private final boolean verified;
   private final List<Unit> units;
   private final String editionKey;
+  private final ReadingEvidence sources;
+  private final long owner;
   private static final BigDecimal ZERO=BigDecimal.ZERO;
 
   static String edition(JdbcTemplate db,long id){
@@ -53,7 +55,9 @@ public final class ReadingSequence {
         throw new IllegalArgumentException("Check the reading start for this edition.");
     }else start=db.queryForObject("select start_label from rereads where entry_id=? and uid=?",String.class,id,session);
     records=db.queryForList("select id,label,is_read from chapters where entry_id=? order by sort_no,id",id);
-    units=evidence.sequence(id,((Number)meta.get("owner")).longValue());
+    owner=((Number)meta.get("owner")).longValue();
+    sources=evidence;
+    units=evidence.sequence(id,owner);
     verified=!units.isEmpty();
     var source=new LinkedHashSet<String>();
     units.forEach(unit->source.add(unit.label()));
@@ -205,6 +209,7 @@ public final class ReadingSequence {
       if(keep==null){
         if(!"reported".equals(row.get("activity_basis")) || prior.stripTrailingZeros().scale()>0)
           throw new IllegalArgumentException("Check the original chapter mapping before correcting this pass.");
+        if(sources.loading(id,owner))throw new IllegalArgumentException("Still checking linked chapters. Retry this correction shortly.");
         if(remaining==null || used)throw new Ambiguous(prior.intValueExact());
         keep=BigDecimal.valueOf(remaining);
         if(remaining<0||keep.compareTo(prior)>0)throw new Ambiguous(prior.intValueExact());

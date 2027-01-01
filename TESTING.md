@@ -325,3 +325,9 @@ The V26 verification at `34061047a293` passed 93 backend tests, seven client tes
 [Initial V33 run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53154165887) ran 145 backend tests. One assertion missed a legitimate status event and a saved baseline entered interval recalculation. The follow-up asserts exact history sources for both visibility settings and limits recalculation to credit and correction rows.
 
 The V33 checkpoint 899320bd passed 148 backend and 23 frontend tests in [run 53155654062](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53155654062). The API comparison stopped preview before Chromium. The optional creditToday field belongs on ImportBatch. Batch carries match approval tokens.
+
+### 2 January 2027 · V33
+
+[Run 53189250161](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53189250161) on d941f8d0, tree 7011d6fefcf10db13280ec4faa27475c1d4f62f3, passed 148 Java tests, 23 frontend tests and 25 browser cases. Two browser cases were skipped. The contract check covered 27 guides, 57 configuration keys and 148 API paths. This verifies the import schema fix. It predates correction receipts.
+
+416d89ad adds retained-count and later-source fixtures. The Java 21 harness used the production ledger with stubbed storage and source rows across 200 seeds of 100 numeric or ordered attempts. Random backward moves and undo agreed with the expected active prefix. An eight-unit report retained five and restored eight with and without linked ordering. This exercise does not validate SQL, serialization or HTTP. Additional integration cases exercise Lily, recovery after ID remapping, first-unit rereads and the mobile correction form.

@@ -245,3 +245,9 @@ All routes use the signed-in session. Supply the session CSRF header for mutatio
 Release listings may include saved English evidence. The readers response includes a conflicts array. Preserve the series identity when combining pages. Missing or conflicting evidence must never supply a speculative URL.
 
 Expect 400 for disabled or invalid requests, 401 after session expiry, 403 for CSRF or role failure, 404 for inaccessible records and 409 for stale writes. An unavailable model can still return a successful local result.
+
+### Reading corrections in draft PR 21
+
+Use the current entry revision and a single step for a correction. POST to `/api/progress` with action `correct` and the destination label. Omit `amount`. Only a 409 response with code `remaining_credit` calls for a remaining count. Retry the same revision and label with the retained integer in `amount`. Zero removes the entire affected report. The server rechecks the evidence and rejects overrides of known results. Other conflicts require a refresh. Use action `undo` at the updated revision to reverse the latest change.
+
+For a separate pass, POST to `/api/reading/{id}` with its session UID, a request UUID and current revision. Use `correct` first and `retain` with the count in the string field `target` only after the same ambiguity response. Use `report` with the actual new count in `target` for a positive reader report. This leaves the pass endpoint unchanged. The ordinary `report` action uses `amount`. The history summary shows the basis and effective activity. Restore data also contains internal interval evidence.

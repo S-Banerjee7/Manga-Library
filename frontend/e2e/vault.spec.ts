@@ -344,3 +344,37 @@ test("an existing position and a report have separate credit on mobile", async (
   expect(history[0]).toMatchObject({previous:"100",current_label:"158",activity_basis:"reported",active_gain:58});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
+
+test("special correction asks only for unresolved credit and undo restores it", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Add title",exact:true}).click();
+  const modal=page.locator("dialog.titleDialog");
+  await modal.getByLabel("Title",{exact:true}).fill("Special fixture "+Date.now());
+  const created=page.waitForResponse(r=>r.url().endsWith("/api/titles")&&r.request().method()==="POST");
+  await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+  const id=await (await created).json();
+  await expect(page).toHaveURL(new RegExp("/title/"+id+"$"));
+  await page.getByText("Log reading today",{exact:true}).click();
+  await page.getByLabel("Last chapter read",{exact:true}).fill("Winter special");
+  await page.getByLabel("Chapters read today",{exact:true}).fill("8");
+  await page.getByRole("button",{name:"Record reading",exact:true}).click();
+  await expect(page.getByText(/Ordinary · Winter special/)).toBeVisible();
+  await page.locator("summary").filter({hasText:"Fix a mistake"}).first().click();
+  await page.getByLabel("Correct chapter",{exact:true}).fill("Spring extra");
+  const correct=page.getByRole("button",{name:"Correct position",exact:true});
+  const count=page.getByLabel(/How many chapters remain from this report/);
+  await expect(count).toHaveCount(0);
+  await correct.click();
+  await count.fill("5");
+  await correct.click();
+  const undo=page.getByRole("button",{name:"Undo correction",exact:true});
+  await expect(undo).toBeVisible();
+  const credit=async()=>{
+    const rows=await (await page.request.get("/api/history?id="+id)).json();
+    return rows.find((h:any)=>h.activity_basis==="reported")?.active_gain;
+  };
+  expect(await credit()).toBe(5);
+  await undo.click();
+  await expect(page.getByText(/Ordinary · Winter special/)).toBeVisible();
+  expect(await credit()).toBe(8);
+});

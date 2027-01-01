@@ -611,6 +611,45 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void lilySpecialClarificationAndRestoredCorrectionUndo() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) values('receipt-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='receipt-reader'",Long.class);
+    long id=library.create(owner,new Library.Add("Receipt edition","",null),"Import");
+    telegram.handle(1,31000,981,"/start "+telegram.issue(owner));
+    String cmd="/reread #"+id+"@";
+    telegram.handle(1,31001,981,cmd+"0 report Winter special / 8");
+    var question=telegram.handle(1,31002,981,cmd+"1 fix Spring extra");
+    assertTrue(question.toString().contains("0 to 8"));
+    assertEquals("Winter special",library.one(owner,id).get("chapter"));
+    var response=telegram.handle(1,31003,981,cmd+"1 fix Spring extra / 5");
+    assertTrue(response.toString().contains("Undo"));
+    assertEquals(5,((Number)library.history(owner,id).get(1).get("active_gain")).intValue());
+    var backup=jsonMapper.readValue(portability.export(owner,"json"),com.mangavault.backup.Portability.Backup.class);
+    library.remove(owner,id,2);
+    assertEquals(1,portability.restore(owner,backup));
+    long restored=jdbc.queryForObject("select id from entries where owner=?",Long.class,owner);
+    long revision=jdbc.queryForObject("select revision from entries where id=?",Long.class,restored);
+    library.move(owner,new Library.Step(restored,revision,"undo",null,null),"Website");
+    assertEquals("Winter special",library.one(owner,restored).get("chapter"));
+    assertEquals(8,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("reported")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void startingChapterCanItselfBeReadAndUndoIsPassLocal() {
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.create(owner,new Library.Add("Inclusive reread","105",null),"Import");
+    String uid=UUID.randomUUID().toString();
+    reading.apply(owner,id,new Reading.Command(0,"start",null,"20","105",false,false,uid),"Website");
+    reading.apply(owner,id,new Reading.Command(1,"read",uid,"20",null,false,false,UUID.randomUUID().toString()),"Telegram");
+    assertEquals(1,((Number)library.history(owner,id).getFirst().get("active_gain")).intValue());
+    reading.apply(owner,id,new Reading.Command(2,"undo",uid,null,null,false,false,UUID.randomUUID().toString()),"Website");
+    assertEquals("105",library.one(owner,id).get("chapter"));
+    assertEquals(0,jdbc.queryForObject("select count(*) from history where entry_id=? and active_gain>0 and not undone",Integer.class,id));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void reportedSuffixCanBeSmallerThanTheChangeInPosition() {
     long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
     long id=library.create(owner,new Library.Add("Small report","100",null),"Import");
