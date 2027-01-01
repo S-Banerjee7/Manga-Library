@@ -30,6 +30,11 @@ public class TelegramBot {
   final java.util.concurrent.Semaphore sending=new java.util.concurrent.Semaphore(1);
   final LilyMenu menu;
   final LilyDesk desk;
+  final LilyFiles attachments;
+  @Transactional
+  public Map<String,Object> attachment(long bot,long update,long chat,LilyFiles.Input input){
+    return handle(bot,update,chat,"/attachment",0,input);
+  }
   final com.mangavault.metadata.LilySearch search;
 
   void deliver(long owner,long chat,String type) {
@@ -190,6 +195,9 @@ public class TelegramBot {
   }
   @Transactional
   public Map<String,Object> handle(long bot,long update,long chat,String raw,long messageId) {
+    return handle(bot,update,chat,raw,messageId,null);
+  }
+  private Map<String,Object> handle(long bot,long update,long chat,String raw,long messageId,LilyFiles.Input input){
     if (db.update("insert ignore into telegram_updates(bot_id,update_id) values(?,?)",bot,update)==0)
       return Map.of();
     db.update("delete from telegram_updates where received<timestampadd(day,-3,now()) limit 20");
@@ -226,6 +234,10 @@ public class TelegramBot {
       return message(chat,CONNECT);
     }
     long owner = owners.getFirst();
+    if(input!=null){
+      var key=desk.key(owner,chat);
+      return afterCommit(owner,chat,0,()->attachments.review(key,input));
+    }
     window.active();
     int slot=db.queryForObject("select slot from telegram_links where chat_id=?",Integer.class,chat);
     db.update("update telegram_links set uses=uses+1,last_used=now() where chat_id=?",chat);
@@ -449,7 +461,9 @@ public class TelegramBot {
         }
         if(!raw.startsWith("/")&&Parser.key(raw).matches("^(?:please )?(find|open chapters for) .+"))
           return search.begin(owner,chat,raw.replaceFirst("(?i)^(?:please )?(find|open chapters for) ",""),false,false);
-        String phrase=raw.strip().toLowerCase(Locale.ROOT);
+        String phrase=raw.strip().toLowerCase(Locale.ROOT)
+            .replaceFirst("^আরও ([0-9]+) (?:অধ্যায় )?পড়েছি$","finished $1 more")
+            .replaceFirst("^([0-9]+) (?:aur|और) (?:padhe|पढ़े)$","finished $1 more");
         if(phrase.matches("(?:i[’']m |i am )?starting .+"))
           return desk.session(owner,chat,raw.replaceFirst("(?i)^.*?starting +",""),false);
         if(phrase.matches("(?:i )?finished [1-9][0-9]{0,3} more(?: chapters?)?[.!]?")){
@@ -458,9 +472,12 @@ public class TelegramBot {
           if(active==null)return message(chat,"Use /session with a title first.");
           var current=library.one(owner,active.id());
           if(number(current,"revision")!=active.revision())return message(chat,"That title changed. Check /progress before starting again.");
-          long gained=Long.parseLong(phrase.replaceAll("[^0-9]",""));
-          long base=active.chapter().isEmpty()?0:Long.parseLong(active.chapter());
-          return preview(chat,current,Long.toString(base+gained),false);
+          var labels=desk.sequence(current);
+          String next=LilyDesk.advance(active.chapter(),Integer.parseInt(phrase.replaceAll("[^0-9]","")),labels);
+          if(next==null)return message(chat,"The chapter sequence is incomplete. Check the exact label with /read #"+active.id()+".");
+          var card=preview(chat,current,next,false);
+          if(labels.isEmpty())card.put("text","Estimated from whole numbers. Check before saving.\\n"+card.get("text"));
+          return card;
         }
         if(phrase.matches("why (?:didn.t i|did i not) (?:get|receive) (?:an? )?(?:alert|update) for .+"))
           return desk.why(owner,chat,raw.replaceFirst("(?i)^.*? for +","").replaceFirst("[?]$",""));

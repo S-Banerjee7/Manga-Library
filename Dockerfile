@@ -16,6 +16,7 @@ COPY --from=ui /app/dist /app/frontend/dist
 RUN mvn -s build-settings.xml -ntp -B package -Pdesktop -DskipTests
 
 FROM eclipse-temurin:25-jre
+RUN apt-get update \&\& apt-get install -y --no-install-recommends poppler-utils fonts-dejavu-core tesseract-ocr-eng tesseract-ocr util-linux \&\& rm -rf /var/lib/apt/lists/*
 LABEL org.opencontainers.image.title="Glypharyn"
 COPY --from=build /app/backend/target/mangavault-*.jar /app.jar
 ENV COOKIE_SECURE=true \

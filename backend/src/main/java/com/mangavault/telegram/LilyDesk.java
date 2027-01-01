@@ -19,6 +19,7 @@ class LilyDesk {
   final Governance policy;
   final Moriarty professor;
   final Library library;
+  final com.mangavault.metadata.Releases releases;
   final JdbcTemplate db;
   record Key(long owner,long chat,long linked){}
   record Turn(String text,List<Long> titles){}
@@ -41,6 +42,36 @@ class LilyDesk {
     var page=library.list(owner,Map.of("name",name,"size","2"));
     return page.total()==1&&exact(page.rows().getFirst(),name)?page.rows().getFirst():null;
   }
+  static String advance(String at,int count,List<String> labels){
+    if(count<1||count>9999)return null;
+    if(labels.isEmpty()){
+      if(!at.isEmpty()&&!at.matches("[0-9]{1,16}"))return null;
+      return Long.toString((at.isEmpty()?0:Long.parseLong(at))+count);
+    }
+    var seq=new TreeSet<String>(com.mangavault.metadata.Releases::compare);
+    for(String label:labels){
+      if(label==null||!label.matches(LilyNotes.LABEL)||!seq.add(label))return null;
+    }
+    if(!at.isBlank()&&(!at.matches(LilyNotes.LABEL)||!seq.contains(at)))return null;
+    String current=at;
+    while(count-->0){
+      String next=current.isEmpty()?seq.first():seq.higher(current);
+      if(next==null)return null;
+      var base=com.mangavault.metadata.Releases.order(current.isEmpty()?"0":current).toBigInteger();
+      var end=com.mangavault.metadata.Releases.order(next).toBigInteger();
+      if(end.subtract(base).compareTo(java.math.BigInteger.ONE)>0)return null;
+      if(next.matches(".*[a-zA-Z]")){
+        String stem=next.substring(0,next.length()-1);
+        char letter=Character.toLowerCase(next.charAt(next.length()-1));
+        if(!current.equalsIgnoreCase(letter=='a'?stem:stem+(char)(letter-1)))return null;
+      }
+      current=next;
+    }
+    return current;
+  }
+  List<String> sequence(Map<String,Object> row){
+    return releases.read((String)row.get("feed")).stream().map(r->r.label()).distinct().toList();
+  }
   Map<String,Object> session(long owner,long chat,String title,boolean start){
     var row=findOne(owner,title);
     if(row==null)return message(chat,"Which edition? Use /search and then /session with its #number.");
@@ -48,12 +79,12 @@ class LilyDesk {
       return message(chat,"Check this reading status in /progress first. Use /reread for a separate pass.");
     long id=number(row,"id");
     String pos=Objects.toString(row.get("chapter"),"");
-    if(!pos.isEmpty()&&!pos.matches("[0-9]{1,16}"))return message(chat,"Use /read to enter the exact chapter for this edition.");
+    if(!pos.isEmpty()&&!pos.matches(LilyNotes.LABEL))return message(chat,"Use /read to enter the exact chapter for this edition.");
     if(start)sessions.put(key(owner,chat),new Reading(id,number(row,"revision"),pos));
-    long next=pos.isEmpty()?1:Long.parseLong(pos)+1;
+    String next=advance(pos,1,sequence(row));
     return buttons(chat,name(row)+" · "+(pos.isEmpty()?"Unread":"Chapter "+pos)+
         (start?"\nSession started. Tell me “Finished 3 more” within two hours. I’ll check before saving.":"\nReady to read?"),
-        List.of(List.of(tap("Find chapter "+next,"/chapter #"+id+" "+next)),
+        List.of(List.of(next==null?tap("Browse chapters","/chapter #"+id):tap("Find chapter "+next,"/chapter #"+id+" "+next)),
            List.of(start?tap("End session","/endsession"):tap("Start session","/begin #"+id))));
   }
   Map<String,Object> mystery(long owner,long chat,boolean reveal){

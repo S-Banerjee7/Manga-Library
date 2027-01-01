@@ -1136,3 +1136,11 @@ button.activityTitle:is(:hover,:focus-visible) {color:var(--accent)}
   .otpCells input[data-filled=true] {animation:codeSet .24s ease-out}
   @keyframes codeSet {0% {transform:translateY(2px) scale(.94)} 60% {transform:translateY(-1px) scale(1.03)}}
 }
+
+.lilyTools .fileReaders{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr));gap:14px;margin:14px 0}
+.fileReaders article{display:flex;flex-direction:column;align-items:stretch;gap:.65rem;border-radius:16px;border:1px solid #d8ac603d;background:linear-gradient(140deg,#dfb45510,transparent);padding:1rem;min-width:0}
+.fileReaders article header{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.fileReaders article small{display:block;overflow-wrap:anywhere}
+.fileReaders article button{border:1px solid #98784988;padding:.55rem .85rem;min-height:42px;border-radius:12px;margin-top:auto}
+.fileReaders [role=switch]{flex:none;min-width:4rem}
+.fileReaders [aria-checked=true]{background:#f1d69c;color:#23182b}

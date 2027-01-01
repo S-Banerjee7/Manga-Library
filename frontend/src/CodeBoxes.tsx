@@ -17,7 +17,7 @@ export function CodeBoxes({value,set,email,disabled}:{value:string;set:(v:string
   return <div className="otpCard">
     <span id="codeTitle">Verification code</span>
     <small>{name.slice(0,1)}•••@{domain}</small>
-    <div className="otpCells" role="group" aria-labelledby="codeTitle">
+    <div className="otpCells" role="group" aria-label="Eight characters">
       {digits.map((digit,i)=><input key={i} ref={node=>{inputs.current[i]=node}} required disabled={disabled}
         aria-label={i===0?"Verification code":"Character "+(i+1)+" of 8"}
         autoComplete={i===0?"one-time-code":"off"} autoCapitalize="characters" autoCorrect="off"

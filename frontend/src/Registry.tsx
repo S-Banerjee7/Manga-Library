@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { save, request, useData } from "./api";
+import {LilyFeatures} from "./LilyFeatures";
+import { client, save, request, useData } from "./api";
 const path="admin/moriarty/registry";
-type Route={provider:string;model:string;priority:number;specialty:string;approved:boolean;enabled:boolean;retired:boolean;ceiling:number;revision:number};
+type Route={provider:string;model:string;priority:number;specialty:string;approved:boolean;freeAccount:boolean;enabled:boolean;retired:boolean;ceiling:number;revision:number};
 type Options={website:boolean;lily:boolean;professor:boolean;minutes:number;exchanges:number;intelligence:string;quota:string;revision:number};
 type Report={days_ago:number;provider:string;model:string;channel:string;task:string;attempts:number;outcome:string;latency?:number;inputs?:number;outputs?:number};
-type Data={options:Options;routes:Route[];keys:Record<string,boolean>;metrics:Report[];coverage:{editions:number;catalogue:number;destinations:number;conflicts:number}};
+type Data={checks?:{provider:string;model:string;capability:string;result:string;checked:string}[];options:Options;routes:Route[];keys:Record<string,boolean>;metrics:Report[];coverage:{editions:number;catalogue:number;destinations:number;conflicts:number}};
 export function LilyMark({size=22}:{size?:number}){
   return <img className="lilyMark" src="/lily.svg" width={size} height={size} alt="" aria-hidden="true"/>
 }
@@ -23,11 +24,13 @@ function Channel({initial,lily}:{initial:Options;lily:boolean}){
     <button>Save {lily?"Lily":"routing"} settings</button>
   </form>
 }
-function Model({initial}:{initial:Route}){
+function Model({initial,data}:{initial:Route;data:Data}){
+  const checks=data.checks?.filter(c=>c.provider===initial.provider&&c.model===initial.model)??[];
+  const passed=checks.some(c=>c.capability==="Text"&&c.result==="Passed");
   const [r,set]=useState(initial),[result,report]=useState(""),[busy,wait]=useState(false);
-  async function test(){
+  async function test(capability:string){
     wait(true);report("Testing…");
-    try{report((await request<{result:string}>(path+"/test","POST",initial)).result)}
+    try{report((await request<{result:string}>(path+"/test?capability="+capability,"POST",initial)).result);await client.invalidateQueries({queryKey:[path]})}
     catch(e){report((e as Error).message)}finally{wait(false)}
   }
   return <details className="caseEvidence"><summary>{initial.model} · {initial.retired?"Retired":initial.enabled?"Enabled":"Off"}</summary>
@@ -35,10 +38,18 @@ function Model({initial}:{initial:Route}){
       <label>Best use<select value={r.specialty} onChange={e=>set({...r,specialty:e.target.value})}>{["Fast","Reasoning","Taste","General"].map(t=><option key={t}>{t}</option>)}</select></label>
       <label>Priority<input type="number" min={0} max={100} required value={r.priority} onChange={e=>set({...r,priority:+e.target.value})}/></label>
       <label>Daily ceiling · 0 inherits<input type="number" min={0} max={1000000} required value={r.ceiling} onChange={e=>set({...r,ceiling:+e.target.value})}/></label>
-      <label><input type="checkbox" checked={r.approved} onChange={()=>set({...r,approved:!r.approved,enabled:false})}/>I verified free access, no overages, zero retention and no training.</label>
-      <label><input type="checkbox" checked={r.enabled} disabled={!r.approved||r.retired} onChange={()=>set({...r,enabled:!r.enabled})}/>Enabled</label>
+      <label><input type="checkbox" checked={r.approved} onChange={()=>set({...r,approved:!r.approved,enabled:false})}/>Zero retention and no training verified</label>
+      <label><input type="checkbox" checked={!!r.freeAccount} onChange={()=>set({...r,freeAccount:!r.freeAccount,enabled:false})}/>Free account access with no overages verified</label>
+      <label><input type="checkbox" checked={r.enabled} disabled={!r.enabled&&(!r.approved||!r.freeAccount||r.retired||!passed)} onChange={()=>set({...r,enabled:!r.enabled})}/>Enabled</label>
       <label><input type="checkbox" checked={r.retired} onChange={()=>set({...r,retired:!r.retired,enabled:false,approved:false})}/>Retire</label>
-      <div className="row"><button>Save route</button><button type="button" disabled={busy||!initial.enabled} onClick={test}>Test saved route</button></div>
+      <button>Save route</button>
+      <small>{initial.retired?"Retired":!data.keys[initial.provider]?"Key unavailable":!initial.approved||!initial.freeAccount?"Review required":!passed?"Text test required":initial.enabled?"Enabled · subject to provider limits":"Test passed · off"}</small>
+      {["Text","Vision","Structured","Tools"].map(k=>{
+        const check=checks.find(c=>c.capability===k);
+        return <div className="row between wrap" key={k}>
+          <button type="button" disabled={busy||!initial.approved||!initial.freeAccount||initial.retired||!data.keys[initial.provider]} onClick={()=>void test(k)}>Test {k.toLowerCase()}</button>
+          <small>{check?check.result+" · "+new Date(check.checked).toLocaleString():"Untested"}</small>
+        </div>})}
       <small role="status">{result}</small>
     </form></details>
 }
@@ -55,7 +66,7 @@ function Provider({name,data}:{name:string;data:Data}){
       <form className="row wrap" onSubmit={e=>{e.preventDefault();void save(path,{provider:name,model:new FormData(e.currentTarget).get("model"),priority:50,specialty:"General",ceiling:0,enabled:false,approved:false,retired:false,revision:-1},"PUT")}}>
         <input name="model" list={name} aria-label="Model ID" placeholder="Exact model ID" required maxLength={140}/><datalist id={name}>{ids.map(id=><option key={id}>{id}</option>)}</datalist><button>Add disabled</button>
       </form>
-      {data.routes.filter(r=>r.provider===name).map(r=><Model key={r.model+r.revision} initial={r}/>)}
+      {data.routes.filter(r=>r.provider===name).map(r=><Model key={r.model+r.revision} initial={r} data={data}/>)}
     </div>
   </details>
 }
@@ -98,8 +109,8 @@ export function Registry({lily=false}:{lily?:boolean}){
   return <section className="panel stack intelligenceAdmin">
     <h2 className="row">{lily?<><LilyMark size={44}/> Lily</>:"Providers & models"}</h2>
     <Channel key={data.options.revision} initial={data.options} lily={lily}/>
-    {lily?<Link to="/admin?tab=moriarty">Shared models and allowances →</Link>:<>
-      <small>Enable the provider and review each route before testing. Tests use a public sample and count towards limits.</small>
+    {lily?<><LilyFeatures/><Link to="/admin?tab=moriarty">Shared models and allowances →</Link></>:<>
+      <small>Save the account review, then test before activation. Tests use a public sample and count towards limits.</small>
       {Object.keys(data.keys).map(name=><Provider key={name} name={name} data={data}/>)}
       <h3>Saved chapter evidence</h3><p>{c.editions} editions with evidence across {c.catalogue} catalogue records · {c.destinations} distinct destinations · {c.conflicts} disputed labels</p></>}
     <Activity rows={calls} refresh={()=>void refetch()}/>

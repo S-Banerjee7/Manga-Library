@@ -145,6 +145,24 @@ class TelegramGateway {
     }
   }
 
+  byte[] download(String fileId)throws Exception{
+    if(http==null||fileId==null||!fileId.matches("[A-Za-z0-9_-]{1,512}"))throw new IllegalArgumentException();
+    var file=call("getFile",Map.of("file_id",fileId));
+    String path=file.path("file_path").asString("");
+    if(!path.matches("(?:photos|documents)/[A-Za-z0-9_-]+[.][A-Za-z0-9]{1,8}")||
+        file.path("file_size").asLong(0)>AttachmentReader.LIMIT)throw new IllegalArgumentException();
+    var req=HttpRequest.newBuilder(URI.create("https://api.telegram.org/file/bot"+token+"/"+path))
+        .timeout(Duration.ofSeconds(10)).GET().build();
+    var response=http.send(req,HttpResponse.BodyHandlers.ofInputStream());
+    try(var in=response.body()){
+      if(response.statusCode()!=200)throw new IllegalStateException();
+      var read=new java.util.concurrent.FutureTask<byte[]>(()->in.readNBytes(AttachmentReader.LIMIT+1));
+      Thread.startVirtualThread(read);
+      byte[] data=read.get(10,java.util.concurrent.TimeUnit.SECONDS);
+      if(data.length>AttachmentReader.LIMIT)throw new IllegalArgumentException();
+      return data;
+    }
+  }
   private JsonNode call(String method, Object body) {
     var req = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/"+method))
         .timeout(Duration.ofSeconds(6)).header("Content-Type","application/json")

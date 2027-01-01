@@ -67,14 +67,17 @@ public class Governance {
     if(db.update("update moriarty_control set website=?,lily=?,professor=?,memory_minutes=?,exchanges=?,intelligence=?,quota_mode=?,revision=revision+1 where id=1 and revision=?",
         o.website,o.lily,o.professor,o.minutes,o.exchanges,o.intelligence,o.quota,o.revision)!=1)throw new IllegalStateException();
   }
+  boolean passed(String provider,String model,String capability){
+    return db.queryForObject("select count(*) from route_checks where provider=? and model=? and capability=? and result='Passed'",Integer.class,provider,model,capability)==1;
+  }
   List<Registry.Route> routes(){
     return db.query("select * from model_routes order by provider,priority desc,model",(r,i)->new Registry.Route(
         r.getString("provider"),r.getString("model"),r.getString("specialty"),r.getInt("priority"),r.getBoolean("enabled"),
-        r.getBoolean("retired"),r.getTimestamp("reviewed")!=null,r.getInt("ceiling"),r.getLong("revision")));
+        r.getBoolean("retired"),r.getTimestamp("reviewed")!=null,r.getInt("ceiling"),r.getLong("revision"),r.getBoolean("free_account")));
   }
   @Transactional
   public long begin(long id,String provider,Prompts task,String model,String channel){
-    if(!reserve(id,provider,task,model,channel.equals("Telegram")))return 0;
+    if(!reserve(id,provider,task,model,channel.equals("Telegram"),channel.equals("Test")))return 0;
     db.update("delete from model_calls where opened<date_sub(utc_date(),interval 7 day) limit 50");
     db.update("update model_calls set outcome='Interrupted' where outcome='Running' and opened<timestampadd(minute,-4,now())");
     db.update("insert into model_calls(actor,provider,model,task,channel) values(?,?,?,?,?)",id,provider,model,task.name(),channel);
@@ -113,13 +116,19 @@ public class Governance {
   }
   @Transactional
   public boolean reserve(long id,String provider,Prompts task,String model,boolean telegram) {
+    return reserve(id,provider,task,model,telegram,false);
+  }
+  private boolean reserve(long id,String provider,Prompts task,String model,boolean telegram,boolean probe){
     State s=state(id,true,telegram);
-    if(!s.global || !s.enabled || !s.external)return false;
+    if(!s.global)return false;
+    if(probe){
+      if(model==null||db.queryForObject("select count(*) from accounts where id=? and role='ADMIN' and not banned",Integer.class,id)!=1)return false;
+    }else if(!s.enabled||!s.external)return false;
     if(model!=null && db.queryForObject("""
-        select count(*) from model_routes r where provider=? and model=? and enabled and not retired and reviewed is not null
+        select count(*) from model_routes r where provider=? and model=? and (enabled or ?) and free_account and not retired and reviewed is not null
         and (ceiling=0 or ceiling>(select count(*) from model_calls c where c.provider=r.provider and c.model=r.model and opened>=utc_date()))
-        """,Integer.class,provider,model)!=1)return false;
-    if(!switch(task){
+        """,Integer.class,provider,model,probe)!=1)return false;
+    if(!probe&&!switch(task){
       case REVIEW,MATCH -> s.review && s.personal;
       case CATALOGUE,SOURCE -> s.review;
       case TASTE -> s.taste && s.personal;

@@ -733,9 +733,21 @@ class DatabaseTest {
     mvc.perform(get(registry).session(session)).andExpect(status().isOk())
         .andExpect(jsonPath("$.routes.length()").value(11)).andExpect(jsonPath("$.options.minutes").value(120));
     String route="""
-        {"provider":"groq","model":"openai/gpt-oss-20b","specialty":"Fast","priority":30,"ceiling":200,"revision":0,"approved":true,"enabled":true,"retired":false}
+        {"provider":"groq","model":"openai/gpt-oss-20b","specialty":"Fast","priority":30,"ceiling":200,"revision":0,"freeAccount":true,"approved":true,"enabled":true,"retired":false}
         """;
     mvc.perform(put(registry).with(reader).with(csrf).contentType(json).content(route)).andExpect(status().isForbidden());
+    mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isBadRequest());
+    jdbc.update("insert into route_checks values('groq','openai/gpt-oss-20b','Text','Passed',now())");
+    String capabilities="/api/admin/lily/features";
+    mvc.perform(get(capabilities).with(reader)).andExpect(status().isForbidden());
+    var enable="""
+        {"capability":"Documents","revision":0,"action":"Enable","confirmed":true}
+        """;
+    mvc.perform(post(capabilities).with(reader).with(csrf).contentType(json).content(enable)).andExpect(status().isForbidden());
+    mvc.perform(post(capabilities).session(session).with(csrf).contentType(json).content(enable)).andExpect(status().isConflict());
+    mvc.perform(post(capabilities).session(session).with(csrf).contentType(json).content(enable.replace("Enable","Test"))).andExpect(status().isOk());
+    mvc.perform(post(capabilities).session(session).with(csrf).contentType(json).content(enable.replace(":0",":1"))).andExpect(status().isOk());
+    assertEquals("Documents",jdbc.queryForObject("select capability from lily_features where enabled",String.class));
     mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isOk());
     mvc.perform(put(registry).session(session).with(csrf).contentType(json).content(route)).andExpect(status().isConflict());
     mvc.perform(get("/api/moriarty").session(session)).andExpect(jsonPath("$.external").value(true));

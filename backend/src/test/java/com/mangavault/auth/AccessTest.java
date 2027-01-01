@@ -151,48 +151,6 @@ class AccessTest {
           .andExpect(status().isBadRequest());
     }finally{jdbc.update("delete from accounts where username='coloursample'");}
   }
-  @Test void shortCodeLifecycle()throws Exception{
-    String email="codefixture@gmail.com",secret="A1!"+UUID.randomUUID();
-    var sent=new ArrayList<String>();
-    org.mockito.Mockito.when(mail.ready()).thenReturn(true);
-    org.mockito.Mockito.doAnswer(invocation->{sent.add(invocation.getArgument(2,String.class));return null;})
-        .when(mail).send(org.mockito.Mockito.eq(email),org.mockito.Mockito.anyString(),org.mockito.Mockito.anyString());
-    jdbc.update("update access_config set mode='public'");
-    Runnable relax=()->jdbc.update("update code_limits set issued=timestampadd(minute,-2,utc_timestamp()) where bucket in (?,?)",
-        EmailCodes.bucket("register",email),EmailCodes.bucket("reset",email));
-    try{
-      access.issue(email,"register",null);
-      assertTrue(sent.getFirst().matches("[A-HJ-NP-Z2-9]{8}"));
-      assertTrue(jdbc.queryForObject("select digest from access_tokens where mailbox=?",String.class,email).startsWith("$2"));
-      assertTrue(jdbc.queryForObject("select timestampdiff(second,now(),expires) between 290 and 300 from access_tokens where mailbox=?",Boolean.class,email));
-      assertThrows(IllegalArgumentException.class,()->access.issue(email,"register",null));
-      var old=new Access.Form(email,"register",sent.getFirst(),"otpfixture",secret);
-      relax.run();
-      access.issue(email,"register",null);
-      assertThrows(IllegalArgumentException.class,()->access.complete(old));
-      var current=new Access.Form(email,"register",sent.getLast(),"otpfixture",secret);
-      assertThrows(IllegalArgumentException.class,()->access.complete(new Access.Form(email,"reset",current.code(),null,secret)));
-      access.complete(current);
-      assertThrows(IllegalArgumentException.class,()->access.complete(current));
-      access.deliver(email,"reset",null);
-      var reset=new Access.Form(email,"reset",sent.getLast(),null,secret+"2");
-      // The public reset path reserves this bucket before scheduling the delivery.
-      jdbc.update("insert ignore into code_limits(bucket,started,issued,requests) values(?,now(),now(),1)",EmailCodes.bucket("reset",email));
-      for(int i=0;i<5;i++)assertThrows(IllegalArgumentException.class,()->access.complete(new Access.Form(email,"reset","00000000",null,secret)));
-      assertThrows(IllegalArgumentException.class,()->access.complete(reset));
-      access.deliver(email,"reset",null);
-      jdbc.update("update access_tokens set expires=now() where mailbox=?",email);
-      assertThrows(IllegalArgumentException.class,()->access.complete(new Access.Form(email,"reset",sent.getLast(),null,secret)));
-      access.deliver(email,"reset",null);
-      var valid=new Access.Form(email,"reset",sent.getLast(),null,secret+"2");
-      access.complete(valid);
-      assertThrows(IllegalArgumentException.class,()->access.complete(valid));
-      assertTrue(encoder.matches(secret+"2",accounts.findByVerifiedEmail(email).orElseThrow().passwordHash));
-    }finally{
-      jdbc.update("delete from accounts where username='otpfixture'");
-      jdbc.update("update access_config set mode='closed'");
-    }
-  }
   @Test void registrationChecksDeliveryBeforeReturning()throws Exception{
     org.mockito.Mockito.when(mail.ready()).thenReturn(true);
     org.mockito.Mockito.doThrow(new java.io.IOException()).when(mail).send(

@@ -14,6 +14,9 @@
       },
       "AccessOptions": {
         "properties": {
+          "codeSeconds": {
+            "type": "integer"
+          },
           "email": {
             "type": "boolean"
           },
@@ -22,6 +25,9 @@
           },
           "mode": {
             "type": "string"
+          },
+          "resendSeconds": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -410,6 +416,26 @@
             "type": "string"
           },
           "url": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CapabilityTest": {
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "checked": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "result": {
             "type": "string"
           }
         },
@@ -1668,6 +1694,20 @@
         },
         "type": "object"
       },
+      "FileActivity": {
+        "properties": {
+          "capability": {
+            "type": "string"
+          },
+          "created": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "FitMatch": {
         "properties": {
           "id": {
@@ -2221,6 +2261,98 @@
         },
         "type": "object"
       },
+      "LilyCapability": {
+        "properties": {
+          "available": {
+            "type": "boolean"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "enabled": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "formats": {
+            "type": "string"
+          },
+          "models": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "type": "string"
+          },
+          "passed": {
+            "oneOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "enum": [
+                  0,
+                  1
+                ],
+                "type": "integer"
+              }
+            ]
+          },
+          "revision": {
+            "type": "integer"
+          },
+          "tested": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "LilyFeatureChange": {
+        "properties": {
+          "action": {
+            "type": "string"
+          },
+          "capability": {
+            "type": "string"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "LilyFeatureStatus": {
+        "properties": {
+          "events": {
+            "items": {
+              "$ref": "#/components/schemas/FileActivity"
+            },
+            "type": "array"
+          },
+          "features": {
+            "items": {
+              "$ref": "#/components/schemas/LilyCapability"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "Limit": {
         "properties": {
           "cap": {
@@ -2390,6 +2522,12 @@
       },
       "ModelRegistry": {
         "properties": {
+          "checks": {
+            "items": {
+              "$ref": "#/components/schemas/CapabilityTest"
+            },
+            "type": "array"
+          },
           "coverage": {
             "$ref": "#/components/schemas/ChapterCoverage"
           },
@@ -3592,6 +3730,9 @@
             "type": "integer"
           },
           "enabled": {
+            "type": "boolean"
+          },
+          "freeAccount": {
             "type": "boolean"
           },
           "model": {
@@ -6996,6 +7137,132 @@
         "x-access": "administrator"
       }
     },
+    "/api/admin/lily/features": {
+      "get": {
+        "operationId": "status_2",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LilyFeatureStatus"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "lily-capabilities"
+        ],
+        "x-access": "administrator"
+      },
+      "post": {
+        "operationId": "configure",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LilyFeatureChange"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "lily-capabilities"
+        ],
+        "x-access": "administrator"
+      }
+    },
     "/api/admin/log": {
       "get": {
         "operationId": "log_1",
@@ -7998,6 +8265,17 @@
     "/api/admin/moriarty/registry/test": {
       "post": {
         "operationId": "testRoute",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "capability",
+            "required": false,
+            "schema": {
+              "default": "Text",
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {
@@ -16468,7 +16746,7 @@
     },
     "/api/telegram": {
       "get": {
-        "operationId": "status_2",
+        "operationId": "status_3",
         "responses": {
           "200": {
             "content": {
