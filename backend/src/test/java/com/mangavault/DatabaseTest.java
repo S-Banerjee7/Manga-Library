@@ -648,6 +648,87 @@ class DatabaseTest {
     assertEquals(0,jdbc.queryForObject("select count(*) from history where entry_id=? and active_gain>0 and not undone",Integer.class,id));
   }
 
+  private record PrefixFixture(long reader,long entry,String key,List<Map<String,String>> units) {}
+
+  private PrefixFixture linkedPass() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) values('prefix-pass','fixture','USER')");
+    long reader=jdbc.queryForObject("select id from accounts where username='prefix-pass'",Long.class);
+    long id=library.create(reader,new Library.Add("Four chapters","",null),"Import");
+    String key="dex:"+UUID.randomUUID();
+    var units=new ArrayList<Map<String,String>>();
+    for(String label:List.of("A","B","C","D")){
+      jdbc.update("insert into chapters(entry_id,label,is_read,sort_no) values(?,?,false,?)",id,label,units.size()+1);
+      units.add(Map.of("label",label,"readerUrl","https://mangadex.org/chapter/"+UUID.randomUUID()));
+    }
+    jdbc.update("insert into release_feeds(feed_key,checked,releases,ordered_parts) values(?,now(),?,true)",key,
+        jsonMapper.writeValueAsString(List.of(units.get(3),units.get(2),units.get(1),units.get(0))));
+    jdbc.update("update entries set feed_override=? where id=?",key,id);
+    return new PrefixFixture(reader,id,key,units);
+  }
+
+  private void assertPrefix(PrefixFixture f,String position,int count){
+    assertEquals(position,library.one(f.reader(),f.entry()).get("chapter"));
+    assertEquals(List.of("A","B","C","D").subList(0,count),jdbc.queryForList(
+        "select label from chapters where entry_id=? and is_read order by sort_no",String.class,f.entry()));
+    var totals=(Map<?,?>)reading.lifetime(f.reader()).get("activity");
+    assertEquals(count,((Number)totals.get("verified")).intValue());
+    assertEquals(count,((Number)totals.get("total")).intValue());
+    assertEquals(0,((Number)totals.get("reported")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void undoCThenSelectDRecreditsCAndDExactlyOnce() throws Exception {
+    var f=linkedPass();
+    library.move(f.reader(),new Library.Step(f.entry(),0,"set","B",null),"Website");
+    library.move(f.reader(),new Library.Step(f.entry(),1,"set","C",null),"Telegram");
+    assertPrefix(f,"C",3);
+    library.move(f.reader(),new Library.Step(f.entry(),2,"undo",null,null),"Website");
+    assertPrefix(f,"B",2);
+    long d=jdbc.queryForObject("select id from chapters where entry_id=? and label='D'",Long.class,f.entry());
+    library.chapter(f.reader(),f.entry(),d,new Library.Chapter("D",true,4));
+    assertPrefix(f,"D",4);
+    var award=library.history(f.reader(),f.entry()).getFirst();
+    assertEquals(2,((Number)award.get("active_gain")).intValue());
+    var interval=jsonMapper.readTree(award.get("credit_labels").toString()).path("interval");
+    assertEquals(2,interval.size());
+    assertEquals("C",interval.get(0).path("label").asString(""));
+    assertEquals("D",interval.get(1).path("label").asString(""));
+    assertEquals(1,jdbc.queryForObject("select count(*) from history where entry_id=? and current_label='C' and undone",Integer.class,f.entry()));
+    library.move(f.reader(),new Library.Step(f.entry(),4,"set","D",null),"Telegram");
+    assertPrefix(f,"D",4);
+    assertEquals(award.get("event_uid"),library.history(f.reader(),f.entry()).getFirst().get("event_uid"));
+    library.move(f.reader(),new Library.Step(f.entry(),4,"undo",null,null),"Telegram");
+    assertPrefix(f,"B",2);
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void shortenedAwardReleasesOnlyItsReversedSuffix() throws Exception {
+    var f=linkedPass();
+    library.move(f.reader(),new Library.Step(f.entry(),0,"set","C",null),"Website");
+    library.move(f.reader(),new Library.Step(f.entry(),1,"correct","B",null),"Telegram");
+    assertPrefix(f,"B",2);
+    library.bulk(f.reader(),List.of(new Library.Step(f.entry(),2,"set","D",null)));
+    assertPrefix(f,"D",4);
+    assertEquals(2,((Number)library.history(f.reader(),f.entry()).getFirst().get("active_gain")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void reorderedStillActiveChapterCannotEarnAgain() throws Exception {
+    var f=linkedPass();
+    library.move(f.reader(),new Library.Step(f.entry(),0,"set","C",null),"Website");
+    assertPrefix(f,"C",3);
+    var units=f.units();
+    // The source now lists C, A, B, D. A and B are still active in this pass.
+    jdbc.update("update release_feeds set releases=? where feed_key=?",jsonMapper.writeValueAsString(
+        List.of(units.get(3),units.get(1),units.get(0),units.get(2))),f.key());
+    library.move(f.reader(),new Library.Step(f.entry(),1,"set","D",null),"Telegram");
+    assertPrefix(f,"D",4);
+    assertEquals(1,((Number)library.history(f.reader(),f.entry()).getFirst().get("active_gain")).intValue());
+  }
+
   @Test
   @org.springframework.transaction.annotation.Transactional
   void reorderedSourceCannotDuplicateOrRepriceVerifiedIdentities() throws Exception {

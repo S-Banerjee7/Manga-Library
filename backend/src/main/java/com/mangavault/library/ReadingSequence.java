@@ -195,6 +195,8 @@ public final class ReadingSequence {
     return from==null||cap==null?null:cap.subtract(from).max(ZERO).min(active);
   }
 
+  // Duplicate protection is pass-local and covers only the active prefix. Undo
+  // removes a whole award. A correction can release just its suffix for reading again.
   private List<Map<String,Object>> awards(){
     return db.queryForList("""
         select event_uid,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis

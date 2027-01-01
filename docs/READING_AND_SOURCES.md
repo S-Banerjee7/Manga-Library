@@ -89,3 +89,7 @@ Existing positions default to zero credit, including imports with verified chapt
 Before a correction, check the linked edition and available language-specific lists. A complete unambiguous order determines the retained prefix, including specials. Identical labels alone cannot establish identity. A report ending at an unranked label remains an aggregate. For an unresolved report, request only the remaining amount in that report. The accepted range is zero through the still-active amount. Reject a supplied override when the system can determine the answer. Do not turn an uncertain list into verified coverage.
 
 Record the original interval and basis on the award. A correction stores each affected award's event key and before/after amount, reducing credit on the original reporting day. Preserve the source identities, order, boundary and context used in the decision. Undo validates the linked receipt in the same pass and restores those prior amounts without reading a new source order. Earlier V33 arrays remain readable. The original position, activity, corrections and undo are distinct events.
+
+### Reading a reversed chapter again
+
+A chapter counts once while it has active credit in a pass. If you undo C to return to B and then mark D, both C and D become read and earn two credits together. The same rule applies if a correction removed C from a larger interval. The original audit entry stays intact. If C remained credited and a source simply reordered A, B and C, advancing to D adds only D. An unchanged D submitted again adds nothing.
