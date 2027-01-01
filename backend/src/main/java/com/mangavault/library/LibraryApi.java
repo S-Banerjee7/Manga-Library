@@ -64,7 +64,20 @@ class LibraryApi {
 
   @GetMapping("/history")
   Object history(@RequestParam(required = false) Long id) {
-    return service.history(owner.id(), id);
+    return service.visibleHistory(owner.id(), id);
+  }
+
+  @GetMapping("/history/preferences")
+  HistoryView historyView(){return service.historyView(owner.id());}
+
+  @PutMapping("/history/preferences")
+  void chooseHistory(@RequestBody HistoryChoice choice){
+    service.setHistoryView(owner.id(),choice,false);
+  }
+
+  @PutMapping("/admin/history/default")
+  void defaultHistory(@RequestBody HistoryChoice choice){
+    service.setHistoryView(owner.id(),choice,true);
   }
 
   @GetMapping("/library/{id}/chapters")

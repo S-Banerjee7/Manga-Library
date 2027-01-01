@@ -4,9 +4,9 @@ import {Link} from "react-router-dom";
 import {TrendingUp,TrendingDown,Minus,CalendarDays,CalendarRange,CalendarCheck} from "lucide-react";
 import {useData,client,request,notify} from "./api";
 
-type Board={name:string;start:string;prior:string;current:number;previous:number};
+type Board={name:string;start:string;prior:string;current:number;previous:number;through:string;priorThrough:string;priorEnd:string;fullPrevious:number};
 const format=(n:number)=>n.toLocaleString(undefined,{maximumFractionDigits:12});
-const date=(d:string)=>new Date(d+"T00:00:00").toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"});
+const date=(d:string)=>new Date(d+"T12:00:00Z").toLocaleDateString(undefined,{timeZone:"UTC",day:"numeric",month:"short",year:"numeric"});
 
 export function CalendarBoards({releases=false}:{releases?:boolean}){
   const {data,isError,refetch}=useData<Board[]>("calendar?releases="+releases,60000);
@@ -23,13 +23,14 @@ export function CalendarBoards({releases=false}:{releases?:boolean}){
         <span><Icon size={17}/>{b.name}</span>
         <strong>{format(b.current)}</strong>
         <span className={b.current>b.previous?"gain":b.current<b.previous?"loss":""}>
-          <Trend size={20}/><em>{format(Math.abs(b.current-b.previous))} vs last {b.name.toLowerCase()}</em>
+          <Trend size={20}/><em>{format(Math.abs(b.current-b.previous))} vs prior dates</em>
         </span>
       </button>
     })}</div>
     {selected&&<p role="status" className="delta">
-      Since {date(selected.start)} · {format(Math.abs(selected.current-selected.previous))} chapters {selected.current===selected.previous?"difference from":selected.current>selected.previous?"more than":"fewer than"} the previous
-      {" "+selected.name.toLowerCase()} ({format(selected.previous)} from {date(selected.prior)}).
+      {date(selected.start)} – {date(selected.through)} · {format(selected.current)} chapters<br/>
+      Comparable dates in the previous {selected.name.toLowerCase()} · {date(selected.prior)} – {date(selected.priorThrough)} · {format(selected.previous)}
+      {selected.priorThrough!==selected.priorEnd&&<><br/>Full previous {selected.name.toLowerCase()} · {date(selected.prior)} – {date(selected.priorEnd)} · {format(selected.fullPrevious)}</>}
     </p>}
     <small>{releases?"Reported chapter increases across your library":"Chapters gained between recorded numbers, excluding undos"} · Calendar periods in {readerZone.replaceAll("_"," ")} · <Link to="/analytics">Analytics →</Link></small>
   </section>

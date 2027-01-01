@@ -51,12 +51,8 @@ public class Library {
   public static String statusProblem(Map<String,Object> row,String next) {
     if(Set.of("On Hold","Dropped","Rereading").contains(next) && !started(row))
       return "Save reading progress before choosing "+next+".";
-    String chapter=Objects.toString(row.get("chapter"),"");
-    if("Plan to Read".equals(next) && !chapter.isBlank()) {
-      BigDecimal position=Parser.number(chapter);
-      if(position==null || position.compareTo(BigDecimal.ONE)>=0)
-        return "Plan to Read needs a blank position or a chapter below 1.";
-    }
+    if("Plan to Read".equals(next) && started(row))
+      return "Plan to Read is for titles you haven't started.";
     return null;
   }
 
@@ -320,13 +316,15 @@ public class Library {
           """,owner,Parser.key(a.title),Matches.format(a.format),Matches.format(a.format),a.manga).isEmpty())
         throw new IllegalArgumentException("Check your library for this title or choose a different edition.");
     }
-    boolean now=Boolean.TRUE.equals(a.readNow);
-    if(now && Parser.number(label)==null) throw new IllegalArgumentException("Enter a numeric chapter to record reading now.");
-    long id=add(owner,new Add(a.title,now?"":label,a.manga,a.format,null));
-    if(now) move(owner,new Step(id,((Number)one(owner,id).get("revision")).longValue(),"set",label,null),origin);
-    else if(!label.isBlank()){
-      db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,'',?,'initial',?)",id,label,origin);
-      Reading.stamp(db,id,null,null,null);
+    long id=add(owner,a);
+    if(!label.isBlank()){
+      if(Boolean.TRUE.equals(a.readNow)){
+        db.update("update entries set chapter='',position_num=null where id=?",id);
+        change(id,"",label,"manual",origin,null);
+      }else{
+        db.update("insert into history(entry_id,previous,current_label,source,origin,activity_basis) values(?,'',?,'initial',?,'position')",id,label,origin);
+        Reading.stamp(db,id,null,null,null);
+      }
     }
     return id;
   }
@@ -531,6 +529,14 @@ public class Library {
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
+    if("boundary".equals(s.action)){
+      if(started(e))throw new IllegalArgumentException("Start a separate reread to choose another starting point.");
+      String start=Parser.clean(s.label);
+      Parser.validate("Position",start);
+      db.update("update entries set reading_start=nullif(?,''),start_edition=?,revision=revision+1,modified=now(6) where id=?",
+          start,start.isBlank()?null:ReadingSequence.edition(db,s.id),s.id);
+      return;
+    }
     String reversal=null;
     String label =
         switch (s.action) {
@@ -550,9 +556,9 @@ public class Library {
           case "undo" -> {
             var h =
                 db.queryForMap(
-                    "select h.* from history h where h.entry_id=? and not h.undone and h.source in ('manual','first') "+
+                    "select h.* from history h where h.entry_id=? and not h.undone and h.source in ('manual','first','correction') "+
                     "and not exists(select 1 from history newer where newer.entry_id=h.entry_id and newer.id>h.id "+
-                    "and newer.session_uid is null and newer.source not in ('manual','first','undo','status')) order by h.id desc limit 1",
+                    "and newer.session_uid is null and newer.source not in ('manual','first','correction','undo','status')) order by h.id desc limit 1",
                     s.id);
             if (!old.equals(h.get("current_label")))
               throw new IllegalArgumentException("Progress has since changed");
@@ -605,11 +611,9 @@ public class Library {
   private void change(long id, String old, String label, String source,String origin,String reversal) {
     Parser.validate("entry", label);
     String operation=UUID.randomUUID().toString();
-    if("manual".equals(source) && !label.isEmpty()) {
+    if(("manual".equals(source)||"correction".equals(source)) && !label.isEmpty()) {
       String status=db.queryForObject("select status from entries where id=? for update",String.class,id);
-      BigDecimal position=Parser.number(label);
-      if("Unclassified".equals(status) || "On Hold".equals(status) ||
-          ("Plan to Read".equals(status) && position!=null && position.compareTo(BigDecimal.ONE)>=0)) {
+      if("Plan to Read".equals(status)||("manual".equals(source)&&Set.of("Unclassified","On Hold").contains(status))) {
         db.update("update entries set status='Reading',status_since=now(6) where id=?",id);
         event(id,status,"Reading",origin,statusId(operation),null);
       }
@@ -625,6 +629,10 @@ public class Library {
         old);
     if(changes!=1)throw new IllegalStateException("The reading position changed.");
     Reading.stamp(db,id,operation,null,reversal);
+    var sequence=new ReadingSequence(db,id,null);
+    if(Set.of("manual","correction","undo").contains(source))
+      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source));
+    else sequence.reconcile(label);
     db.update(
         "update entries set"
             + " chapter=?,position_num=?,last_read=if(?='manual',now(6),last_read),modified=now(6),revision=revision+1"
@@ -633,6 +641,38 @@ public class Library {
         Parser.number(label),
         source,
         id);
+  }
+
+  public record HistoryView(String preference,boolean defaultVisible) {}
+  public record HistoryChoice(String preference) {}
+
+  public HistoryView historyView(long owner){
+    return db.queryForObject("""
+        select case when a.show_reversals is null then 'inherit' when a.show_reversals then 'show' else 'hide' end,
+        d.show_reversals from accounts a join history_defaults d on d.id=1 where a.id=?
+        """,(r,i)->new HistoryView(r.getString(1),r.getBoolean(2)),owner);
+  }
+
+  public void setHistoryView(long owner,HistoryChoice choice,boolean global){
+    String value=Objects.toString(choice.preference,"");
+    if(!Set.of("inherit","show","hide").contains(value)||global&&value.equals("inherit"))
+      throw new IllegalArgumentException("Choose a history setting.");
+    if(global){
+      if(!Boolean.TRUE.equals(db.queryForObject("select role='ADMIN' and not banned from accounts where id=? for update",Boolean.class,owner)))
+        throw new org.springframework.security.access.AccessDeniedException("Administrator required");
+      db.update("update history_defaults set show_reversals=? where id=1",value.equals("show"));
+      db.update("insert into moderation_log(actor,action,subject) values(?,'History display',?)",owner,value);
+    }else db.update("update accounts set show_reversals=? where id=?",value.equals("inherit")?null:value.equals("show"),owner);
+  }
+
+  public List<Map<String,Object>> visibleHistory(long owner,Long id){
+    var view=historyView(owner);
+    if(view.preference.equals("show")||view.preference.equals("inherit")&&view.defaultVisible)return history(owner,id);
+    return db.queryForList("""
+        select h.*,e.title from history h join entries e on e.id=h.entry_id
+        where e.owner=? and (? is null or e.id=?) and not h.undone and h.reverses is null
+        and h.source not in ('undo','pass-undo') order by h.id desc limit 200
+        """,owner,id,id);
   }
 
   public List<Map<String, Object>> history(long owner, Long id) {
@@ -653,33 +693,36 @@ public class Library {
   }
 
   public void chapter(long owner, long id, Long key, Chapter c) {
-    checkProgress(db.queryForObject("select status from entries where owner=? and id=? for update",String.class,owner,id));
-    if (db.update(
-            "update entries set modified=now(6),revision=revision+1 where owner=? and id=?",
-            owner,
-            id)
-        == 0) throw new NoSuchElementException();
-    if (c == null) {
-      db.update("delete from chapters where entry_id=? and id=?", id, key);
-      return;
+    var entry=db.queryForMap("select * from entries where owner=? and id=? for update",owner,id);
+    checkProgress(entry.get("status"));
+    String old=(String)entry.get("chapter");
+    boolean toggle=false;
+    if(c==null){
+      if(db.update("delete from chapters where entry_id=? and id=?",id,key)!=1)throw new NoSuchElementException();
+    }else{
+      String label=Parser.clean(c.label);
+      if(label.isEmpty()||label.length()>100)throw new IllegalArgumentException("Invalid chapter label");
+      if(key==null){
+        db.update("insert into chapters(entry_id,label,is_read,sort_no) values(?,?,false,?)",id,label,c.order);
+        toggle=c.read;
+      }else{
+        boolean prior=Boolean.TRUE.equals(db.queryForObject(
+            "select is_read from chapters where entry_id=? and id=? for update",Boolean.class,id,key));
+        toggle=prior!=c.read;
+        db.update("update chapters set label=?,sort_no=? where entry_id=? and id=?",label,c.order,id,key);
+      }
+      var pass=new ReadingSequence(db,id,null);
+      if(toggle){
+        String target=c.read?label:pass.predecessor(label);
+        if(c.read && pass.includes(old,label)) target=old;
+        if(!old.equals(target)){
+          change(id,old,target,c.read?"manual":"correction","Website",null);
+          return;
+        }
+      }
+      pass.reconcile(old);
     }
-    if (Parser.clean(c.label).isEmpty() || c.label.length() > 100)
-      throw new IllegalArgumentException("Invalid chapter label");
-    if (key == null)
-      db.update(
-          "insert into chapters(entry_id,label,is_read,sort_no) values(?,?,?,?)",
-          id,
-          c.label,
-          c.read,
-          c.order);
-    else if (db.update(
-            "update chapters set label=?,is_read=?,sort_no=? where entry_id=? and id=?",
-            c.label,
-            c.read,
-            c.order,
-            id,
-            key)
-        == 0) throw new NoSuchElementException();
+    db.update("update entries set modified=now(6),revision=revision+1 where id=?",id);
   }
 
   public Map<String, Object> stats(long owner) {

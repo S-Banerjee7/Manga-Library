@@ -18,14 +18,30 @@ export function LifetimeActivity(){
     <h2>All-time reading activity</h2>
     <strong>{a.total} chapters recorded</strong>
     <span>Ordinary {a.ordinary} · Rereads {a.reread} · Earlier activity {a.legacy}</span>
-    <small>Rereads are included once. Earlier records have no reliable session or original time zone. Counts measure forward movement, including repeated chapters.</small>
+    <small>Rereads are included once. Earlier records have no reliable session or original time zone. Each pass counts separately. Corrections remove credit.</small>
     <span>{data.sessions.find(s=>s.phase==="full")?.amount||0} confirmed full passes · {data.sessions.find(s=>s.phase==="partial")?.amount||0} partial passes</span>
   </section>;
+}
+
+export function HistoryVisibility({global=false}:{global?:boolean}){
+  const data=useData<{preference:string;defaultVisible:boolean}>("history/preferences");
+  const busy=useUI(s=>s.saving);
+  if(!data.data)return data.isError?<button onClick={()=>data.refetch()}>Retry history preferences</button>:null;
+  const fallback=data.data.defaultVisible?"show":"hide";
+  return <label>{global?"Undo history · site default":"Show undo actions in reading history"}
+    <select disabled={busy} value={global?fallback:data.data.preference}
+      onChange={ev=>void save(global?"admin/history/default":"history/preferences",{preference:ev.target.value},"PUT")}>
+      {!global&&<option value="inherit">Use site default ({fallback})</option>}
+      <option value="hide">Hide</option>
+      <option value="show">Show</option>
+    </select>
+  </label>
 }
 
 export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
   const {data,isError,refetch}=useData<Pass[]>("reading/"+e.id,9000);
   const saving=useUI(s=>s.saving);
+  const [boundary,setBoundary]=useState(e.reading_start||"");
   const [label,setLabel]=useState(""),[target,setTarget]=useState("");
   const [start,setStart]=useState("0"),[full,setFull]=useState(false),[fix,setFix]=useState("");
   const pass=data?.find(s=>s.open_slot===1);
@@ -43,6 +59,11 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
   return <section className="panel stack">
     <h2>Reading progress</h2>
     <span>Ordinary · {e.chapter||"Unread"}{e.highest_position&&" · Highest recorded "+e.highest_position}</span>
+    {!hasStarted(e)&&!dropped?<details>
+      <summary>Start reading from chapter</summary>
+      <label>First chapter (optional)<input maxLength={100} value={boundary} placeholder="Earliest known chapter" onChange={ev=>setBoundary(ev.target.value)}/></label>
+      <button disabled={busy} onClick={()=>save("progress",[{id:e.id,revision:e.revision,action:"boundary",label:boundary}])}>Save starting chapter</button>
+    </details>:e.reading_start&&<small>Started from {e.reading_start}</small>}
     {isError && <button onClick={()=>refetch()}>Retry loading rereads</button>}
     {dropped && <small>Change Dropped to resume progress. A paused reread stays paused until you resume it.</small>}
     <details>
@@ -51,7 +72,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
         ev.preventDefault();
         if(fix.trim() && await save("progress",[{id:e.id,revision:e.revision,action:"correct",label:fix}],"POST","Position corrected"))setFix("");
       }}>
-        <small>This moves your ordinary position without changing activity. To remove credit for the last reading update, use Undo first.</small>
+        <small>Moving back reverses later credit. Moving ahead here adds no activity.</small>
         <label>Correct chapter<input maxLength={100} required value={fix} onChange={ev=>setFix(ev.target.value)}/></label>
         <button disabled={busy||!fix.trim()}>Correct position</button>
       </form>
@@ -81,7 +102,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
       <summary>Start a separate reread</summary>
       <div className="stack">
         <small>Keep your ordinary chapter and alert threshold. This is optional, even with Rereading status.</small>
-        <label>Starting position<input maxLength={100} value={start} onChange={ev=>setStart(ev.target.value)}/></label>
+        <label>Start rereading from chapter<input maxLength={100} value={start} onChange={ev=>setStart(ev.target.value)}/></label>
         <label>Read through chapter<input maxLength={100} value={target} onChange={ev=>setTarget(ev.target.value)}/></label>
         <label className="row"><input type="checkbox" checked={full} onChange={ev=>setFull(ev.target.checked)}/>Full pass from the beginning</label>
         <small>Use 0 before chapter one or the actual opening label. The endpoint stays fixed when new chapters arrive.</small>

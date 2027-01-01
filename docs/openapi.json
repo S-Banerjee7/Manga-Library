@@ -381,6 +381,9 @@
       },
       "Batch": {
         "properties": {
+          "creditToday": {
+            "type": "boolean"
+          },
           "tokens": {
             "items": {
               "format": "uuid",
@@ -396,6 +399,9 @@
           "current": {
             "type": "number"
           },
+          "fullPrevious": {
+            "type": "number"
+          },
           "name": {
             "type": "string"
           },
@@ -406,7 +412,19 @@
             "format": "date",
             "type": "string"
           },
+          "priorEnd": {
+            "format": "date",
+            "type": "string"
+          },
+          "priorThrough": {
+            "format": "date",
+            "type": "string"
+          },
           "start": {
+            "format": "date",
+            "type": "string"
+          },
+          "through": {
             "format": "date",
             "type": "string"
           }
@@ -1619,6 +1637,9 @@
           "rating": {
             "type": "number"
           },
+          "reading_start": {
+            "type": "string"
+          },
           "revision": {
             "type": "integer"
           },
@@ -1943,6 +1964,14 @@
         },
         "type": "object"
       },
+      "HistoryChoice": {
+        "properties": {
+          "preference": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "HistoryItem": {
         "properties": {
           "chapter": {
@@ -2000,6 +2029,17 @@
                 "type": "integer"
               }
             ]
+          }
+        },
+        "type": "object"
+      },
+      "HistoryView": {
+        "properties": {
+          "defaultVisible": {
+            "type": "boolean"
+          },
+          "preference": {
+            "type": "string"
           }
         },
         "type": "object"
@@ -7350,6 +7390,72 @@
         "x-access": "administrator"
       }
     },
+    "/api/admin/history/default": {
+      "put": {
+        "operationId": "defaultHistory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "administrator"
+      }
+    },
     "/api/admin/lily/features": {
       "get": {
         "operationId": "status_2",
@@ -12649,6 +12755,132 @@
         },
         "security": [
           {
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/history/preferences": {
+      "get": {
+        "operationId": "historyView",
+        "responses": {
+          "200": {
+            "content": {
+              "*/*": {
+                "schema": {
+                  "$ref": "#/components/schemas/HistoryView"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      },
+      "put": {
+        "operationId": "chooseHistory",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HistoryChoice"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
+            "csrf": [],
             "session": []
           }
         ],

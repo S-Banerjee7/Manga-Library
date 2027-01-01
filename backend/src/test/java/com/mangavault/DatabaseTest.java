@@ -76,6 +76,17 @@ class DatabaseTest {
     assertFalse(policy.reserve(reader,"groq",com.mangavault.moriarty.Prompts.REVIEW));
   }
   @Autowired Reading reading;
+
+  @Test void comparisonUsesElapsedCivilDaysAndClampsToShorterMonths(){
+    var march=java.time.LocalDate.of(2024,3,1);
+    assertEquals(march.minusMonths(1).plusDays(1),com.mangavault.telegram.CalendarReport.comparableEnd(
+        march,march.minusMonths(1),march.plusDays(1)));
+    assertEquals(java.time.LocalDate.of(2024,2,29),com.mangavault.telegram.CalendarReport.comparableEnd(
+        march,march.minusMonths(1),march.plusDays(30)));
+    var monday=java.time.LocalDate.of(2026,12,28);
+    assertEquals(monday.minusDays(7),com.mangavault.telegram.CalendarReport.comparableEnd(
+        monday,monday.minusWeeks(1),monday));
+  }
   @Autowired com.mangavault.backup.Portability portability;
   @Autowired tools.jackson.databind.ObjectMapper jsonMapper;
 
@@ -122,9 +133,12 @@ class DatabaseTest {
     var baseline=activity.get();
     for(String next:List.of("50","20","21","50","51"))
       library.move(user,new Library.Step(id,revision.getAsLong(),"set",next,null),"Website");
-    assertEquals(81,activity.get().subtract(baseline).intValueExact());
+    assertEquals(81,library.history(user,id).stream().filter(h->"manual".equals(h.get("source")))
+        .map(h->com.mangavault.metadata.Releases.forwardGain((String)h.get("previous"),(String)h.get("current_label")))
+        .reduce(java.math.BigDecimal.ZERO,java.math.BigDecimal::add).intValueExact());
+    assertEquals(51,activity.get().subtract(baseline).intValueExact());
     library.move(user,new Library.Step(id,revision.getAsLong(),"undo","",null),"Telegram");
-    assertEquals(80,activity.get().subtract(baseline).intValueExact());
+    assertEquals(50,activity.get().subtract(baseline).intValueExact());
     assertNotNull(library.history(user,id).getFirst().get("reverses"));
     library.move(user,new Library.Step(id,revision.getAsLong(),"correct","200",null),"Website");
     String uid=UUID.randomUUID().toString();
@@ -133,7 +147,7 @@ class DatabaseTest {
     for(String action:List.of("read","pause","resume","extend","read","full"))
       reading.apply(user,id,new Reading.Command(revision.getAsLong(),action,uid,
           "read".equals(action)?labels.next():"","210",true,true,UUID.randomUUID().toString()),"Telegram");
-    assertEquals(290,activity.get().subtract(baseline).intValueExact());
+    assertEquals(260,activity.get().subtract(baseline).intValueExact());
     assertEquals("full",reading.passes(user,id).getFirst().get("phase"));
     assertEquals("200",reading.passes(user,id).getFirst().get("original_target"));
     assertEquals("200",library.one(user,id).get("chapter"));
@@ -483,6 +497,68 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void positionAndReaderReportHaveDistinctProvenance() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('report-test','fixture','USER')");
+    long user=jdbc.queryForObject("select id from accounts where username='report-test'",Long.class);
+    java.util.function.IntSupplier total=()->((Number)((Map<?,?>)reading.lifetime(user).get("activity")).get("total")).intValue();
+    long base=library.create(user,new Library.Add("Position","158",null),"Import");
+    assertEquals("158",library.one(user,base).get("chapter"));
+    assertEquals("position",library.history(user,base).getFirst().get("activity_basis"));
+    assertEquals(0,total.getAsInt());
+    long read=library.create(user,new Library.Add("Read today","158",null,"novel",true),"Website");
+    assertEquals(158,total.getAsInt());
+    var h=library.history(user,read).getFirst();
+    assertEquals("reported",h.get("activity_basis"));
+    assertNotNull(h.get("report_day"));
+    assertNotNull(h.get("report_zone"));
+    assertEquals(0,jdbc.queryForObject("select count(*) from chapters where entry_id=?",Integer.class,read));
+    long id=library.create(user,new Library.Add("Continued","100",null),"Import");
+    library.move(user,new Library.Step(id,0,"set","158",null),"Telegram");
+    assertEquals(158+58,total.getAsInt());
+    library.move(user,new Library.Step(id,1,"set","158",null),"Website");
+    assertEquals(158+58,total.getAsInt());
+    library.move(user,new Library.Step(id,1,"correct","110",null),"Website");
+    assertEquals(158+10,total.getAsInt());
+    library.move(user,new Library.Step(id,2,"undo","",null),"Telegram");
+    assertEquals(158+58,total.getAsInt());
+    assertTrue(library.history(user,id).stream().anyMatch(event->"reported".equals(event.get("activity_basis"))
+        && "Telegram".equals(event.get("origin"))));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void boundaryAndSuffixAcrossBulkAndTelegramUndo() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('sequence-reader','fixture','USER')");
+    long user=jdbc.queryForObject("select id from accounts where username='sequence-reader'",Long.class);
+    long id=library.add(user,new Library.Add("Sequence","",null));
+    for(int i=19;i<=105;i++)
+      jdbc.update("insert into chapters(entry_id,label,sort_no,is_read) values(?,?,?,false)",id,""+i,i);
+    library.move(user,new Library.Step(id,0,"boundary","20",null),"Website");
+    var step=new Library.Step(id,1,"set","105",null);
+    library.bulk(user,List.of(step));
+    java.util.function.IntSupplier checked=()->jdbc.queryForObject("select count(*) from chapters where entry_id=? and is_read",Integer.class,id);
+    java.util.function.IntSupplier total=()->((Number)((Map<?,?>)reading.lifetime(user).get("activity")).get("total")).intValue();
+    assertEquals(86,checked.getAsInt());
+    assertEquals(86,total.getAsInt());
+    assertFalse(jdbc.queryForObject("select is_read from chapters where entry_id=? and label='19'",Boolean.class,id));
+    long key=jdbc.queryForObject("select id from chapters where entry_id=? and label='40'",Long.class,id);
+    library.chapter(user,id,key,new Library.Chapter("40",false,40));
+    assertEquals(20,checked.getAsInt());
+    assertEquals(20,total.getAsInt());
+    assertEquals("39",library.one(user,id).get("chapter"));
+    library.move(user,new Library.Step(id,3,"undo","",null),"Telegram");
+    assertEquals(86,checked.getAsInt());
+    assertEquals(86,total.getAsInt());
+    library.setHistoryView(user,new Library.HistoryChoice("hide"),false);
+    assertEquals(1,library.visibleHistory(user,id).size());
+    library.setHistoryView(user,new Library.HistoryChoice("show"),false);
+    assertEquals(3,library.visibleHistory(user,id).size());
+    assertEquals(86,total.getAsInt());
+    assertThrows(RuntimeException.class,()->library.bulk(user,List.of(step)));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void formatsAndExplicitFirstReadingSurviveIndependentChanges() {
     jdbc.update("insert into accounts(username,password_hash,role) values('format-check','fixture','USER')");
     long user=jdbc.queryForObject("select id from accounts where username='format-check'",Long.class);
@@ -529,19 +605,21 @@ class DatabaseTest {
     for(String label:List.of("0","0.5","1","100")){
       long key=library.add(user,new Library.Add("Saved "+label,label,null));
       library.quick(user,key,new Library.Quick(0,"On Hold",null,null,false),"Website");
-      if(label.startsWith("0")){
-        library.quick(user,key,new Library.Quick(1,"Plan to Read",null,null,false),"Telegram");
-        library.move(user,new Library.Step(key,2,"set","1",null),"Website");
-        assertEquals("Reading",library.one(user,key).get("status"));
-        assertEquals("Plan to Read",library.history(user,key).get(1).get("previous"));
-        library.move(user,new Library.Step(key,3,"undo","",null),"Telegram");
-        assertEquals("Plan to Read",library.one(user,key).get("status"));
-        assertEquals(label,library.one(user,key).get("chapter"));
-      }else{
-        assertThrows(IllegalArgumentException.class,()->library.quick(user,key,
-            new Library.Quick(1,"Plan to Read",null,null,false),"Website"));
-        assertEquals(1,library.history(user,key).size());
-      }
+      assertThrows(IllegalArgumentException.class,()->library.quick(user,key,
+          new Library.Quick(1,"Plan to Read",null,null,false),"Website"));
+      assertEquals(1,library.history(user,key).size());
+    }
+    for(String label:List.of("0","0.5","Prologue","1")){
+      long key=library.add(user,new Library.Add("Planned "+label,"",null));
+      library.quick(user,key,new Library.Quick(0,"Plan to Read",null,null,false),"Telegram");
+      library.move(user,new Library.Step(key,1,"set",label,null),"Website");
+      assertEquals("Reading",library.one(user,key).get("status"));
+      assertEquals("Plan to Read",library.history(user,key).get(1).get("previous"));
+      library.move(user,new Library.Step(key,2,"undo","",null),"Telegram");
+      assertEquals("Plan to Read",library.one(user,key).get("status"));
+      assertEquals("",library.one(user,key).get("chapter"));
+      assertFalse(Library.started(library.one(user,key)));
+      library.remove(user,key,3);
     }
     assertEquals(0,library.list(user,Map.of("unread","true")).total());
   }
@@ -751,7 +829,7 @@ class DatabaseTest {
   }
 
   @Test @org.springframework.transaction.annotation.Transactional
-  void progressGainIsNotUniqueChaptersAndOriginalNameStaysPrivate() throws Exception {
+  void progressReversalsAndOriginalNameStaysPrivate() throws Exception {
     jdbc.update("insert into accounts(username,password_hash,role) select 'counter-reader',password_hash,'READER' from accounts where username='admin'");
     long user=jdbc.queryForObject("select id from accounts where username='counter-reader'",Long.class);
     var reader=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("counter-reader");
@@ -761,12 +839,12 @@ class DatabaseTest {
       long revision=((Number)library.one(user,entry).get("revision")).longValue();
       library.move(user,new Library.Step(entry,revision,"set",label,null),label.equals("21")?"Telegram":"Website");
     }
-    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(81)).andExpect(jsonPath("$.updates").value(5));
-    mvc.perform(get("/api/calendar").with(reader)).andExpect(jsonPath("$[0].current").value(81));
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(51)).andExpect(jsonPath("$.updates").value(4));
+    mvc.perform(get("/api/calendar").with(reader)).andExpect(jsonPath("$[0].current").value(51));
     long revision=((Number)library.one(user,entry).get("revision")).longValue();
     var undo=new Library.Step(entry,revision,"undo",null,null);
     library.move(user,undo);
-    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(80));
+    mvc.perform(get("/api/insights").with(reader)).andExpect(jsonPath("$.gain").value(50));
     revision=((Number)library.one(user,entry).get("revision")).longValue();
     library.edit(user,entry,new Library.Edit(revision,"Reading",null,false,"","",null,"Private shelf name"),false,false);
     assertEquals(1,library.list(user,Map.of("q",original)).total());

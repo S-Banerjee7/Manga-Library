@@ -197,8 +197,8 @@ export function TitleDialog({
             </label>
             {position.trim() && <label>Starting position
               <select name="intent" defaultValue="prior">
-                <option value="prior">Already read</option>
-                <option value="now">Record as reading now</option>
+                <option value="prior">Save position only</option>
+                <option value="now">I read from the start through here today</option>
               </select>
             </label>}
           </div>

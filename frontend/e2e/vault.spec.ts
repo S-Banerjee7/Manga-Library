@@ -84,10 +84,11 @@ test("import, search, edit progress, undo, rate, records, export and restore", a
   await item.getByLabel("Chapter label").fill("120.10");
   await item.getByText("Add record").click();
   await expect(item.getByText("Chapter records (1)")).toBeVisible();
+  await expect(item.getByLabel("Read 120.10")).toBeChecked();
   await item.getByText("Edit", { exact: true }).click();
   await item.getByLabel("Chapter label").fill("Bonus 1");
   await item.getByText("Update record").click();
-  await item.getByLabel("Read Bonus 1").click();
+  // Renaming an already-read record preserves the flag.
   await expect(item.getByLabel("Read Bonus 1")).toBeChecked();
   page.on("dialog", (d) => d.accept());
   await item.getByTitle("Remove chapter").click();
@@ -312,6 +313,7 @@ test("local creation opens the persisted edition and distinguishes unread from c
     expect(saved.edition).toBe("manhwa");
     expect(!!saved.started).toBe(chapter==="0");
     const status=page.locator("select[name=status]");
+    await expect(status.locator("option").filter({hasText:"Plan to Read"})).toHaveJSProperty("disabled",chapter!=="");
     for(const name of ["Dropped","On Hold","Rereading"]){
       const option=status.locator("option").filter({hasText:new RegExp("^"+name+"$")});
       await expect(option).toHaveJSProperty("disabled",chapter==="");

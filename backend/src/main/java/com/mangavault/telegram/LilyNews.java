@@ -290,9 +290,9 @@ public class LilyNews {
   Summary stats(long id,YearMonth month) {
     ZoneId zone=ReaderTime.zone(db,id);
     var rows=db.queryForList("""
-        select h.report_day,h.source,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
+        select h.report_day,h.active_gain,h.source,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
         from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-        where e.owner=? and h.source in ('manual','first','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)
+        where e.owner=? and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0) and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)
         and h.happened<from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
         """,id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
         month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond(),month.atDay(1),month.atEndOfMonth());
@@ -300,7 +300,7 @@ public class LilyNews {
     var titles=new LinkedHashMap<Object,String>();
     Set<LocalDate> days=new HashSet<>();
     for(var row:rows) {
-      gain=gain.add(Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
+      gain=gain.add(row.get("active_gain") instanceof BigDecimal actual?actual:Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
       String title=(String)row.get("title");
       titles.put(row.get("id"),title.substring(0,Math.min(title.length(),90))+" · "+row.get("current_label"));
       days.add(row.get("report_day")!=null?LocalDate.parse(row.get("report_day").toString()):Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(zone).toLocalDate());
@@ -310,10 +310,16 @@ public class LilyNews {
 
   String recap(long id,YearMonth month) {
     var s=stats(id,month);
-    var diff=s.gain.subtract(stats(id,month.minusMonths(1)).gain);
+    var today=LocalDate.now(ReaderTime.zone(db,id));
+    boolean current=YearMonth.from(today).equals(month);
+    var prior=month.minusMonths(1);
+    var end=current?CalendarReport.comparableEnd(month.atDay(1),prior.atDay(1),today):prior.atEndOfMonth();
+    var previous=current?calendar.read(id,List.of(new CalendarReport.Period("Month",month.atDay(1),prior.atDay(1))),
+        today.plusDays(1),false).getFirst().before().gain:stats(id,prior).gain;
+    var diff=s.gain.subtract(previous);
     return "📚 Your reading month · "+month+"\n"+s.days+" active days · "+s.titles.size()+" titles · "+s.edits+" updates\n"+
         "Chapter gain · "+s.gain.toPlainString()+" ("+(diff.signum()==0?"same as":diff.abs().toPlainString()+
-        (diff.signum()>0?" more than":" less than"))+" last month)\n"+
+        (diff.signum()>0?" more than":" less than"))+" last month · "+prior.atDay(1)+" – "+end+")\n"+
         "\n"+
         String.join("\n",s.titles.stream().limit(12).toList())+(s.titles.size()>12?"\n… and "+(s.titles.size()-12)+" more":"")+
         "\n\n🌿 Every chapter at your own pace.";

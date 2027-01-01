@@ -41,6 +41,7 @@ export function ImportCenter() {
   const [text, input] = useState(""),
     [format, choose] = useState("txt"),
     [rows, set] = useState<Preview[]>([]),
+    [creditToday, credit] = useState(false),
     [policy, configure] = useState("keep"),
     [busy, wait] = useState(false),
     [flagged, filter] = useState(false);
@@ -179,6 +180,10 @@ export function ImportCenter() {
           </p>
           <div className="row wrap between">
             <label>
+              <input type="checkbox" checked={creditToday} onChange={ev=>credit(ev.target.checked)}/>
+              I read through these positions today (new titles only)
+            </label>
+            <label>
               If a title is already in your library
               <select
                 value={policy}
@@ -261,7 +266,7 @@ export function ImportCenter() {
               if (
                 await save(
                   "imports",
-                  { rows, policy },
+                  { rows, policy, creditToday },
                   "POST",
                   "Import started",
                 )

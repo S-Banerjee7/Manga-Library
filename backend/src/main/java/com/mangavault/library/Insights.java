@@ -84,9 +84,9 @@ public class Insights {
     var activity =
         db.queryForList(
             """
-            select h.report_day,h.entry_id,h.source,h.previous,h.current_label,unix_timestamp(h.happened) event_time,coalesce(c.title,e.title) title
+            select h.report_day,h.entry_id,h.active_gain,h.source,h.previous,h.current_label,unix_timestamp(h.happened) event_time,coalesce(c.title,e.title) title
             from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-            where e.owner=? and h.source in ('manual','first','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
+            where e.owner=? and h.source in ('manual','first','reread') and (h.active_gain is null or h.active_gain>0) and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
             """,
             account,
             first.atStartOfDay(tz).toEpochSecond(),first,today);
@@ -104,7 +104,7 @@ public class Insights {
       Long id = ((Number) row.get("entry_id")).longValue();
       active.merge(id, 1, Integer::sum);
       names.put(id, (String) row.get("title"));
-      gain=gain.add(Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
+      gain=gain.add(row.get("active_gain") instanceof BigDecimal actual?actual:Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
     }
     var trend = new LinkedHashMap<LocalDate, Integer>();
     int step = days == 365 ? 14 : days == 90 ? 3 : 1;

@@ -304,7 +304,7 @@ export function ReadingActions({
                 </div>
                 <p>{title}</p>
                 {e && !hasStarted(e) && <small>Save progress to pause, drop or reread.</small>}
-                {e && statusBlocked(e,"Plan to Read") && <small>Plan to Read requires progress below chapter 1.</small>}
+                {e && statusBlocked(e,"Plan to Read") && <small>Plan to Read is for unread titles.</small>}
                 <div className="dialOptions">
                   {options.map((name) => {
                     const Icon = symbols[name];

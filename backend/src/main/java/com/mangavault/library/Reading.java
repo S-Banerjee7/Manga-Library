@@ -59,11 +59,11 @@ public class Reading {
     var gains=new TreeMap<String,BigDecimal>();
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
-        select h.previous,h.current_label,h.source,h.report_day from history h
+        select h.previous,h.current_label,h.source,h.report_day,h.active_gain from history h
         join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','first','reread')
         """,rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
-      gains.merge(bucket,Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2)),BigDecimal::add);
+      gains.merge(bucket,rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2)),BigDecimal::add);
     },reader);
     gains.put("total",gains.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add));
     return Map.of("activity",gains,"sessions",db.queryForList("""
@@ -124,7 +124,7 @@ public class Reading {
                 select id,event_uid,previous,current_label,source from history where entry_id=? and session_uid=?
                 and source in ('reread','pass-correct') and not undone order by id desc limit 1 for update
                 """,id,session);
-            require(!candidates.isEmpty() && "reread".equals(candidates.getFirst().get("source"))
+            require(!candidates.isEmpty()
                 && before.equals(candidates.getFirst().get("current_label")),"No safe reread update to undo.");
             var previous=candidates.getFirst();
             after=(String)previous.get("previous");
@@ -153,6 +153,13 @@ public class Reading {
     db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,?,?,?,?)",
         id,before,after,source,origin);
     stamp(db,id,event,session,reverse);
+    if(Set.of("read","correct","undo").contains(c.action)){
+      var passSequence=new ReadingSequence(db,id,session);
+      boolean first="read".equals(c.action) && db.queryForObject(
+          "select count(*) from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone",
+          Long.class,id,session)==1L;
+      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action));
+    }
     db.update("update entries set revision=revision+1,modified=now(6) where id=?",id);
   }
 }

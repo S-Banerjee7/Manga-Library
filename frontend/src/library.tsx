@@ -1086,7 +1086,7 @@ export function HistoryPage({ id }: { id?: number }) {
       origin?: string;
       source: string;
       happened: string;
-      report_day?:string; undone?:boolean;
+      report_day?:string; activity_basis?:string; active_gain?:number; report_zone?:string; undone?:boolean; reverses?:string;
     }[]
   >("history" + (id ? "?id=" + id : ""));
   return (
@@ -1099,7 +1099,9 @@ export function HistoryPage({ id }: { id?: number }) {
               {h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b>
             </span>
             <small>{h.origin || (h.source === "manual" ? "Source unknown" : h.source)}
-              {h.origin && h.source !== "manual" && " · " + h.source}</small>
+              {h.reverses?" · Undo":h.source==="initial"?" · Starting position":h.origin && h.source!=="manual" && h.source!=="first" && " · "+h.source}
+              {h.activity_basis==="reported"?" · Reader-reported":h.activity_basis==="verified"?" · Verified chapters":""}
+              {!!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
             <time dateTime={h.happened}>{h.report_day || date(h.happened)}{h.undone ? " · Undone" : ""}</time>
           </div>
         ))

@@ -19,7 +19,7 @@ History is the ledger. Sum positive numeric movement on non-undone ordinary and 
 
 | Input | Recorded movement |
 | --- | --- |
-| 0 → 50 → 20 → 21 → 50 → 51 | 81, or 80 after undoing the last change |
+| 0 → 50 → 20 → 21 → 50 → 51 | 51 active, 50 after undo. Gross forward movement remains 81 |
 | Unknown → 50 → 52 | 2 |
 | 12.5a → 12.5b | 0, with both labels retained |
 | Imported 200, then reread 0 → 75 | 75 recorded, all within the reread subset |
@@ -77,3 +77,9 @@ These are acceptance rules for ongoing work. Verify the checklist before relying
 A real Chapter 0, prologue or fraction counts as started. A placeholder or a reread boundary does not. Plan to Read requires a never-started title. Starting a reread, pausing or dropping requires prior reading. Previously saved contradictory rows must remain recoverable.
 
 Historically entries.edition stores a medium filter, validated by Matches.format, including legacy oel. The provider edition identifier is catalogue.edition_uid. Preserve both. New OEL choices belong in a separate origin field alongside the medium. A reader pin must survive metadata refresh.
+
+### January clarification for V33
+
+Within one pass, 0 → 50 → 20 → 21 → 50 → 51 gives 51 active credits. The original forward movements still sum to 81 in the audit. Moving back to 20 removes the suffix of the first credit. Undoing the final step leaves 50. A separate reread earns independent credit. Retain pre-migration rows and avoid retrospectively classifying unknown historical sessions.
+
+Existing positions default to zero credit, including imports with verified chapter lists. A reader can explicitly log reading from the beginning today or use a recorded starting point and save a new chapter. Without a verified list, 100 → 158 earns 58 reader-reported credits. 1 through 158 from a blank position earns 158 when expressly logged as reading. No inferred chapter rows or links are generated. The reporting day and time zone stay with the event. Later feed refreshes cannot grant extra credit or change the original basis. Corrections truncate previous awards on their original dates. Undo restores them. Distinct passes have separate ledgers.

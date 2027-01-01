@@ -6,6 +6,7 @@ import {SourceManager} from "./SourceManager";
 import {stampAt} from "./clock";
 import { PasswordField } from "./PasswordField";
 import {Preview, type CardData} from "./feeds";
+import {HistoryVisibility} from "./ReadingPass";
 import {ChartSettings,CatalogueSettings} from "./Appearance";
 import { AdminConsole, Disconnect } from "./Access";
 import { Telegram } from "./Telegram";
@@ -426,6 +427,7 @@ export default function Admin() {
       <AdminConsole/>
       <CatalogueSettings/>
       <ChartSettings/>
+      {tab==="readers"&&<section className="panel"><HistoryVisibility global/></section>}
       <nav className="adminTabs">
         {(
           [

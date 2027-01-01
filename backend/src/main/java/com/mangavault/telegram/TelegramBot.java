@@ -310,12 +310,13 @@ public class TelegramBot {
       case "/track" -> {return menu.track(owner,chat,arg);}
       case "/alert" -> {return menu.alerts(owner,chat,arg);}
       case "/newtitle" -> {
-        var draft=db.queryForMap("select pending_title,pending_label from telegram_links where chat_id=? and pending_title is not null and pending_code=? and pending_until>now()",chat,arg);
+        boolean credit=arg.endsWith(" read");
+        String token=arg.replaceFirst(" (baseline|read)$","");
+        var draft=db.queryForMap("select pending_title,pending_label from telegram_links where chat_id=? and pending_title is not null and pending_code=? and pending_until>now()",chat,token);
         String title=(String)draft.get("pending_title"),label=(String)draft.get("pending_label");
         var existing=library.list(owner,Map.of("name",title,"size","8"));
         if(existing.total()!=0){clearNote(chat);return results(chat,existing,label);}
-        long id=library.add(owner,new Library.Add(title,"",null));
-        library.move(owner,new Library.Step(id,number(library.one(owner,id),"revision"),"set",label,null),"Telegram");
+        long id=library.create(owner,new Library.Add(title,label,null,null,credit),"Telegram");
         clearNote(chat);
         return detail(chat,library.one(owner,id),"✨ Added and saved at chapter "+label+"!\n");
       }
@@ -613,7 +614,7 @@ public class TelegramBot {
         String code=nonce();
         db.update("update telegram_links set pending_title=?,pending_label=?,pending_code=?,pending_until=timestampadd(minute,5,now()) where chat_id=?",arg,label,code,chat);
         return buttons(chat,"🔎 Title not found in your library.\n"+arg+"\nChapter "+label+
-            "\nAdd this title and save this chapter? Check both first, or send a correction.",List.of(List.of(tap("Add & save","/newtitle "+code),tap("Cancel","/cancel"))));
+            "\nAdd this title and save this chapter? Check both first, or send a correction.",List.of(List.of(tap("Save position only","/newtitle "+code)),List.of(tap("Read from start today","/newtitle "+code+" read"),tap("Cancel","/cancel"))));
       }
       boolean write = Set.of("/read","/undo","/remove").contains(command);
       if(found.total()>1 && Set.of("/chapter","/latest").contains(command)){
@@ -634,7 +635,7 @@ public class TelegramBot {
       case "/read" -> { return preview(chat,entry,label,explicit); }
       case "/undo" -> {
         if("Dropped".equals(entry.get("status"))) return frozen(chat,entry);
-        String previous=db.queryForObject("select previous from history where entry_id=? and undone=0 and source in ('manual','first') order by id desc limit 1",String.class,id);
+        String previous=db.queryForObject("select previous from history where entry_id=? and undone=0 and source in ('manual','first','correction') order by id desc limit 1",String.class,id);
         String code=nonce();
         clearRemoval(chat);
         db.update("update telegram_links set pending_title=null,pending_code=?,pending_id=?,pending_rev=?,pending_label='!undo',pending_until=timestampadd(minute,5,now()) where chat_id=?",code,id,revision,chat);
@@ -809,7 +810,9 @@ public class TelegramBot {
     if(!action.isEmpty()){
       if(key.length!=2 || revision!=Long.parseLong(key[1]))
         return detail(chat,entry,"Your title changed. Open the controls again.\n");
-      if(action.equals("fix") && !value.isBlank())
+      if(action.equals("boundary"))
+        library.move(owner,new Library.Step(id,revision,"boundary",value,null),"Telegram");
+      else if(action.equals("fix") && !value.isBlank())
         library.move(owner,new Library.Step(id,revision,"correct",value,null),"Telegram");
       else {
         boolean start=action.equals("start")||action.equals("begin");
@@ -826,7 +829,7 @@ public class TelegramBot {
     String info=name(entry)+" · Ordinary "+Objects.toString(entry.get("chapter"),"")+
         "\nFix ordinary position without activity\n"+cmd+"fix 20";
     var rows=new ArrayList<List<Map<String,String>>>();
-    if(open.isEmpty()&&!Library.started(entry)) info+="\nSave reading progress before starting a reread.";
+    if(open.isEmpty()&&!Library.started(entry)) info+="\nSave reading progress before starting a reread.\nOptional first chapter · "+cmd+"boundary 20";
     else if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
         "\nConfirm this edition’s beginning and endpoint for a full pass\n"+cmd+"begin 0 / 200";
     else {

@@ -1,4 +1,5 @@
 import {useBackground} from "./Backgrounds";
+import {HistoryVisibility} from "./ReadingPass";
 import {MoriartySettings,Assistant,Signature,useMoriarty} from "./Moriarty";
 import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
@@ -201,6 +202,7 @@ function Preferences() {
       </label>
       <AccentPicker/>
       <h2>Reading preferences</h2>
+      <HistoryVisibility/>
       <p>These choices apply in this browser. Reopen My Library to see your changes.</p>
       <div className="prefGrid">
         {[
