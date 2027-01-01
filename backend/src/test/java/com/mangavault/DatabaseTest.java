@@ -650,6 +650,32 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void reorderedSourceCannotDuplicateOrRepriceVerifiedIdentities() throws Exception {
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.create(owner,new Library.Add("Archive order","",null),"Import");
+    String key="dex:"+UUID.randomUUID();
+    var items=new ArrayList<Map<String,String>>();
+    for(String label:List.of("C","B","A","D"))
+      items.add(Map.of("label",label,"readerUrl","https://mangadex.org/chapter/"+UUID.randomUUID()));
+    jdbc.update("insert into release_feeds(feed_key,checked,releases,ordered_parts) values(?,now(),?,true)",key,
+        jsonMapper.writeValueAsString(items.subList(0,3)));
+    jdbc.update("update entries set feed_override=? where id=?",key,id);
+    library.move(owner,new Library.Step(id,0,"set","C",null));
+    assertEquals(3,((Number)library.history(owner,id).getFirst().get("active_gain")).intValue());
+    jdbc.update("update release_feeds set releases=? where feed_key=?",
+        jsonMapper.writeValueAsString(List.of(items.get(2),items.get(1),items.get(0))),key);
+    library.move(owner,new Library.Step(id,1,"correct","B",null));
+    assertEquals(2,((Number)library.history(owner,id).get(1).get("active_gain")).intValue());
+    library.move(owner,new Library.Step(id,2,"undo",null,null));
+    jdbc.update("update release_feeds set releases=? where feed_key=?",
+        jsonMapper.writeValueAsString(List.of(items.get(3),items.get(1),items.get(2),items.get(0))),key);
+    library.move(owner,new Library.Step(id,3,"set","D",null));
+    assertEquals(1,((Number)library.history(owner,id).getFirst().get("active_gain")).intValue());
+    assertEquals(4,jdbc.queryForObject("select sum(active_gain) from history where entry_id=? and not undone",Integer.class,id));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void reportedSuffixCanBeSmallerThanTheChangeInPosition() {
     long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
     long id=library.create(owner,new Library.Add("Small report","100",null),"Import");

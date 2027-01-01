@@ -195,12 +195,54 @@ public final class ReadingSequence {
     return from==null||cap==null?null:cap.subtract(from).max(ZERO).min(active);
   }
 
-  List<Delta> corrections(String after,Integer remaining){
-    var awards=db.queryForList("""
+  private List<Map<String,Object>> awards(){
+    return db.queryForList("""
         select event_uid,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis
         from history where entry_id=? and session_uid <=> ? and not undone and active_gain>0
         and activity_basis in ('reported','verified') order by id desc
         """,id,session);
+  }
+
+  private record Prefix(Set<String> credited, List<Delta> cut) {}
+
+  // A later feed can move an already-credited chapter across the cursor. Its
+  // original award determines the cut. A fresh position alone must not earn it twice.
+  private Prefix prefix(String target){
+    if(!verified || rank(target)<0)return new Prefix(Set.of(),null);
+    String key=units.get(rank(target)).identity();
+    Set<String> credited=new HashSet<>();
+    List<Delta> later=new ArrayList<>();
+    for(var row:awards()){
+      BigDecimal amount=(BigDecimal)row.get("active_gain");
+      String uid=(String)row.get("event_uid");
+      Receipt receipt=receipt(row.get("credit_labels"));
+      if(receipt!=null&&!editionKey.equals(receipt.edition()))break;
+      if("verified".equals(row.get("activity_basis"))){
+        if(receipt!=null){
+          int limit=Math.min(amount.intValueExact(),receipt.interval().size());
+          for(int i=0;i<limit;i++){
+            String identity=receipt.interval().get(i).identity();
+            credited.add(identity);
+            if(identity.equals(key)){
+              BigDecimal keep=BigDecimal.valueOf(i+1);
+              if(keep.compareTo(amount)<0)later.add(new Delta(uid,amount,keep));
+              return new Prefix(credited,List.copyOf(later));
+            }
+          }
+        }
+      }
+      later.add(new Delta(uid,amount,ZERO));
+    }
+    return new Prefix(credited,null);
+  }
+
+  List<Delta> corrections(String after,Integer remaining){
+    var frozen=prefix(after).cut();
+    if(frozen!=null){
+      if(remaining!=null)throw new IllegalArgumentException("Use the recorded chapter order without a count.");
+      return frozen;
+    }
+    var awards=awards();
     var deltas=new ArrayList<Delta>();
     boolean used=false;
     for(var row:awards){
@@ -279,10 +321,24 @@ public final class ReadingSequence {
       gain=count;
     }
     boolean backwards=after.isBlank()|| (comparable?to.compareTo(from)<0:!earned);
-    List<Delta> deltas=backwards?corrections(after,amount):List.of();
-    if(!earned&&!backwards&&amount!=null)throw new IllegalArgumentException("This correction needs no count.");
-    List<Unit> evidence=ordered&&right>left&&earned?interval(left,right):List.of();
-    if(backwards&&verified&&!deltas.isEmpty())evidence=units;
+    Prefix prior=prefix(after);
+    List<Delta> deltas;
+    List<Unit> evidence=List.of();
+    if(prior.cut()!=null){
+      if(amount!=null)throw new IllegalArgumentException("This chapter already belongs to the recorded sequence.");
+      gain=ZERO;
+      deltas=prior.cut();
+    }else{
+      deltas=backwards?corrections(after,amount):List.of();
+      if(!earned&&!backwards&&amount!=null)throw new IllegalArgumentException("This correction needs no count.");
+      if(ordered&&right>left&&earned){
+        evidence=interval(left,right).stream().filter(u->!prior.credited().contains(u.identity())).toList();
+        gain=BigDecimal.valueOf(evidence.size());
+        if(amount!=null&&gain.compareTo(BigDecimal.valueOf(amount))!=0)
+          throw new IllegalArgumentException("Count only chapters not already recorded in this pass.");
+      }
+    }
+    if(verified&&!deltas.isEmpty())evidence=units;
     var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible);
     reconcile(after);
     adjust(deltas,false);
