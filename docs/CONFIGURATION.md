@@ -6,6 +6,8 @@ Use [the example](../.env.example) for a fresh private installation. Run **pytho
 
 All rows take effect at process startup. In Compose, edit the private .env and run **docker compose up -d --build --wait**. A restart alone retains the old environment. For native operation export the desired values into the launching process. For a hosted change use the service environment and an approved deploy of the intended commit. Saving values alone does not change a running process. Changing these settings does not migrate, copy or delete existing data.
 
+Account capacity, login frequency, reader allowances and free provider budgets are separate settings. Examples are adjustable. Scale bounded scans using stable pagination, including administrators and readers beyond the first page.
+
 ## Required installation settings
 
 | Variable | Default, example and impact |

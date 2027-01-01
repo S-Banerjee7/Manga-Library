@@ -592,6 +592,7 @@ class DatabaseTest {
     assertEquals("On Hold",library.one(user,id).get("status"));
     library.move(user,new Library.Step(id,5,"set","17",null));
     assertEquals("Reading",library.one(user,id).get("status"));
+    assertEquals("17",library.one(user,id).get("chapter"));
     assertEquals(7,library.history(user,id).size());
     assertEquals("On Hold",library.history(user,id).get(1).get("previous"));
     library.move(user,new Library.Step(id,6,"undo","",null),"Telegram");
@@ -600,7 +601,6 @@ class DatabaseTest {
     var reversed=library.history(user,id);
     assertEquals(reversed.get(2).get("event_uid"),reversed.get(0).get("reverses"));
     assertEquals(reversed.get(3).get("event_uid"),reversed.get(1).get("reverses"));
-    assertEquals("17",library.one(user,id).get("chapter"));
   }
 
   @Test

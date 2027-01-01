@@ -26,7 +26,7 @@ docker compose up -d --build --wait
 
 On Windows, use `py -3 scripts/init.py` for the first command. Open [localhost:8088](http://127.0.0.1:8088) and sign in as `admin` with the generated `ADMIN_PASSWORD` from `.env`. Keep that file private. For local tracking without online catalogue lookups, set `METADATA_ENABLED=false` before starting Compose.
 
-Registration starts closed with a default limit of five accounts including the administrator. Start with **Add title** or [try a small import](GUIDE.md#try-a-small-list-first). Email and Telegram are optional.
+Registration starts closed. `VAULT_MAX_ACCOUNTS` sets account capacity including administrators. `VAULT_LOGIN_LIMIT` separately budgets login attempts. Both are configurable. Start with **Add title** or [try a small import](GUIDE.md#try-a-small-list-first). Email and Telegram are optional.
 
 ## Guides
 

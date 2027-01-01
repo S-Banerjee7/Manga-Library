@@ -61,3 +61,19 @@ A personal version 5 JSON export includes the reader’s sessions and event refe
 The optional MangaDex lookup requires the public MangaUpdates reference, compatible original language, a single matching series and English chapter IDs. A name-only match cannot populate the index. Primary destinations and personal templates retain precedence. The stored key includes edition UUID, source key, series ID and the exact source label. A changed chapter ID blocks reuse for that label. Conflicting series block the supplemental list. Recheck the source rather than guessing an offset. A later source change selects a different evidence key.
 
 Completed coverage can be reused without a fresh lookup. The index records observed IDs, without any guarantee of permanent availability. The comparison can flag zero, decimal, volume, season and special labels. Three consistent distinct chapter names can suggest a numbering shift where both sources supply names. It never applies the shift. Manual templates remain reader assertions. They are never promoted into the shared evidence registry.
+
+## Sequence design for the draft
+
+These are acceptance rules for ongoing work. Verify the checklist before relying on them. Lock the owned title and validate its revision before mutating a pass. An ordinary pass and each reread have distinct edition identity, start and cursor. The explicit first eligible chapter is inclusive. Otherwise start with the earliest known eligible record. An empty cursor means no read records. A boundary alone never constitutes reading.
+
+| Reader operation | Position and records | Audit and activity |
+|---|---|---|
+| Add or import | Save the supplied position. Blank stays unread. | Default to crediting newly reported reading today. An explicit opt-out stores only a baseline. Restore never creates new gains. |
+| Read through a target | Fill known eligible records from the boundary through the target without a dialog. Keep records below a later boundary outside the pass. | Record one operation for the newly read interval. Retrying a committed update cannot duplicate it. |
+| Unmark or correct | Clear the selected record and the entire later suffix of this pass. Use the actual prior ordered record or empty. | Preserve the earlier events. Recalculate affected credit without recording another gain. |
+| Undo | Validate the current state, restore the prior cursor, boundary, sequence and linked status in one transaction. | Retain the reversal link. Never infer an automatic change from an adjacent legacy row. |
+| Metadata or source change | Preserve manual mappings and the identity of each pass. Uncertain order or coverage remains unknown. | No new reading. Never infer a chapter link from a number. |
+
+A real Chapter 0, prologue or fraction counts as started. A placeholder or a reread boundary does not. Plan to Read requires a never-started title. Starting a reread, pausing or dropping requires prior reading. Previously saved contradictory rows must remain recoverable.
+
+Historically entries.edition stores a medium filter, validated by Matches.format, including legacy oel. The provider edition identifier is catalogue.edition_uid. Preserve both. New OEL choices belong in a separate origin field alongside the medium. A reader pin must survive metadata refresh.

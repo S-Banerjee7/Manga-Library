@@ -1,6 +1,6 @@
 # Release verification
 
-This candidate targets V31 from the V28 baseline. Check the actual hosted commit and schema, obtain explicit release approval, retain the five-reader cap and follow [V29 recovery](../BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep auto-deploy off during review. Record approved and deployed commits separately.
+This candidate targets V32 from the V28 baseline. Check the actual hosted commit and schema, obtain explicit release approval, verify the configured account and login budgets and follow [V29 recovery](../BACKUP_AND_RECOVERY.md#v29-registry-and-artwork). Keep auto-deploy off during review. Record approved and deployed commits separately.
 
 ## Review the candidate
 
@@ -22,7 +22,7 @@ Use [verify](../.github/workflows/verify.yml) for the disposable Compose browser
 
 ## Hosted cutover
 
-1. Confirm explicit release and deployment approval, exact tested revision, target, owner, rollback plan, verified UTC history, TLS identity, database grants, storage headroom and the retained five-account configuration. Record the active commit and schema. Disable other deployments, duplicate webhook consumers and scheduled writers.
+1. Confirm explicit release and deployment approval, exact tested revision, target, owner, rollback plan, verified UTC history, TLS identity, database grants, storage headroom and the active admission and login policies. Record the active commit and schema. Disable other deployments, duplicate webhook consumers and scheduled writers.
 2. Obtain a fresh independent verified encrypted recovery point. Keep its key separately. Use the recorded private V20 rehearsal for the baseline and the isolated upgrade matrix for migration coverage. Record any missing hosted-copy upgrade evidence separately. For a new rehearsal restore to isolated MySQL 8.4 and check counts, roles, library history, artwork, connections, raw labels, migrations and welcome preferences. See [the recovery guide](../BACKUP_AND_RECOVERY.md). Stop on a failed or missing check.
 3. For the single-service rolling host, follow [the maintenance sequence](../RENDER.md). Deploy the approved commit with VAULT_MAINTENANCE=true. Confirm /index.html returns 200, ordinary routes report maintenance and all prior writers have stopped. Deploy that same commit with VAULT_MAINTENANCE=false. Watch preflight, a verified final snapshot, Flyway and inventory comparison. Stop on any discrepancy.
 4. Verify the served commit, authentication, role boundaries, sign-up policy, newest-first Readers view, inbox destinations, progress, exports and settings. Test both public pages and private routes without cookies. Confirm one active scheduler and webhook. Check only authorized test mail and chat destinations. Review logs privately. Save a new recovery point before retiring the isolated source.
