@@ -13,6 +13,20 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional
 public class Library {
   private final JdbcTemplate db;
+  @org.springframework.beans.factory.annotation.Autowired
+  com.mangavault.metadata.ReadingEvidence evidence;
+
+  // Telegram can return a clarification without rolling back its command receipt.
+  public String clarification(long owner,long id,long revision,String session,String target) {
+    evidence.prepare(owner,id);
+    var entry=lock(owner,id,revision);
+    if(session!=null && db.queryForList("select uid from rereads where entry_id=? and uid=? and open_slot=1",
+        id,session).isEmpty())throw new IllegalArgumentException("Reopen the current reread.");
+    try{
+      new ReadingSequence(db,id,session,evidence).corrections(Parser.clean(target),null);
+      return null;
+    }catch(ReadingSequence.Ambiguous needed){return needed.getMessage();}
+  }
 
   public record Page(List<Map<String, Object>> rows, long total) {}
 
@@ -526,6 +540,7 @@ public class Library {
   public void move(long owner, Step s) { move(owner,s,"Website"); }
 
   public void move(long owner, Step s,String origin) {
+    if("correct".equals(s.action))evidence.prepare(owner,s.id);
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
@@ -577,7 +592,7 @@ public class Library {
           }
           default -> throw new IllegalArgumentException("Unknown action");
         };
-    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal);
+    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal,"correct".equals(s.action)?s.amount:null);
   }
 
   private void restorePairedStatus(long id,Map<String,Object> entry,Map<String,Object> progress,String operation,String origin) {
@@ -640,9 +655,9 @@ public class Library {
         old);
     if(changes!=1)throw new IllegalStateException("The reading position changed.");
     Reading.stamp(db,id,operation,null,reversal);
-    var sequence=new ReadingSequence(db,id,null);
+    var sequence=new ReadingSequence(db,id,null,evidence);
     if(Set.of("manual","correction","undo").contains(source))
-      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source),reported);
+      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source),reported,false);
     else sequence.reconcile(label);
     db.update(
         "update entries set"
@@ -705,6 +720,7 @@ public class Library {
   }
 
   public void chapter(long owner, long id, Long key, Chapter c) {
+    if(c!=null&&!c.read)evidence.prepare(owner,id);
     var entry=db.queryForMap("select * from entries where owner=? and id=? for update",owner,id);
     checkProgress(entry.get("status"));
     String old=(String)entry.get("chapter");
@@ -723,7 +739,7 @@ public class Library {
         toggle=prior!=c.read;
         db.update("update chapters set label=?,sort_no=? where entry_id=? and id=?",label,c.order,id,key);
       }
-      var pass=new ReadingSequence(db,id,null);
+      var pass=new ReadingSequence(db,id,null,evidence);
       if(toggle){
         String target=c.read?label:pass.predecessor(label);
         if(c.read && pass.includes(old,label)) target=old;

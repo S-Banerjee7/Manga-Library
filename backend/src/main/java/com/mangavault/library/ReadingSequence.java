@@ -1,6 +1,8 @@
 package com.mangavault.library;
 
 import com.mangavault.metadata.Releases;
+import com.mangavault.metadata.ReadingEvidence;
+import com.mangavault.metadata.ReadingEvidence.Unit;
 import java.math.BigDecimal;
 import java.util.*;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -8,12 +10,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 /** All writes run under the parent entry lock, in the caller's transaction. */
 public final class ReadingSequence {
   private static final tools.jackson.databind.ObjectMapper JSON=new tools.jackson.databind.ObjectMapper();
-  public static void describe(JdbcTemplate db,Map<String,Object> entry,Map<String,Object> result,List<String> candidates){
+  public static void describe(JdbcTemplate db,ReadingEvidence evidence,Map<String,Object> entry,Map<String,Object> result,List<String> candidates){
     if(!(entry.get("id") instanceof Number id))return;
     String cursor=Objects.toString(entry.get("chapter"),"");
     result.put("coverage","unknown");
     try{
-      ReadingSequence seq=new ReadingSequence(db,id.longValue(),null);
+      ReadingSequence seq=new ReadingSequence(db,id.longValue(),null,evidence);
       if(seq.verified && seq.ranked(cursor))result.put("coverage","verified");
       result.put("readLabels",candidates.stream().filter(label->seq.includes(cursor,label)).toList());
     }catch(IllegalArgumentException changed){
@@ -28,6 +30,8 @@ public final class ReadingSequence {
   private final List<Map<String,Object>> records;
   private final Map<String,Integer> ordinal=new HashMap<>();
   private final boolean verified;
+  private final List<Unit> units;
+  private final String editionKey;
   private static final BigDecimal ZERO=BigDecimal.ZERO;
 
   static String edition(JdbcTemplate db,long id){
@@ -37,41 +41,22 @@ public final class ReadingSequence {
         """,String.class,id);
   }
 
-  ReadingSequence(JdbcTemplate db,long id,String session){
+  ReadingSequence(JdbcTemplate db,long id,String session,ReadingEvidence evidence){
     this.db=db;
     this.id=id;
     this.session=session;
-    var meta=db.queryForMap("""
-        select e.reading_start,e.start_edition,rf.feed_key,rf.next_page,rf.problem,rf.checked
-        from entries e left join catalogue c on c.id=e.manga
-        left join release_feeds rf on rf.feed_key=coalesce(e.feed_override,c.managed_feed,concat('mu:',c.mu_id))
-        where e.id=?
-        """,id);
+    editionKey=edition(db,id);
+    var meta=db.queryForMap("select owner,reading_start,start_edition from entries where id=?",id);
     if(session==null){
       start=Objects.toString(meta.get("reading_start"),"");
       if(!start.isBlank() && !edition(db,id).equals(meta.get("start_edition")))
         throw new IllegalArgumentException("Check the reading start for this edition.");
     }else start=db.queryForObject("select start_label from rereads where entry_id=? and uid=?",String.class,id,session);
     records=db.queryForList("select id,label,is_read from chapters where entry_id=? order by sort_no,id",id);
-    String feed=Objects.toString(meta.get("feed_key"),"");
+    units=evidence.sequence(id,((Number)meta.get("owner")).longValue());
+    verified=!units.isEmpty();
     var source=new LinkedHashSet<String>();
-    boolean complete=!feed.isEmpty()&&!feed.startsWith("local:") && meta.get("checked")!=null
-        && meta.get("problem")==null && meta.get("next_page")==null;
-    if(complete) {
-      var rows=db.queryForList("""
-          select jt.lbl,jt.link_url from release_feeds f join json_table(f.releases,'$[*]'
-          columns(seq for ordinality,lbl varchar(100) path '$.label',link_url varchar(1800) path '$.readerUrl')) jt on true
-          where f.feed_key=? order by jt.seq desc
-          """,feed);
-      var urls=new HashSet<String>();
-      for(var row:rows){
-        String label=Objects.toString(row.get("lbl"),"");
-        String url=Objects.toString(row.get("link_url"),"");
-        if(label.isBlank()||!url.startsWith("https://")||!urls.add(url)||!source.add(label))complete=false;
-      }
-    }
-    verified=complete&&!source.isEmpty();
-    if(!verified)source.clear();
+    units.forEach(unit->source.add(unit.label()));
     if(source.isEmpty())for(var row:records)source.add((String)row.get("label"));
     labels=List.copyOf(source);
     for(int i=0;i<labels.size();i++)ordinal.put(labels.get(i),i);
@@ -90,7 +75,7 @@ public final class ReadingSequence {
   }
 
   private boolean eligible(String label){
-    return start.isBlank() || compare(label,start)>=0;
+    return start.isBlank() || (session!=null&&start.equals("0")&&rank(start)<0) || compare(label,start)>=0;
   }
   boolean includes(String cursor,String label){
     if(cursor.isBlank())return false;
@@ -123,53 +108,188 @@ public final class ReadingSequence {
       String label=(String)row.get("label");
       boolean read;
       try{read=!cursor.isBlank()&&eligible(label)&&compare(label,cursor)<=0;}
-      catch(IllegalArgumentException unknown){continue;}
+      catch(IllegalArgumentException unknown){
+        throw new IllegalArgumentException("Check the chapter order for this edition before changing progress.");
+      }
       if(read!=(Boolean.TRUE.equals(row.get("is_read"))||"1".equals(String.valueOf(row.get("is_read")))))
         changes.add(new Object[]{read,id,row.get("id")});
     }
     if(!changes.isEmpty())db.batchUpdate("update chapters set is_read=? where entry_id=? and id=?",changes);
   }
 
-  // A report and a verified list are different kinds of evidence. Freeze the actual
-  // interval on each event so a later source refresh cannot reprice earlier reading.
-  void record(String event,String before,String after,boolean earned,boolean undo){
-    record(event,before,after,earned,undo,null);
+  public record Delta(String event,BigDecimal before,BigDecimal after) {}
+  public record Receipt(String edition,String boundary,List<Unit> interval,List<Delta> changes,
+                        List<String> checked,Integer retained,boolean priorEligible) {}
+  public static final class Ambiguous extends IllegalArgumentException {
+    public Ambiguous(int max){super("How many chapters remain from this report? Enter 0 to "+max+".");}
   }
-  void record(String event,String before,String after,boolean earned,boolean undo,Integer reported){
-    if(!undo && !after.isBlank()&&!eligible(after))
-      throw new IllegalArgumentException("Choose a chapter at or after the start of this pass.");
-    reconcile(after);
-    if(!undo){
-      boolean ordered=!labels.isEmpty()&&ranked(before)&&ranked(after)&&ranked(start);
-      BigDecimal from=numeric(before),to=numeric(after);
-      String evidence=null;
-      if(ordered){
-        int first=Math.max(0,rank(start));
-        int left=Math.max(first,offset(before)),right=Math.max(first,offset(after));
-        from=BigDecimal.valueOf(left-first);
-        to=BigDecimal.valueOf(right-first);
-        if(earned&&right>left){
-          try{evidence=JSON.writeValueAsString(labels.subList(left,right));}
-          catch(Exception ex){throw new IllegalStateException("Unable to preserve the reading interval.",ex);}
+
+  private Receipt receipt(Object raw){
+    if(raw==null || !raw.toString().stripLeading().startsWith("{"))return null;
+    return JSON.readValue(raw.toString(),Receipt.class);
+  }
+
+  private List<Unit> interval(int left,int right){
+    if(verified)return List.copyOf(units.subList(left,right));
+    return labels.subList(left,right).stream().map(label->new Unit(label,"",List.of())).toList();
+  }
+
+  private List<String> checked(){
+    return records.stream().filter(r->Boolean.TRUE.equals(r.get("is_read"))||"1".equals(String.valueOf(r.get("is_read"))))
+        .map(r->(String)r.get("label")).toList();
+  }
+
+  // A retained prefix is measured against the original interval, never against
+  // the distance between two mutable chapter numbers.
+  private BigDecimal retained(Map<String,Object> row,String after){
+    if(after.isBlank())return ZERO;
+    var raw=row.get("credit_labels");
+    var snapshot=receipt(raw);
+    if(snapshot!=null && !editionKey.equals(snapshot.edition()))
+      throw new IllegalArgumentException("Check the original reading edition before correcting this report.");
+    List<Unit> frozen=snapshot!=null?snapshot.interval():raw==null?List.of():
+        Arrays.stream(JSON.readValue(raw.toString(),String[].class)).map(l->new Unit(l,"",List.of())).toList();
+    BigDecimal active=(BigDecimal)row.get("active_gain");
+    if(!frozen.isEmpty()){
+      String identity=verified&&rank(after)>=0?units.get(rank(after)).identity():"";
+      for(int i=0;i<frozen.size();i++){
+        Unit u=frozen.get(i);
+        if(!identity.isEmpty()&&!u.identity().isEmpty()?identity.equals(u.identity()):after.equals(u.label()))
+          return BigDecimal.valueOf(i+1).min(active);
+      }
+      if(after.equals(row.get("previous")))return ZERO;
+      if(verified&&!frozen.getFirst().identity().isEmpty()&&!identity.isEmpty()){
+        var indexes=new HashMap<String,Integer>();
+        for(int i=0;i<units.size();i++)indexes.put(units.get(i).identity(),i);
+        int count=0,previous=-1;
+        for(Unit u:frozen){
+          int position=indexes.getOrDefault(u.identity(),-1);
+          if(position<=previous)return null;
+          previous=position;
+          if(position<=rank(after))count++;
         }
+        return BigDecimal.valueOf(count).min(active);
       }
-      boolean comparable=from!=null&&to!=null;
-      BigDecimal gain=earned&&comparable?to.subtract(from).max(ZERO):ZERO;
-      if(reported!=null){
-        BigDecimal amount=BigDecimal.valueOf(reported);
-        if(!earned||reported<=0||!comparable||gain.compareTo(amount)<0)
-          throw new IllegalArgumentException("Enter a positive count within the new reading range.");
-        if(ordered && gain.compareTo(amount)!=0)
-          throw new IllegalArgumentException("Use the chapter list or set a starting chapter first.");
-        gain=amount;
-        from=to.subtract(amount);
-      }
-      db.update("""
-          update history set credit_from=?,credit_to=?,active_gain=?,activity_basis=?,credit_labels=?
-          where entry_id=? and event_uid=?
-          """,from,to,gain,earned&&gain.signum()>0?(ordered&&verified?"verified":"reported"):"correction",evidence,id,event);
-      if(comparable && to.compareTo(from)>=0)return;
+      try{
+        if(compare(after,frozen.getFirst().label())<0)return ZERO;
+        if(compare(after,frozen.getLast().label())>=0)return active;
+      }catch(IllegalArgumentException unknown){return null;}
+      return null;
     }
+    String end=(String)row.get("current_label");
+    if(after.equals(end))return active;
+    if(after.equals(row.get("previous")))return ZERO;
+    BigDecimal from=(BigDecimal)row.get("credit_from"),to=(BigDecimal)row.get("credit_to");
+    if(verified&&rank(end)>=0&&rank(after)>=0){
+      int removed=rank(end)-rank(after);
+      if(removed<=0)return active;
+      BigDecimal original=from==null?to:to.subtract(from);
+      if(original.stripTrailingZeros().scale()<=0 && original.compareTo(BigDecimal.valueOf(rank(end)+1))<=0)
+        return original.subtract(BigDecimal.valueOf(removed)).max(ZERO).min(active);
+    }
+    BigDecimal cap=numeric(after);
+    return from==null||cap==null?null:cap.subtract(from).max(ZERO).min(active);
+  }
+
+  List<Delta> corrections(String after,Integer remaining){
+    var awards=db.queryForList("""
+        select event_uid,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis
+        from history where entry_id=? and session_uid <=> ? and not undone and active_gain>0
+        and activity_basis in ('reported','verified') order by id desc
+        """,id,session);
+    var deltas=new ArrayList<Delta>();
+    boolean used=false;
+    for(var row:awards){
+      BigDecimal prior=(BigDecimal)row.get("active_gain");
+      BigDecimal keep=retained(row,after);
+      if(keep==null){
+        if(!"reported".equals(row.get("activity_basis")) || prior.stripTrailingZeros().scale()>0)
+          throw new IllegalArgumentException("Check the original chapter mapping before correcting this pass.");
+        if(remaining==null || used)throw new Ambiguous(prior.intValueExact());
+        keep=BigDecimal.valueOf(remaining);
+        if(remaining<0||keep.compareTo(prior)>0)throw new Ambiguous(prior.intValueExact());
+        used=true;
+      }
+      if(keep.compareTo(prior)!=0)deltas.add(new Delta((String)row.get("event_uid"),prior,keep));
+      if(keep.signum()>0 || used)break;
+    }
+    if(remaining!=null&&!used)throw new IllegalArgumentException("The chapter order is known. Retry without a count.");
+    return deltas;
+  }
+
+  private void adjust(List<Delta> deltas,boolean restore){
+    for(Delta d:deltas){
+      if(db.update("""
+          update history set active_gain=? where entry_id=? and session_uid <=> ? and event_uid=?
+          and not undone and active_gain=?
+          """,restore?d.before():d.after(),id,session,d.event(),restore?d.after():d.before())!=1)
+        throw new IllegalStateException("Reading activity changed. Reload this title.");
+    }
+  }
+
+  private void restore(String event,String cursor){
+    var original=db.queryForMap("""
+        select h.credit_labels from history h join history u on u.entry_id=h.entry_id and u.reverses=h.event_uid
+        where h.entry_id=? and h.session_uid <=> ? and u.event_uid=? and h.undone
+        """,id,session,event);
+    var saved=receipt(original.get("credit_labels"));
+    if(saved==null){reconcile(cursor);legacyReplay();return;}
+    if(!editionKey.equals(saved.edition())||!start.equals(saved.boundary()))
+      throw new IllegalArgumentException("Reading edition or starting chapter has changed.");
+    adjust(saved.changes(),true);
+    if(session==null){
+      var read=new HashSet<>(saved.checked());
+      var updates=new ArrayList<Object[]>();
+      for(var row:records)updates.add(new Object[]{read.contains(row.get("label")),id,row.get("id")});
+      if(!updates.isEmpty())db.batchUpdate("update chapters set is_read=? where entry_id=? and id=?",updates);
+    }else db.update("update rereads set eligible=? where entry_id=? and uid=?",saved.priorEligible(),id,session);
+  }
+
+  void record(String event,String before,String after,boolean earned,boolean undo,Integer amount,boolean priorEligible){
+    if(undo){restore(event,after);return;}
+    if(!after.isBlank()&&!eligible(after))
+      throw new IllegalArgumentException("Choose a chapter at or after the start of this pass.");
+    boolean ordered=!labels.isEmpty()&&ranked(before)&&ranked(after)&&(ranked(start)||session!=null&&start.equals("0"));
+    int first=Math.max(0,rank(start));
+    int left=Math.max(first,offset(before)),right=Math.max(first,offset(after));
+    BigDecimal from=ordered?BigDecimal.valueOf(left-first):numeric(before);
+    BigDecimal to=ordered?BigDecimal.valueOf(right-first):numeric(after);
+    boolean comparable=from!=null&&to!=null;
+    BigDecimal gain=earned&&comparable?to.subtract(from).max(ZERO):ZERO;
+    if(earned&&amount!=null){
+      BigDecimal count=BigDecimal.valueOf(amount);
+      if(amount<=0||after.isBlank()||before.equals(after)||comparable&&gain.compareTo(count)<0)
+        throw new IllegalArgumentException("Enter a positive count within the new reading range.");
+      if(ordered && gain.compareTo(count)!=0)
+        throw new IllegalArgumentException("Use the chapter list or set a starting chapter first.");
+      if(!comparable){
+        if(Boolean.TRUE.equals(db.queryForObject("""
+            select exists(select 1 from history where entry_id=? and session_uid <=> ?
+            and current_label=? and active_gain>0 and not undone)
+            """,Boolean.class,id,session,after)))
+          throw new IllegalArgumentException("This reading endpoint is already recorded.");
+        from=null;
+        to=count;
+      }else from=to.subtract(count);
+      gain=count;
+    }
+    boolean backwards=after.isBlank()|| (comparable?to.compareTo(from)<0:!earned);
+    List<Delta> deltas=backwards?corrections(after,amount):List.of();
+    if(!earned&&!backwards&&amount!=null)throw new IllegalArgumentException("This correction needs no count.");
+    List<Unit> evidence=ordered&&right>left&&earned?interval(left,right):List.of();
+    if(backwards&&verified&&!deltas.isEmpty())evidence=units;
+    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible);
+    reconcile(after);
+    adjust(deltas,false);
+    db.update("""
+        update history set credit_from=?,credit_to=?,active_gain=?,activity_basis=?,credit_labels=?
+        where entry_id=? and event_uid=?
+        """,from,to,gain,gain.signum()>0?(ordered&&verified?"verified":"reported"):"correction",
+        JSON.writeValueAsString(snapshot),id,event);
+  }
+
+  // Compatibility only for pre-receipt V33 actions, after newer actions have been undone.
+  private void legacyReplay(){
     var rows=db.queryForList("""
         select id,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis from history
         where entry_id=? and session_uid <=> ? and not undone and activity_basis in ('reported','verified','correction') order by id desc

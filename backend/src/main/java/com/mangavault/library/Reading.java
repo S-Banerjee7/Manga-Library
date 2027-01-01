@@ -18,6 +18,8 @@ import org.springframework.transaction.annotation.Transactional;
 public class Reading {
   final JdbcTemplate db;
   final Library library;
+  @org.springframework.beans.factory.annotation.Autowired
+  private com.mangavault.metadata.ReadingEvidence evidence;
 
   // Every activity projection uses the same history alias. Pre-V33 rows keep
   // their previous eligibility until their original meaning can be established.
@@ -93,6 +95,14 @@ public class Reading {
   }
 
   public void apply(long reader,long id,Command c,String origin) {
+    Integer amount=null;
+    if("report".equals(c.action)||"retain".equals(c.action)){
+      require(c.target!=null&&c.target.matches("[0-9]{1,9}"),"Enter the chapter count.");
+      amount=Integer.valueOf(c.target);
+      c=new Command(c.revision,"retain".equals(c.action)?"correct":"read",c.uid,c.label,null,c.full,c.confirm,c.requestId);
+    }
+    if("correct".equals(c.action))evidence.prepare(reader,id);
+    boolean priorEligible=false;
     var entry=library.lock(reader,id,c.revision);
     require(!"Dropped".equals(entry.get("status")),"Resume this title first.");
     String event=UUID.fromString(Objects.requireNonNullElse(c.requestId,"")).toString();
@@ -119,6 +129,7 @@ public class Reading {
     } else {
       session=c.uid;
       var pass=db.queryForMap("select * from rereads where entry_id=? and uid=? and open_slot=1 for update",id,session);
+      priorEligible=Boolean.TRUE.equals(pass.get("eligible"))||"1".equals(Objects.toString(pass.get("eligible")));
       boolean active="active".equals(pass.get("phase"));
       before=(String)pass.get("current_label");
       String target=(String)pass.get("target");
@@ -152,7 +163,9 @@ public class Reading {
             db.update("update history set undone=true where id=?",previous.get("id"));
           } else {
             after=position(c.label);
-            if(before.equals(after)) return;
+            if(before.equals(after) && (!"read".equals(c.action) || !before.equals(pass.get("start_label")) ||
+                !db.queryForList("select id from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone limit 1",
+                    id,session).isEmpty()))return;
             if("read".equals(c.action)) source="reread";
             require(!Releases.ahead(after,target),"Extend the endpoint before passing it.");
           }
@@ -174,11 +187,11 @@ public class Reading {
         id,before,after,source,origin);
     stamp(db,id,event,session,reverse);
     if(Set.of("read","correct","undo").contains(c.action)){
-      var passSequence=new ReadingSequence(db,id,session);
+      var passSequence=new ReadingSequence(db,id,session,evidence);
       boolean first="read".equals(c.action) && db.queryForObject(
           "select count(*) from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone",
           Long.class,id,session)==1L;
-      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action));
+      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action),amount,priorEligible);
     }
     db.update("update entries set revision=revision+1,modified=now(6) where id=?",id);
   }

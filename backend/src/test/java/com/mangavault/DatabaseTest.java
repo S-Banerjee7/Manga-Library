@@ -564,6 +564,53 @@ class DatabaseTest {
 
   @Test
   @org.springframework.transaction.annotation.Transactional
+  void unresolvedSpecialReportReversesOnlyTheDifferenceAndUndoRestoresItsDay(){
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.create(owner,new Library.Add("Special report","",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","Winter special",8),"Telegram");
+    jdbc.update("update history set report_day='2024-01-03' where entry_id=? and active_gain=8",id);
+    assertNotNull(library.clarification(owner,id,1,null,"Spring extra"));
+    library.move(owner,new Library.Step(id,1,"correct","Spring extra",5),"Website");
+    var row=library.history(owner,id).get(1);
+    assertEquals(5,((Number)row.get("active_gain")).intValue());
+    assertEquals("reported",row.get("activity_basis"));
+    assertEquals("2024-01-03",row.get("report_day").toString());
+    assertEquals("Winter special",row.get("current_label"));
+    library.move(owner,new Library.Step(id,2,"undo","",null),"Telegram");
+    assertEquals("Winter special",library.one(owner,id).get("chapter"));
+    assertEquals(8,jdbc.queryForObject("select active_gain from history where entry_id=? and report_day='2024-01-03'",Integer.class,id));
+    assertEquals(0,jdbc.queryForObject("select count(*) from chapters where entry_id=?",Integer.class,id));
+    assertThrows(IllegalArgumentException.class,()->library.move(owner,new Library.Step(id,3,"correct","Spring extra",9)));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void sourceResolvesSpecialAndLaterRenamesCannotRepriceUndo() throws Exception {
+    long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    long id=library.create(owner,new Library.Add("Special evidence","",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","Winter special",8),"Website");
+    String key="dex:"+UUID.randomUUID();
+    var items=new ArrayList<Map<String,String>>();
+    for(String label:List.of("Winter special","3b","3a","Spring extra","2.5","1","0","Prologue"))
+      items.add(Map.of("label",label,"readerUrl","https://mangadex.org/chapter/"+UUID.randomUUID()));
+    jdbc.update("insert into release_feeds(feed_key,checked,releases,ordered_parts) values(?,now(),?,true)",key,jsonMapper.writeValueAsString(items));
+    jdbc.update("update entries set feed_override=? where id=?",key,id);
+    assertNull(library.clarification(owner,id,1,null,"Spring extra"));
+    library.move(owner,new Library.Step(id,1,"correct","Spring extra",null),"Telegram");
+    var h=library.history(owner,id);
+    assertEquals("reported",h.get(1).get("activity_basis"));
+    assertEquals(5,((Number)h.get(1).get("active_gain")).intValue());
+    assertTrue(h.getFirst().get("credit_labels").toString().contains("Spring extra"));
+    Collections.reverse(items);
+    items.set(4,Map.of("label","Renamed","readerUrl",items.get(4).get("readerUrl")));
+    jdbc.update("update release_feeds set releases=? where feed_key=?",jsonMapper.writeValueAsString(items),key);
+    library.move(owner,new Library.Step(id,2,"undo","",null),"Website");
+    assertEquals(8,((Number)library.history(owner,id).get(2).get("active_gain")).intValue());
+    assertEquals("Winter special",library.one(owner,id).get("chapter"));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
   void reportedSuffixCanBeSmallerThanTheChangeInPosition() {
     long owner=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
     long id=library.create(owner,new Library.Add("Small report","100",null),"Import");

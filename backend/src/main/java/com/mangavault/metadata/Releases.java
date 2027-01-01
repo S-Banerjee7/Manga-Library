@@ -23,6 +23,9 @@ public class Releases {
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
+  @org.springframework.beans.factory.annotation.Autowired
+  private ReadingEvidence readingEvidence;
+
   record Shared(String title,long version){}
   List<Shared> shared(String term){
     return db.query("""
@@ -315,7 +318,7 @@ public class Releases {
             .map(Release::label)
             .filter(s -> s.equals(chapter) || order(s).signum() >= 0 && compare(chapter, s) >= 0)
             .toList());
-    com.mangavault.library.ReadingSequence.describe(db,entry,res,rows.stream().map(Release::label).toList());
+    com.mangavault.library.ReadingSequence.describe(db,readingEvidence,entry,res,rows.stream().map(Release::label).toList());
     res.put(
         "more",
         key != null

@@ -150,6 +150,8 @@ async function perform<T>(
     if (res.status >= 502 && res.status <= 504)
       throw Error(`${document.title} is starting up or temporarily unavailable. Refresh in a minute and check whether your changes were saved.`);
     const error = await res.json().catch(() => ({}));
+    if(res.status===409 && error?.code==="remaining_credit")
+      throw Object.assign(Error(error.message),{code:error.code});
     throw Error(
       (res.status < 500 && error?.message) ||
         (url === "login"
@@ -209,6 +211,7 @@ export async function save(
   body?: unknown,
   method = "POST",
   message = "Saved",
+  onRemaining?: (question:string)=>void,
 ) {
   if (useUI.getState().saving) return false;
   useUI.setState({ saving: true });
@@ -220,7 +223,8 @@ export async function save(
     });
     return result ?? true;
   } catch (err) {
-    notify((err as Error).message);
+    if(onRemaining && (err as {code?:string})?.code==="remaining_credit")onRemaining((err as Error).message);
+    else notify((err as Error).message);
     return false;
   } finally {
     useUI.setState({ saving: false });

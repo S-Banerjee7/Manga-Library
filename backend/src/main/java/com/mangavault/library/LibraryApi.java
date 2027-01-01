@@ -15,6 +15,12 @@ class LibraryApi {
   private final Owner owner;
   private final Reading reading;
 
+  @ExceptionHandler(ReadingSequence.Ambiguous.class)
+  @ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
+  Map<String,String> remaining(ReadingSequence.Ambiguous ambiguous) {
+    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit");
+  }
+
   @GetMapping("/reading")
   Object lifetime() { return reading.lifetime(owner.id()); }
 

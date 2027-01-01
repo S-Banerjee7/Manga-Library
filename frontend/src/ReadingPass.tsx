@@ -61,15 +61,29 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
   const [boundary,setBoundary]=useState(e.reading_start||"");
   const [label,setLabel]=useState(""),[target,setTarget]=useState("");
   const [start,setStart]=useState("0"),[full,setFull]=useState(false),[fix,setFix]=useState("");
+  const [question,ask]=useState<{key:string;text:string}>();
+  const [remaining,setRemaining]=useState(""),[count,setCount]=useState("");
+  const [undoAt,setUndoAt]=useState<string>();
+  const scope=e.id+"@"+e.revision;
+  const ordinary=scope+"/fix/"+fix;
   const pass=data?.find(s=>s.open_slot===1);
+  const reread=scope+"/"+pass?.uid+"/"+label;
+  const clarify=(key:string)=>(text:string)=>{setRemaining("");ask({key,text})};
+  const field=(key:string)=>question?.key===key&&<label aria-live="polite">{question.text}
+    <input type="number" min="0" step="1" required inputMode="numeric" value={remaining}
+      onChange={ev=>setRemaining(ev.target.value)}/></label>;
   const paused=pass?.phase==="paused";
   const dropped=e.status==="Dropped";
   const busy=pending||saving||dropped||!data||isError;
+  const needsRemaining=question?.key===reread;
   async function apply(action:string,question?:string){
     if(busy || (question && !window.confirm(question)))return;
-    if(await save("reading/"+e.id,{revision:e.revision,action,uid:pass?.uid,
-        label:action==="start"?start:label,target,full,confirm:!!question,requestId:crypto.randomUUID()},
-        "POST","Reread updated")){
+    const retaining=action==="correct"&&needsRemaining;
+    const reporting=action==="read"&&count!=="";
+    if(await save("reading/"+e.id,{revision:e.revision,action:retaining?"retain":reporting?"report":action,uid:pass?.uid,
+        label:action==="start"?start:label,target:retaining?remaining:reporting?count:target,full,confirm:!!question,requestId:crypto.randomUUID()},
+        "POST","Reread updated",clarify(reread))){
+      ask(undefined);setCount("");
       setLabel("");setTarget("");setFull(false);setStart("0");
     }else await refetch();
   }
@@ -101,22 +115,31 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
       <summary>Fix a mistake</summary>
       <form className="stack" onSubmit={async ev=>{
         ev.preventDefault();
-        if(fix.trim() && await save("progress",[{id:e.id,revision:e.revision,action:"correct",label:fix}],"POST","Position corrected"))setFix("");
+        if(fix.trim() && fix.trim()!==e.chapter && await save("progress",[{id:e.id,revision:e.revision,action:"correct",label:fix,
+          amount:question?.key===ordinary?Number(remaining):undefined}],"POST","Position corrected",clarify(ordinary))){
+          setFix("");ask(undefined);setUndoAt(e.id+"@"+(Number(e.revision)+1));
+        }
       }}>
         <small>Moving back reverses later credit. Moving ahead here adds no activity.</small>
-        <label>Correct chapter<input maxLength={100} required value={fix} onChange={ev=>setFix(ev.target.value)}/></label>
-        <button disabled={busy||!fix.trim()}>Correct position</button>
+        <label>Correct chapter<input maxLength={100} required value={fix} onChange={ev=>{ask(undefined);setFix(ev.target.value)}}/></label>
+        {field(ordinary)}
+        <button disabled={busy||!fix.trim()||fix.trim()===e.chapter}>Correct position</button>
+        {undoAt===scope&&<button type="button" disabled={busy} onClick={()=>save("progress",[{id:e.id,revision:e.revision,action:"undo"}],"POST","Correction undone")}>Undo correction</button>}
       </form>
     </details>
     {pass?<div className="stack">
       <strong>Reread · {pass.current_label} of {pass.target} {paused && " · Paused"}</strong>
       <small>Started at {pass.start_label} · {pass.full_pass?"Full pass":"Selected passage"} · Original endpoint {pass.original_target}</small>
       {!paused && <>
-        <label>Reread chapter<input maxLength={100} value={label} onChange={ev=>setLabel(ev.target.value)}/></label>
+        <label>Reread chapter<input maxLength={100} value={label} onChange={ev=>{ask(undefined);setLabel(ev.target.value)}}/></label>
+        {field(reread)}
+        {!needsRemaining&&<details><summary>Report a reread count</summary>
+          <label>Chapters read today<input type="number" min="1" step="1" inputMode="numeric" value={count} onChange={ev=>setCount(ev.target.value)}/></label>
+        </details>}
         <div className="row wrap">
-          <button className="primary" disabled={busy||!label.trim()} onClick={()=>apply("read")}>Save reread progress</button>
-          <button disabled={busy} onClick={()=>apply("undo","Undo the last eligible reread update and its original activity?")}>Undo reread update</button>
-          <button disabled={busy||!label.trim()} onClick={()=>apply("correct","Move only your reread position without changing activity?")}>Fix reread position</button>
+          <button className="primary" disabled={busy||!label.trim()||needsRemaining} onClick={()=>apply("read")}>Save reread progress</button>
+          <button disabled={busy} onClick={()=>apply("undo")}>Undo reread update</button>
+          <button disabled={busy||!label.trim()||(needsRemaining&&!remaining)} onClick={()=>apply("correct")}>Fix reread position</button>
         </div>
         <details><summary>Extend the endpoint</summary>
           <label>Later chapter<input maxLength={100} value={target} onChange={ev=>setTarget(ev.target.value)}/></label>

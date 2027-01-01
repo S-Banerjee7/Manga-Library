@@ -817,16 +817,34 @@ public class TelegramBot {
         library.move(owner,new Library.Step(id,revision,"report",fields[0],Integer.parseInt(fields[1])),"Telegram");
       }else if(action.equals("boundary"))
         library.move(owner,new Library.Step(id,revision,"boundary",value,null),"Telegram");
-      else if(action.equals("fix") && !value.isBlank())
-        library.move(owner,new Library.Step(id,revision,"correct",value,null),"Telegram");
-      else {
+      else if(action.equals("undo-fix"))
+        library.move(owner,new Library.Step(id,revision,"undo",null,null),"Telegram");
+      else if((action.equals("fix")||action.equals("correct")) && !value.isBlank()){
+        boolean ordinary=action.equals("fix");
+        if(!ordinary&&open.isEmpty())return detail(chat,entry,"No open pass.\n");
+        String session=ordinary?null:(String)open.get().get("uid");
+        String[] fields=value.split(" / ",2);
+        String question=library.clarification(owner,id,revision,session,fields[0]);
+        Integer retained=null;
+        if(question!=null){
+          if(fields.length!=2||!fields[1].matches("[0-9]{1,9}"))
+            return message(chat,question+"\n"+cmd+action+" "+fields[0]+" / count");
+          retained=Integer.valueOf(fields[1]);
+        }else if(fields.length>1)return message(chat,"Use "+cmd+action+" "+fields[0]+" without a count.");
+        if(ordinary)library.move(owner,new Library.Step(id,revision,"correct",fields[0],retained),"Telegram");
+        else reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,
+            retained==null?"correct":"retain",session,fields[0],Objects.toString(retained,""),
+            false,false,UUID.randomUUID().toString()),"Telegram");
+        return buttons(chat,"Position corrected.",List.of(List.of(tap("Undo", "/reread #"+id+"@"+number(library.one(owner,id),"revision")+" "+(ordinary?"undo-fix":"undo")))));
+      }else {
         boolean start=action.equals("start")||action.equals("begin");
         String[] bounds=value.split(" / ",2);
         if(start && !Library.started(entry))return message(chat,"Save reading progress before starting a reread.");
         if(start && bounds.length!=2) return message(chat,"Use "+cmd+"start 0 / 200");
         if(!start && open.isEmpty()) return detail(chat,entry,"No open pass.\n");
-        reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,start?"start":action,
-            open.map(p->(String)p.get("uid")).orElse(null),bounds[0],start?bounds[1]:value,
+        boolean counted=action.equals("read")&&bounds.length==2;
+        reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,start?"start":counted?"report":action,
+            open.map(p->(String)p.get("uid")).orElse(null),bounds[0],start||counted?bounds[1]:value,
             action.equals("begin"),start || "confirm".equals(value),UUID.randomUUID().toString()),"Telegram");
       }
       return reread(owner,chat,"#"+id);
