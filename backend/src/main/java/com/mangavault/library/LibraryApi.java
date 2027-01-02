@@ -17,8 +17,8 @@ class LibraryApi {
 
   @ExceptionHandler(ReadingSequence.Ambiguous.class)
   @ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
-  Map<String,String> remaining(ReadingSequence.Ambiguous ambiguous) {
-    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit");
+  Map<String,Object> remaining(ReadingSequence.Ambiguous ambiguous) {
+    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit","reports",ambiguous.reports());
   }
 
   @GetMapping("/reading")

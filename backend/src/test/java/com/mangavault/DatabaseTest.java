@@ -1300,4 +1300,67 @@ class DatabaseTest {
     jdbc.update("update entries set alerts_excluded=false where id=?",entry);
     com.mangavault.telegram.ReadingProbe.exercise(jdbc,user,entry);
   }
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void datedReportsKeepEarlierDaysAndUndoAcrossChannels() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('dated-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='dated-reader'",Long.class);
+    long id=library.create(owner,new Library.Add("Dated reports","",null),"Import");
+    telegram.handle(1,32000,982,"/start "+telegram.issue(owner));
+    for(int i=0;i<3;i++){
+      String end=List.of("First extra","Second extra","Third extra").get(i);
+      library.move(owner,new Library.Step(id,i,"report",end,List.of(4,8,6).get(i)),"Website");
+      jdbc.update("update history set report_day=? where entry_id=? and current_label=? and activity_basis='reported'",
+          "2026-11-0"+(i+1),id,end);
+    }
+    String gains="select active_gain from history where entry_id=? and activity_basis='reported' order by id";
+    String audit="select event_uid,report_day,report_zone,credit_to,credit_labels from history where entry_id=? and activity_basis='reported' order by id";
+    var original=jdbc.queryForList(audit,id);
+    var q=library.clarification(owner,id,3,null,"Middle scene");
+    assertNotNull(q);
+    assertEquals(3,q.reports().size());
+    assertEquals("2026-11-02",q.reports().get(1).day());
+    assertEquals("Second extra",q.reports().get(1).end());
+    assertEquals(8,q.reports().get(1).maximum());
+    assertNull(library.clarification(owner,id,3,null,"First extra"));
+    String cmd="/reread #"+id+"@3 fix Middle scene";
+    assertTrue(telegram.handle(1,32001,982,cmd).toString().contains("2026-11-02"));
+    assertTrue(telegram.handle(1,32002,982,cmd+" / 2 / 9").toString().contains("2026-11-02"));
+    assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
+    assertTrue(telegram.handle(1,32003,982,cmd+" / 2 / 5").toString().contains("Undo"));
+    assertEquals(List.of(4,5,0),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals(original,jdbc.queryForList(audit,id));
+    assertEquals(9,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+    assertTrue(jdbc.queryForObject("select credit_labels from history where entry_id=? and source='correction'",
+        String.class,id).contains(q.reports().get(1).id()));
+    library.move(owner,new Library.Step(id,4,"undo",null,null),"Website");
+    assertEquals("Third extra",library.one(owner,id).get("chapter"));
+    assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals(original,jdbc.queryForList(audit,id));
+    assertEquals(18,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void separatePassCanRetainZeroWithoutChangingOrdinaryReports() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('dated-reread','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='dated-reread'",Long.class);
+    long id=library.create(owner,new Library.Add("Pass reports","",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","Original special",3),"Website");
+    String uid=UUID.randomUUID().toString();
+    reading.apply(owner,id,new Reading.Command(1,"start",null,"0","Finish",false,false,uid),"Website");
+    reading.apply(owner,id,new Reading.Command(2,"report",uid,"First extra","4",false,false,UUID.randomUUID().toString()),"Website");
+    reading.apply(owner,id,new Reading.Command(3,"report",uid,"Last extra","6",false,false,UUID.randomUUID().toString()),"Website");
+    var q=library.clarification(owner,id,4,uid,"Opening special");
+    assertEquals(2,q.reports().size());
+    reading.apply(owner,id,new Reading.Command(4,"retain",uid,"Opening special","0",false,false,
+        UUID.randomUUID().toString(),q.reports().getLast().id()),"Website");
+    String gains="select active_gain from history where entry_id=? and activity_basis='reported' order by id";
+    assertEquals(List.of(3,0,0),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals("Original special",library.one(owner,id).get("chapter"));
+    reading.apply(owner,id,new Reading.Command(5,"undo",uid,null,null,false,false,UUID.randomUUID().toString()),"Telegram");
+    assertEquals(List.of(3,4,6),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals("Last extra",jdbc.queryForObject("select current_label from rereads where entry_id=? and uid=?",String.class,id,uid));
+  }
+
 }

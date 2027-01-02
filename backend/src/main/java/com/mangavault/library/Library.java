@@ -17,15 +17,15 @@ public class Library {
   com.mangavault.metadata.ReadingEvidence evidence;
 
   // Telegram can return a clarification without rolling back its command receipt.
-  public String clarification(long owner,long id,long revision,String session,String target) {
+  public ReadingSequence.Ambiguous clarification(long owner,long id,long revision,String session,String target) {
     evidence.prepare(owner,id);
     var entry=lock(owner,id,revision);
     if(session!=null && db.queryForList("select uid from rereads where entry_id=? and uid=? and open_slot=1",
         id,session).isEmpty())throw new IllegalArgumentException("Reopen the current reread.");
     try{
-      new ReadingSequence(db,id,session,evidence).corrections(Parser.clean(target),null);
+      new ReadingSequence(db,id,session,evidence).corrections(Parser.clean(target),null,null);
       return null;
-    }catch(ReadingSequence.Ambiguous needed){return needed.getMessage();}
+    }catch(ReadingSequence.Ambiguous needed){return needed;}
   }
 
   public record Page(List<Map<String, Object>> rows, long total) {}
@@ -44,7 +44,9 @@ public class Library {
       Long manga,
       String title) {}
 
-  public record Step(long id, long revision, String action, String label, Integer amount) {}
+  public record Step(long id,long revision,String action,String label,Integer amount,String reportId) {
+    public Step(long id,long revision,String action,String label,Integer amount){this(id,revision,action,label,amount,null);}
+  }
 
   public record Chapter(String label, boolean read, int order) {}
 
@@ -540,6 +542,7 @@ public class Library {
   public void move(long owner, Step s) { move(owner,s,"Website"); }
 
   public void move(long owner, Step s,String origin) {
+    if(s.reportId!=null&&!"correct".equals(s.action))throw new IllegalArgumentException("Unexpected report selection.");
     if("correct".equals(s.action))evidence.prepare(owner,s.id);
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
@@ -548,7 +551,7 @@ public class Library {
       String end=Parser.clean(s.label);
       if(s.amount==null||s.amount<=0||end.isBlank()||old.equals(end))
         throw new IllegalArgumentException("Choose a new endpoint and a positive chapter count.");
-      change(s.id,old,end,"manual",origin,null,s.amount);
+      change(s.id,old,end,"manual",origin,null,s.amount,null);
       return;
     }
     if("boundary".equals(s.action)){
@@ -592,7 +595,7 @@ public class Library {
           }
           default -> throw new IllegalArgumentException("Unknown action");
         };
-    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal,"correct".equals(s.action)?s.amount:null);
+    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal,"correct".equals(s.action)?s.amount:null,s.reportId);
   }
 
   private void restorePairedStatus(long id,Map<String,Object> entry,Map<String,Object> progress,String operation,String origin) {
@@ -631,10 +634,10 @@ public class Library {
   }
 
   private void change(long id, String old, String label, String source,String origin,String reversal) {
-    change(id,old,label,source,origin,reversal,null);
+    change(id,old,label,source,origin,reversal,null,null);
   }
 
-  private void change(long id,String old,String label,String source,String origin,String reversal,Integer reported) {
+  private void change(long id,String old,String label,String source,String origin,String reversal,Integer reported,String reportId) {
     Parser.validate("entry", label);
     String operation=UUID.randomUUID().toString();
     if(("manual".equals(source)||"correction".equals(source)) && !label.isEmpty()) {
@@ -657,7 +660,7 @@ public class Library {
     Reading.stamp(db,id,operation,null,reversal);
     var sequence=new ReadingSequence(db,id,null,evidence);
     if(Set.of("manual","correction","undo").contains(source))
-      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source),reported,false);
+      sequence.record(operation,old,label,"manual".equals(source),"undo".equals(source),reported,false,reportId);
     else sequence.reconcile(label);
     db.update(
         "update entries set"

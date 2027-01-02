@@ -1094,6 +1094,9 @@
           "label": {
             "type": "string"
           },
+          "reportId": {
+            "type": "string"
+          },
           "requestId": {
             "type": "string"
           },
@@ -1309,6 +1312,23 @@
           },
           "username": {
             "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CreditReport": {
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "maximum": {
+            "type": "integer"
           }
         },
         "type": "object"
@@ -1686,6 +1706,9 @@
       },
       "Error": {
         "properties": {
+          "code": {
+            "type": "string"
+          },
           "error": {
             "type": "string"
           },
@@ -1694,6 +1717,12 @@
           },
           "path": {
             "type": "string"
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/CreditReport"
+            },
+            "type": "array"
           },
           "status": {
             "type": "integer"
@@ -4436,6 +4465,9 @@
             "type": "integer"
           },
           "label": {
+            "type": "string"
+          },
+          "reportId": {
             "type": "string"
           },
           "revision": {

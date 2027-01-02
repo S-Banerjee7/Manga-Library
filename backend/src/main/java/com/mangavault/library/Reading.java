@@ -27,7 +27,11 @@ public class Reading {
       "and (h.active_gain is null or h.active_gain>0)";
 
   public record Command(long revision,String action,String uid,String label,String target,
-                        boolean full,boolean confirm,String requestId) {}
+                        boolean full,boolean confirm,String requestId,String reportId) {
+    public Command(long revision,String action,String uid,String label,String target,boolean full,boolean confirm,String requestId){
+      this(revision,action,uid,label,target,full,confirm,requestId,null);
+    }
+  }
 
   static java.time.LocalDate reportDay(long epochSecond,java.time.ZoneId zone){
     return Instant.ofEpochSecond(epochSecond).atZone(zone).toLocalDate();
@@ -95,6 +99,8 @@ public class Reading {
   }
 
   public void apply(long reader,long id,Command c,String origin) {
+    String reportId=c.reportId;
+    if(reportId!=null&&!"retain".equals(c.action))throw new IllegalArgumentException("Unexpected report selection.");
     Integer amount=null;
     if("report".equals(c.action)||"retain".equals(c.action)){
       require(c.target!=null&&c.target.matches("[0-9]{1,9}"),"Enter the chapter count.");
@@ -191,7 +197,7 @@ public class Reading {
       boolean first="read".equals(c.action) && db.queryForObject(
           "select count(*) from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone",
           Long.class,id,session)==1L;
-      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action),amount,priorEligible);
+      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action),amount,priorEligible,reportId);
     }
     db.update("update entries set revision=revision+1,modified=now(6) where id=?",id);
   }

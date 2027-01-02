@@ -2,6 +2,8 @@
 
 ## PR 21 · reading integrity in progress
 
+V33 commit 0fc2bc56 passed the branch workflow. The next change adds multi-day report selection for unresolved corrections on the web and in Lily. It uses the existing V33 history receipt, with no new migration. The broader C1 checks remain open.
+
 On 2 January 2027 the corrected import contract passed V33 CI at d941f8d0. The next draft, 416d89ad, added linked chapter evidence and undo receipts. Follow-up changes preserve archive order, support bounded pagination and add cross-channel recovery checks. Verify the newest head independently. No production change is authorized.
 
 The V32 baseline ad139b4c passed the isolated workflow. V33 work began at f2a80760. Only the draft branch is targeted. Work in order through [C1–C5](docs/INTELLIGENCE.md). Verify data integrity, then catalogue and sources, then UI, before expanding assistant capabilities. The approved production state is unchanged by this work.

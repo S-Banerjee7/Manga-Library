@@ -123,9 +123,16 @@ public final class ReadingSequence {
 
   public record Delta(String event,BigDecimal before,BigDecimal after) {}
   public record Receipt(String edition,String boundary,List<Unit> interval,List<Delta> changes,
-                        List<String> checked,Integer retained,boolean priorEligible) {}
+                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport) {}
+  public record Report(String id,String day,String end,int maximum) {}
   public static final class Ambiguous extends IllegalArgumentException {
-    public Ambiguous(int max){super("How many chapters remain from this report? Enter 0 to "+max+".");}
+    private final List<Report> reports;
+    Ambiguous(List<Report> reports){
+      super(reports.size()==1?"How many chapters remain from this report? Enter 0 to "+reports.getFirst().maximum()+"."
+          :"Choose the report containing the corrected chapter.");
+      this.reports=List.copyOf(reports);
+    }
+    public List<Report> reports(){return reports;}
   }
 
   private Receipt receipt(Object raw){
@@ -199,7 +206,7 @@ public final class ReadingSequence {
   // removes a whole award. A correction can release just its suffix for reading again.
   private List<Map<String,Object>> awards(){
     return db.queryForList("""
-        select event_uid,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis
+        select event_uid,report_day,previous,current_label,credit_from,credit_to,active_gain,credit_labels,activity_basis
         from history where entry_id=? and session_uid <=> ? and not undone and active_gain>0
         and activity_basis in ('reported','verified') order by id desc
         """,id,session);
@@ -238,32 +245,50 @@ public final class ReadingSequence {
     return new Prefix(credited,null);
   }
 
-  List<Delta> corrections(String after,Integer remaining){
+  List<Delta> corrections(String after,Integer remaining,String reportId){
     var frozen=prefix(after).cut();
     if(frozen!=null){
-      if(remaining!=null)throw new IllegalArgumentException("Use the recorded chapter order without a count.");
+      if(remaining!=null||reportId!=null)throw new IllegalArgumentException("Use the recorded chapter order without a count.");
       return frozen;
     }
-    var awards=awards();
     var deltas=new ArrayList<Delta>();
-    boolean used=false;
-    for(var row:awards){
+    var possible=new ArrayList<Report>();
+    for(var row:awards()){
       BigDecimal prior=(BigDecimal)row.get("active_gain");
+      String event=(String)row.get("event_uid");
       BigDecimal keep=retained(row,after);
       if(keep==null){
-        if(!"reported".equals(row.get("activity_basis")) || prior.stripTrailingZeros().scale()>0)
-          throw new IllegalArgumentException("Check the original chapter mapping before correcting this pass.");
         if(sources.loading(id,owner))throw new IllegalArgumentException("Still checking linked chapters. Retry this correction shortly.");
-        if(remaining==null || used)throw new Ambiguous(prior.intValueExact());
-        keep=BigDecimal.valueOf(remaining);
-        if(remaining<0||keep.compareTo(prior)>0)throw new Ambiguous(prior.intValueExact());
-        used=true;
+        if(!"reported".equals(row.get("activity_basis"))||prior.stripTrailingZeros().scale()>0){
+          if(!possible.isEmpty())break;
+          throw new IllegalArgumentException("Check the original chapter mapping before correcting this pass.");
+        }
+        possible.add(new Report(event,Objects.toString(row.get("report_day"),""),
+            (String)row.get("current_label"),prior.intValueExact()));
+        continue;
       }
-      if(keep.compareTo(prior)!=0)deltas.add(new Delta((String)row.get("event_uid"),prior,keep));
-      if(keep.signum()>0 || used)break;
+      // An exact older endpoint resolves newer unknown reports automatically.
+      if(!possible.isEmpty()){
+        if(!after.equals(row.get("current_label"))&&prior.compareTo(keep)==0)break;
+        for(var option:possible)deltas.add(new Delta(option.id(),BigDecimal.valueOf(option.maximum()),ZERO));
+        possible.clear();
+      }
+      if(keep.compareTo(prior)!=0)deltas.add(new Delta(event,prior,keep));
+      if(keep.signum()>0)break;
     }
-    if(remaining!=null&&!used)throw new IllegalArgumentException("The chapter order is known. Retry without a count.");
-    return deltas;
+    if(possible.isEmpty()){
+      if(remaining!=null||reportId!=null)throw new IllegalArgumentException("The chapter order is known. Retry without a count.");
+      return deltas;
+    }
+    if(remaining==null||remaining<0||reportId==null&&possible.size()>1)throw new Ambiguous(possible);
+    for(var option:possible){
+      boolean selected=reportId==null||option.id().equals(reportId);
+      int keep=selected?remaining:0;
+      if(keep>option.maximum())throw new Ambiguous(possible);
+      if(keep<option.maximum())deltas.add(new Delta(option.id(),BigDecimal.valueOf(option.maximum()),BigDecimal.valueOf(keep)));
+      if(selected)return deltas;
+    }
+    throw new IllegalArgumentException("That report is no longer available in this pass.");
   }
 
   private void adjust(List<Delta> deltas,boolean restore){
@@ -294,7 +319,8 @@ public final class ReadingSequence {
     }else db.update("update rereads set eligible=? where entry_id=? and uid=?",saved.priorEligible(),id,session);
   }
 
-  void record(String event,String before,String after,boolean earned,boolean undo,Integer amount,boolean priorEligible){
+  void record(String event,String before,String after,boolean earned,boolean undo,Integer amount,boolean priorEligible,String reportId){
+    if(reportId!=null&&(earned||undo||amount==null))throw new IllegalArgumentException("Choose a report only when correcting reading.");
     if(undo){restore(event,after);return;}
     if(!after.isBlank()&&!eligible(after))
       throw new IllegalArgumentException("Choose a chapter at or after the start of this pass.");
@@ -331,7 +357,7 @@ public final class ReadingSequence {
       gain=ZERO;
       deltas=prior.cut();
     }else{
-      deltas=backwards?corrections(after,amount):List.of();
+      deltas=backwards?corrections(after,amount,reportId):List.of();
       if(!earned&&!backwards&&amount!=null)throw new IllegalArgumentException("This correction needs no count.");
       if(ordered&&right>left&&earned){
         evidence=interval(left,right).stream().filter(u->!prior.credited().contains(u.identity())).toList();
@@ -341,7 +367,7 @@ public final class ReadingSequence {
       }
     }
     if(verified&&!deltas.isEmpty())evidence=units;
-    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible);
+    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible,reportId);
     reconcile(after);
     adjust(deltas,false);
     db.update("""

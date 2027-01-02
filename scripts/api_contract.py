@@ -76,7 +76,8 @@ def body(path,name,verb="post"):
     operation(path,verb)["requestBody"]={"required":True,"content":content(name)}
 def output(path,name,verb="get"):
     operation(path,verb)["responses"]["200"]["content"]=content(name)
-model("Error","message error status:integer path timestamp")
+model("CreditReport","id day end maximum:integer")
+model("Error","message error status:integer path timestamp code reports:CreditReport[]")
 model("Tour","step:integer edition:integer","step")
 schemas["Tour"]["properties"]["step"].update(minimum=0,maximum=6)
 schemas["Tour"]["properties"]["edition"].update(minimum=1,example=2)
@@ -146,7 +147,7 @@ output("admin/sources","SourceRevision[]")
 model("EditionOption","id:integer title edition_uid format authors publication")
 model("SourcePreview","items:Release[] synopsis editions:EditionOption[] key remote language capability adapter:boolean online:boolean duplicates:string[]")
 output("admin/sources","SourcePreview","post")
-model("Command","revision:integer action uid label target full:boolean confirm:boolean requestId","revision action requestId")
+model("Command","revision:integer action uid label target full:boolean confirm:boolean requestId reportId","revision action requestId")
 model("ReadingPass","entry_id:integer uid edition_key start_label current_label original_target target full_pass:flag eligible:flag phase started closed open_slot:integer")
 model("ActivityTotals","legacy:number ordinary:number reread:number total:number verified:number reported:number")
 model("PassCount","phase amount:integer")

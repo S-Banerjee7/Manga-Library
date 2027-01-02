@@ -378,3 +378,45 @@ test("special correction asks only for unresolved credit and undo restores it", 
   await expect(page.getByText(/Ordinary · Winter special/)).toBeVisible();
   expect(await credit()).toBe(8);
 });
+
+test("choose the affected reading report and undo the whole correction", async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole("button",{name:"Add title",exact:true}).click();
+  const modal=page.locator("dialog.titleDialog");
+  await modal.getByLabel("Title",{exact:true}).fill("Dated reports "+Date.now());
+  const created=page.waitForResponse(r=>r.url().endsWith("/api/titles")&&r.request().method()==="POST");
+  await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+  const id=await (await created).json();
+  await expect(page).toHaveURL(new RegExp("/title/"+id+"$"));
+  await page.getByText("Log reading today",{exact:true}).click();
+  for(const [end,count] of [["First extra","4"],["Second extra","8"],["Third extra","6"]]){
+    await page.getByLabel("Last chapter read",{exact:true}).fill(end);
+    await page.getByLabel("Chapters read today",{exact:true}).fill(count);
+    await page.getByRole("button",{name:"Record reading",exact:true}).click();
+    await expect(page.getByText("Ordinary · "+end)).toBeVisible();
+  }
+  const gains=async()=>{
+    const rows=await (await page.request.get("/api/history?id="+id)).json();
+    return rows.filter((h:any)=>h.activity_basis==="reported").map((h:any)=>h.active_gain);
+  };
+  await page.locator("summary").filter({hasText:"Fix a mistake"}).first().click();
+  await page.getByLabel("Correct chapter",{exact:true}).fill("Middle scene");
+  const correct=page.getByRole("button",{name:"Correct position",exact:true});
+  await correct.click();
+  const report=page.getByRole("combobox",{name:/Reading report/});
+  await expect(report.locator("option").nth(2)).toContainText("Second extra");
+  await expect(correct).toBeDisabled();
+  expect(await gains()).toEqual([6,8,4]);
+  await report.selectOption({index:2});
+  const remaining=page.getByLabel(/Chapters remaining in this report/);
+  await remaining.fill("9");
+  await expect(correct).toBeDisabled();
+  await remaining.fill("5");
+  await correct.click();
+  const undo=page.getByRole("button",{name:"Undo correction",exact:true});
+  await expect(undo).toBeVisible();
+  expect(await gains()).toEqual([0,5,4]);
+  await undo.click();
+  await expect(page.getByText(/Ordinary · Third extra/)).toBeVisible();
+  expect(await gains()).toEqual([6,8,4]);
+});

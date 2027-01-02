@@ -2,6 +2,8 @@
 
 ## Unreleased · PR 21 reading integrity
 
+Readers can now select a dated report when linked sources cannot locate a correction across several days. The website and Lily offer one undo for the entire correction.
+
 Added initial position intent, separate reader-reported and chapter-list credits, inclusive reading boundaries, correction and undo handling, elapsed-period comparisons and history visibility preferences. See [coverage](docs/INTELLIGENCE.md) for open work.
 
 ## Unreleased · V30

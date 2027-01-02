@@ -2,6 +2,8 @@
 
 ## Reading integrity draft
 
+[Run 53192921346](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53192921346) passed for 0fc2bc56, tree `300a2c7403980df9d5aab26dc9b5a1d8ccb669a2`, V33. It reported 157 backend tests, 23 frontend tests and 26 browser passes with two skips. This predates the multi-day selection tests. For that change, verify that 4, 8 and 6 become 4, 5 and 0 when the reader selects the middle report and retains five. A single undo must return 4, 8 and 6 on the original dates. Also check zero retained in an independent reread.
+
 [ad139b4c](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53152750105) passed 141 backend and 22 frontend tests plus 24 Chromium cases with 2 skipped. The documentation check covered 27 guides, 57 configuration keys, 146 API paths and V32. This predates V33.
 
 The V33 suite exercises the 81 gross / 51 active regression, rollback to 50, separate reread, synthetic 20–105 boundary, trusted and reported intervals, status checks, stale revisions and visibility. Check the isolated upgrade matrix, the latest workflow and the exact draft revision before relying on results. A scratch JVM check exercised 100 seeds of 100 cursor transitions with stub storage, including ordered and numeric updates and undo. It does not establish database or browser correctness.

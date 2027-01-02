@@ -359,3 +359,9 @@ Administrators can use **Admin panel → Lily** to adjust conversational help an
 Open **Reading progress → Fix a mistake** and enter the last chapter you actually finished. A known sequence fills or clears intervening chapters automatically. If an earlier report covered eight chapters and only five still count, enter **5** when asked. The other three come off the original day. Choose **Undo correction** to restore it.
 
 In Lily, use the revision shown by the title controls. Use `fix` for ordinary reading or `correct` for a separate reread. Supply a suffix such as ` / 5` only if Lily asks how many remain. An explicit reread count uses a command such as `read Winter special / 8`. A saved starting position by itself adds no activity.
+
+### Correcting progress across several reading days
+
+Use **Fix a mistake** and enter the correct chapter. When the chapter order is clear, Glypharyn adjusts activity automatically. If the order is unclear, choose the report that contains the corrected chapter and enter how many chapters in that report are still read. Use the endpoint to distinguish two reports on the same date. Earlier reports keep their credit. Later ones lose their credit but remain in history. **Undo correction** restores all of them together.
+
+In Lily, use the correction command shown for the title. If Lily lists several reports, append ` / 2 / 5` to keep five chapters from report number two. Follow the page commands for longer lists. For one report, append just ` / 5`. Tap **Undo** to restore the previous progress.

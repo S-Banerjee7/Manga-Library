@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { type Entry, hasStarted, save, useData, useUI } from "./api";
+import { type CreditReport, type Entry, hasStarted, save, useData, useUI } from "./api";
 
 type Pass = {
   uid:string; current_label:string; start_label:string; original_target:string;
@@ -61,17 +61,39 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
   const [boundary,setBoundary]=useState(e.reading_start||"");
   const [label,setLabel]=useState(""),[target,setTarget]=useState("");
   const [start,setStart]=useState("0"),[full,setFull]=useState(false),[fix,setFix]=useState("");
-  const [question,ask]=useState<{key:string;text:string}>();
+  const [question,ask]=useState<{key:string;text:string;reports:CreditReport[]}>();
   const [remaining,setRemaining]=useState(""),[count,setCount]=useState("");
   const [undoAt,setUndoAt]=useState<string>();
   const scope=e.id+"@"+e.revision;
   const ordinary=scope+"/fix/"+fix;
   const pass=data?.find(s=>s.open_slot===1);
   const reread=scope+"/"+pass?.uid+"/"+label;
-  const clarify=(key:string)=>(text:string)=>{setRemaining("");ask({key,text})};
-  const field=(key:string)=>question?.key===key&&<label aria-live="polite">{question.text}
-    <input type="number" min="0" step="1" required inputMode="numeric" value={remaining}
-      onChange={ev=>setRemaining(ev.target.value)}/></label>;
+  const [choice,choose]=useState("");
+  const clarify=(key:string)=>(text:string,reports:CreditReport[])=>{
+    setRemaining("");choose("");ask({key,text,reports});
+  };
+  const selected=question?.reports.find(r=>r.id===choice);
+  const multiple=(question?.reports.length??0)>1;
+  const validCount=(!multiple||!!selected)&&/^\d+$/.test(remaining)
+    &&Number(remaining)<=(selected?.maximum??question?.reports[0]?.maximum??0);
+  const field=(key:string)=>question?.key===key&&<div className="stack" aria-live="polite">
+    {multiple&&<>
+      <label>Reading report
+        <select required value={choice} style={{width:"100%",minWidth:0,maxWidth:"100%"}}
+          onChange={ev=>{choose(ev.target.value);setRemaining("")}}>
+          <option value="">Choose a report</option>
+          {question.reports.map((r,i)=><option key={r.id} value={r.id}>
+            {i+1}. {r.day||"Earlier"} · {r.end} · {r.maximum} active
+          </option>)}
+        </select>
+      </label>
+      <small>Earlier reports stay unchanged. Later credits will be reversed.</small>
+    </>}
+    {(!multiple||selected)&&<label>{multiple?"Chapters remaining in this report (0–"+selected?.maximum+")":question.text}
+      <input type="number" min="0" max={selected?.maximum??question.reports[0]?.maximum} step="1" required
+        inputMode="numeric" value={remaining} onChange={ev=>setRemaining(ev.target.value)}/>
+    </label>}
+  </div>;
   const paused=pass?.phase==="paused";
   const dropped=e.status==="Dropped";
   const busy=pending||saving||dropped||!data||isError;
@@ -81,7 +103,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
     const retaining=action==="correct"&&needsRemaining;
     const reporting=action==="read"&&count!=="";
     if(await save("reading/"+e.id,{revision:e.revision,action:retaining?"retain":reporting?"report":action,uid:pass?.uid,
-        label:action==="start"?start:label,target:retaining?remaining:reporting?count:target,full,confirm:!!question,requestId:crypto.randomUUID()},
+        reportId:retaining?selected?.id:undefined,label:action==="start"?start:label,target:retaining?remaining:reporting?count:target,full,confirm:!!question,requestId:crypto.randomUUID()},
         "POST","Reread updated",clarify(reread))){
       ask(undefined);setCount("");
       setLabel("");setTarget("");setFull(false);setStart("0");
@@ -116,14 +138,14 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
       <form className="stack" onSubmit={async ev=>{
         ev.preventDefault();
         if(fix.trim() && fix.trim()!==e.chapter && await save("progress",[{id:e.id,revision:e.revision,action:"correct",label:fix,
-          amount:question?.key===ordinary?Number(remaining):undefined}],"POST","Position corrected",clarify(ordinary))){
+          reportId:question?.key===ordinary?selected?.id:undefined,amount:question?.key===ordinary?Number(remaining):undefined}],"POST","Position corrected",clarify(ordinary))){
           setFix("");ask(undefined);setUndoAt(e.id+"@"+(Number(e.revision)+1));
         }
       }}>
         <small>Moving back reverses later credit. Moving ahead here adds no activity.</small>
         <label>Correct chapter<input maxLength={100} required value={fix} onChange={ev=>{ask(undefined);setFix(ev.target.value)}}/></label>
         {field(ordinary)}
-        <button disabled={busy||!fix.trim()||fix.trim()===e.chapter}>Correct position</button>
+        <button disabled={busy||!fix.trim()||fix.trim()===e.chapter||(question?.key===ordinary&&!validCount)}>Correct position</button>
         {undoAt===scope&&<button type="button" disabled={busy} onClick={()=>save("progress",[{id:e.id,revision:e.revision,action:"undo"}],"POST","Correction undone")}>Undo correction</button>}
       </form>
     </details>
@@ -139,7 +161,7 @@ export function ReadingPass({entry:e,pending}:{entry:Entry;pending:boolean}){
         <div className="row wrap">
           <button className="primary" disabled={busy||!label.trim()||needsRemaining} onClick={()=>apply("read")}>Save reread progress</button>
           <button disabled={busy} onClick={()=>apply("undo")}>Undo reread update</button>
-          <button disabled={busy||!label.trim()||(needsRemaining&&!remaining)} onClick={()=>apply("correct")}>Fix reread position</button>
+          <button disabled={busy||!label.trim()||(needsRemaining&&!validCount)} onClick={()=>apply("correct")}>Fix reread position</button>
         </div>
         <details><summary>Extend the endpoint</summary>
           <label>Later chapter<input maxLength={100} value={target} onChange={ev=>setTarget(ev.target.value)}/></label>

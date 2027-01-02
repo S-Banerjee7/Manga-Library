@@ -93,3 +93,9 @@ Record the original interval and basis on the award. A correction stores each af
 ### Reading a reversed chapter again
 
 A chapter counts once while it has active credit in a pass. If you undo C to return to B and then mark D, both C and D become read and earn two credits together. The same rule applies if a correction removed C from a larger interval. The original audit entry stays intact. If C remained credited and a source simply reordered A, B and C, advancing to D adds only D. An unchanged D submitted again adds nothing.
+
+### Corrections across dated reports
+
+Use the saved identities and linked ordering first. If the corrected chapter lies in an unresolved group of reports, list the possible reports newest first with the original reading day, endpoint and remaining active amount. Choose the report containing the corrected position and enter only the count still read in that report. Keep older reports intact, reverse later affected credits, and subtract only the difference from the chosen report. A report with five active chapters may retain zero through five. Never spread a count across dates. No write occurs while the question is open.
+
+The server repeats the check under the reader's title lock, using the same revision, edition and reading pass. Reject stale selections or overrides of a determined result. Store the selection and all changed amounts on one correction receipt. Undo restores the prior cursor, checked chapters and original awards together. No new reading, alert or new reporting day is created by a correction.
