@@ -1,5 +1,9 @@
 # Moriarty 2.0 and Lily coverage
 
+## PR 21 · C1.13–16 follow-up
+
+[Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.
+
 Base is main c38be43, schema 28. O refers to the original specification. N refers to the follow-up requests. Numbers in the brief column identify the current milestone. Existing capabilities still require regression checks. Checked means inspected, implemented means connected in code, local means exercised with fixtures, partial means work remains and open means outstanding. No row implies a production release.
 
 | ID | Area | Brief | Baseline or gap | Upgrade evidence |

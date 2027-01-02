@@ -1,3 +1,4 @@
+import { signInAdmin } from "./signIn";
 import { test, expect, type BrowserContext } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import { setTimeout as delay } from "node:timers/promises";
@@ -5,10 +6,7 @@ import { setTimeout as delay } from "node:timers/promises";
 test("reader validation, duplicate errors and last sign-in wins", async ({page, browser}) => {
   test.skip(process.env.TEST_DISPOSABLE !== "yes", "Disposable installation only");
   const user = "reader_" + Date.now(), password = "A1!"+randomUUID();
-  await page.goto("/admin");
-  await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
-  await page.getByRole("button", {name:"Sign in"}).click();
+  await signInAdmin(page, "/admin");
   await page.getByText("Add reader", {exact:true}).click();
   const form = page.locator(".readerCreate");
   const submit = form.getByRole("button", {name:"Create reader"});

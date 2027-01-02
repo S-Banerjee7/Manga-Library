@@ -1358,14 +1358,25 @@ class DatabaseTest {
     assertEquals(5,adjusted.reports().get(1).maximum());
     assertEquals(8,adjusted.reports().get(1).original().intValueExact());
     assertEquals(15,adjusted.lifetime().intValueExact());
-    library.move(owner,new Library.Step(id,6,"undo",null,null));
+    // A position correction cuts the current balance, without reallocating the earlier edit.
+    var middle=adjusted.reports().get(1).id();
+    assertEquals(q.reports().get(1).id(),middle);
+    library.move(owner,new Library.Step(id,6,"correct","Middle scene",3,middle),"Website");
+    assertEquals(List.of(4,3,0),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals(7,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+    assertEquals(original,jdbc.queryForList(audit,id));
+    library.move(owner,new Library.Step(id,7,"undo",null,null),"Telegram");
+    assertEquals(List.of(4,5,6),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals("Third extra",library.one(owner,id).get("chapter"));
+    assertEquals(original,jdbc.queryForList(audit,id));
+    library.move(owner,new Library.Step(id,8,"undo",null,null));
     assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
-    library.move(owner,new Library.Step(id,7,"correct","Middle scene",5,q.reports().get(1).id()));
-    library.move(owner,new Library.Step(id,8,"report","Another extra",2));
+    library.move(owner,new Library.Step(id,9,"correct","Middle scene",5,q.reports().get(1).id()));
+    library.move(owner,new Library.Step(id,10,"report","Another extra",2));
     assertNull(library.clarification(owner,id,9,null,"Middle scene"));
-    library.move(owner,new Library.Step(id,9,"correct","Middle scene",null));
+    library.move(owner,new Library.Step(id,11,"correct","Middle scene",null));
     assertEquals(List.of(4,5,0,0),jdbc.queryForList(gains,Integer.class,id));
-    library.move(owner,new Library.Step(id,10,"undo",null,null));
+    library.move(owner,new Library.Step(id,12,"undo",null,null));
     assertEquals(List.of(4,5,0,2),jdbc.queryForList(gains,Integer.class,id));
   }
 

@@ -1,3 +1,4 @@
+import { signInAdmin } from "./signIn";
 import { test, expect } from "@playwright/test";
 test.use({ actionTimeout: 15000 });
 test.beforeEach(async ({ page }) => {
@@ -5,11 +6,7 @@ test.beforeEach(async ({ page }) => {
     process.env.TEST_DISPOSABLE !== "yes",
     "Requires an isolated test installation",
   );
-  await page.goto("/");
-  await expect(page.getByLabel("Username")).toHaveValue("");
-  await page.getByLabel("Username").fill("admin");
-  await page.getByLabel("Password", { exact: true }).fill(process.env.ADMIN_PASSWORD!);
-  await page.getByRole("button", { name: "Sign in" }).click();
+  await signInAdmin(page, "/");
   await expect(page.getByRole("heading", { name: "Dashboard" })).toBeVisible();
 });
 test("admin previews a source offline on a phone",async({page})=>{

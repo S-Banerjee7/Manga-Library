@@ -1,5 +1,9 @@
 # Verification report
 
+## PR 21 · C1.13–16 follow-up
+
+[Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.
+
 ## Reading integrity draft
 
 [Run 53192921346](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53192921346) passed for 0fc2bc56, tree `300a2c7403980df9d5aab26dc9b5a1d8ccb669a2`, V33. It reported 157 backend tests, 23 frontend tests and 26 browser passes with two skips. This predates the multi-day selection tests. For that change, verify that 4, 8 and 6 become 4, 5 and 0 when the reader selects the middle report and retains five. A single undo must return 4, 8 and 6 on the original dates. Also check zero retained in an independent reread.
