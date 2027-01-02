@@ -1,8 +1,12 @@
 # Operate Glypharyn
 
-For the unreleased V28 branch start with [Moriarty configuration](CONFIGURATION.md#moriarty-ranking). To suspend assistance choose Admin → Moriarty, turn off **Everyone** and confirm. Already dispatched requests may finish. Ordinary reading and reversal of eligible actions remain available. See [diagnostics](MORIARTY.md#troubleshooting).
+For the V30 development branch start with [Moriarty configuration](CONFIGURATION.md#moriarty-ranking). To suspend assistance choose Admin → Moriarty, turn off **Everyone** and confirm. Already dispatched requests may finish. Ordinary reading and reversal of eligible actions remain available. See [diagnostics](MORIARTY.md#troubleshooting).
 
 Start with a private checkout of a reviewed commit. Record the commit, schema version and backup location separately from credentials. The repository contains application code. It cannot recreate a lost database or a lost recovery key.
+
+## Capacity and sign-in
+
+Treat VAULT_MAX_ACCOUNTS and VAULT_LOGIN_LIMIT as independent configuration. A lower account ceiling freezes admissions while existing readers keep access. A shared process login budget can temporarily delay unrelated readers. Check 429 responses and the retry interval before increasing capacity. Keep per-address protections. Use a shared rolling limiter before enabling multiple replicas. Never size report pages, quotas, caches or worker loops from example limits.
 
 ## Pick one installation
 

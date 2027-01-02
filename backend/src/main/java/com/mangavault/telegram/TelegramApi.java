@@ -66,8 +66,10 @@ class TelegramApi {
     if(tap && text.matches("/(alert ([0-9]+|general|month|off)|track [0-9]+)"))text="/alerts";
     Map<String,Object> reply;
     try {
-      reply = tap && (text.startsWith("/trending ") || text.startsWith("/bookinfo dex:")
-          || text.startsWith("/lookup ") || text.startsWith("/chapter "))
+      var file=tap?null:LilyFiles.identify(message);
+      if(file!=null&&LilyNotes.parse(text)==null)reply=bot.attachment(gateway.botId,number,chat,file);
+      else reply = tap && (text.startsWith("/trending ") || text.startsWith("/bookinfo dex:")
+          || text.startsWith("/professor ") || text.startsWith("/lookup ") || text.startsWith("/chapter "))
           ?bot.handle(gateway.botId,number,chat,text,message.path("message_id").asLong(0))
           :bot.handle(gateway.botId,number,chat,text);
     } catch (EmptyResultDataAccessException | IllegalStateException ex) {

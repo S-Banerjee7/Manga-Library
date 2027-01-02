@@ -246,11 +246,11 @@ public class Catalogue {
       default -> " is now listed as upcoming.";
     };
     db.update("""
-        insert into notifications(owner,topic,message,target,mail_ok,chat_ok)
-        select e.owner,?,concat(?,left(e.title,230),?),e.id,(a.mail_topics & ?)<>0,(a.chat_topics & ?)<>0
+        insert into notifications(owner,topic,message,target,mail_ok,chat_ok,reading_event,web_visible)
+        select e.owner,?,concat(?,left(e.title,230),?),e.id,(a.mail_topics & ?)<>0,(a.chat_topics & ?)<>0,?=8,?<>8
         from entries e join accounts a on e.owner=a.id where e.manga=? and e.publication_override is null
           and e.status<>'Dropped' and not a.banned and ((a.mail_topics | a.chat_topics) & ?)<>0
-        """,bit,bit==4?"Sad news — ":"",change,bit,bit,c.id(),bit);
+        """,bit,bit==4?"Sad news — ":"",change,bit,bit,bit,bit,c.id(),bit);
   }
 
   void insertNew(Comic c) { write(c,false); }

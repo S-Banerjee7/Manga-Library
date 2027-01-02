@@ -20,9 +20,21 @@ export type Comic = {
   score?: number;
   reason?: string;
 };
+export function hasStarted(e: Entry) {
+  return Boolean(e.chapter?.trim() || Number(e.started));
+}
+
+export function statusBlocked(e: Entry, next: string) {
+  if (next === e.status) return false;
+  if (next === "Plan to Read") return hasStarted(e);
+  return ["On Hold", "Dropped", "Rereading"].includes(next) && !hasStarted(e);
+}
+
 export type Entry = Comic & {
   managed_link?:string; highest_position?:string;
   chapter: string;
+  started?: boolean | number;
+  reading_start?: string;
   edition?: string;
   can_undo_match?: boolean;
   source_label?: string;
@@ -128,7 +140,7 @@ async function perform<T>(
     if (res.status === 401 && url !== "login") {
       notify("Session ended. You may have signed in elsewhere. Sign in again.");
       useUI.setState({ logged: false });
-      client.clear();
+      forgetConversation();client.clear();
       void session();
       throw Error("Session ended. You may have signed in elsewhere. Sign in again.");
     }
@@ -138,6 +150,8 @@ async function perform<T>(
     if (res.status >= 502 && res.status <= 504)
       throw Error(`${document.title} is starting up or temporarily unavailable. Refresh in a minute and check whether your changes were saved.`);
     const error = await res.json().catch(() => ({}));
+    if(res.status===409 && error?.code==="remaining_credit")
+      throw Object.assign(Error(error.message),{code:error.code,impact:error});
     throw Error(
       (res.status < 500 && error?.message) ||
         (url === "login"
@@ -151,12 +165,21 @@ async function perform<T>(
   const text = await res.text();
   return text ? JSON.parse(text) : (undefined as T);
 }
+let conversation="";
+export function conversationId(){return conversation}
+export function forgetConversation(){
+  client.removeQueries({queryKey:["match-preview"]});
+  conversation="";
+  try{sessionStorage.removeItem("glypharyn.conversation")}catch{}
+}
 export async function session() {
   try {
-    const data = await request<{ csrf: string; authenticated: boolean }>(
+    const data = await request<{ csrf: string; authenticated: boolean; conversation?:string }>(
       "session",
     );
     csrf = data.csrf;
+    if(!data.authenticated)forgetConversation();
+    else conversation=data.conversation||"";
     if(data.authenticated){
       applyZone(fallbackZone);
       try{
@@ -177,17 +200,24 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
   return useQuery({
     enabled,
     queryKey: [url],
-    refetchOnWindowFocus: url.startsWith("library") ? "always" : false,
+    refetchOnWindowFocus: /^(library|reading|history|calendar|updates|analytics|insights)(?:[/?]|$)/.test(url) ? "always" : false,
     staleTime: url.startsWith("discover/") && /^(feed|trending)\?/.test(url.slice(9)) ? 300000 : 10000,
     queryFn: () => request<T>(url),
     refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });
 }
+type Award={day:string;end:string;original:number|null};
+export type CreditImpact={
+  reports:(Award&{id:string;maximum:number})[];
+  fixed:(Award&{before:number;after:number})[];
+  total:number; lifetime:number; daily:Record<string,number>;
+};
 export async function save(
   url: string,
   body?: unknown,
   method = "POST",
   message = "Saved",
+  onRemaining?: (question:string,impact:CreditImpact)=>void,
 ) {
   if (useUI.getState().saving) return false;
   useUI.setState({ saving: true });
@@ -199,7 +229,8 @@ export async function save(
     });
     return result ?? true;
   } catch (err) {
-    notify((err as Error).message);
+    if(onRemaining && (err as {code?:string})?.code==="remaining_credit")onRemaining((err as Error).message,(err as {impact:CreditImpact}).impact);
+    else notify((err as Error).message);
     return false;
   } finally {
     useUI.setState({ saving: false });

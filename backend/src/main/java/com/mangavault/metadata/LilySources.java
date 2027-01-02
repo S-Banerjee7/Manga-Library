@@ -93,6 +93,13 @@ public class LilySources {
   static Map<String,String> link(String label,String url) {return Map.of("text",label,"url",url);}
 
   public List<List<Map<String,String>>> links(Map<String,Object> entry,String label,boolean supplement) {
+    var choice=releases.decision(entry,label);
+    if(choice!=null){
+      var routed=new ArrayList<List<Map<String,String>>>();
+      if(choice.url()!=null)routed.add(List.of(link("📖 "+label+" · "+java.net.URI.create(choice.url()).getHost(),choice.url())));
+      else if(choice.ask()!=null)routed.add(List.of(link("Use "+java.net.URI.create(choice.ask()).getHost()+" once?",choice.ask())));
+      return routed;
+    }
     var found=new LinkedHashSet<String>();
     for(var row:releases.read((String)entry.get("feed")))
       if(label.equals(row.label()) && row.readerUrl()!=null) found.add(row.readerUrl());

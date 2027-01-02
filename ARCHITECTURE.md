@@ -1,5 +1,13 @@
 # Architecture
 
+## V30 reading delivery
+
+A common policy checks per-reader events and revalidates per-channel claims. Short transactions record intent before outbound calls. The web service owns the sweep and handles ambiguous acknowledgements separately from definite failures. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
+## V29 development
+
+[Governance and routing](docs/MORIARTY.md) are shared between HTTP and Telegram. Durable model settings, aggregate-friendly attempt records and background artwork live in MySQL. Session conversation state and active work are transient. Routes consume only constrained task input, and mutation endpoints recheck identity and evidence. See [scope and verification limits](docs/INTELLIGENCE.md).
+
 ## Reader state across clients
 
 The Spring application owns eligibility. AlertRules combines list and status flags, LilySettings and LilyMenu serialize preference changes per reader, and LilyNews reads release milestones, inbox rows and independent delivery positions. Keep Full library exclusive, ordinary exclusions chapter-only and channel consent independent. Discussion records a direct reply reference and a public display label. Never share a reader’s original_title as a catalogue alias.
@@ -135,3 +143,7 @@ The optional RecommendationReranker and EmbeddingProvider contracts reserve futu
 React Router handles navigation, TanStack Query manages REST data and invalidation, Zustand holds transient session and save status, TanStack Table paginates previews, and Recharts displays personal distributions. Tailwind, CSS tokens, a local shadcn-style button using Radix Slot and CVA, self-hosted Inter, Lucide and Motion form the interface. Analytics and import tools load on demand. The theme preference is browser-local. Application records live in MySQL.
 
 See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the ledger rules, corrections, rereading workflow and source permissions.
+
+## Long-term reading archive direction
+
+Keep the work, its edition and language, source identity, and personal reading pass distinct. A future expansion should accommodate world comics, short fiction, novelettes, novels and multilingual books, including completed works with no ongoing feed. Allow independent issue, volume, chapter, section, page and completion units, including compound positions such as volume plus chapter. Preserve raw labels and unknown totals. A source adapter supplies evidence about a particular edition and unit. A reading event records the unit, provenance, time and pass. Avoid summing unlike units or manufacturing coverage. This direction does not enable new media or change today's chapter semantics.

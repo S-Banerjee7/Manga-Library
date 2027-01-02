@@ -1,5 +1,29 @@
 # REST API
 
+## Reading destinations
+
+GET `/api/library/{id}/releases` includes an optional destinations panel. PUT `/api/library/{id}/destinations` for the current reader. Administrators use GET and PUT `/api/admin/sources/{id}/destinations` with a catalogue ID instead. Send edition, language, revision (decimal string), stamp, key and label from the current panel. Use an empty label for a title and empty key to clear just that choice. Shared writes also require confirm set to yes. All writes need session and CSRF. Reload after a stale selection.
+
+Options list currently usable exact labels. A decision with ask permits an explicit single-use link. A null url must never be filled by a supplemental match or a notification. Choice tokens are independent of progress revisions. No supplied URL is accepted as a destination.
+
+## Draft reading ledger
+
+Existing session and CSRF rules apply. Omit `readNow` or set it to false for a position. True means the new title was read through the supplied position today. Import jobs use `creditToday`, default false for new titles. Restore does not opt in.
+
+POST `/api/progress` accepts the same revision-bound array as quick updates. `boundary` assigns an optional first label before reading. `report` takes an end label and positive integer amount, such as `[{"id":42,"revision":7,"action":"report","label":"158","amount":58}]`. Use `correct` for a position change with no gain and `undo` for reversal. Reported counts cannot exceed the new interval. Known ordered records take precedence. Saved history includes the reporting zone, day, origin, session and activity basis. The verified and reported subtotals of GET `/api/reading` overlap ordinary and reread buckets and must never be added to the total again.
+
+GET `/api/history/preferences` returns preference and defaultVisible. PUT the same path with `{"preference":"inherit"}`, show or hide for the current reader. Administrators may PUT show or hide to `/api/admin/history/default`. Reader choice wins for display only. The initial default hides reversals. Raw history and personal exports retain them.
+
+## V30 reading delivery
+
+GET and POST /api/account/reading-delivery access only the current reader. The administrator-only /api/admin/reading-delivery supports GET for policies and POST for confirmed revision-checked changes. Below that path use GET /log and /editions and POST /sample, /announce and /queue. Sample sends require both send and confirmed. All mutations require the existing session and CSRF token. See [request models](docs/openapi.json). See [reading delivery and verification](docs/READING_DELIVERY.md).
+
+## Registry and artwork · V29
+
+See [OpenAPI](docs/openapi.json). Admin GET /api/admin/moriarty/registry returns revisioned options, routes, credential presence, seven days of UTC metrics grouped by days_ago and chapter counts. PUT a complete route with revision -1 to register disabled or its current revision to edit. PUT /options under the registry for channel policy. POST /discover?provider=groq or another supported adapter for available candidates. POST /test with a saved enabled route for a synthetic probe. Mutations require a current CSRF token. Reload after a stale edit.
+
+GET /api/background/{surface}/{variant} selects login or dashboard and desktop or mobile. Only the two login assets allow anonymous requests. Admin GET under /api/admin/background returns the previous version. PUT there with base64 content, x and y from 0 to 100 and shade from 0 to 90. Null content restores the bundled default. The authenticated session also returns a random conversation namespace.
+
 ## Current contract
 
 The [OpenAPI file](docs/openapi.json) is generated from a disposable authenticated Spring context and augmented with the authentication filters. Run the Maven verification suite with Docker, then run python3 scripts/api_contract.py and review the diff. Use the examples below for dynamic map responses.
@@ -123,6 +147,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
 | /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
 | /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |
+| /history/{id}/evidence | GET | Compare one owned verified history event with the linked sequence. Returns match, changed, edition, loading or unavailable, with counts and a label example. May use cached evidence. No write or reclassification. |
 | /history | GET | Optional id filter. Returns the most recent 200 changes. Events with source=status use display labels and never change the chapter. |
 | /imports/preview | POST | text and format, one of txt, csv and json |
 | /imports | POST, GET | POST rows from preview with policy keep, replace, higher, skip or ask. GET recent job counts and states. |
@@ -199,7 +224,7 @@ Set a non-numeric position without inferring chapter records
 
 Use current IDs and revisions from your installation. Status 400 means invalid input, 401 a missing session, 403 a rejected request, 404 a missing record and 409 a duplicate or concurrency conflict. On conflict re-read before editing. Never blindly replay a progress increment.
 
-## Moriarty · V28 candidate
+## Moriarty · V29 candidate
 
 All routes use the signed-in session. Supply the session CSRF header for mutations including analytical POSTs. See the [wire schemas](docs/openapi.json), [reader guide](GUIDE.md#using-moriarty) and [policy](docs/MORIARTY.md). No endpoint accepts model-generated URLs or executable commands. A suggested theme must match the supported vocabulary. Case inspection includes related editions and conflicting chapter labels for review.
 
@@ -214,7 +239,7 @@ All routes use the signed-in session. Supply the session CSRF header for mutatio
 | GET `/api/moriarty/history` | Latest 120 owner action rows. Eligibility is checked again on undo. |
 | POST `/api/moriarty/undo` | Batch UUID plus actions array of action IDs. Empty selects all outstanding rows in that batch. Conflicts abort the transaction. |
 | GET / PUT `/api/admin/moriarty` | Admin status, model readiness, attempts and controls. Send the complete controls object including current revision and reviewReserve (0 through dailyCap). |
-| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 100. Null restores the default. No administrator-specific cap. |
+| PUT `/api/admin/moriarty/limit` | Reader ID and cap from 0 to 1,000,000. Null restores the default. No administrator-specific cap. |
 | POST `/api/moriarty/highlights` | Array of 1–60 catalogue IDs. Returns genre counts and up to four personal fits of at least 60%. No ranking mutation. |
 | POST `/api/admin/moriarty/cancel` | Cancel active model work and discard cached orderings. No refund. |
 | POST `/api/admin/moriarty/reset/{reader}` | Credit attempts already made by a non-admin against that reader’s UTC day limit. Aggregate counters remain. |
@@ -227,3 +252,15 @@ All routes use the signed-in session. Supply the session CSRF header for mutatio
 Release listings may include saved English evidence. The readers response includes a conflicts array. Preserve the series identity when combining pages. Missing or conflicting evidence must never supply a speculative URL.
 
 Expect 400 for disabled or invalid requests, 401 after session expiry, 403 for CSRF or role failure, 404 for inaccessible records and 409 for stale writes. An unavailable model can still return a successful local result.
+
+### Reading corrections in draft PR 21
+
+Use the current entry revision and a single step for a correction. POST to `/api/progress` with action `correct` and the destination label. Omit `amount`. Only a 409 response with code `remaining_credit` calls for a remaining count. Retry the same revision and label with the retained integer in `amount`. Zero removes the entire affected report. The server rechecks the evidence and rejects overrides of known results. Other conflicts require a refresh. Use action `undo` at the updated revision to reverse the latest change.
+
+For a separate pass, POST to `/api/reading/{id}` with its session UID, a request UUID and current revision. Use `correct` first and `retain` with the count in the string field `target` only after the same ambiguity response. Use `report` with the actual new count in `target` for a positive reader report. This leaves the pass endpoint unchanged. The ordinary `report` action uses `amount`. The history summary shows the basis and effective activity. Restore data also contains internal interval evidence.
+
+A `remaining_credit` conflict returns `reports` in reverse event order. Each item has an opaque `id`, original `day` (empty if unavailable), endpoint `end` and active integer `maximum`. When several reports qualify, include the selected `reportId` with the retry in the same progress step or reread command. Preserve the original entry revision. The count is local to that report and may be zero. A single candidate still accepts a count alone. Never infer a selection from a list index in an API client. The server validates ownership, pass, current evidence and amount again. One undo restores the entire change.
+
+The report list distinguishes `original` from the current `maximum`. The response also includes fixed adjustments (`fixed`), pass credit (`total`), `lifetime` and affected date totals (`daily`). Subtract each affected amount from its own date. Never assume a missing day or allocate amounts to today's date.
+
+For a count-only correction use `reduce` with the same revision and no label. Leave out the amount and report ID to request eligible reports through the same 409 response. Submit the chosen `reportId` and a strictly lower nonnegative integer in ordinary `amount` or reread `target`. This changes one unverified report in this pass. It does not change a chapter, a verified event or any other report. Undo uses the normal revision-bound operation. History can include `original_gain`, `count_before` and `count_after` while raw receipts remain in the archive.

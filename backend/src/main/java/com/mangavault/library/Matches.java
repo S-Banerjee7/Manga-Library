@@ -64,6 +64,7 @@ public class Matches {
           if ("link".equals(choice.action)) {
             if (choice.manga == null) throw new IllegalArgumentException("Select a match first.");
             target = catalogue.canonical(choice.manga);
+            library.compatible((String)old.get("edition"),target);
             db.queryForObject("select id from catalogue where id=?", Long.class, target);
             if (db.queryForObject(
                     "select count(*) from entries where owner=? and manga=? and id<>?",
@@ -86,7 +87,7 @@ public class Matches {
           db.update(
               "update entries set manga=?,edition=?,sync_state=? where id=?",
               target,
-              target == null ? format(choice.format) : null,
+              target == null ? format(choice.format) : old.get("edition"),
               target == null ? "review" : "matched",
               id);
           if (target != null) Library.adoptFavorite(db, id);

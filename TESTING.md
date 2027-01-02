@@ -1,5 +1,31 @@
 # Verification report
 
+## V34 source selection checks
+
+Run 53292345744 reached both stacked undo assertions and then rejected stale revision 9 in the following clarification. The test now supplies 11 after two additional mutations. The revision guard is unchanged.
+
+Check DestinationsTest and DatabaseTest.editionDefaultsAndPersonalChoicesAreIndependent for personal precedence, wrong languages, unavailable providers, same-label conflicts, stale writes, permission boundaries, delivery links and personal restore. Run the browser fixture for a blocked supplemental substitution at 360 and 1280 pixels. UpgradeTest now includes a V33 starting point and checks that old entries inherit no new preferences. All fixtures are offline. A fixture pass does not establish live provider accuracy.
+
+## PR 21 · C1.13–16 follow-up
+
+[Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.
+
+## Reading integrity draft
+
+[Run 53192921346](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53192921346) passed for 0fc2bc56, tree `300a2c7403980df9d5aab26dc9b5a1d8ccb669a2`, V33. It reported 157 backend tests, 23 frontend tests and 26 browser passes with two skips. This predates the multi-day selection tests. For that change, verify that 4, 8 and 6 become 4, 5 and 0 when the reader selects the middle report and retains five. A single undo must return 4, 8 and 6 on the original dates. Also check zero retained in an independent reread.
+
+[ad139b4c](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53152750105) passed 141 backend and 22 frontend tests plus 24 Chromium cases with 2 skipped. The documentation check covered 27 guides, 57 configuration keys, 146 API paths and V32. This predates V33.
+
+The V33 suite exercises the 81 gross / 51 active regression, rollback to 50, separate reread, synthetic 20–105 boundary, trusted and reported intervals, status checks, stale revisions and visibility. Check the isolated upgrade matrix, the latest workflow and the exact draft revision before relying on results. A scratch JVM check exercised 100 seeds of 100 cursor transitions with stub storage, including ordered and numeric updates and undo. It does not establish database or browser correctness.
+
+V30 exercises native MySQL restart persistence, channel separation and a simulated transport. Check real receipt independently before rollout. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
+## Development · 31 December 2026
+
+V30 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
+
+## Historical record
+
 ## V28 integration verification · 30 December 2026
 
 [Switch and source checkpoint e7fc52f](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52682814424) passed 120 Java tests with zero skips, including 11 upgrade cases, plus 14 frontend tests, build, contract checks, browser regression and dependency audit. Chromium passed 19 cases. The clean administrator install runs separately and the live provider scenario is opt-in. [Packaged application 8858fb0](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52683297982) passed isolated MySQL restore, rollback, isolation and administrator checks. The frontend still reports a bundle size advisory. Flyway reports a compatibility notice for MySQL 8.4.
@@ -8,7 +34,7 @@ Check the latest revision in Actions before release. New coverage includes accou
 
 ## Earlier Moriarty V28 checkpoint · 30 December 2026
 
-Implementation [3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) has tree `ceb1f56638470fc022b945b9a9cf2e8443920799`. The following results are from isolated development runs across this milestone. See the [brief audit](docs/MORIARTY.md#brief-audit--30-december-2026) and [release checklist](docs/RELEASE.md).
+Implementation [3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) has tree `ceb1f56638470fc022b945b9a9cf2e8443920799`. The following results are from isolated development runs across this milestone. See the [brief audit](docs/INTELLIGENCE.md) and [release checklist](docs/RELEASE.md).
 
 | Check | Evidence |
 | --- | --- |
@@ -307,3 +333,35 @@ The synthetic upgrade matrix restores separate archives from schemas 18 through 
 The first V25 run passed 87 backend tests and stopped on the API contract check. The next run passed that check and exposed a browser restore rejection of v5. The first V26 package passed in 512 MiB, with a single 248.2 MiB sample. Its browser run reproduced the file-picker issue. These intermediate results do not certify later changes.
 
 The V26 verification at `34061047a293` passed 93 backend tests, seven client tests and 19 browser scenarios. The clean-install admin and live-provider scenarios were skipped in that run. The [subsequent packaged run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/52358226851) exercised the clean administrator scenario separately. It also checked failed replacement rollback, repeated merge, concurrent reread saves, source rollback and the Dropped pause. Five isolated readers issued 75 mixed requests with a 9.6 ms median and 14.7 ms p95. The container peaked at 259.1 MiB of 512 MiB. These measurements are for small test libraries on a hosted runner. They do not predict public capacity or prove live delivery. Recheck the final commit after any further edits.
+
+[Initial V33 run](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53154165887) ran 145 backend tests. One assertion missed a legitimate status event and a saved baseline entered interval recalculation. The follow-up asserts exact history sources for both visibility settings and limits recalculation to credit and correction rows.
+
+The V33 checkpoint 899320bd passed 148 backend and 23 frontend tests in [run 53155654062](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53155654062). The API comparison stopped preview before Chromium. The optional creditToday field belongs on ImportBatch. Batch carries match approval tokens.
+
+### 2 January 2027 · V33
+
+[Run 53189250161](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53189250161) on d941f8d0, tree 7011d6fefcf10db13280ec4faa27475c1d4f62f3, passed 148 Java tests, 23 frontend tests and 25 browser cases. Two browser cases were skipped. The contract check covered 27 guides, 57 configuration keys and 148 API paths. This verifies the import schema fix. It predates correction receipts.
+
+416d89ad adds retained-count and later-source fixtures. The Java 21 harness used the production ledger with stubbed storage and source rows across 200 seeds of 100 numeric or ordered attempts. Random backward moves and undo agreed with the expected active prefix. An eight-unit report retained five and restored eight with and without linked ordering. This exercise does not validate SQL, serialization or HTTP. Additional integration cases exercise Lily, recovery after ID remapping, first-unit rereads and the mobile correction form.
+
+A separate source-reordering regression first retained three units instead of two when C moved before B. With frozen chapter identities the same harness retained two, restored three on undo, then earned one when advancing to D across already counted units. The local merge check also passed 1,000 generated overlaps with added identity conflicts and ordering cycles. See DatabaseTest.reorderedSourceCannotDuplicateOrRepriceVerifiedIdentities for the database case.
+
+C1.12 database regressions exercise a whole undone award (undoCThenSelectDRecreditsCAndDExactlyOnce), a shortened interval (shortenedAwardReleasesOnlyItsReversedSuffix) and a provider-only reorder (reorderedStillActiveChapterCannotEarnAgain). Expected new activity is respectively two, two and one. Each ends with four active verified chapters. The first case also replays D, checks the C and D receipt and undoes it back to B.
+
+### Dated report and inactivity checks
+
+For three separate reports of four, eight and six, reducing the middle count to five leaves 15 credits and the third position. A position correction ending in the middle report leaves nine credits. Verify the daily amounts, original evidence, one undo, invalid entry revision, unknown report ID and rejection for verified awards. DatabaseTest also checks ordinary activity time after correction and undo, more than one batch of inactive titles, active reread protection and grace after resuming. Check the workflow for the tested revision before relying on these additions.
+
+[Run 53250495134](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53250495134) passed for 3a98ae43, tree `03bc889562ad9e3de2913100adc69a54ba428abc`, schema 33. It ran 159 backend tests including 15 upgrade and three restore cases, 23 frontend tests and 27 browser passes with two skips. This precedes count-only reductions and read-only comparison.
+
+The comparison fixture exercises a changed label and order, substitution under an identical label, unavailable evidence, ownership and retained history. The frontend test uses intercepted synthetic history and comparison responses. A separate MySQL test covers undo after restoring a count-only correction. These checks do not establish live provider quality.
+
+### Additional V34 checks
+
+- DatabaseTest.verifiedReorderCannotReissueAnEarlierReportOrChangeItsProvenance begins with two reported chapters, attaches a source, reads C, moves A and B past C and renames B. Selecting D, undoing it and selecting it again must leave two reported and two verified credits.
+- InactivityWindowTest checks an idle tick, wake and next tick. DatabaseTest.activeReaderLockWinsAgainstInactivitySweep holds a reader lock while a separate transaction processes an idle control. It rolls back sweep writes and verifies the reader's next update.
+- Restore a populated V34 snapshot and compare both preference column counts. Test stale source changes between preview and save. In the Source Manager fixture, select both a title and a chapter, and verify that neither request is sent before Apply.
+
+Workflow 53293258991 on 1df85168 ran 168 backend tests. One fixture omitted SourceMapping.pages and failed deserialization. The new fixture supplies all primitive fields. Invalid optional registry records are excluded from destination menus without relaxing mapping validation. Browser and frontend stages did not run on that commit.
+
+Workflow 53294091272 on 03797137 passed 171 backend tests. The new populated V34 archive failed on a binary literal inserted into a native JSON column. Keep this fixture. Retest V33 and V34 with a multilingual JSON receipt, both destination columns, earlier upgrade paths and binary art. Verify the exact final build independently.

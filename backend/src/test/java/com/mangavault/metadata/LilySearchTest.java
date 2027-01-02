@@ -43,6 +43,9 @@ class LilySearchTest {
     assertTrue(first.toString().contains("https://example.org/9"));
     var last=search.open(1,7,button(first,"Next"));
     assertTrue(last.toString().contains("Chapter 1 ↗"));
+    var jump=search.open(1,7,button(first,"Jump to chapter"));
+    assertEquals(last,search.open(1,7,button(jump,"1")));
+    assertTrue(search.open(2,7,button(first,"Jump to chapter")).toString().contains("expired"));
     var older=search.open(1,7,button(last,"Next"));
     assertTrue(older.toString().contains("Chapter 0 ↗"));
     assertEquals(last,search.open(1,7,button(older,"Previous")));

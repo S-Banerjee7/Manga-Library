@@ -5,6 +5,7 @@ import com.mangavault.importer.Parser;
 import com.mangavault.metadata.Releases;
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -17,9 +18,20 @@ import org.springframework.transaction.annotation.Transactional;
 public class Reading {
   final JdbcTemplate db;
   final Library library;
+  @org.springframework.beans.factory.annotation.Autowired
+  private com.mangavault.metadata.ReadingEvidence evidence;
+
+  // Every activity projection uses the same history alias. Pre-V33 rows keep
+  // their previous eligibility until their original meaning can be established.
+  public static final String ACTIVE="not h.undone and h.source in ('manual','first','reread') "+
+      "and (h.active_gain is null or h.active_gain>0)";
 
   public record Command(long revision,String action,String uid,String label,String target,
-                        boolean full,boolean confirm,String requestId) {}
+                        boolean full,boolean confirm,String requestId,String reportId) {
+    public Command(long revision,String action,String uid,String label,String target,boolean full,boolean confirm,String requestId){
+      this(revision,action,uid,label,target,full,confirm,requestId,null);
+    }
+  }
 
   static java.time.LocalDate reportDay(long epochSecond,java.time.ZoneId zone){
     return Instant.ofEpochSecond(epochSecond).atZone(zone).toLocalDate();
@@ -55,24 +67,57 @@ public class Reading {
         """,reader,id);
   }
 
-  public Map<String,Object> lifetime(long reader) {
+  record Totals(Map<String,BigDecimal> gains,Map<LocalDate,BigDecimal> daily) {}
+
+  static Totals totals(JdbcTemplate db,long reader) {
     var gains=new TreeMap<String,BigDecimal>();
+    var daily=new TreeMap<LocalDate,BigDecimal>();
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
-        select h.previous,h.current_label,h.source,h.report_day from history h
-        join entries e on e.id=h.entry_id where e.owner=? and not h.undone and h.source in ('manual','reread')
-        """,rs->{
+        select h.previous,h.current_label,h.source,h.report_day,h.active_gain,h.activity_basis from history h
+        join entries e on e.id=h.entry_id where e.owner=? and %s
+        """.formatted(ACTIVE),rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
-      gains.merge(bucket,Releases.forwardGain(rs.getString(1),rs.getString(2)),BigDecimal::add);
+      BigDecimal amount=rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2));
+      if(amount.signum()>0&&rs.getDate(4)!=null)daily.merge(rs.getDate(4).toLocalDate(),amount,BigDecimal::add);
+      gains.merge(bucket,amount,BigDecimal::add);
+      String basis=rs.getString(6);
+      if("reported".equals(basis)||"verified".equals(basis))gains.merge(basis,amount,BigDecimal::add);
     },reader);
-    gains.put("total",gains.values().stream().reduce(BigDecimal.ZERO,BigDecimal::add));
-    return Map.of("activity",gains,"sessions",db.queryForList("""
+    gains.put("total",gains.get("ordinary").add(gains.get("reread")).add(gains.get("legacy")));
+    gains.putIfAbsent("verified",BigDecimal.ZERO);
+    gains.putIfAbsent("reported",BigDecimal.ZERO);
+    return new Totals(gains,daily);
+  }
+
+  public Map<String,Object> lifetime(long reader) {
+    var totals=totals(db,reader);
+    var gains=totals.gains();
+    var days=totals.daily().keySet();
+    int longest=0,run=0;
+    LocalDate last=null;
+    for(LocalDate day:days){
+      run=last!=null&&last.plusDays(1).equals(day)?run+1:1;
+      longest=Math.max(longest,run);
+      last=day;
+    }
+    return Map.of("activity",gains,"datedDays",days.size(),"longest",longest,"sessions",db.queryForList("""
         select r.phase,count(*) amount from rereads r join entries e on e.id=r.entry_id
         where e.owner=? group by r.phase
         """,reader));
   }
 
   public void apply(long reader,long id,Command c,String origin) {
+    String reportId=c.reportId;
+    if(reportId!=null&&!"retain".equals(c.action)&&!"reduce".equals(c.action))throw new IllegalArgumentException("Unexpected report selection.");
+    Integer amount=null;
+    if("report".equals(c.action)||"retain".equals(c.action)){
+      require(c.target!=null&&c.target.matches("[0-9]{1,9}"),"Enter the chapter count.");
+      amount=Integer.valueOf(c.target);
+      c=new Command(c.revision,"retain".equals(c.action)?"correct":"read",c.uid,c.label,null,c.full,c.confirm,c.requestId);
+    }
+    if("correct".equals(c.action))evidence.prepare(reader,id);
+    boolean priorEligible=false;
     var entry=library.lock(reader,id,c.revision);
     require(!"Dropped".equals(entry.get("status")),"Resume this title first.");
     String event=UUID.fromString(Objects.requireNonNullElse(c.requestId,"")).toString();
@@ -82,6 +127,7 @@ public class Reading {
         """,String.class,id);
     String before,after,session,reverse=null,source="pass-"+c.action;
     if("start".equals(c.action)){
+      require(Library.started(entry),"Save reading progress before starting a reread.");
       before=position(c.label);
       after=position(c.target);
       session=event;
@@ -98,6 +144,7 @@ public class Reading {
     } else {
       session=c.uid;
       var pass=db.queryForMap("select * from rereads where entry_id=? and uid=? and open_slot=1 for update",id,session);
+      priorEligible=Boolean.TRUE.equals(pass.get("eligible"))||"1".equals(Objects.toString(pass.get("eligible")));
       boolean active="active".equals(pass.get("phase"));
       before=(String)pass.get("current_label");
       String target=(String)pass.get("target");
@@ -117,13 +164,20 @@ public class Reading {
           require(Releases.ahead(after,target),"Choose a later comparable endpoint.");
           db.update("update rereads set target=?,eligible=false where entry_id=? and uid=?",after,id,session);
         }
+        case "reduce" -> {
+          require(c.label==null||c.label.isBlank(),"A count correction cannot change position.");
+          require(c.target==null||c.target.matches("[0-9]{1,9}"),"Enter the count still read.");
+          library.reduce(reader,id,c.uid,before,c.target==null?null:Integer.valueOf(c.target),
+              reportId,origin,event,priorEligible);
+          return;
+        }
         case "read","correct","undo" -> {
           if("undo".equals(c.action)) {
             var candidates=db.queryForList("""
                 select id,event_uid,previous,current_label,source from history where entry_id=? and session_uid=?
                 and source in ('reread','pass-correct') and not undone order by id desc limit 1 for update
                 """,id,session);
-            require(!candidates.isEmpty() && "reread".equals(candidates.getFirst().get("source"))
+            require(!candidates.isEmpty()
                 && before.equals(candidates.getFirst().get("current_label")),"No safe reread update to undo.");
             var previous=candidates.getFirst();
             after=(String)previous.get("previous");
@@ -131,7 +185,9 @@ public class Reading {
             db.update("update history set undone=true where id=?",previous.get("id"));
           } else {
             after=position(c.label);
-            if(before.equals(after)) return;
+            if(before.equals(after) && (!"read".equals(c.action) || !before.equals(pass.get("start_label")) ||
+                !db.queryForList("select id from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone limit 1",
+                    id,session).isEmpty()))return;
             if("read".equals(c.action)) source="reread";
             require(!Releases.ahead(after,target),"Extend the endpoint before passing it.");
           }
@@ -152,6 +208,13 @@ public class Reading {
     db.update("insert into history(entry_id,previous,current_label,source,origin) values(?,?,?,?,?)",
         id,before,after,source,origin);
     stamp(db,id,event,session,reverse);
+    if(Set.of("read","correct","undo").contains(c.action)){
+      var passSequence=new ReadingSequence(db,id,session,evidence);
+      boolean first="read".equals(c.action) && db.queryForObject(
+          "select count(*) from history where entry_id=? and session_uid=? and source in ('reread','pass-correct') and not undone",
+          Long.class,id,session)==1L;
+      passSequence.record(event,first?"":before,after,"read".equals(c.action),"undo".equals(c.action),amount,priorEligible,reportId);
+    }
     db.update("update entries set revision=revision+1,modified=now(6) where id=?",id);
   }
 }

@@ -12,7 +12,7 @@ import {
   BookOpen,
   X,
 } from "lucide-react";
-import { client, request, notify, type Entry, type Page } from "./api";
+import { client, request, notify, hasStarted, statusBlocked, type Entry, type Page } from "./api";
 import type { CardData } from "./feeds";
 import "./reading.css";
 
@@ -303,6 +303,8 @@ export function ReadingActions({
                   </button>
                 </div>
                 <p>{title}</p>
+                {e && !hasStarted(e) && <small>Save progress to pause, drop or reread.</small>}
+                {e && statusBlocked(e,"Plan to Read") && <small>Plan to Read is for unread titles.</small>}
                 <div className="dialOptions">
                   {options.map((name) => {
                     const Icon = symbols[name];
@@ -311,6 +313,7 @@ export function ReadingActions({
                         key={name}
                         type="button"
                         data-reading={name}
+                        disabled={!!e && statusBlocked(e, name)}
                         aria-pressed={status === name}
                         onClick={() => choose(name)}
                       >

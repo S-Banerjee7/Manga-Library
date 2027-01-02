@@ -49,22 +49,27 @@ class MoriartyTest {
     assertEquals("",Investigation.refine(q,"visit example"));
     assertEquals("",Investigation.refine(q,"ROMANCE"));
   }
-  @Test void priceAndPrivacyExpire(){
-    var env=new MockEnvironment().withProperty("MORIARTY_OPENROUTER_KEY","fixture")
-        .withProperty("MORIARTY_OPENROUTER_MODEL","org/demo:free");
-    var router=new Router(null,env,null);
-    assertFalse(router.model("openrouter").ready());
-    env.setProperty("MORIARTY_OPENROUTER_FREE_ZDR_UNTIL",java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString());
-    assertTrue(router.model("openrouter").ready());
-    env.setProperty("MORIARTY_OPENROUTER_MODEL","org/paid");
-    assertFalse(router.model("openrouter").ready());
-    env.setProperty("MORIARTY_OPENROUTER_MODEL","org/demo:free");
-    env.setProperty("MORIARTY_OPENROUTER_FREE_ZDR_UNTIL","2000-01-01");
-    assertFalse(router.model("openrouter").ready());
+  @Test void routesRequireExplicitFreeIdentifiers(){
+    assertTrue(Registry.compatible("openrouter","org/demo:free"));
+    assertFalse(Registry.compatible("openrouter","org/paid"));
+    assertFalse(Registry.compatible("groq","https://invalid.example"));
+    assertFalse(Registry.compatible("cloudflare","@cf/../../bad"));
+    assertFalse(Registry.compatible("unknown","example"));
+  }
+  static class FixturePolicy extends Governance{
+    FixturePolicy(){super(null);}
+    public Options options(){return new Options(true,true,true,120,20,"Maximum","Dynamic",0);}
+    List<Registry.Route> routes(){return List.of(
+      new Registry.Route("groq","openai/gpt-oss-120b","Reasoning",50,true,false,true,0,0),
+      new Registry.Route("groq","openai/gpt-oss-20b","Fast",51,true,false,true,0,0),
+      new Registry.Route("openrouter","demo/a:free","General",40,true,false,true,0,0),
+      new Registry.Route("openrouter","demo/unreviewed:free","General",100,true,false,false,0,0));}
+    public long begin(long actor,String provider,Prompts task,String model,String channel){return reserve(actor,provider,task)?1:0;}
+    void finish(long call,String outcome,long elapsed,int[] tokens){}
   }
   @Test void failureCoolsDownAndPrivateCacheCannotCrossReaders(){
     var attempts=new java.util.concurrent.CopyOnWriteArrayList<String>();
-    var policy=new Governance(null){
+    var policy=new MoriartyTest.FixturePolicy(){
       @Override Controls controls(){return new Controls(true,true,true,true,true,true,true,4,20,0,0);}
       @Override public boolean reserve(long id,String provider,Prompts task){return true;}
     };
@@ -72,8 +77,6 @@ class MoriartyTest {
     for(String name:List.of("GROQ","OPENROUTER")){
       String prefix="MORIARTY_"+name;
       env.setProperty(prefix+"_KEY","fixture");
-      env.setProperty(prefix+"_FREE_ZDR_UNTIL",java.time.LocalDate.now(java.time.ZoneOffset.UTC).toString());
-      env.setProperty(prefix+"_MODEL",name.equals("GROQ")?"openai/gpt-oss-20b":"fixture/test:free");
     }
     var router=new Router(policy,env,null){
       @Override List<Integer> call(Model model,Prompts task,Prompts.Evidence request){
@@ -83,16 +86,18 @@ class MoriartyTest {
     };
     var input=new Prompts.Evidence(Set.of(FANTASY),List.of(Set.of(DRAMA),Set.of(FANTASY)));
     assertEquals(List.of(1,0),router.order(3,Prompts.PICKS,input).order());
-    assertNotNull(router.model("groq").retryAt());
+    var next=router.candidates(Prompts.PICKS,false);
+    assertTrue(next.stream().anyMatch(m->m.model().endsWith("-20b")&&m.retryAt()!=null));
+    assertTrue(next.stream().anyMatch(m->m.model().endsWith("120b")&&m.retryAt()==null));
     assertTrue(router.order(3,Prompts.PICKS,input).assisted());
     assertEquals(List.of("groq","openrouter"),attempts);
     router.order(4,Prompts.PICKS,input);
-    assertEquals(3,attempts.size());
+    assertEquals(4,attempts.size());
     router.cancel(3);
     assertTrue(router.order(4,Prompts.PICKS,input).assisted());
-    assertEquals(3,attempts.size());
-    assertTrue(router.order(3,Prompts.PICKS,input).assisted());
     assertEquals(4,attempts.size());
+    assertTrue(router.order(3,Prompts.PICKS,input).assisted());
+    assertEquals(List.of("groq","openrouter","groq","openrouter","openrouter"),attempts);
     router.cancel();
     env.setProperty("MORIARTY_OPENROUTER_KEY","");
     var result=router.order(3,Prompts.PICKS,input);

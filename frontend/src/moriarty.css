@@ -218,3 +218,54 @@ button.professorSwitch:focus-visible {outline:3px solid #60dcb8;outline-offset:3
   .powerTrack::before {transition:transform .16s ease-out}
 }
 @media(max-width:360px){.professorSwitch .powerState {display:none}}
+
+.caseLaunch{display:grid;place-items:center;flex:0 0 40px;height:40px;padding:5px;background:#0c1719;border:1px solid #436963;border-radius:50%}
+.caseLaunch:focus-visible,.caseLaunch:hover{box-shadow:0 0 0 3px #6aebbd55}
+@media(prefers-reduced-motion:no-preference){.caseLaunch svg{transition:transform .18s}.caseLaunch:hover svg{transform:scale(1.12)}.caseLaunch:active svg{transform:scale(.93)}}
+.caseDialog .caseLog article{display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:12px 0;border:0}
+.caseDialog .caseLog article a{display:flex;flex-direction:column;align-items:flex-start;gap:4px;line-height:1.45;padding:12px;background:#ffffff08;border-radius:12px;white-space:normal;overflow-wrap:break-word}
+.caseDialog .caseQuestion{align-self:flex-end;background:#21433f;padding:10px 14px;color:#ecfff8;border-radius:16px 16px 3px 16px;max-width:88%}
+.caseScope{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.caseDialog>section{display:flex;flex-direction:column}
+.caseDialog .caseLog{min-height:0;flex:1 1 auto}
+.caseDialog form{flex:none}.caseDialog form input{min-width:0;font-size:16px}
+.intelligenceAdmin,.intelligenceAdmin :is(section,div,article,details,form,p,label),.caseEvidence{min-width:0;max-width:100%;overflow-wrap:break-word}
+.intelligenceAdmin label,.caseEvidence label,#moriarty label{display:flex;align-items:center;gap:10px;white-space:normal}
+:is(.intelligenceAdmin,.caseEvidence,#moriarty) input[type=checkbox]{width:18px;min-width:18px;flex:0 0 18px;height:18px;margin:0}
+.intelligenceAdmin{padding-bottom:calc(6rem + env(safe-area-inset-bottom))}
+.intelligenceAdmin .row{flex-wrap:wrap}
+.intelligenceAdmin label.row{flex-wrap:nowrap}
+#accountProfile{scroll-margin-top:100px}
+.caseGuide{display:flex;flex-direction:column;min-height:min(440px,77dvh)}
+.caseGuide .between{margin-top:auto;flex-wrap:wrap;gap:6px}
+@media(max-width:540px){.caseLaunch{flex-basis:34px;height:34px}.caseDialog>section{gap:10px;padding:14px}.caseDialog h2{font-size:1.3rem}.caseDialog .caseLog{max-height:56dvh}}
+.intelligenceAdmin .intelligenceAdmin{padding-bottom:1.25rem}
+.intelligenceAdmin summary{overflow-wrap:anywhere;line-height:1.6;cursor:pointer}
+.intelligenceAdmin :is(input:not([type=checkbox]),select){min-width:0;max-width:100%}
+.intelligenceAdmin label:has(input[type=number],select){flex-wrap:wrap}
+.adminTabs a[aria-current=page]:has(.lilyMark){background:#312819;color:#ffedc9;border-color:#d7a64b}
+.adminTabs a:focus-visible:has(.lilyMark){outline:2px solid #efbd5d}
+.lilyMark{object-fit:contain;flex:none}
+:disabled .lilyMark{opacity:.5}
+@media(prefers-reduced-motion:no-preference){.lilyMark{transition:transform .2s}a:hover .lilyMark{transform:rotate(-6deg) translateY(-2px)}}
+
+.modelActivity summary { padding-block: .6rem; }
+.modelActivity p { overflow-wrap: anywhere; line-height: 1.55; }
+.modelDay { display:grid; grid-template-columns:4.5em minmax(0,1fr) auto; align-items:center; gap:.7em; font-size:.9rem; padding-block:.25em; font-variant-numeric:tabular-nums }
+.modelTrack, .modelTrack i { display:block; height:8px; border-radius:6px; background:#84989b26 }
+.modelTrack>i { background:#946025 }
+.modelTrack>i>i { background:#38bb92 }
+.caseDialog[open] {
+  position:fixed;
+  top:var(--visible-top,0px);
+  bottom:calc(100dvh - var(--available-height,100dvh) - var(--visible-top,0px));
+  max-height:calc(var(--available-height,100dvh) - 12px);
+}
+.caseDialog>section {max-height:min(88dvh,calc(var(--available-height,100dvh) - 16px))}
+.caseDialog .caseHit{display:grid;gap:4px;min-width:0;grid-template-columns:minmax(0,1fr)}
+.caseDialog .caseHit button{justify-self:start;color:#a7e3cc;min-height:40px}
+.caseDialog .caseScope{max-width:100%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;flex:none;display:block}
+/* All guide steps share a track sized by the longest translated copy. */
+.caseGuideText{display:grid;grid-template-columns:minmax(0,1fr)}
+.caseGuideText>div{grid-area:1/1}
+.caseGuideText>[aria-hidden="true"]{visibility:hidden;pointer-events:none}

@@ -30,7 +30,9 @@ public class Imports {
       String existing,
       String decision) {}
 
-  public record Batch(List<Preview> rows, String policy) {}
+  public record Batch(List<Preview> rows, String policy, Boolean creditToday) {
+    public Batch(List<Preview> rows,String policy){this(rows,policy,null);}
+  }
 
   static final Set<String> POLICIES = Set.of("keep", "higher", "replace", "skip", "ask");
 
@@ -121,10 +123,10 @@ public class Imports {
         || batch.rows.size() > 50000
         || !POLICIES.contains(batch.policy)) throw new IllegalArgumentException("Invalid import");
     db.update(
-        "insert into jobs(owner,state,policy,total) values(?,'running',?,?)",
+        "insert into jobs(owner,state,policy,total,credit_today) values(?,'running',?,?,?)",
         owner,
         batch.policy,
-        batch.rows.size());
+        batch.rows.size(),Boolean.TRUE.equals(batch.creditToday));
     long id = db.queryForObject("select last_insert_id()", Long.class);
     db.batchUpdate(
         "insert into items(job,raw_text,title,chapter,decision) values(?,?,?,?,?)",

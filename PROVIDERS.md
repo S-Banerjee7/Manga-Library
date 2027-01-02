@@ -1,5 +1,9 @@
 # Provider review · 20 December 2026
 
+## V29 capability notes
+
+See [inference eligibility](docs/MORIARTY.md#provider-review). MangaUpdates cover handling now validates PNG as well as JPEG on approved hosts. Chapter lists use provider evidence where supported. Catalogue metadata alone cannot establish a direct link. An unverified or conflicting destination stays unresolved.
+
 Project Glypharyn and Project Lily share server-side lookups. Set `METADATA_ENABLED=false` for offline tracking. Each `SOURCE_*` flag is a separate process environment switch for network lookups. Restart after changes. Cached records, personal uploads, old links and links explicitly opened in a browser can remain visible. A network switch is not an erasure tool. Review previously cached data separately before public use.
 
 | Service | Default | Evidence and launch decision |

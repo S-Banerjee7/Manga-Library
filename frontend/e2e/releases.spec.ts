@@ -89,6 +89,13 @@ test("manual feed, progress, source change, profile and multi-field search", asy
   await expect(direct).toHaveText("Ch. 50");
   await expect(direct).toHaveAttribute("href",url);
   await expect(page.locator(".releaseRow")).toHaveCount(3);
+  await page.getByText("Compare chapter coverage",{exact:true}).click();
+  await expect(page.getByText("1 of 3 loaded chapters have links")).toBeVisible();
+  await click("Show gaps (2)");
+  await expect(page.locator(".releaseRow")).toHaveCount(2);
+  await expect(direct).toHaveCount(0);
+  await click("Showing gaps · Clear filter");
+  await expect(direct).toHaveAttribute("href",url);
   await page.unroute(entry);
   await page.unroute(readers);
   await page.unroute(feed);

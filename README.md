@@ -26,7 +26,7 @@ docker compose up -d --build --wait
 
 On Windows, use `py -3 scripts/init.py` for the first command. Open [localhost:8088](http://127.0.0.1:8088) and sign in as `admin` with the generated `ADMIN_PASSWORD` from `.env`. Keep that file private. For local tracking without online catalogue lookups, set `METADATA_ENABLED=false` before starting Compose.
 
-Registration starts closed with a default limit of five accounts including the administrator. Start with **Add title** or [try a small import](GUIDE.md#try-a-small-list-first). Email and Telegram are optional.
+Registration starts closed. `VAULT_MAX_ACCOUNTS` sets account capacity including administrators. `VAULT_LOGIN_LIMIT` separately budgets login attempts. Both are configurable. Start with **Add title** or [try a small import](GUIDE.md#try-a-small-list-first). Email and Telegram are optional.
 
 ## Guides
 
@@ -42,7 +42,7 @@ Registration starts closed with a default limit of five accounts including the a
 
 ## Development
 
-**Project Glypharyn** runs the website and shared library. **Project Lily** connects Telegram to the same reading tools. [**Project Moriarty**](docs/MORIARTY.md) is an unreleased V28 feature. Administrators can enable local guidance, catalogue search, Taste Analysis, personal Trending highlights and reversible catalogue review. Every account has its own **My account** switch. Administrators also have **Everyone** in the Admin panel. External analysis needs separate permission and a deliberate request. Ordinary recommendations stay local.
+**Project Glypharyn** runs the library. **Lily** connects Telegram. [Moriarty](docs/MORIARTY.md) offers optional analysis. This V30 development branch adds a model registry, channel controls and independent artwork. Read the [coverage checklist](docs/INTELLIGENCE.md), [setup](docs/CONFIGURATION.md#moriarty-ranking) and [release steps](docs/RELEASE.md) before any upgrade.
 
 [Architecture](ARCHITECTURE.md) · [API](API_DOCUMENTATION.md) · [Tests](TESTING.md) · [Roadmap](ROADMAP.md) · [Release checklist](docs/RELEASE.md)
 

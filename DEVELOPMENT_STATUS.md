@@ -1,5 +1,37 @@
 # Development status · Current release
 
+## V34 · destination preferences in draft
+
+Shared title and chapter defaults are useful for a broken link affecting many readers. The first implementation scopes them to a catalogue edition and its active language, with separate reader choices. Source Manager administers them. They do not rewrite the primary release feed. Scope currently covers eligible tested registry feeds. Standalone saved evidence, unrelated editions, template URLs and guessed links are excluded. Check workflow evidence before release.
+
+## PR 21 · C1.13–16 follow-up
+
+[Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.
+
+## PR 21 · reading integrity in progress
+
+V33 commit 0fc2bc56 passed the branch workflow. The next change adds multi-day report selection for unresolved corrections on the web and in Lily. It uses the existing V33 history receipt, with no new migration. The draft also separates unverified count reductions from position changes, previews the affected dates and lifetime impact, and checks inactivity in bounded batches. History now supports a read-only comparison of verified awards against the linked list. This can use cached results. The broader C1 checks remain open.
+
+On 2 January 2027 the corrected import contract passed V33 CI at d941f8d0. The next draft, 416d89ad, added linked chapter evidence and undo receipts. Follow-up changes preserve archive order, support bounded pagination and add cross-channel recovery checks. Verify the newest head independently. No production change is authorized.
+
+The V32 baseline ad139b4c passed the isolated workflow. V33 work began at f2a80760. Only the draft branch is targeted. Work in order through [C1–C5](docs/INTELLIGENCE.md). Verify data integrity, then catalogue and sources, then UI, before expanding assistant capabilities. The approved production state is unchanged by this work.
+
+## V32 work in draft · 1 January 2027
+
+The active draft adds resumable, reader-driven Match Review checks and daily in-panel Lily reports. V31 adds route checks and independently controlled file readers. See the [coverage checklist](docs/INTELLIGENCE.md). This remains development work. No production send, provider-account or release verification is implied.
+
+## V31 account verification
+
+Registration and password recovery use short codes and retain separate purpose, mailbox and expiry checks. The draft adds recovery coverage for pending delivery records and persistent administration. See [the checklist](docs/INTELLIGENCE.md).
+
+V30 work continues on draft PR #21. The six-scene welcome tour stays in place. Live provider, outbound notification and deployment verification remain open. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
+## Development · 31 December 2026
+
+V30 on feature/moriarty-2-lily follows the deployed V28 baseline. See [current evidence and outstanding work](docs/INTELLIGENCE.md). Run the frontend build, unit suite and Playwright intelligence and welcome specs, backend tests and isolated recovery matrix. Earlier release records below describe prior candidates.
+
+## Historical record
+
 ## Unreleased · Project Moriarty · 30 December 2026
 
 Development branch `feature/moriarty-integration` starts at `0b2f5e2`. The original foundation is intact. [Implementation 3d3013e](https://github.com/S-Banerjee7/Manga-Library/commit/3d3013e97c6e46781a55a6c501336df3f6ea02f0) was the earlier V28 development checkpoint. The integration follow-up adds shared chapter discovery, guided source registration, mobile email layouts, per-task analysis and independent site and reader controls. See the [implementation and remaining milestones](docs/MORIARTY.md), [verification](TESTING.md) and [change list](CHANGELOG.md). The V28 candidate adds Case Files, verified chapter evidence, richer discovery and quota controls. V27 and V28 change the database regardless of the master switch. No production cutover, provider account validation or live inference is recorded here. The V26 deployment below remains the last recorded production baseline.
@@ -155,3 +187,9 @@ Reader activity uses page scrolling. Password fields have individual visibility 
 ## Assisted matching · 20 December 2026
 
 Match Review can check unlinked entries in groups of 12 using the existing rate-limited MangaBaka client. Manual review stays available. Server-side approvals require an exact name and an explicit selection. Apply and undo use transactions and revision guards. No new database migration, scheduled task, external subscription or configuration is needed. The existing V18 recovery procedure covers saved matches. See [reader steps](GUIDE.md#assisted-matching) and [verification](TESTING.md).
+
+### Follow-up checks
+
+The next V34 tests exercise reader locks during the inactivity sweep, idle wake, shared-source confirmation and recovery of populated source preferences. The reading ledger can freeze a later exact match to a reader-reported interval on a subsequent receipt. This protects against duplicate credit when source IDs move or labels change. A report without matching evidence stays aggregated. The active English ordering adapters exclude unavailable, untested and template-only managed sources. Broader multilingual evidence coverage remains open.
+
+The populated V34 recovery rehearsal exposed a native JSON import error in the earlier snapshot writer. The correction converts only those hex literals to utf8mb4. Rehearse with nonempty JSON independently from encryption and integrity verification. No production archive was accessed.

@@ -1,5 +1,33 @@
 # Database backup and disaster recovery
 
+## Draft V34 destinations
+
+V34 adds nullable JSON fields on entries and catalogue. It leaves every old source and reading event intact. The hosted gate now covers V33 upgrades. Keep one writer, obtain approval and verify an independent archive before any hosted migration. In isolation, compare both selection columns and all linked source versions after a full restore. A personal v5 JSON export carries only that reader's choices. Restoring rotates the preference token. A missing source never creates a registry record. Older backups have no destination preference. For rollback use the original build and its verified pre-upgrade copy in an empty target. Never downgrade in place.
+
+## Draft V33 recovery
+
+The additive migration introduces per-entry starting boundaries, activity intervals, their original labels and basis, import intent and history visibility. Earlier rows keep their original meaning. Do not rerun historical migrations. A full snapshot includes the history defaults table, account overrides and queued job flags. A personal JSON export carries entry starts and credit events. It does not set site-wide defaults.
+
+On an isolated restore compare the original event IDs, session IDs, origin, date and zone, credit bounds, active gains and frozen labels. Check a corrected and an undone example and resume a paused reread. Confirm disabled transports remain disabled. Compare totals before enabling any workers. If validation fails, retain the original snapshot and investigate on a fresh copy. No production migration or rollback is authorized by this draft.
+
+## V32 review and reporting
+
+On a normal restart, a saved review is available to its owner for seven days. A disaster restore retains the tables but deliberately drops transient scan results. Start a new scan after recovery. Verify daily report schedules, history, Lily feature choices, account and delivery preferences, and channel claims against the backup. Recheck local dependencies and provider eligibility before enabling outbound services. Keep the previous database isolated and use only one writer.
+
+## V31 verification and capability checks
+
+The schema includes request budgets and capability records. New snapshots omit temporary authentication challenges and code counters. After recovery request fresh codes. Inspect queued, retrying and uncertain deliveries before reconnecting senders. Never replay an uncertain handoff.
+
+## V30 reading delivery
+
+Preserve the V29 registry and artwork plus delivery settings, channel records, alert visibility flags and original cursors. Hosted upgrades from V28 or V29 require an independently verified pre-upgrade snapshot and a single writer. Rehearse without credentials. Inspect outstanding claims and any post-snapshot sends before reconnecting. For rollback restore the matching snapshot into a separate empty database, reconcile later writes and point only the matching earlier application at that database. Never downgrade a migrated schema in place. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
+## V29 registry and artwork
+
+Before migration, verify the source revision, stop competing writers and verify a fresh encrypted hosted backup. Keep a separate empty rollback destination. Rehearse privately in isolation without outbound delivery or provider credentials. V29 extends the Moriarty switches and defaults and adds model_routes, model_calls and background_art. Compare reader inventories, evidence, preferences, route revisions and artwork bytes by surface and variant. Confirm disabled routes remain disabled. Test public login art, private dashboard art and bundled fallback. Restoring an earlier schema needs its matching build first.
+
+After an approved deployment verify health, sign-in, a sample library, independent switches, artwork after restart and single delivery ownership. On failure stop writes and retain later changes. Restore the matching old backup into the separate destination, compare and reconcile before switching. Never downgrade the live schema in place or repoint an old writer at migrated tables.
+
 ## Current recovery boundary
 
 For the upgrade through Flyway 23, check the encrypted snapshot on an isolated MySQL 8.4 server before cutover. The full database includes welcome_step, welcome_edition, per-entry exclusions and original names, saved lists and delivery positions when those columns exist in the source schema. Personal JSON excludes this server preference. Older accounts migrate with NULL and stay exempt. Follow [restore without the original database](#recover-without-the-original-database) and the [cutover checklist](docs/OPERATIONS.md). Earlier version headings describe historical changes.
@@ -212,3 +240,7 @@ Both V27 and V28 run on a V26 upgrade even with all switches off. Follow the [re
 5. Personal JSON transfers reading data only within its documented scope. It cannot transfer Moriarty settings or undo receipts. Replacing entries can remove associated history. A reader undo reverses the eligible link or collection membership, leaving the shared catalogue intact.
 
 A failure after DDL requires isolation, inventory review and a clean replacement target. Keep the failed copy for diagnosis. Restore the verified V26 archive with its matching build, reconcile intervening writes and confirm one writer before reopening. Never delete a Flyway record or run an older build on the changed database as a shortcut.
+
+### Native JSON during recovery
+
+The V34 draft writer checks for native JSON columns before it streams rows. It emits UTF-8 text converted from hex for those values. Binary artwork and archive encryption are unchanged. A previous draft archive containing a non-null native JSON value can fail to import on MySQL even if it decrypted correctly. Preserve the original archive, restore a copy in isolation and verify known receipt text, preference fields and counts. Never retry into a partially populated target. When possible take a fresh archive with the corrected writer before any approved maintenance. Do not assume a historic backup contains the correction.

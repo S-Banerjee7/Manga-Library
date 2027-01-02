@@ -14,12 +14,19 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequiredArgsConstructor
-class CalendarReport {
+public class CalendarReport {
   final JdbcTemplate db;
   final Owner owner;
 
   record Period(String name, LocalDate start, LocalDate prior) {}
-  record Board(String name, LocalDate start, LocalDate prior, BigDecimal current, BigDecimal previous) {}
+  record Board(String name, LocalDate start, LocalDate prior, BigDecimal current, BigDecimal previous,
+               LocalDate through,LocalDate priorThrough,LocalDate priorEnd,BigDecimal fullPrevious) {}
+  public static LocalDate comparableEnd(LocalDate start,LocalDate prior,LocalDate today) {
+    long elapsed=java.time.temporal.ChronoUnit.DAYS.between(start,today);
+    LocalDate last=start.minusDays(1);
+    LocalDate comparable=prior.plusDays(elapsed);
+    return comparable.isAfter(last)?last:comparable;
+  }
   static List<Period> periods(LocalDate day){
     var monday=day.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     var month=day.withDayOfMonth(1);
@@ -45,13 +52,17 @@ class CalendarReport {
       names.put(id,name);
     }
   }
-  record Comparison(Period period,Totals now,Totals before){}
+  record Comparison(Period period,Totals now,Totals before,Totals full,LocalDate through,LocalDate priorThrough){
+    Comparison(Period period,Totals now,Totals before) {
+      this(period,now,before,before,period.start,period.start.minusDays(1));
+    }
+  }
   static BigDecimal gain(String from,String to){
     return Releases.forwardGain(from,to);
   }
   // Each event is read once. Ignore undos, imports and unknown chapter positions.
   List<Comparison> read(long user,List<Period> periods,LocalDate until,boolean releases){
-    var totals=periods.stream().map(p->new Comparison(p,new Totals(),new Totals())).toList();
+    var totals=periods.stream().map(p->new Comparison(p,new Totals(),new Totals(),new Totals(),until.minusDays(1),comparableEnd(p.start,p.prior,until.minusDays(1)))).toList();
     ZoneId zone=ReaderTime.zone(db,user);
     long earliest=periods.stream().map(Period::prior).min(LocalDate::compareTo).orElseThrow().atStartOfDay(zone).toEpochSecond();
     String source=releases?"""
@@ -59,40 +70,57 @@ class CalendarReport {
         from updates_feed u join entries e on e.manga=u.manga
         where e.owner=? and e.status<>'Dropped' and u.detected>=e.added and u.detected>=from_unixtime(?) and u.detected<from_unixtime(?)
         """:"""
-        select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label,h.report_day
+        select unix_timestamp(h.happened),e.id,e.title,h.previous,h.current_label,h.report_day,h.source,h.active_gain
         from history h join entries e on e.id=h.entry_id
-        where e.owner=? and h.source in ('manual','reread') and not h.undone
+        where e.owner=? and %s
         and h.happened>=from_unixtime(?) and h.happened<from_unixtime(?)
-        """;
+        """.formatted(com.mangavault.library.Reading.ACTIVE);
     db.query(source,rs->{
       LocalDate day=!releases && rs.getDate(6)!=null?rs.getDate(6).toLocalDate():Instant.ofEpochSecond(rs.getLong(1)).atZone(zone).toLocalDate();
       if(!day.isBefore(until)) return;
-      var delta=gain(rs.getString(4),rs.getString(5));
-      for(var c:totals)if(!day.isBefore(c.period.prior))
-        (day.isBefore(c.period.start)?c.before:c.now).add(day,rs.getLong(2),rs.getString(3),delta);
+      var delta=!releases && rs.getBigDecimal(8)!=null?rs.getBigDecimal(8):Releases.recordedGain(releases?null:rs.getString(7),rs.getString(4),rs.getString(5));
+      for(var c:totals)if(!day.isBefore(c.period.prior)){
+        if(day.isBefore(c.period.start)){
+          c.full.add(day,rs.getLong(2),rs.getString(3),delta);
+          if(!day.isAfter(c.priorThrough))c.before.add(day,rs.getLong(2),rs.getString(3),delta);
+        }else c.now.add(day,rs.getLong(2),rs.getString(3),delta);
+      }
     },user,earliest-(releases?0:172800),until.atStartOfDay(zone).toEpochSecond()+(releases?0:172800));
     return totals;
+  }
+  /** Use the same reader-local boundaries and undo rules as the Analytics screen. */
+  public String comparison(long reader,String period,boolean releases){
+    var today=LocalDate.now(ReaderTime.zone(db,reader));
+    var chosen=periods(today).stream().filter(p->p.name.equalsIgnoreCase(period)).findFirst().orElseThrow();
+    var c=read(reader,List.of(chosen),today.plusDays(1),releases).getFirst();
+    String unit=releases?"reported chapter increases":"chapters gained";
+    String detail=releases?"":" · "+c.now.days.size()+" active days";
+    return "This "+period+" so far · "+number(c.now.gain)+" "+unit+detail+" · "+c.now.titles.size()+" titles. "
+        +chosen.start+" – "+today+". Previous "+period+" · "+chosen.prior+" – "+c.priorThrough+" · "+
+        number(c.before.gain)+" "+unit+". Last "+period+" in full · "+number(c.full.gain)+" "+unit+".";
   }
   @GetMapping("/api/calendar")
   List<Board> calendar(@RequestParam(defaultValue="false")boolean releases){
     var today=LocalDate.now(ReaderTime.zone(db,owner.id()));
     return read(owner.id(),periods(today),today.plusDays(1),releases).stream().map(c->
-        new Board(c.period.name,c.period.start,c.period.prior,c.now.gain,c.before.gain)).toList();
+        new Board(c.period.name,c.period.start,c.period.prior,c.now.gain,c.before.gain,
+            today,c.priorThrough,c.period.start.minusDays(1),c.full.gain)).toList();
   }
   static String number(BigDecimal n){return n.stripTrailingZeros().toPlainString();}
   static String recap(Comparison c,boolean detailed){
     var t=c.now;
-    var diff=t.gain.subtract(c.before.gain);
     boolean year=c.period.name.equals("Year");
+    var diff=t.gain.subtract(year?c.full.gain:c.before.gain);
     String header=year?"Your reading year · "+c.period.start.getYear():"This week · from "+c.period.start;
     String body=header+"\n"+number(t.gain)+" chapters gained · "+t.days.size()+" active days · "+t.titles.size()+" titles\n"
         +(diff.signum()==0?"Same gain as":number(diff.abs())+(diff.signum()>0?" more than":" fewer than"))
-        +" the previous "+c.period.name.toLowerCase(Locale.ROOT)+".";
+        +" the previous "+c.period.name.toLowerCase(Locale.ROOT)+" · "+c.period.prior+" – "+
+        (year?c.period.start.minusDays(1):c.priorThrough)+".";
     if(detailed){
       body+="\n\nYour reading calendar\n";
       for(var month:Month.values())body+=month.getDisplayName(java.time.format.TextStyle.SHORT,Locale.ENGLISH)
           +" · "+number(t.months.getOrDefault(month,BigDecimal.ZERO))+" chapters\n";
-      body+="\n"+t.edits+" recorded progress changes. Only forward moves between known chapter numbers count.\n";
+      body+="\n"+t.edits+" recorded progress changes. Includes verified and reader-reported activity after corrections.\n";
     }
     if(t.gain.signum()>0){
       body+="\nMost progress\n";

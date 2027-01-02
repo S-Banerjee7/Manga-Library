@@ -145,6 +145,7 @@ export function Preview({ card, close }: { card: CardData; close: () => void }) 
         </div>
         {card.entry&&<StatusTag e={card.entry}/>}
         <Actions card={card} detail />
+        <AskButton subject={c.id} title={c.title} label="Ask about this title"/>
         {!card.entry&&<TasteAnalysis key={c.id} id={c.id}/>}
         {message && <small>{message}</small>}
         <h3>Synopsis</h3>
@@ -384,10 +385,12 @@ export function Feed({ format }: { format: string }) {
         <small>
           {term
             ? "Results for “" + term + "”"
+            : hot && (mode === "local" || data?.sources.includes("Local · 30 days of chapter updates"))
+              ? "30 days of chapter updates"
             : data?.sources.length
               ? "Browse series"
               : "Discover"}
-          {data && " · " + (data.sources.join(" + ") || "Previously loaded titles")}
+
         </small>
         {!hot && remote && <button className="switchSource" onClick={()=>change({
           ...(term?{q:term}:{}),cached:String(!cached)

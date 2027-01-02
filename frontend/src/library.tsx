@@ -1,6 +1,7 @@
+import {useBackground} from "./Backgrounds";
 import {AskButton} from "./Moriarty";
 import { ReadingPass } from "./ReadingPass";
-import {hourHere} from "./clock";
+import {hourHere,calendarDate,eventTime,readerZone} from "./clock";
 import {CalendarBoards} from "./CalendarBoards";
 import {Jump,QuickSort} from "./BrowseControls";
 import { Published, publishedOrder } from "./Published";
@@ -32,9 +33,11 @@ import {
 import {
   type Comic,
   type Entry,
+  statusBlocked,
   type Page,
   type Stats,
   statuses,
+  request,
   save,
   update,
   useData,
@@ -57,12 +60,13 @@ export function Empty({ children }: { children: ReactNode }) {
 export function Cover({ item }: { item: Comic }) {
   const [failed, set] = useState("");
   const e = item as Entry;
+  const catalogueId="manga" in item?e.manga:item.id;
   const src = e.has_art
     ? "/api/library/" + e.id + "/art?v=" + e.revision
     : e.external_cover
       ? "/api/library/" + e.id + "/source-cover?v=" + e.revision
-      : item.cover
-        ? "/api/covers/" + ("manga" in item ? item.manga : item.id)
+      : catalogueId!=null&&(item.cover||catalogueId<0)
+        ? "/api/covers/" + catalogueId
         : "";
   return src && failed !== src ? (
     <img
@@ -198,6 +202,7 @@ export function Totals({ s }: { s: Stats }) {
   );
 }
 export function Dashboard() {
+  const background=useBackground("dashboard");
   const {data:me}=useData<{username:string;display_name?:string}>("me");
   const [hour,setHour]=useState(()=>hourHere());
   useEffect(()=>{
@@ -217,7 +222,7 @@ export function Dashboard() {
   return (
     <div className="stack dashboard">
       <ReleaseInbox />
-      <section className="hero">
+      <section className="hero" style={background}>
         <h2 style={{overflowWrap:"anywhere"}}>{greeting}, {name}</h2>
         <p>
           {s?.total
@@ -910,6 +915,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
           <div className="row between detailName">
             <h1>{e.canonical || e.title}</h1>
             <ReadingActions entry={e}/>
+            {e.manga!=null&&<AskButton subject={e.manga} title={e.canonical||e.title} label="Ask about this title"/>}
           </div>
           <div className="row wrap">
             {e.status !== "Unclassified" && (
@@ -1029,7 +1035,7 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
             Reading status
             <select key={e.status} name="status" defaultValue={e.status}>
               {statuses.map((s) => (
-                <option key={s}>{s}</option>
+                <option key={s} disabled={statusBlocked(e, s)}>{s}</option>
               ))}
             </select>
           </label>
@@ -1070,6 +1076,38 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
     </div>
   );
 }
+type EvidenceCheck={
+  state:string;recorded:number;missing:number;renamed:number;reordered:boolean;
+  spacingChanged:boolean;sourcesChanged:boolean;example:string;
+};
+
+function RecheckEvidence({event,entry}:{event:number;entry:number}){
+  const [result,setResult]=useState<EvidenceCheck>();
+  const [busy,setBusy]=useState(false);
+  async function check(){
+    setBusy(true);
+    try{setResult(await request<EvidenceCheck>("history/"+event+"/evidence"))}
+    catch{setResult(undefined);setFailed(true)}
+    finally{setBusy(false)}
+  }
+  const [failed,setFailed]=useState(false);
+  const message=result?.state==="match"?`Available list matches all ${result.recorded} recorded chapters.`:
+    result?.state==="changed"?[
+      result.missing&&result.missing+" missing",result.renamed&&result.renamed+" renamed",
+      result.reordered&&"Order changed",result.spacingChanged&&"Chapter gaps changed",
+      result.sourcesChanged&&"Source changed",result.example
+    ].filter(Boolean).join(" · "):
+    result?.state==="edition"?"Edition changed. Check the linked edition.":
+    result?.state==="loading"?"Still checking chapter lists. Try again shortly.":
+    "The available list can’t confirm this report.";
+  return <div style={{minWidth:0,overflowWrap:"anywhere"}}>
+    <button type="button" disabled={busy} onClick={check}>{busy?"Checking…":"Recheck evidence"}</button>
+    {!busy&&(result||failed)&&<small role="status" style={{display:"block"}}>{message} History unchanged.{" "}
+      <Link to={"/title/"+entry+"#chapters"} onClick={()=>document.getElementById("chapters")?.scrollIntoView({block:"start"})}>Review sources</Link>
+    </small>}
+  </div>;
+}
+
 export function HistoryPage({ id }: { id?: number }) {
   const { data } = useData<
     {
@@ -1081,7 +1119,8 @@ export function HistoryPage({ id }: { id?: number }) {
       origin?: string;
       source: string;
       happened: string;
-      report_day?:string; undone?:boolean;
+      original_gain?:number; count_before?:number; count_after?:number;
+      report_day?:string; activity_basis?:string; active_gain?:number; report_zone?:string; undone?:boolean; reverses?:string;
     }[]
   >("history" + (id ? "?id=" + id : ""));
   return (
@@ -1091,11 +1130,21 @@ export function HistoryPage({ id }: { id?: number }) {
           <div className="activityItem" key={h.id}>
             <Link to={"/title/" + h.entry_id}>{h.title}</Link>
             <span>
-              {h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b>
+              {h.count_before!=null?<>Report credit · {h.count_before} → <b>{h.count_after}</b></>:
+                <>{h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b></>}
             </span>
             <small>{h.origin || (h.source === "manual" ? "Source unknown" : h.source)}
-              {h.origin && h.source !== "manual" && " · " + h.source}</small>
-            <time dateTime={h.happened}>{h.report_day || date(h.happened)}{h.undone ? " · Undone" : ""}</time>
+              {h.reverses?" · Undo":h.source==="initial"?" · Starting position":h.origin && h.source!=="manual" && h.source!=="first" && " · "+h.source}
+              {h.activity_basis==="reported"?" · Reader-reported":h.activity_basis==="verified"?" · Verified chapters":""}
+              {h.original_gain!=null&&h.original_gain!==h.active_gain?
+                " · "+h.original_gain+" original · "+(h.undone?0:h.active_gain)+" active":
+                !!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
+            {h.activity_basis==="verified"&&<RecheckEvidence event={h.id} entry={h.entry_id}/>}
+            <time dateTime={h.happened} style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>
+              {eventTime(h.happened||h.report_day)}{h.undone ? " · Undone" : ""}
+              {h.report_day&&h.happened&&h.report_zone&&h.report_zone!==readerZone&&
+                <small> · Recorded for {calendarDate(h.report_day)} ({h.report_zone})</small>}
+            </time>
           </div>
         ))
       ) : (
@@ -1146,7 +1195,7 @@ export function Updates() {
             <Link to={"/title/" + u.id}>{u.title}</Link>
             <span>{u.before_total} → <b>{u.after_total}</b></span>
             <UpdateSource update={u}/>
-            <time dateTime={u.detected}>{date(u.detected)}</time>
+            <time dateTime={u.detected}>{eventTime(u.detected)}</time>
           </div>
         ))}</div>
       ) : (

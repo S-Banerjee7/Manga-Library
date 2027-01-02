@@ -77,7 +77,7 @@ class Security {
                         "/index.html", "/robots.txt",
                         "/assets/**",
                         "/google0ba1f8e18047e69f.html","/icon.png","/glyph.svg","/about.html","/privacy.html","/terms.html","/info.css",
-                        "/dusk.webp",
+                        "/dusk.webp","/lily.svg","/api/background/login/desktop","/api/background/login/mobile",
                         "/library",
                         "/title/*",
                         "/chapters",
@@ -150,7 +150,13 @@ class SessionApi {
   }
 
   @GetMapping("/api/session")
-  Map<String, Object> session(CsrfToken token, Principal user) {
+  Map<String, Object> session(CsrfToken token, Principal user, jakarta.servlet.http.HttpSession session) {
+    if(user!=null){
+      synchronized(session){
+        if(session.getAttribute("conversation")==null)session.setAttribute("conversation",java.util.UUID.randomUUID().toString());
+        return Map.of("csrf",token.getToken(),"authenticated",true,"conversation",session.getAttribute("conversation"));
+      }
+    }
     return Map.of("csrf", token.getToken(), "authenticated", user != null);
   }
 }

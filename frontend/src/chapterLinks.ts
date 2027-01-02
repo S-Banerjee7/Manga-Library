@@ -97,7 +97,8 @@ export function coverage(primary: Chapter[], alternative: Chapter[]) {
     if (/\b(?:s|v|season|vol(?:ume)?)[. ]*\d/i.test(label))
       flags.add("Volume or season numbering");
     if (/\d\.\d/.test(r.label)) flags.add("Decimal labels");
-    if (/special|extra|bonus|omake|\d[a-z]$/i.test(label.trim()))
+    if (/^\d+\s*[-–—]\s*\d+$/.test(r.label))flags.add("Ranges or split releases");
+    if (/special|extra|bonus|omake/i.test(label) || /\d[a-z]$/i.test(r.label))
       flags.add("Specials or parts");
   }
   if (votes.size > 1) flags.add("Inconsistent numbering");
@@ -109,4 +110,33 @@ export function coverage(primary: Chapter[], alternative: Chapter[]) {
         " across matching names",
     );
   return [...flags];
+}
+
+// Reconcile all fetched pages and persisted evidence before trying padded aliases.
+// A collision on "7" also vetoes substituting "007" for the disputed destination.
+export function resolveCoverage(primary:Chapter[], sources:{series?:string|null;items:Chapter[];conflicts?:string[]}[],
+                                editionConflict:boolean) {
+  const blocked=new Set(sources.flatMap(s=>s.conflicts??[]));
+  const byLabel=new Map<string,Chapter>();
+  for(const source of sources) {
+    if(!source.series)continue;
+    for(const row of source.items.map(safe)){
+      if(!row.readerUrl)continue;
+      const prior=byLabel.get(row.label);
+      if(prior && prior.readerUrl!==row.readerUrl)blocked.add(row.label);
+      else if(!prior || row.title)byLabel.set(row.label,row);
+    }
+  }
+  const blockedNumbers=new Set([...blocked].map(whole).filter(Boolean));
+  function disputed(label:string){
+    const n=whole(label);
+    return blocked.has(label) || (n!==undefined && blockedNumbers.has(n));
+  }
+  const english=[...byLabel.values()].filter(r=>!disputed(r.label));
+  const flags=coverage(primary,english);
+  const uncertain=editionConflict||flags.some(v=>/shift|Inconsistent/.test(v));
+  const rows=joinChapters(primary,uncertain?[]:english);
+  const linked=rows.filter(r=>r.readerUrl).length;
+  const fromSource=primary.map(safe).filter(r=>r.readerUrl).length;
+  return {rows,linked,fromSource,added:linked-fromSource,blocked,disputed,flags,uncertain,english};
 }

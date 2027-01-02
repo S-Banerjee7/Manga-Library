@@ -243,3 +243,17 @@ dialog.atlas button:not(.atlasNext):hover {
     background: linear-gradient(90deg, #021322fa 0%, #041121de 55%, #04112133);
   }
 }
+
+.atlas .atlasFrame{height:100%;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+.atlas .atlasCopy{min-height:0;overflow-y:auto;overscroll-behavior:contain;max-height:100%}
+@media(max-height:760px) and (max-width:720px){.atlas .atlasCopy{padding-top:clamp(0px,calc(50dvh - 270px),95px)}.atlas .atlasFrame{gap:10px}}
+dialog.atlas[open]{animation:none}
+/* Keep chrome pinned while only the scene and dialogue transition. */
+.atlasFrame > .atlasTop { grid-row: 1; align-self: start; }
+.atlasFrame > .atlasCopy { grid-row: 2; }
+.atlasFrame > .atlasControls { grid-row: 3; }
+.atlasArt { position: absolute; inset: 0; z-index: -2; }
+.atlasArt .atlasSky { z-index: auto; }
+.atlasControls { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); }
+.atlasControls > button:first-child { justify-self: start; }
+.atlasControls > button:last-child { justify-self: end; }

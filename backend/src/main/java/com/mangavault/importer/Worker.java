@@ -54,8 +54,8 @@ class Worker {
                       owner,
                       key(title));
               if (existing.isEmpty()) {
-                target = library.add(owner, new Library.Add(title, label, null));
-                revision = 0L;
+                target = library.create(owner, new Library.Add(title, label, null,null,Boolean.TRUE.equals(j.get("credit_today")) || "1".equals(String.valueOf(j.get("credit_today")))), "Import");
+                revision = db.queryForObject("select revision from entries where id=?",Long.class,target);
                 result = "applied";
               } else {
                 var e = existing.getFirst();

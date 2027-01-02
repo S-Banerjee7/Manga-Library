@@ -108,7 +108,9 @@ public class ReleaseClient {
     long id = n.path("series_id").asLong(0);
     String name = n.path("title").asString("").strip();
     String format = n.path("type").asString("").toLowerCase(Locale.ROOT);
-    String image = n.path("image").path("url").path("original").asString("");
+    var images=n.path("image").path("url");
+    String image=images.path("original").asString("");
+    if(!Covers.allowed(image))image=images.path("thumb").asString("");
     String mu = Long.toString(id, 36);
     List<String> genres = new ArrayList<>(), tags = new ArrayList<>();
     for (var g : n.path("genres")) genres.add(g.path("genre").asString(""));
@@ -265,7 +267,9 @@ public class ReleaseClient {
 
   record Page(List<Release> items, boolean more) {}
 
-  Page page(String key, int page) {
+  Page page(String key, int page) {return page(key,page,false);}
+
+  Page page(String key,int page,boolean evidence) {
     int size = 100;
     boolean mu = key.startsWith("mu:");
     JsonNode data =
@@ -293,6 +297,11 @@ public class ReleaseClient {
     for (var node : nodes) {
       var r = node.path(mu ? "record" : "attributes");
       String label = r.path("chapter").asString("").strip();
+      if(evidence&&!mu){
+        if(label.isEmpty())label=r.path("title").asString("").strip();
+        if(label.isEmpty()||label.length()>100||!"en".equals(r.path("translatedLanguage").asString("")))
+          throw new IllegalArgumentException("Incomplete English chapter evidence.");
+      }
       String date = r.path(mu ? "release_date" : "publishAt").asString("");
       if (!label.isEmpty() && label.length() <= 100 && (mu || "en".equals(r.path("translatedLanguage").asString(""))))
         list.add(
@@ -302,6 +311,8 @@ public class ReleaseClient {
                 mu ? "" : r.path("title").asString(""),
                 mu ? null : dexReader(node.path("id").asString(""), r.path("translatedLanguage").asString(""))));
     }
+    if(evidence && (!data.path("total").isNumber() || nodes.isEmpty() && (page-1)*size<data.path("total").asInt(0)))
+      throw new IllegalArgumentException("Incomplete chapter page.");
     return new Page(
         list, nodes.size() > 0 && page * size < data.path(mu ? "total_hits" : "total").asInt(0));
   }

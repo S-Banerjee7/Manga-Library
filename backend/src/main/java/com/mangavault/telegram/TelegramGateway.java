@@ -70,6 +70,16 @@ class TelegramGateway {
     }
   }
 
+  static final class Refused extends IllegalStateException {
+    final int status;
+    Refused(int status){this.status=status;}
+  }
+  com.mangavault.auth.Mail.Result reading(Map<String,Object> body){
+    if(username==null)return com.mangavault.auth.Mail.Result.Retry;
+    try{call("sendMessage",body);return com.mangavault.auth.Mail.Result.Accepted;}
+    catch(Refused ex){return ex.status==429?com.mangavault.auth.Mail.Result.Retry:com.mangavault.auth.Mail.Result.Rejected;}
+    catch(RuntimeException ambiguous){return com.mangavault.auth.Mail.Result.Uncertain;}
+  }
   boolean send(Map<String,Object> message) {
     if(username==null) return false;
     try {
@@ -135,6 +145,24 @@ class TelegramGateway {
     }
   }
 
+  byte[] download(String fileId)throws Exception{
+    if(http==null||fileId==null||!fileId.matches("[A-Za-z0-9_-]{1,512}"))throw new IllegalArgumentException();
+    var file=call("getFile",Map.of("file_id",fileId));
+    String path=file.path("file_path").asString("");
+    if(!path.matches("(?:photos|documents)/[A-Za-z0-9_-]+[.][A-Za-z0-9]{1,8}")||
+        file.path("file_size").asLong(0)>AttachmentReader.LIMIT)throw new IllegalArgumentException();
+    var req=HttpRequest.newBuilder(URI.create("https://api.telegram.org/file/bot"+token+"/"+path))
+        .timeout(Duration.ofSeconds(10)).GET().build();
+    var response=http.send(req,HttpResponse.BodyHandlers.ofInputStream());
+    try(var in=response.body()){
+      if(response.statusCode()!=200)throw new IllegalStateException();
+      var read=new java.util.concurrent.FutureTask<byte[]>(()->in.readNBytes(AttachmentReader.LIMIT+1));
+      Thread.startVirtualThread(read);
+      byte[] data=read.get(10,java.util.concurrent.TimeUnit.SECONDS);
+      if(data.length>AttachmentReader.LIMIT)throw new IllegalArgumentException();
+      return data;
+    }
+  }
   private JsonNode call(String method, Object body) {
     var req = HttpRequest.newBuilder(URI.create("https://api.telegram.org/bot"+token+"/"+method))
         .timeout(Duration.ofSeconds(6)).header("Content-Type","application/json")
@@ -146,6 +174,7 @@ class TelegramGateway {
         if(error.contains("message is not modified"))return mapper.readTree("true");
         if(error.contains("message to edit not found")||error.contains("message can't be edited"))throw new Uneditable();
       }
+      if (response.statusCode()>=400 && response.statusCode()<500 && response.statusCode()!=408)throw new Refused(response.statusCode());
       if (response.statusCode()!=200) throw new IllegalStateException();
       var json = mapper.readTree(response.body());
       if (!json.path("ok").asBoolean(false)) throw new IllegalStateException();

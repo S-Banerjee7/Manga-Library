@@ -19,6 +19,7 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequiredArgsConstructor
 public class LilyNews {
+  @org.springframework.beans.factory.annotation.Autowired ReadingDelivery delivery;
   final Owner owner;
   final CalendarReport calendar;
   final JdbcTemplate db;
@@ -64,7 +65,7 @@ public class LilyNews {
     var chapters=new HashSet<Long>();
     int topics=((Number)user.getOrDefault("mail_topics",0)).intValue();
     if(num(user,"general")==1||topics!=0){
-      for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,mail_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 12",id,note)){
+      for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,mail_ok+0 permitted from notifications n where not n.reading_event and owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 12",id,note)){
         note=num(item,"id");
         int bit=(int)num(item,"topic");
         if(bit==0?num(user,"general")==0||num(item,"permitted")==0:(topics&bit)==0||num(item,"permitted")==0)continue;
@@ -79,7 +80,7 @@ public class LilyNews {
     int mask=switch(scope){case "library"->8;case "favorites"->1;case "tracked"->(int)num(user,"mask");default->0;};
     boolean heading=false;
     if(!scope.equals("off")){
-      for(var item:db.queryForList(ITEMS+" and n.id>? and not n.dismissed order by n.id limit 24",id,release)){
+      for(var item:db.queryForList(ITEMS+" and not n.routed and n.id>? and not n.dismissed order by n.id limit 24",id,release)){
         release=num(item,"id");
         String label=(String)item.get("label");
         if(!eligible(mask,item)||Releases.compare(label,(String)item.get("chapter"))<=0)continue;
@@ -175,8 +176,9 @@ public class LilyNews {
         int changed=db.update("update lily_milestones set label=?,feed=? where owner=? and item=? and label=? and feed=?",
             label,row.get("feed"),row.get("owner"),row.get("item"),prior,row.get("oldfeed"));
         if(changed==0 || !same || Releases.compare(label,(String)row.get("chapter"))<=0) continue;
-        db.update(RECORD,row.get("manga"),row.get("feed"),label,row.get("entry_id"),
+        int inserted=db.update(RECORD,row.get("manga"),row.get("feed"),label,row.get("entry_id"),
             row.get("manga"),row.get("owner"),row.get("manga"));
+        if(inserted==1)delivery.release(num(row,"owner"),db.queryForObject("select last_insert_id()",Long.class));
       }
       db.update("delete b from lily_milestones b left join ("+WATCH+") w on w.owner=b.owner and w.item=b.item where w.item is null");
       db.update("delete from lily_inbox where created<timestampadd(day,-45,now())");
@@ -202,7 +204,7 @@ public class LilyNews {
   Object notices(){
     long id=owner.id();
     var result=db.queryForMap("select general_lily+0 general,swipe+0 swipe,inbox_tab tab from accounts where id=?",id);
-    result.put("items",db.queryForList("select id,message,reply_id,reply_series,target,topic,departure_id,created,opened+0 opened,max(id) over() as through_id from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') order by id desc limit 60",id));
+    result.put("items",db.queryForList("select id,message,reply_id,reply_series,target,topic,departure_id,created,opened+0 opened,max(id) over() as through_id from notifications n where n.web_visible and owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') order by id desc limit 60",id));
     return result;
   }
   @PostMapping("/api/notices")
@@ -228,7 +230,7 @@ public class LilyNews {
     }
   }
 
-  static final String VISIBLE=ITEMS+" and (select "+INCLUDED+" from accounts a left join lily_preferences p "+
+  static final String VISIBLE=ITEMS+" and n.web_visible and (select "+INCLUDED+" from accounts a left join lily_preferences p "+
       "on p.owner=a.id where a.id=n.owner) ";
 
   @GetMapping("/api/inbox")
@@ -241,7 +243,7 @@ public class LilyNews {
     if(through<1)throw new IllegalArgumentException("Refresh the inbox.");
     boolean general=scope.equals("clear-general");
     String snapshot=general
-        ?"select n.id from notifications n where n.owner=? and n.id<=? and not exists "+
+        ?"select n.id from notifications n where n.web_visible and n.owner=? and n.id<=? and not exists "+
           "(select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped')"
         :"select id from ("+VISIBLE+" and n.id<=?) visible_items"+(scope.equals("clear-favorites")?" where favorite=1":"");
     var ids=db.queryForList(snapshot,Long.class,id,through);
@@ -288,17 +290,17 @@ public class LilyNews {
   Summary stats(long id,YearMonth month) {
     ZoneId zone=ReaderTime.zone(db,id);
     var rows=db.queryForList("""
-        select h.report_day,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
+        select h.report_day,h.active_gain,h.source,h.previous,h.current_label,unix_timestamp(h.happened) stamp,e.id,coalesce(c.title,e.title) title
         from history h join entries e on e.id=h.entry_id left join catalogue c on c.id=e.manga
-        where e.owner=? and h.source in ('manual','reread') and h.undone=false and ((h.report_day is null and h.happened>=from_unixtime(?)
+        where e.owner=? and %s and ((h.report_day is null and h.happened>=from_unixtime(?)
         and h.happened<from_unixtime(?)) or h.report_day between ? and ?) order by h.happened
-        """,id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
+        """.formatted(com.mangavault.library.Reading.ACTIVE),id,month.atDay(1).atStartOfDay(zone).toEpochSecond(),
         month.plusMonths(1).atDay(1).atStartOfDay(zone).toEpochSecond(),month.atDay(1),month.atEndOfMonth());
     BigDecimal gain=BigDecimal.ZERO;
     var titles=new LinkedHashMap<Object,String>();
     Set<LocalDate> days=new HashSet<>();
     for(var row:rows) {
-      gain=gain.add(Releases.forwardGain((String)row.get("previous"),(String)row.get("current_label")));
+      gain=gain.add(row.get("active_gain") instanceof BigDecimal actual?actual:Releases.recordedGain((String)row.get("source"),(String)row.get("previous"),(String)row.get("current_label")));
       String title=(String)row.get("title");
       titles.put(row.get("id"),title.substring(0,Math.min(title.length(),90))+" · "+row.get("current_label"));
       days.add(row.get("report_day")!=null?LocalDate.parse(row.get("report_day").toString()):Instant.ofEpochSecond(((Number)row.get("stamp")).longValue()).atZone(zone).toLocalDate());
@@ -308,10 +310,16 @@ public class LilyNews {
 
   String recap(long id,YearMonth month) {
     var s=stats(id,month);
-    var diff=s.gain.subtract(stats(id,month.minusMonths(1)).gain);
+    var today=LocalDate.now(ReaderTime.zone(db,id));
+    boolean current=YearMonth.from(today).equals(month);
+    var prior=month.minusMonths(1);
+    var end=current?CalendarReport.comparableEnd(month.atDay(1),prior.atDay(1),today):prior.atEndOfMonth();
+    var previous=current?calendar.read(id,List.of(new CalendarReport.Period("Month",month.atDay(1),prior.atDay(1))),
+        today.plusDays(1),false).getFirst().before().gain:stats(id,prior).gain;
+    var diff=s.gain.subtract(previous);
     return "📚 Your reading month · "+month+"\n"+s.days+" active days · "+s.titles.size()+" titles · "+s.edits+" updates\n"+
         "Chapter gain · "+s.gain.toPlainString()+" ("+(diff.signum()==0?"same as":diff.abs().toPlainString()+
-        (diff.signum()>0?" more than":" less than"))+" last month)\n"+
+        (diff.signum()>0?" more than":" less than"))+" last month · "+prior.atDay(1)+" – "+end+")\n"+
         "\n"+
         String.join("\n",s.titles.stream().limit(12).toList())+(s.titles.size()>12?"\n… and "+(s.titles.size()-12)+" more":"")+
         "\n\n🌿 Every chapter at your own pace.";
@@ -328,6 +336,7 @@ public class LilyNews {
     holdWhenDue();
     collect();
     sendMail();
+    delivery.sweep();
     if(gateway.username==null) return;
     var links=db.queryForList("""
         select l.*,a.chat_chapters+0 chapter_delivery,a.chat_topics,a.general_lily+0 general,l.menu_set+0 ready_menu,a.role,coalesce(p.monthly,1)+0 reports,coalesce(p.alerts,0) mask
@@ -345,8 +354,8 @@ public class LilyNews {
   private Instant nextHold=Instant.MIN;
   private void holdWhenDue(){
     if(Instant.now().isBefore(nextHold)) return;
-    library.holdInactive();
-    nextHold=Instant.now().plusSeconds(3600);
+    boolean fullBatch=library.holdInactive();
+    nextHold=Instant.now().plusSeconds(fullBatch?60:3600);
   }
 
   // Republish once per deployment and after a role change, even for existing chats.
@@ -361,7 +370,7 @@ public class LilyNews {
       db.update("update telegram_links set menu_set=true where owner=? and chat_id=?",id,chat);
     }
     long through=num(link,"general_through");
-    for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,chat_ok+0 permitted from notifications n where owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 5",id,through)){
+    for(var item:db.queryForList("select id,message,reply_id,reply_series,target,topic,chat_ok+0 permitted from notifications n where not n.reading_event and owner=? and not exists (select 1 from entries d where d.owner=n.owner and (d.id=n.target or d.manga=n.reply_series) and d.status='Dropped') and id>? order by id limit 5",id,through)){
       int bit=(int)num(item,"topic");
       boolean enabled=bit==0?num(link,"general")==1&&num(item,"permitted")==1:(num(link,"chat_topics")&bit)!=0&&num(item,"permitted")==1;
       if(enabled && !send(id,chat,TelegramBot.message(chat,"💬 "+item.get("message")+(item.get("reply_id")==null?"":"\n"+gateway.site+conversation(item)))))return;
@@ -379,7 +388,7 @@ public class LilyNews {
     }
     if(link.containsKey("chapter_delivery") && num(link,"chapter_delivery")==0)return;
     int sent=0;
-    for(var item:db.queryForList(ITEMS+" and n.id>? and n.created>=? order by n.id limit 40",
+    for(var item:db.queryForList(ITEMS+" and not n.routed and n.id>? and n.created>=? order by n.id limit 40",
           id,link.get("delivered"),link.get("connected"))) {
       String label=(String)item.get("label");
       if(eligible((int)num(link,"mask"),item) && Releases.compare(label,(String)item.get("chapter"))>0) {

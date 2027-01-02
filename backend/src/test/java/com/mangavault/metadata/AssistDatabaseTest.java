@@ -26,6 +26,7 @@ class AssistDatabaseTest {
   }
   @Autowired JdbcTemplate db;
   @Autowired MatchAssist assist;
+  @Autowired ReviewJobs jobs;
   @MockitoBean MangaBaka provider;
 
   @Test @WithMockUser(username="admin")
@@ -41,6 +42,19 @@ class AssistDatabaseTest {
     when(provider.candidates("Jade lantern")).thenReturn(MatchAssistTest.hits("Jade lantern","manga",102));
     var queue=assist.queue();
     assertEquals(2,queue.size());
+    var job=jobs.start(new ReviewJobs.StartReview(null,0,true));
+    var first=queue.getFirst();
+    var step=new ReviewJobs.ReviewStep(job.run(),0,first.id(),first.revision());
+    var original=jobs.step(step);
+    assertEquals(1,jobs.job().checked());
+    assertNotNull(original.token());
+    var replay=jobs.step(step);
+    assertNotNull(replay.token());
+    assertNotEquals(original.token(),replay.token());
+    verify(provider,times(1)).candidates("Glass garden");
+    assertThrows(IllegalArgumentException.class,()->jobs.start(new ReviewJobs.StartReview(null,0,true)));
+    jobs.discard(new ReviewJobs.CancelReview(job.run()));
+    assertThrows(IllegalArgumentException.class,()->jobs.step(step));
     var tokens=queue.stream().map(i->assist.preview(new Check(i.id(),i.revision())).token()).toList();
     assertTrue(tokens.stream().allMatch(Objects::nonNull));
     assertEquals(0,count("catalogue"));

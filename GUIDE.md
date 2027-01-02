@@ -1,5 +1,23 @@
 # Glypharyn · Reader and operator guide
 
+## Choosing where to read
+
+Under **Released chapters**, choose a title source or select a different one on a chapter. Auto clears only the choice beside it. These controls appear for eligible linked feeds. If a title source fails, an equivalent verified link may open instead. An individual chapter always asks before switching. Choosing a link once leaves your preference and progress alone.
+
+In **Admin → Source Manager**, find and select an edition. Open **Reading defaults**, choose a title source or a chapter and select **Apply for everyone**. Check the language first. Personal choices take priority. Choose Auto and apply to clear that default.
+
+## Saving a position and recording reading
+
+Adding a title or importing a list saves your current position. A saved 158 alone earns zero chapters. If you read from the beginning today, select that option when adding the title. Use the batch checkbox only if that is true for every new title.
+
+Open a title and choose **Reading progress → Log reading today**. Enter the last chapter and how many you just read. From 100 to 158, enter 158 and 58. If only the last eight were new reading, enter 158 and 8. With a known chapter list the count must agree with that sequence. Use **Fix a mistake** to move without new credit. Under **Start reading from chapter**, set an optional first chapter before starting. Marking a chapter fills known earlier chapters in that pass. Unmarking it also clears later ones.
+
+In Lily use the title’s reread controls and copy the current command with its revision. For example, `/reread #42@7 report 158 / 58` logs ordinary reading. A stale command has no effect. A reader report contributes to statistics even when chapter coverage is unknown. It creates no chapter links. See [reading rules](docs/READING_AND_SOURCES.md) for details.
+
+## Reading alerts
+
+Open Settings → Lily’s updates → Reading alerts & schedules. Choose the channel, select alert types and set quiet hours. Try /challenge in Lily for an optional monthly goal. To organize related novels, try “Show completed manhwa”, “Only those rated above four”, “Which have novels?” and “Add the unread novels to Originals”. Check the suggested editions before confirming. The search uses local titles and aliases and does not prove an adaptation relationship. See [reading delivery and verification](docs/READING_DELIVERY.md).
+
 ## Getting started
 
 New readers can skip the welcome tour or pick up from the last saved step. Every reader can open **Settings → Welcome tour → Replay welcome tour** at any time, including after finishing or skipping. Replay starts at the beginning and leaves your saved step alone. The sample story never enters your library. Open **Settings → Account → Profile & password** to manage your name, picture and password in place.
@@ -31,7 +49,7 @@ Completed and Dropped leave Chapter Manager. A completed title can still receive
 | --- | --- |
 | **Project Glypharyn** | Website, catalogue, identity, permissions, reader data and recovery |
 | **Project Lily** | Lily the Librarian, private Telegram commands, progress and notifications |
-| **Project Moriarty** | Optional [search, guidance, Taste Analysis and assisted review](#using-moriarty) in the V28 development build |
+| **Project Moriarty** | Optional [search, guidance, Taste Analysis and assisted review](#using-moriarty) in the V29 development build |
 
 [Architecture](ARCHITECTURE.md) · [Roadmap](ROADMAP.md) · [Changes](CHANGELOG.md) · [Provider review](PROVIDERS.md) · [Verification](TESTING.md)
 
@@ -69,7 +87,7 @@ Unlinked, paused and blocked chats receive only a generic verification prompt. T
 
 Send `Garden 10`, forward a post headed **Garden** with **Chapter 10** underneath, or forward a PDF named `[ch010] Garden.pdf`. Lily uses the text, caption or filename. She does not download the file. Check the title and edition, then tap **Save chapter** within five minutes. If your position was 5, the reply shows **5 → 10** and a gain of 5. A new preview replaces the old one. Tap **Cancel** or send `/cancel` to discard it. A conflicting web edit requires a new preview.
 
-When a forwarded title is missing, Lily previews its name and chapter. Check both and tap **Add & save** within five minutes to create it at that position. Cancel incorrect guesses and type the corrected title and chapter. Similar names may require choosing an existing edition. Reading History identifies new website and Telegram changes. Older manual changes have an unknown origin.
+When a forwarded title is missing, Lily previews its name and chapter. Check both and tap **Save position only** within five minutes to create it at that position. Choose **Read from start today** only if you read the whole range today. Cancel incorrect guesses and type the corrected title and chapter. Similar names may require choosing an existing edition. Reading History identifies new website and Telegram changes. Older manual changes have an unknown origin.
 
 | Send in a linked private chat | Result |
 | --- | --- |
@@ -102,7 +120,7 @@ Administrator chats also support `/unlink` to disconnect their own chat after a 
 
 Use **Settings → Telegram** to rename, pause, resume or disconnect chats. Combine **Favorites**, **Bookmarks**, **Custom list** and any number of reading statuses. Turn **Full library** off to restore your saved choices. Tapping another option while Full library is on restores those choices and toggles that option. In **Advanced**, mute chapters for a title across lists. Comments and account notices remain separate. Dropped also pauses replies. Completed can still receive chapter alerts. Use **Alert details** in Lily to see the active selection, exclusions and chat state. Under **Tracking**, search for a library title and choose **Track**. Saved titles outside the library need a supported feed to receive alerts. A new listing can include a direct reader link. **Choose reader** looks for alternatives for that chapter. Availability depends on the feed, English reader coverage and any private reader pattern. No link is guessed from a catalogue total. Telegram and external search services receive the information you send them.
 
-The monthly recap is enabled by default. It counts active days, titles and positive chapter changes between known numbers in your account time zone. It skips imports and undone edits. It compares the completed month to its predecessor on the next active check. A first position is a starting point. A jump is an estimate of reading activity. For example 0 → 50 → 20 → 21 → 50 → 51 gives 81 forward steps and ends at 51. Edits include backward moves. A correction can overlap an earlier jump, so this figure cannot tell you how many distinct chapters you have read.
+The monthly recap is enabled by default. It counts chapters with active credit on the dates you read them. An ongoing month compares the elapsed days with the same number of days in the previous month, up to its end. A finished month compares full months. Corrections remove the affected credit. For example 0 → 50 → 20 → 21 → 50 → 51 leaves 51 chapters credited. Undoing the last update leaves 50. Each separate reread earns its own credit.
 
 In `/admin`, active errors include enabled release feeds in use and failing active managed sources. A cached error marked **unused** belongs to a feed outside the current polling list. No cleanup is needed. A disabled source stays paused. For an active failure check the site and series, allow the indicated retry time during active use, then check again. See **Source Manager** for managed feeds. Never enable a provider without permission.
 
@@ -302,11 +320,15 @@ Use the arrow beside a sort field to reverse it. Choose a page number or enter i
 
 The chapter label stores the exact text such as 12.5 or Special A. Position controls the record order. History tracks changes to your reading position. The cover picker accepts images up to 8 MiB and saves a resized JPEG in the library and JSON backup.
 
+## Check chapter links
+
+Open **Compare chapter coverage** on a title. The counts refer to loaded chapters, including links from the main list and additional English matches. **Show gaps** narrows the list to chapters without a usable link. Where available, load older chapters or change the reading source. A range such as 0–6 remains a single label. Changing this filter never edits progress.
+
 ## Assisted matching
 
 **Checking** means a background lookup is queued or awaiting retry. **Suggested matches** contains provisional links waiting for confirmation. **Later** holds titles you set aside.
 
-In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Pick a starting group and check up to 12 titles. Online lookups send each title to the enabled catalogue sources. Pause finishes the current lookup. Leave this page to discard unsaved previews.
+In **Match Review**, choose **Review in batches**. This list covers all your unlinked titles ready for review, regardless of the filters below. Already linked titles, background checks and entries in Later stay out. Review a group or choose the whole queue. The app works through groups of up to 12. Online lookups send each title to the enabled catalogue sources. Pause finishes the current lookup. Choose **Discard scan** to start over. If you navigate away, return in the same tab and choose **Restore** while the preview is still in memory. The list is checked again before resuming. Changes to a checked entry invalidate the preview. Selections and confirmations always start empty. Reloading the tab or signing out clears the preview.
 
 Compare the proposed name, alternative title, edition, author and chapter count. A close spelling is only a suggestion. Even a unique exact name can describe a different adaptation. Use **Compare & choose** to pick a specific result in the dialog. **Search manually** opens a full editor in place. Its **Use match** action saves that one entry immediately. Leave uncertain rows unchecked. Select the matches you want, choose **Review selection**, then **Confirm links**. No scan automatically accepts a suggestion. Saved names and chapter labels stay intact.
 
@@ -324,17 +346,34 @@ See [reading progress and edition sources](docs/READING_AND_SOURCES.md) for the 
 
 ## Using Moriarty
 
-**Settings → Moriarty → My account** controls your own access, including when you are an administrator. **Admin panel → Moriarty → Everyone** lets an administrator pause or resume the service for everyone. Pausing preserves each reader’s choice. The V28 development build starts paused. Look for **Moriarty** in the sidebar or open **Settings → Moriarty → Ask Moriarty**. Choose **Guide** for a four-step introduction. Skip it or replay it whenever you like. Lily’s welcome tour and Telegram commands remain independent.
+Everyone has **Settings → Moriarty → My account**. Administrators also have **Admin panel → Moriarty → Everyone**. Pausing everyone preserves individual choices. Turn **Use external AI** off for local help. Read the privacy page for details.
 
-- Try “Find completed fantasy manhwa” or “Find” followed by an alternate title. The search checks recent catalogue records. Follow a result into Discover to check the edition. A short follow-up such as “completed” narrows the previous search. For a broader search use ordinary Discover.
-- Ask “My picks”, “My stats”, “My unread”, “My favourites” or “My completed”. Unread here means no saved chapter, excluding Completed and Dropped. Select an existing collection and check the titles before confirming. Create a collection in Collections first if necessary.
-- In Discover, For You or Trending, open a title outside your library and choose **Taste Analysis**. Click the percentage again to reopen the evidence. Sparse evidence produces no number. Personal fit leaves public chart positions unchanged.
-- In Match Review, scan a batch and inspect repeated targets, edition alternatives and unusual labels. Ask for a second opinion on one preview or several together. Check the reasons against the actual edition. Select the matches and confirm. Use **Settings → Moriarty → Action history & undo** to reverse one, selected or all eligible changes in a batch. A subsequent edit can block undo. Check the current title before making a new change.
-- Clear the conversation using the reset button or close the dialog. Disable personal analysis to keep general guidance and catalogue search. External analysis is a separate permission and requires an explicit request each time. Turning assistance off clears that permission. Existing collection memberships and links remain. History stays accessible.
-- From Library, type a filter and open **Search my shelf**. Try “My library unread fantasy” or “My library completed manga”. Only your shelf is searched. Open a collection and select **Suggest additions** to begin with unread titles. Choose a destination before saving. Analytics and Chapter Manager also offer personal shortcuts.
-- Ask “Unread chapters” to compare saved progress with indexed releases. Use “Compare Title A vs Title B”, “Compare the first two”, “Similar to Title A” or “Adaptations of Title A”. Replace the example names with exact titles. A shared name does not establish an adaptation.
-- In **For You** choose **Explain my picks** and send the suggested question. Use thumbs on ordinary For You cards to influence later estimates. In **Trending** choose **Find my matches on this page** for a separate local summary. Filters change the titles included.
-- Try “Find completed novels without romance”. If an external search finds no direct match, it can suggest related themes. Check the suggested terms before choosing a title.
-- In the chapter list, **Compare chapter coverage** explains specials and possible shifts. Missing links reflect loaded coverage. Unresolved rows need more evidence. Verify the selected edition before using a reader-supplied template. Opening a chapter leaves progress unchanged.
+Open the Professor emblem and ask “How do I connect Lily?” or “How many chapters did I read this month?” or use **Ask about this title**. Closing the panel keeps the current conversation in this tab until it expires. Clear it to start fresh. Find the guide, action history and eligible undo choices in Settings. Check proposed changes before approving. Review a stale proposal again.
 
-If assistance is paused, continue using Discover, For You, Chapter Manager and ordinary matching. See [operator troubleshooting](docs/MORIARTY.md#troubleshooting) for missing controls.
+In a search result, open **Compare titles** and choose two or three editions. Check their listed themes, creators and publication details. **Compare my fit** uses your Taste Analysis when available. Moriarty suggests a starting point only when all the selected titles have estimates and one has a clear lead with at least 60% fit.
+
+Ask for **Unread chapters** and open **Plan a reading session**. Choose a chapter budget to see the shortest gaps first. These estimates use whole chapter numbers from the returned titles. Check special numbering and missing translations on the title page. Planning never marks anything read.
+
+## Lily on Telegram
+
+Use /start to find shortcuts, /lookup for a chapter, /session followed by a title to start reading and /batch for several updates. Review the proposed chapter changes before saving. Use /discard to abandon a pending batch. /forgotten looks for older titles, /mystery hides a pick until /reveal, and /why helps inspect alert eligibility. Use /professor to ask for help when available and /lily to return. Ordinary commands are available without an inference provider.
+
+Administrators can use **Admin panel → Lily** to adjust conversational help and the Professor handoff, inspect Telegram attempts and open shared model settings. Linked reader controls remain separate from model review. The quill and book identify Lily in the website interface.
+
+### Correcting a reading report
+
+Open **Reading progress → Fix a mistake** and enter the last chapter you actually finished. A known sequence fills or clears intervening chapters automatically. If an earlier report covered eight chapters and only five still count, enter **5** when asked. The other three come off the original day. Choose **Undo correction** to restore it.
+
+In Lily, use the revision shown by the title controls. Use `fix` for ordinary reading or `correct` for a separate reread. Supply a suffix such as ` / 5` only if Lily asks how many remain. An explicit reread count uses a command such as `read Winter special / 8`. A saved starting position by itself adds no activity.
+
+### Reviewing a verified report
+
+Open a title’s reading history and choose **Recheck evidence** beside the report. Compare any changed labels, ordering or missing chapters with the linked edition. A matching list can still contain a provider error. Rechecking leaves all reading records and totals intact.
+
+### Correcting progress across several reading days
+
+Use **Fix a mistake** and enter the correct chapter. When the chapter order is clear, Glypharyn adjusts activity automatically. If the order is unclear, choose the report that contains the corrected chapter and enter how many chapters in that report are still read. Use the endpoint to distinguish two reports on the same date. Earlier reports keep their credit. Later ones lose their credit but remain in history. **Undo correction** restores all of them together.
+
+In Lily, use the correction command shown for the title. If Lily lists several reports, append ` / 2 / 5` to keep five chapters from report number two. Follow the page commands for longer lists. For one report, append just ` / 5`. Tap **Undo** to restore the previous progress.
+
+If your position is correct but you overcounted a day, choose **Fix a reported count** instead. Check the date, original credit, current credit and totals. Save the lower number or cancel. The chapters and other days stay as they were. In Lily, open the title's reread controls and choose **Fix a reported count** or **Fix a reread count**. Use the report number and remaining count shown in the example. Review the changes and apply them only if the date and amounts are right.

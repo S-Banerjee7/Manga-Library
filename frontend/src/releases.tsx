@@ -36,13 +36,16 @@ export const publications: Record<string, string> = {
 export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
 import {Explain,useMoriarty} from "./Moriarty";
-import { coverage,joinChapters, type Chapter } from "./chapterLinks";
+import { resolveCoverage, type Chapter } from "./chapterLinks";
+import { SourceChoice, type DestinationPanel } from "./Destinations";
 type Feed = {
+  destinations?:DestinationPanel|null;
   saved?:EnglishPage;
   enabled: boolean;
   url?: string;
   items: Chapter[];
   readLabels: string[];
+  coverage?:string;
   more: boolean;
 };
 type EnglishPage = { conflicts?:string[]; series?: string; items: Chapter[]; more: boolean };
@@ -73,6 +76,9 @@ export function TitleDialog({
     [disabled, disable] = useState(e?.feed === "off");
   const [readerPattern, pattern] = useState(e?.reader_pattern || "");
   const [through, setThrough] = useState("");
+  const [format, setFormat] = useState("");
+  const [position, setPosition] = useState("");
+  const saving = useUI((s) => s.saving);
   const [manual, labels] = useState(initial),
     [loading, busy] = useState(false);
   const [fields, set] = useState<Lookup>({
@@ -129,11 +135,14 @@ export function TitleDialog({
         className="stack"
         onSubmit={async (ev) => {
           ev.preventDefault();
-          const chapter = new FormData(ev.currentTarget).get("chapter");
+          const form = new FormData(ev.currentTarget);
+          const chapter = form.get("chapter");
           const result = await save(
             e ? "library/" + e.id + "/details" : "titles",
             {
               ...fields,
+              format: e ? undefined : format || null,
+              readNow: !e && form.get("intent") === "now",
               genre: e && !looked ? null : fields.genre,
               tags: e && !looked ? null : fields.tags,
               chapter,
@@ -148,6 +157,10 @@ export function TitleDialog({
             e ? "PUT" : "POST",
             e ? "Updated title" : "Added to library",
           );
+          if (!e && result && (typeof result !== "number" || !Number.isSafeInteger(result) || result < 1)) {
+            notify("Check your library before trying again.");
+            return;
+          }
           if (result) {
             close();
             if (!e) nav("/title/" + result);
@@ -176,8 +189,21 @@ export function TitleDialog({
             </label>
             <label>
               Current chapter
-              <input name="chapter" maxLength={100} placeholder="Last read" />
+              <input name="chapter" maxLength={100} placeholder="Last read" value={position} onChange={ev=>setPosition(ev.target.value)} />
             </label>
+            <label>Format
+              <select name="format" value={format} onChange={ev=>setFormat(ev.target.value)}>
+                <option value="">Automatic</option>
+                {["Manga","Manhwa","Manhua","Novel","Other","OEL"].map(name=>
+                  <option key={name} value={name.toLowerCase()}>{name}</option>)}
+              </select>
+            </label>
+            {position.trim() && <label>Starting position
+              <select name="intent" defaultValue="prior">
+                <option value="prior">Save position only</option>
+                <option value="now">I read from the start through here today</option>
+              </select>
+            </label>}
           </div>
         )}
         <div className="sourceBox stack small">
@@ -325,11 +351,11 @@ export function TitleDialog({
         <label>
           Publication status
           <select
-            value={fields.publication}
+            value={fields.publication==="ongoing"?"releasing":fields.publication}
             onChange={(ev) => set({ ...fields, publication: ev.target.value })}
           >
             <option value="">Use catalogue status</option>
-            {Object.entries(publications).map(([k, v]) => (
+            {Object.entries(publications).filter(([key])=>key!=="ongoing").map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -363,7 +389,7 @@ export function TitleDialog({
             Use catalogue cover
           </button>
         )}
-        <Button disabled={loading}>
+        <Button disabled={loading || saving}>
           {e ? "Save source & details" : "Add to library"}
         </Button>
       </form>
@@ -420,10 +446,12 @@ export function Latest({
   );
 }
 export function Releases({ e }: { e: Entry }) {
+  useEffect(()=>{if(window.location.hash==="#chapters")document.getElementById("chapters")?.scrollIntoView({block:"start"})},[e.id]);
   const policy=useMoriarty();
   const path = "library/" + e.id + "/releases",
     auto = !!e.feed && /^(mu|dex|nu|wt|mad):/.test(e.feed);
   const [edit, show] = useState(false),
+    [gaps, showGaps] = useState(false),
     [q, filter] = useState(""),
     [reverse, flip] = useState(false),
     [limit, expand] = useState(100);
@@ -443,7 +471,7 @@ export function Releases({ e }: { e: Entry }) {
     void client.invalidateQueries({ queryKey: [path] });
   }, [e.checked, e.feed, path]);
   const stored=data?.saved;
-  const covered=stored?.series&&!!data?.items.length&&joinChapters(data.items,stored.items).every(r=>r.readerUrl)
+  const covered=stored?.series&&!!data?.items.length&&resolveCoverage(data.items,[stored],false).rows.every(r=>r.readerUrl)
   const supplement = !covered&&!!enabled && e.format !== "novel" &&
     (!!e.feed?.startsWith("mu:") || (!e.feed && (e.manga || 0)>0)) &&
     (!data?.items.length || data.items.some(row=>!row.readerUrl));
@@ -462,12 +490,15 @@ export function Releases({ e }: { e: Entry }) {
   const primary = data?.items || [];
   const sources=[...(pages||[]),...(saved?[saved]:[])];
   const conflict=sources.some(s=>s.series && s.series!==readerSeries)||!!(saved&&!saved.series);
-  const blocked=new Set(sources.flatMap(page=>page.conflicts||[]));
-  const english=conflict?[]:sources.flatMap(page=>page.series===readerSeries?page.items:[]).filter(r=>!blocked.has(r.label));
-  const flags=coverage(primary,english);
-  const uncertain=conflict||flags.some(v=>/shift|Inconsistent/.test(v));
-  const rows = joinChapters(primary,uncertain?[]:english);
-  const linked = rows.filter(r=>r.readerUrl).length;
+  const {rows:rawRows,fromSource,added,blocked,disputed,flags,uncertain,english}=
+    resolveCoverage(primary,sources,conflict);
+  // A supplemental page must never bypass an explicit chapter decision.
+  const decisions=new Map(data?.destinations?.decisions.map(d=>[d.label,d]));
+  const rows=rawRows.map(row=>decisions.has(row.label)?{...row,readerUrl:decisions.get(row.label)?.url??null}:row);
+  const linked=rows.filter(row=>row.readerUrl).length;
+  const checking=!!data?.more || (supplement && (readers.isFetching||readers.hasNextPage||readers.isError));
+  const gapsOnly=gaps && linked<rows.length;
+  useEffect(()=>{showGaps(false)},[e.id,e.feed]);
   useEffect(()=>{
     // For a typical series, cover older chapters without fetching the whole archive.
     if (supplement && readers.hasNextPage && !readers.isFetching && !readers.isError &&
@@ -476,7 +507,7 @@ export function Releases({ e }: { e: Entry }) {
   }, [supplement, readers.hasNextPage, readers.isFetching, readers.isError, pages?.length,
       primary.length, linked, readers.fetchNextPage]);
   const matches = rows.filter((r) =>
-      (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
+      (!gapsOnly||!r.readerUrl) && (r.label + " " + r.title).toLowerCase().includes(q.toLowerCase()),
     );
   if (reverse) matches.reverse();
   const readLabels = new Set(data?.readLabels);
@@ -493,10 +524,12 @@ export function Releases({ e }: { e: Entry }) {
           ? "Manual list"
           : "No source yet";
   return (
-    <section className="panel stack releases">
+    <section id="chapters" style={{scrollMarginTop:"6rem"}} className="panel stack releases">
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
+          <SourceChoice panel={data?.destinations} id={e.id}/>
+          {data && <small>Chapter coverage · {data.coverage==="verified"?"Verified list":"Unknown"}</small>}
           {e.feed && /^(nu|mad):/.test(e.feed) &&
             <small>Recent listings only. Older chapters may be missing.</small>}
           <p>
@@ -608,16 +641,30 @@ export function Releases({ e }: { e: Entry }) {
               : !supplement && "No chapter links yet. Add a series or chapter link under Edit source & details."}
             {e.reader_pattern && " Some links use the site you chose. Check the address before opening."}
           </small>
-          {policy?.review&&policy.personal&&<details className="caseEvidence">
+          <details className="caseEvidence">
             <summary>Compare chapter coverage</summary>
-            <Explain key={e.id} focus="chapters" subject={e.id}/>
-            <p>{primary.length} source labels · {new Set(english.map(r=>r.label)).size} English labels · {blocked.size} conflicting labels</p>
-            {flags.length>0&&<p>{flags.join(" · ")}</p>}
-            <small>{uncertain?"Numbering or editions disagree. Supplemental links withheld. ":""}Missing means no destination in the loaded lists. Unresolved means a conflict, incomplete list or pending check. Chapter progress is independent.</small>
-          </details>}
+            {policy?.review&&policy.personal&&<Explain key={e.id} focus="chapters" subject={e.id}/>}
+            <div className="stack small">
+              <strong>{linked} of {rows.length} loaded chapters have links</strong>
+              <small>{fromSource} from the main list · {added} from English matches</small>
+              {blocked.size>0&&<p>Conflicting links for {[...blocked].slice(0,5).join(", ")}{blocked.size>5?" and "+(blocked.size-5)+" more":""}. Choose the edition before relying on these labels.</p>}
+              {uncertain?<p>Edition or numbering differs. Extra links are on hold.</p>:
+                checking?<p>The list is incomplete. Check older chapters before treating gaps as missing.</p>:
+                !english.length&&linked<rows.length&&supplement?<p>No matching English links were found. Check the edition or add a reading source.</p>:null}
+              {flags.length>0&&<small>{flags.join(" · ")}. Original labels are preserved.</small>}
+              {linked<rows.length&&<div className="row wrap">
+                <button type="button" aria-pressed={gapsOnly} onClick={()=>{filter("");expand(100);showGaps(!gapsOnly)}}>
+                  {gapsOnly?"Show all chapters":"Show gaps ("+(rows.length-linked)+")"}
+                </button>
+                <button type="button" onClick={()=>show(true)}>Edit reading source</button>
+              </div>}
+            </div>
+          </details>
+          {gapsOnly&&<button onClick={()=>{filter("");showGaps(false)}}>Showing gaps · Clear filter</button>}
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
+              const decision=decisions.get(r.label);
               const current = e.chapter === r.label;
               const read = current || readLabels.has(r.label);
               const caption = <>{read && <Check size={14} />} Ch. {r.label}{r.title && " · " + r.title}</>;
@@ -632,7 +679,11 @@ export function Releases({ e }: { e: Entry }) {
                       {caption} <ExternalLink size={14}/>
                     </a> : caption}
                   </span>
-                  <small>{r.date} {r.readerUrl?"":uncertain||blocked.has(r.label)||readers.isFetching||readers.hasNextPage||readers.isError||data?.more?"Unresolved":"Missing link"}</small>
+                  <small>{r.date} {r.readerUrl?"":decision?.ask?
+                    <a href={decision.ask} target="_blank" rel="noopener noreferrer">Use {new URL(decision.ask).hostname} once?</a>
+                    :decision?"Source unavailable":uncertain||disputed(r.label)||checking?"Unresolved":"Missing link"}
+                    <SourceChoice panel={data?.destinations} id={e.id} label={r.label}/>
+                  </small>
                   <button
                     disabled={current||e.status==="Dropped"} title={e.status==="Dropped"?"Change status to unlock progress":undefined}
                     onClick={() =>

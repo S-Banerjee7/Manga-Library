@@ -1,12 +1,13 @@
+import {compareThemes,readingPlan} from "./readingTools";
 import { Professor } from "./Professor";
 import { useState, useEffect, useRef } from "react";
 import { Link } from "react-router-dom";
 import { ArrowUp, ChevronDown, RotateCcw, X } from "lucide-react";
-import { useUI, useData, save, request, type Comic } from "./api";
+import { notify, conversationId, useUI, useData, save, request, type Comic } from "./api";
 import "./moriarty.css";
 
 type Policy = {
-  global: boolean;
+  global: boolean; minutes?:number; exchanges?:number;
   enabled: boolean;
   personal: boolean;
   external: boolean;
@@ -26,7 +27,7 @@ export function Explain({focus,subject}:{focus:"taste"|"source"|"chapters"|"cata
   const [note,show]=useState(""),[busy,set]=useState(false);
   if(!policy?.external || (focus==="taste" ? !policy.personal||!policy.taste : !policy.review||focus==="chapters"&&!policy.personal))return null;
   async function explain(){
-    if(!window.confirm("Use external AI for this analysis?"))return;
+
     set(true);
     try{
       const value=await request<Reply>("moriarty/ask","POST",{focus,subject,external:true});
@@ -126,6 +127,68 @@ type Reply = {
   hits?: Comic[];
   entries?: EntryChoice[];
 };
+function CompareResults({hits,personal}:{hits:Comic[];personal:boolean}){
+  const [ids,choose]=useState<number[]>([]);
+  const [fit,setFit]=useState<Record<number,Taste>>({});
+  const [busy,setBusy]=useState(false);
+  const [error,warn]=useState(false);
+  const selected=hits.filter(c=>ids.includes(c.id));
+  const {common,differences}=compareThemes(selected);
+  const scored=selected.filter(c=>fit[c.id]?.score!=null)
+    .sort((a,b)=>fit[b.id].score!-fit[a.id].score!);
+  const best=scored.length===selected.length && scored.length>1 && fit[scored[0].id].score!>=60 &&
+    fit[scored[0].id].score!>fit[scored[1].id].score! ?scored[0]:undefined;
+  async function compare(){
+    warn(false);setBusy(true);
+    try{
+      const pairs=await Promise.all(selected.map(async c=>[c.id,fit[c.id]??await request<Taste>("moriarty/taste/"+c.id)] as const));
+      setFit(Object.fromEntries(pairs));
+    }catch{warn(true)}
+    finally{setBusy(false)}
+  }
+  return <details className="caseEvidence">
+    <summary>Compare titles</summary>
+    <div className="stack small">
+      <small>Choose two or three editions.</small>
+      {hits.map(c=><label key={c.id}><input type="checkbox" checked={ids.includes(c.id)}
+        disabled={busy || (ids.length===3&&!ids.includes(c.id))}
+        onChange={ev=>{warn(false);choose(ev.target.checked?[...ids,c.id]:ids.filter(id=>id!==c.id))}}/>
+        {c.title} · {c.format}</label>)}
+      {selected.length>1&&<>
+        {common.length>0&&<p>Shared themes · {common.join(", ")}</p>}
+        {selected.map((c,i)=><div key={c.id}>
+          <strong>{c.title}</strong>
+          <p>{[c.format,c.authors,c.publication,c.total!=null?c.total+" chapters listed":"",differences[i].join(", ")].filter(Boolean).join(" · ")}</p>
+          {personal&&fit[c.id]&&<small>{fit[c.id].score!=null?fit[c.id].score+"% fit · ":""}
+            {fit[c.id].verdict} {fit[c.id].confidence}</small>}
+        </div>)}
+        {personal&&selected.some(c=>!fit[c.id])&&<button className="casePill" disabled={busy} onClick={compare}>
+          {busy?"Comparing…":"Compare my fit"}</button>}
+        {error&&<small>Fit unavailable. Check the editions and try again.</small>}
+        {personal&&best&&<p>Start with {best.title}. {fit[best.id].matches.slice(0,2).join(" · ")}</p>}
+      </>}
+    </div>
+  </details>
+}
+
+function ReadingPlan({entries,close}:{entries:EntryChoice[];close:()=>void}){
+  const [budget,change]=useState(5);
+  const {plan,unknown,total}=readingPlan(entries,budget);
+  return <details className="caseEvidence">
+    <summary>Plan a reading session</summary>
+    <div className="stack small">
+      <label>Chapter budget<select value={budget} onChange={e=>change(Number(e.target.value))}>
+        {[1,3,5,10,20].map(n=><option key={n}>{n}</option>)}
+      </select></label>
+      {total>0&&<small>About {total} chapters across these results. Shortest gaps first, assuming consecutive numbers.</small>}
+      {plan.map(r=><Link key={r.id} to={"/title/"+r.id} onClick={close}><strong>{r.title}</strong>
+        <small>From Ch. {r.chapter} · Read {r.amount} of about {r.gap}</small></Link>)}
+      {unknown>0&&<small>Check numbering manually for {unknown} of {entries.length} titles.</small>}
+      <small>Links can be incomplete. Planning leaves your progress unchanged.</small>
+    </div>
+  </details>
+}
+
 function Prepare({ entries }: { entries: EntryChoice[] }) {
   const { data } = useData<Record<string, number>>("collections");
   const [name, set] = useState(""),
@@ -204,69 +267,123 @@ function Prepare({ entries }: { entries: EntryChoice[] }) {
 const steps = [
   [
     "A second opinion",
-    "I’m Moriarty. I compare catalogue evidence. Lily still looks after your Telegram library. Try “Find fantasy manhwa” or “My unread” here.",
+    "Try “Find fantasy manhwa”. Choose Compare titles to look at two or three editions, or ask about a single result.",
   ],
   [
     "Read the evidence",
-    "Open a new title from Discover, For You or Trending and select Taste Analysis. The percentage estimates fit. In Trending, find your matches without moving the chart. In For You, ask why a pick fits.",
+    "Open Taste Analysis for a personal estimate. Ask “Unread chapters” and choose Plan a reading session to fit a few chapters into your day.",
   ],
   [
     "Retain control",
     "Choose titles before confirming a collection or match. Review and undo eligible changes in Settings → Moriarty. A later edit protects that title.",
   ],
   [
-    "Private by default",
-    "Ask locally or choose external AI. Change your preferences in Settings any time.",
+    "Your choices",
+    "Change external AI in Settings. Start a new conversation to clear the current one.",
   ],
 ];
 function Tour({ close }: { close: () => void }) {
   const [step, advance] = useState(0);
   return (
-    <section className="caseEvidence stack" aria-live="polite">
-      {step === 0 && <Professor portrait />}
+    <section className="caseEvidence caseGuide stack" aria-live="polite">
+      <Professor portrait />
       <small>
         FIELD GUIDE · {step + 1} / {steps.length}
       </small>
-      <h3>{steps[step][0]}</h3>
-      <p>{steps[step][1]}</p>
+      <div className="caseGuideText">
+        {steps.map(([heading,body],i)=><div key={heading} aria-hidden={step!==i}>
+          <h3>{heading}</h3><p>{body}</p>
+        </div>)}
+      </div>
       <div className="row between">
-        <button onClick={close}>Skip guide</button>
+        <button onClick={close}>Skip</button><button disabled={!step} onClick={()=>advance(step-1)}>Previous</button>
         <button
           className="casePill"
           onClick={() =>
             step === steps.length - 1 ? close() : advance(step + 1)
           }
         >
-          {step === steps.length - 1 ? "Finish" : "Continue"}
+          {step === steps.length - 1 ? "Finish" : "Next"}
         </button>
       </div>
     </section>
   );
 }
+type Exchange={q:string;prompt?:string;reply:Reply};
+function recentQuestions(thread:Exchange[]){
+  const recent=thread.slice(-3).map(t=>t.prompt??t.q);
+  // Keep an older search with its exclusions, without sending an old transcript.
+  const search=thread.slice(0,-3).findLast(t=>t.reply.hits?.length);
+  if(search)recent.unshift((search.prompt??search.q).slice(0,160));
+  return recent;
+}
+const memoryKey="glypharyn.conversation";
+function recalled(owner:string,subject:number|undefined,minutes:number,limit:number):{
+  thread:Exchange[];at:number;context?:number;focusName?:string;
+}{
+  if(!conversationId())return {thread:[],at:0};
+  try{
+    const old=JSON.parse(sessionStorage.getItem(memoryKey)||"null");
+    if(!old)return {thread:[],at:0};
+    if(old.owner!==owner || !(Date.now()-old.at<Math.min(old.ttl,minutes*60000))){
+      sessionStorage.removeItem(memoryKey);
+    }else if(Array.isArray(old.thread) && (subject===undefined || old.context===subject)){
+      return {at:old.at,thread:old.thread.slice(-limit),context:old.context,focusName:old.focusName};
+    }
+  }catch{ /* Browser storage may be disabled. */ }
+  return {thread:[],at:0};
+}
 export function Assistant({
-  initial = "",
+  initial = "", subject, title,
   close,
 }: {
-  initial?: string;
+  initial?: string; subject?:number; title?:string;
   close: () => void;
 }) {
   const policy = useMoriarty();
   const ref = useRef<HTMLDialogElement>(null);
+  const owner=[conversationId(),policy?.personal,policy?.external].join(":");
+  const [initialHistory]=useState(()=>recalled(owner,subject,policy?.minutes??120,policy?.exchanges??20));
   const [question, type] = useState(initial),
     [busy, wait] = useState(false),
-    [tour, guide] = useState(false);
-  const [thread, set] = useState<{ q: string; reply: Reply }[]>([]);
+    [context, scopeTitle]=useState(subject??(initial?undefined:initialHistory.context));
+  const [focusName,renameFocus]=useState(title??initialHistory.focusName);
+  const scope=[conversationId(),context??"general",policy?.personal,policy?.external].join(":");
+
+  const snapshot=useRef(initial && subject==null && initialHistory.context!=null?{at:0,thread:[] as Exchange[]}:initialHistory);
+  const [thread, set] = useState<Exchange[]>(snapshot.current.thread);
   const version = useRef(0);
   const log = useRef<HTMLDivElement>(null);
+  const currentScope=useRef(scope);
+  useEffect(()=>{
+    if(currentScope.current!==scope){
+      currentScope.current=scope;
+      clear();
+    }
+  },[scope]);
   function clear() {
     version.current++;
+    snapshot.current={thread:[],at:0};
+    try{sessionStorage.removeItem(memoryKey)}catch{}
     set([]);
     type("");
     wait(false);
   }
   useEffect(() => {
-    ref.current?.showModal();
+    const dialog=ref.current;
+    dialog?.showModal();
+    const viewport=window.visualViewport;
+    function fit(){
+      if(!dialog||!viewport)return;
+      dialog.style.setProperty("--available-height",viewport.height+"px");
+      dialog.style.setProperty("--visible-top",viewport.offsetTop+"px");
+    }
+    fit();
+    viewport?.addEventListener("resize",fit);
+    viewport?.addEventListener("scroll",fit);
     return () => {
+      viewport?.removeEventListener("resize",fit);
+      viewport?.removeEventListener("scroll",fit);
       version.current++;
     };
   }, []);
@@ -276,13 +393,14 @@ export function Assistant({
   useEffect(() => {
     if (!thread.length) return;
     log.current?.scrollTo({ top: log.current.scrollHeight });
-    const timer = setTimeout(clear, 15 * 60 * 1000);
+    const timer = setTimeout(()=>{clear();scopeTitle(undefined);renameFocus(undefined)}, Math.max(0,snapshot.current.at+(policy?.minutes??120)*60000-Date.now()));
     return () => clearTimeout(timer);
-  }, [thread]);
-  async function ask(text: string, external = false) {
+  }, [thread,policy?.minutes]);
+  async function ask(text: string, external = !!policy?.external) {
     if (!text.trim() || busy) return;
     const ticket = ++version.current;
-    const previous = thread.at(-1);
+    const previous=thread.findLast(turn=>turn.reply.hits?.length);
+    const lastSearch=previous?.prompt??previous?.q??"";
     const query =
       previous?.reply.hits?.length &&
       /^compare (the )?(first two|them)$/i.test(text.trim()) &&
@@ -296,23 +414,34 @@ export function Assistant({
               text.trim(),
             ) &&
             previous.reply.hits?.length
-          ? (previous.q + " " + text.trim().split(" ").at(-1)).slice(0, 240)
+          ? (lastSearch + " " + text.trim().split(" ").at(-1))
+          : previous?.reply.hits?.length && /^(remove .*?with |without |exclude |no )/i.test(text.trim())
+          ? (lastSearch+" without "+text.trim().replace(/^(remove .*?with |without |exclude |no )/i,""))
           : text.trim();
-    if(external&&!window.confirm("Use external AI for this question?"))return;
+
+    if(query.length>240){
+      notify("Try a shorter question.");
+      return;
+    }
     wait(true);
     type("");
     let reply: Reply;
     try {
       reply = await request<Reply>("moriarty/ask", "POST", {
         text: query,
-        focus: external?"chat":undefined,
+        focus:"chat",subject:context,
+        previous:recentQuestions(thread),
+        candidates:context==null?previous?.reply.hits?.map(h=>h.id).slice(0,8):undefined,
         external,
       });
     } catch (e) {
       reply = { answer: (e as Error).message };
     }
     if (ticket === version.current) {
-      set((t) => [...t.slice(-5), { q: query, reply }]);
+      const next=[...thread,{q:text.trim(),prompt:query,reply}].slice(-(policy?.exchanges??20));
+      snapshot.current={thread:next,at:Date.now()};
+      if(conversationId())try{sessionStorage.setItem(memoryKey,JSON.stringify({...snapshot.current,owner,context,focusName,ttl:(policy?.minutes??120)*60000}))}catch{}
+      set(next);
       wait(false);
     }
   }
@@ -332,10 +461,8 @@ export function Assistant({
             <Signature /> Moriarty
           </h2>
           <div className="row">
-            <button onClick={() => guide(!tour)}>
-              {tour ? "Chat" : "Guide"}
-            </button>
-            <button aria-label="Clear conversation" onClick={clear}>
+
+            <button aria-label="New conversation" title="New conversation" onClick={()=>{clear();scopeTitle(undefined);renameFocus(undefined)}}>
               <RotateCcw />
             </button>
             <button onClick={close} aria-label="Close Moriarty">
@@ -343,9 +470,7 @@ export function Assistant({
             </button>
           </div>
         </div>
-        {tour ? (
-          <Tour close={() => guide(false)} />
-        ) : (
+        {context!=null&&<button className="caseScope" aria-label="Leave title conversation" onClick={()=>{clear();scopeTitle(undefined);renameFocus(undefined)}}>{focusName} ×</button>}
           <>
             <div className="caseLog stack" ref={log} role="log">
               {!thread.length && (
@@ -379,12 +504,14 @@ export function Assistant({
               )}
               {thread.map(({ q, reply }, i) => (
                 <article className="stack small" key={i + q}>
-                  <small>{q}</small>
+                  <small className="caseQuestion">{q}</small>
                   {reply.assisted&&<small>AI interpretation · Check against the records below</small>}
                   <p>{reply.answer}</p>
+                  {reply.hits && reply.hits.length>1&&<CompareResults hits={reply.hits} personal={!!(policy?.personal&&policy.taste)}/>}
+                  {policy?.personal && reply.entries?.some(e=>e.latest)&&<ReadingPlan entries={reply.entries} close={close}/>}
                   {reply.hits?.map((c,index) => (
+                    <div className="caseHit" key={c.id}>
                     <Link
-                      key={c.id}
                       onClick={close}
                       to={
                         "/discover/" +
@@ -394,9 +521,14 @@ export function Assistant({
                         "&cached=true"
                       }
                     >
-                      {c.title} · {c.format}
+                      <strong>{c.title}</strong><small>{c.format}</small>
                       <small>{reply.notes?.[index] || c.reason || c.genres}</small>
                     </Link>
+                    <button type="button" aria-label={"Ask about "+c.title} disabled={busy} onClick={()=>{
+                      clear();scopeTitle(c.id);renameFocus(c.title);
+                      ref.current?.querySelector("input")?.focus();
+                    }}>Ask about this title</button>
+                    </div>
                   ))}
                   {reply.entries && policy?.personal && (
                     <Prepare entries={reply.entries} />
@@ -428,37 +560,22 @@ export function Assistant({
               <button
                 className="casePill"
                 disabled={busy || !question.trim()}
-                aria-label="Ask locally"
+                aria-label="Send question"
               >
                 <ArrowUp />
               </button>
             </form>
-            {policy?.external && (
-              <button
-                disabled={busy || !question.trim()}
-                onClick={() => ask(question, true)}
-              >
-                Ask with external analysis
-              </button>
-            )}
-            <small>
-              Temporary · Closing clears the conversation.{" "}
-              <Link onClick={close} to="/settings#moriarty">
-                Privacy & history
-              </Link>
-            </small>
           </>
-        )}
       </section>
     </dialog>
   );
 }
 export function AskButton({
-  initial = "",
+  initial = "", subject, title,
   label = "Ask Moriarty",
   personal = false,
 }: {
-  initial?: string;
+  initial?: string; subject?:number; title?:string;
   label?: string;
   personal?:boolean;
 }) {
@@ -474,7 +591,7 @@ export function AskButton({
       {open && (
         <Assistant
           key={String(policy.personal)}
-          initial={initial}
+          initial={initial} subject={subject} title={title}
           close={() => set(false)}
         />
       )}
@@ -584,27 +701,27 @@ export function MoriartyPower({global=false,enabled,change,disabled=false}:{
 }
 export function MoriartySettings() {
   const { data: p } = useData<Policy>("moriarty");
-  const [history, open] = useState(false);
+  const [history, open] = useState(false), [guide,showGuide]=useState(false);
   const busy=useUI(s=>s.saving);
   if (!p) return null;
   function change(k:"enabled"|"personal"|"external"){
     if(!p)return;
     void save("moriarty",{enabled:p.enabled,personal:p.personal,
-      external:k==="enabled" ? false : p.external,[k]:!p[k]},"PUT");
+      external:p.external,[k]:!p[k]},"PUT");
   }
   return (
     <section className="panel stack" id="moriarty" aria-label="Moriarty">
       <MoriartyPower enabled={p.enabled} change={()=>change("enabled")}/>
       {!p.global&&<small>Paused by the administrator. Your choice is saved.</small>}
       {p.enabled&&<>
-        <label className="row"><input type="checkbox" disabled={busy} checked={p.personal}
-          onChange={()=>change("personal")}/>Personalize with my library</label>
+
         <label className="row"><input type="checkbox" disabled={busy} checked={p.external}
-          onChange={()=>change("external")}/>Allow external AI when I ask</label>
+          onChange={()=>change("external")}/>Use external AI</label>
       </>}
-      <small><a href="/privacy.html#moriarty">Privacy details</a></small>
+      {guide&&<Tour close={()=>showGuide(false)}/>}
       <div className="row wrap">
         <AskButton />
+        <button aria-expanded={guide} onClick={()=>showGuide(!guide)}>Moriarty guide</button>
         <button onClick={() => open(!history)} aria-expanded={history}>
           Action history & undo
         </button>

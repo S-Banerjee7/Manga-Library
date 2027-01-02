@@ -35,7 +35,7 @@ class Insights {
       }
     }
     Integer score=evidence<2?null:(int)Math.round(50+50*balance/(weight+0.6));
-    return new Taste(score,score==null?"Too few clues for a percentage.":score>=70?"A promising match."
+    return new Taste(score,score==null?"Too few clues for a percentage.":score>=70?"Your reading leans toward "+String.join(" and ",good.stream().limit(2).toList())+"."
         :score<=35?"Several signals point elsewhere.":"The evidence is mixed.",
         good.stream().limit(4).toList(),weak.stream().limit(4).toList(),
         evidence<2?"Limited":evidence<5?"Some overlap":"Broader overlap");
@@ -147,7 +147,7 @@ class Insights {
     var pool=db.query("""
         select id,title,format,genres,tags,authors,publication from catalogue c where c.id<>?
         and not exists(select 1 from discovery_bans b where b.manga=c.id)
-        order by (title=?) desc,refreshed desc,id limit 600
+        order by (title=?) desc,refreshed desc,id
         """,(r,i)->new Hit(r.getLong(1),r.getString(2),r.getString(3),r.getString(4),r.getString(5),r.getString(6),r.getString(7)),first.id,first.title);
     var ranked=new ArrayList<Found>();
     for(var h:pool){
@@ -158,7 +158,7 @@ class Insights {
         ranked.add(new Found(h,overlap.size()+(same?10:0)));
     }
     return Map.of("hits",ranked.stream().sorted(Comparator.comparingInt(Found::points).reversed()).limit(6).map(Found::hit).toList(),
-        "answer",ranked.isEmpty()?"No clear overlap in recent records.":"Related by name or shared credits, genres and tags. Verify any adaptation against the source.");
+        "answer",ranked.isEmpty()?"No clear overlap in the catalogue.":"Related by name or shared credits, genres and tags. Verify any adaptation against the source.");
   }
 
   record Hit(long id,String title,String format,String genres,String tags,String authors,String publication){}
@@ -190,7 +190,7 @@ class Insights {
     db.query("""
         select id,title,format,genres,tags,authors,publication,left(aliases,600) alt,left(summary,900) plot
         from catalogue c where not exists(select 1 from discovery_bans b where b.manga=c.id)
-        order by (title=?) desc,(find_in_set(?,replace(aliases,', ',','))>0) desc,refreshed desc,id limit 600
+        order by (title=?) desc,(find_in_set(?,replace(aliases,', ',','))>0) desc,refreshed desc,id
         """,(org.springframework.jdbc.core.RowCallbackHandler)r->{
       var h=new Hit(r.getLong("id"),r.getString("title"),r.getString("format"),r.getString("genres"),
           r.getString("tags"),r.getString("authors"),r.getString("publication"));

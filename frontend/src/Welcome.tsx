@@ -118,7 +118,7 @@ export default function Welcome({
       }}
     >
       <div className="atlasFrame" data-scene={step}>
-        <picture key={step} style={{display:"contents"}}>
+        <picture key={step} className="atlasArt">
           <source media="(min-width: 721px)" srcSet={desktopArt[step]} />
           <img
             className="atlasSky"
@@ -137,7 +137,7 @@ export default function Welcome({
         </picture>
         <div className="atlasTop">
           <strong>
-            <img alt="" src="/glyph.svg" />
+            <img alt="" src="/glyph.svg" width="34" height="34" />
             Glypharyn
           </strong>
           <button onClick={() => go(scenes.length)}>

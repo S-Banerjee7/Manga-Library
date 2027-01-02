@@ -1,3 +1,5 @@
+import {useBackground} from "./Backgrounds";
+import {HistoryVisibility} from "./ReadingPass";
 import {MoriartySettings,Assistant,Signature,useMoriarty} from "./Moriarty";
 import { Conversation } from "./comments";
 import {applyZone,readerZone,supported} from "./clock";
@@ -102,6 +104,7 @@ function Brand() {
   );
 }
 function Login() {
+  const background=useBackground("login");
   const [remember,keep]=useState(false);
   const [screen,show]=useState("login");
   const [active, activate] = useState(false);
@@ -118,7 +121,7 @@ function Login() {
     return ()=>window.removeEventListener("pageshow", onShow);
   },[reset]);
   return (
-    <div className="login authPage">
+    <div className="login authPage" style={background}>
       <div className="panel stack authCard">
       <Brand/>
       {screen==="login"&&<form
@@ -199,6 +202,7 @@ function Preferences() {
       </label>
       <AccentPicker/>
       <h2>Reading preferences</h2>
+      <HistoryVisibility/>
       <p>These choices apply in this browser. Reopen My Library to see your changes.</p>
       <div className="prefGrid">
         {[
@@ -234,6 +238,7 @@ function Preferences() {
       <section className="panel stack" id="privacy">
       <h2>Data &amp; privacy</h2>
       <a href="/privacy.html">Read the privacy policy →</a>
+      <div className="row wrap"><a href="/about.html#credits">About &amp; credits</a><a href="/terms.html">Terms</a></div>
       <Link to="/backup">Backup & restore →</Link>
       <Button
         variant="outline"
@@ -331,10 +336,11 @@ function Shell() {
         </Link>
         <nav>
           {me?.role==="MODERATOR"&&<div><NavLink to="/settings?panel=moderation" onClick={()=>useUI.setState({menu:false})}><ShieldCheck/><span>Moderator panel</span></NavLink></div>}
-          {intelligence?.guide&&<div><button className="casePill" title="Ask Moriarty" aria-label="Ask Moriarty" onClick={()=>{useUI.setState({menu:false});ask(true)}}><Signature/><span>Moriarty</span></button></div>}
+
           {links.map(([path, name, Icon], i) =>
             path === "admin" && !admin ? null : (
               <div key={path} className={path === "settings" ? "bottom" : ""}>
+          {path==="review"&&intelligence?.guide&&<div className="caseNav"><small>AI</small><button className="casePill" title="Ask Moriarty" aria-label="Ask Moriarty" onClick={()=>{useUI.setState({menu:false});ask(true)}}><Signature/><span>Moriarty</span></button></div>}
                 {(path === "discover/manga" ||
                   path === "picks" ||
                   path === "review") && (
@@ -376,6 +382,7 @@ function Shell() {
           <Menu />
         </button>
         <Finder field={field} />
+        {intelligence?.guide&&<button className="caseLaunch" title="Ask Moriarty" aria-label="Open Moriarty" onClick={()=>ask(true)}><Signature/></button>}
         <Button onClick={() => toggle(true)} aria-label="Add title">
           <Plus />
           <span>Add title</span>
@@ -443,25 +450,7 @@ function Shell() {
             <Route path="/updates" element={new URLSearchParams(search).has("reply")?<Conversation/>:<Updates />} />
           </Routes>
         </Suspense>
-        <footer>
-          Catalogue data via{" "}
-          <a
-            href="https://mangabaka.org/about/data-license"
-            target="_blank"
-            rel="noreferrer"
-          >
-            MangaBaka · CC BY-NC-SA 4.0
-          </a>{" "}
-          · Releases via{" "}
-          <a href="https://www.mangaupdates.com/" rel="noreferrer">
-            MangaUpdates
-          </a>{" "}
-          and{" "}
-          <a href="https://mangadex.org/" rel="noreferrer">
-            MangaDex
-          </a>{" "}
-          · Artwork belongs to its respective owners.{" "}<a href="/about.html">About</a> · <a href="/privacy.html">Privacy</a> · <a href="/terms.html">Terms</a>
-        </footer>
+
       </motion.main>
       <div className="dock">
         {[...links.slice(0,3),links[12]].map(([p, name, Icon], i) => (

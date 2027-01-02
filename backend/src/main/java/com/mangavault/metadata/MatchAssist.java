@@ -25,10 +25,10 @@ public class MatchAssist {
   final Library library;
   final Matches matches;
   private final Cache<UUID, Approval> approvals = Caffeine.newBuilder()
-      .maximumSize(300).expireAfterWrite(Duration.ofMinutes(30)).build();
+      .maximumSize(4000).expireAfterWrite(Duration.ofMinutes(30)).build();
 
   private final Cache<UUID, List<Approval>> receipts = Caffeine.newBuilder()
-      .maximumSize(50).expireAfterWrite(Duration.ofMinutes(30)).build();
+      .maximumSize(200).expireAfterWrite(Duration.ofMinutes(30)).build();
   public record Receipt(UUID receipt) {}
 
   public record Item(long id, long revision, String title, String edition, String chapter) {
@@ -45,7 +45,7 @@ public class MatchAssist {
   public record Batch(List<UUID> tokens) {}
   private record Snapshot(long actor,long entry,long revision){}
   private final Cache<Snapshot,List<Map<String,String>>> inspections=Caffeine.newBuilder()
-      .maximumSize(240).expireAfterWrite(Duration.ofMinutes(20)).build();
+      .maximumSize(1000).expireAfterWrite(Duration.ofMinutes(20)).build();
   public List<Map<String,String>> evidence(long actor,long entry,long revision){
     return inspections.getIfPresent(new Snapshot(actor,entry,revision));
   }
@@ -175,6 +175,11 @@ public class MatchAssist {
     long account = owner.id();
     var row = db.queryForMap("select * from entries where owner=? and id=?",account,check.id);
     Item item = current(row,check);
+    return show(item,research(item));
+  }
+
+  record Evidence(List<Ranked> ranked,Map<Long,String> providers,String reason){}
+  Evidence research(Item item){
     MangaBaka.Results hits=new MangaBaka.Results(List.of(),false);
     boolean unavailable=false;
     if(provider.enabled()&&MangaBaka.allowed("MB")){
@@ -209,6 +214,18 @@ public class MatchAssist {
     }
     if(ranked.isEmpty()&&unavailable)throw new IllegalArgumentException("Search unavailable. Try again later.");
     String reason=caution(item,ranked,hits.truncated());
+    var top=ranked.stream().limit(5).toList();
+    providers.keySet().retainAll(top.stream().map(r->r.comic.id()).toList());
+    return new Evidence(top,providers,reason);
+  }
+
+  Preview show(Item item,Evidence evidence){
+    long account=owner.id();
+    var row=db.queryForMap("select * from entries where owner=? and id=?",account,item.id);
+    if(!current(row,new Check(item.id,item.revision)).equals(item))throw stale();
+    var ranked=evidence.ranked;
+    var providers=evidence.providers;
+    String reason=evidence.reason;
     var choices=new ArrayList<Suggestion>();
     for(var result:ranked.stream().limit(5).toList()){
       Comic c=result.comic;

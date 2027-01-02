@@ -76,7 +76,19 @@ def body(path,name,verb="post"):
     operation(path,verb)["requestBody"]={"required":True,"content":content(name)}
 def output(path,name,verb="get"):
     operation(path,verb)["responses"]["200"]["content"]=content(name)
-model("Error","message error status:integer path timestamp")
+model("SourcePick","key label edition language revision stamp confirm")
+model("SourceOption","key name labels:string[]")
+model("SourceDecision","label url ask via")
+model("DestinationPanel","edition language stamp revision:integer options:SourceOption[] decisions:SourceDecision[]")
+schemas["DestinationPanel"]["properties"]["selected"]={"type":"object","additionalProperties":shape("string")}
+for route in ("admin/sources/{id}/destinations","library/{id}/destinations"):
+    body(route,"SourcePick","put")
+    output(route,"DestinationPanel","put")
+output("admin/sources/{id}/destinations","DestinationPanel")
+model("CreditReport","id day end maximum:integer original:number")
+model("CreditEffect","day end original:number before:number after:number")
+model("Error","message error status:integer path timestamp code reports:CreditReport[] fixed:CreditEffect[] total:number lifetime:number")
+schemas["Error"]["properties"]["daily"]={"type":"object","additionalProperties":shape("number")}
 model("Tour","step:integer edition:integer","step")
 schemas["Tour"]["properties"]["step"].update(minimum=0,maximum=6)
 schemas["Tour"]["properties"]["edition"].update(minimum=1,example=2)
@@ -100,7 +112,7 @@ model("Confirm","revision:integer","revision")
 model("Listing","text","text")
 model("Lookup","url","url")
 model("ImportRow","raw title chapter review:boolean duplicate:boolean existing decision")
-model("ImportBatch","rows:ImportRow[] policy","rows policy")
+model("ImportBatch","rows:ImportRow[] policy creditToday:boolean","rows policy")
 model("TelegramUser","id:integer is_bot:boolean")
 model("TelegramChat","id:integer type")
 model("TelegramMessage","message_id:integer text caption chat:TelegramChat from:TelegramUser document:TelegramDocument")
@@ -117,8 +129,8 @@ for path,name in {
 body("admin/readers/{id}","DeleteReader","delete")
 body("admin/readers/{id}","ReaderEdit","put")
 body("library/{id}/labels","LabelEdit","put")
-model("Session","csrf authenticated:boolean","authenticated csrf")
-model("AccessOptions","mode email:boolean full:boolean")
+model("Session","csrf authenticated:boolean conversation","authenticated csrf")
+model("AccessOptions","mode email:boolean full:boolean codeSeconds:integer resendSeconds:integer")
 model("Zone","zone")
 model("Topics","linked:flag mail_topics:integer chat_topics:integer chat_ready:boolean mail_ready:boolean revision:integer chat_general:flag mail_general:flag chat_chapters:flag mail_chapters:flag monthly:flag")
 model("Reader","id:integer username role display_name avatar badges muted:flag banned:flag verified_email email_retry email_general:flag email_chapters reader_zone tier permissions:integer welcome_step:integer welcome_edition:integer joined_on joined_via deleted_on last_login last_read chats:integer titles:integer posts:integer")
@@ -133,29 +145,32 @@ model("Comment","id:integer parent:integer reply_to:integer body name author_rol
 model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
-model("Entry","id:integer title original_title custom_alert:flag canonical format chapter edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
-model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses")
+model("Entry","id:integer title original_title custom_alert:flag canonical format chapter started:flag reading_start edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
+model("EvidenceCheck","state recorded:integer missing:integer renamed:integer reordered:boolean spacingChanged:boolean sourcesChanged:boolean example")
+model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses activity_basis active_gain:number original_gain:number count_before:number count_after:number credit_from:number credit_to:number credit_labels")
 model("Release","label date title readerUrl")
 model("SourceMapping","key method edition format language remote endpoint chapter rows label title synopsis identity permission pages:integer hours:integer priority:integer bearer:boolean")
 model("SourceAction","action key revision:integer version:integer config:SourceMapping data reviewed:boolean","action key revision")
 model("SourceRevision","id:integer source_key state revision:integer live_id:integer checked problem due config_json created tested title format affected:integer")
+model("CoverageSample","revision:integer host tested labels:integer linked:integer missing:integer conflicts:integer repeated:integer additional:integer absent:integer active:boolean")
+output("admin/sources/coverage","CoverageSample[]")
 body("admin/sources","SourceAction")
 output("admin/sources","SourceRevision[]")
 model("EditionOption","id:integer title edition_uid format authors publication")
 model("SourcePreview","items:Release[] synopsis editions:EditionOption[] key remote language capability adapter:boolean online:boolean duplicates:string[]")
 output("admin/sources","SourcePreview","post")
-model("Command","revision:integer action uid label target full:boolean confirm:boolean requestId","revision action requestId")
+model("Command","revision:integer action uid label target full:boolean confirm:boolean requestId reportId","revision action requestId")
 model("ReadingPass","entry_id:integer uid edition_key start_label current_label original_target target full_pass:flag eligible:flag phase started closed open_slot:integer")
-model("ActivityTotals","legacy:number ordinary:number reread:number total:number")
+model("ActivityTotals","legacy:number ordinary:number reread:number total:number verified:number reported:number")
 model("PassCount","phase amount:integer")
-model("Lifetime","activity:ActivityTotals sessions:PassCount[]")
+model("Lifetime","activity:ActivityTotals sessions:PassCount[] datedDays:integer longest:integer")
 body("reading/{id}","Command")
 output("reading/{id}","ReadingPass[]")
 output("reading","Lifetime")
 schemas["Backup"]["properties"]["sessions"]=shape("ReadingPass[]")
 model("ChapterRow","id:integer label title date readerUrl read:flag sort_order:integer")
 model("EnglishEvidence","items:Release[] series conflicts:string[]")
-model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] series conflicts:string[] saved:EnglishEvidence")
+model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] coverage series conflicts:string[] saved:EnglishEvidence destinations:DestinationPanel")
 model("Update","id:integer title manga:integer label detected chapter")
 model("Metadata","title genre tags publication summary manga:integer externalCover manual")
 model("Recommendations","items:Comic[] more:boolean needsPreferences:boolean")
@@ -186,7 +201,7 @@ for path,name in {
     "session":"Session","access/options":"AccessOptions","account/appearance":"Accent","account/topics":"Topics",
     "me":"Reader","telegram":"AlertState","notices":"Notices","inbox":"ChapterAlert[]","comments/{series}":"Threads",
     "library/{id}":"Entry","library/{id}/chapters":"ChapterRow[]","library/{id}/releases":"ReleasePage",
-    "history":"HistoryItem[]","labels":"Labels","analytics":"Analytics","insights":"Insights","collections":"Counters",
+    "history":"HistoryItem[]","history/{id}/evidence":"EvidenceCheck","labels":"Labels","analytics":"Analytics","insights":"Insights","collections":"Counters",
     "editions/{uid}":"Comic","recommendations":"Comic[]","explore":"Comic[]","updates":"Update[]","staff":"Staff",
     "admin/bans":"Comic[]","admin/catalogue-options":"CatalogueSettings","admin/database/health":"Health",
     "admin/database/history":"Points","admin/database/progress":"Progress","admin/departures":"Reader[]",
@@ -212,7 +227,25 @@ params=operation("comments/{series}","get")["parameters"]
 if not any(p["name"]=="focus" for p in params):
     params.append({"name":"focus","in":"query","required":False,"schema":{"type":"integer","format":"int64"}})
 # Springdoc merges nested records named State and Selection across controllers.
-model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean")
+model("MoriartyPolicy","global:boolean enabled:boolean personal:boolean external:boolean guide:boolean taste:boolean review:boolean minutes:integer exchanges:integer")
+model("ProviderKeys","groq:boolean cloudflare:boolean openrouter:boolean")
+model("ModelMetric","days_ago:integer provider model task channel outcome attempts:integer latency:number inputs:integer outputs:integer recent")
+model("ChapterCoverage","editions:integer destinations:integer conflicts:integer catalogue:integer")
+model("CapabilityTest","provider model capability result checked")
+model("LilyCapability","capability enabled:flag passed:flag available:boolean models:string[] formats revision:integer tested outcome")
+model("FileActivity","capability outcome created")
+model("LilyFeatureStatus","features:LilyCapability[] events:FileActivity[]")
+output("admin/lily/features","LilyFeatureStatus")
+model("ModelRegistry","options:Options routes:Route[] checks:CapabilityTest[] keys:ProviderKeys metrics:ModelMetric[] coverage:ChapterCoverage","options routes keys metrics coverage")
+model("ProviderDiscovery","models:string[]","models")
+model("ProviderTest","result","result")
+output("admin/moriarty/registry","ModelRegistry")
+output("admin/moriarty/registry/discover","ProviderDiscovery","post")
+output("admin/moriarty/registry/test","ProviderTest","post")
+art=doc["paths"]["/api/background/{surface}/{variant}"]["get"]
+art["description"]="Anonymous only for login/desktop and login/mobile. Dashboard artwork requires a session. A null content field selects bundled artwork."
+art["security"]=[{},{"session":[]}]
+art["x-access"]="public login art or authenticated dashboard"
 model("MoriartyEntry","id:integer revision:integer","id revision")
 model("ShelfApproval","shelf entries:MoriartyEntry[]","shelf entries")
 model("MoriartyChoice","id:integer title revision:integer shelves chapter latest")

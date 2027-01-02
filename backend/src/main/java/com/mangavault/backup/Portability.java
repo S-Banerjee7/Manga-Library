@@ -35,8 +35,8 @@ public class Portability {
         db.queryForList(
             "select c.edition_uid,c.aliases source_aliases,c.authors source_authors,c.artists source_artists,c.published source_year,c.summary source_summary,c.publication source_publication,c.total"
                 + " source_total,c.mu_id,e.summary_override,e.publication_override,e.source_url"
-                + " reading_url,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
-                + " manual_json,e.original_title,e.alerts_excluded,exists(select 1 from lily_tracking t where t.entry_id=e.id)+0 custom_alert,e.local_bookmark,e.status_since,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
+                + " reading_url,cast(e.reader_destinations as char character set utf8mb4) reader_destinations,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
+                + " manual_json,e.reading_start,e.start_edition,e.original_title,e.alerts_excluded,exists(select 1 from lily_tracking t where t.entry_id=e.id)+0 custom_alert,e.local_bookmark,e.status_since,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
                 + " source_title,c.genres source_genres,c.tags source_tags,c.format"
                 + " source_format,c.url source_url,c.cover"
                 + " cover_url,coalesce(e.genre_override,c.genres)"
@@ -58,7 +58,7 @@ public class Portability {
                     owner),
                 db.queryForList(
                     "select h.id,h.entry_id,h.previous,h.current_label,h.source,h.happened,h.prior_read,h.undone,h.origin,"
-                        + "date_format(h.report_day,'%Y-%m-%d') report_day,h.report_zone,h.event_uid,h.session_uid,h.reverses "
+                        + "date_format(h.report_day,'%Y-%m-%d') report_day,h.report_zone,h.event_uid,h.session_uid,h.reverses,h.credit_from,h.credit_to,h.active_gain,h.activity_basis,h.credit_labels "
                         + "from history h join entries e on e.id=h.entry_id where e.owner=?"
                         + " order by h.id",
                     owner),
@@ -197,6 +197,10 @@ public class Portability {
               title),true,true);
       String original=Parser.clean(Objects.toString(r.get("original_title"),title));
       Parser.validate(original,"");
+      if(r.get("reading_start") instanceof String start && !start.isBlank()){
+        Parser.validate("Position",start);
+        db.update("update entries set reading_start=?,start_edition=? where id=?",start,r.get("start_edition"),id);
+      }
       db.update("update entries set original_title=?,alerts_excluded=? where id=?",original,
           Boolean.TRUE.equals(r.get("alerts_excluded")) || "1".equals(String.valueOf(r.get("alerts_excluded"))),id);
       if("1".equals(String.valueOf(r.get("custom_alert"))))db.update("insert ignore into lily_tracking(entry_id) values(?)",id);
@@ -235,6 +239,8 @@ public class Portability {
         StringJoiner chapters = new StringJoiner(",");
         if (r.get("manual_json") instanceof String json)
           for (var ch : mapper.readTree(json)) chapters.add(ch.path("label").asString(""));
+        if (r.get("reader_destinations") instanceof String pins)
+          com.mangavault.metadata.Destinations.restore(db,mapper,id,pins);
         if (r.get("reader_pattern") instanceof String pattern)
           db.update("update entries set reader_pattern=? where id=?", ChapterReaders.pattern(pattern), id);
         releases.source(
@@ -278,7 +284,7 @@ public class Portability {
         throw new IllegalArgumentException("Unknown rereading session");
       db.update(
           "insert into history(entry_id,previous,current_label,source,happened,prior_read,undone,origin,"
-              + "report_day,report_zone,event_uid,session_uid,reverses) values(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+              + "report_day,report_zone,event_uid,session_uid,reverses,credit_from,credit_to,active_gain,activity_basis,credit_labels) values(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
           ids.get(h.get("entry_id")),
           h.get("previous"),
           h.get("current_label"),
@@ -286,7 +292,8 @@ public class Portability {
           h.get("happened"),
           h.get("prior_read"),
           h.get("undone"),
-          h.get("origin"),h.get("report_day"),h.get("report_zone"),h.get("event_uid"),h.get("session_uid"),h.get("reverses"));
+          h.get("origin"),h.get("report_day"),h.get("report_zone"),h.get("event_uid"),h.get("session_uid"),h.get("reverses"),
+          h.get("credit_from"),h.get("credit_to"),h.get("active_gain"),h.get("activity_basis"),h.get("credit_labels"));
     }
     if (b.version >= 4 && b.marks != null) {
       if (b.marks.size() > 50000) throw new IllegalArgumentException("Invalid marks");

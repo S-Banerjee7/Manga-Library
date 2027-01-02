@@ -15,6 +15,13 @@ class LibraryApi {
   private final Owner owner;
   private final Reading reading;
 
+  @ExceptionHandler(ReadingSequence.Ambiguous.class)
+  @ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
+  Map<String,Object> remaining(ReadingSequence.Ambiguous ambiguous) {
+    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit","reports",ambiguous.reports(),
+        "fixed",ambiguous.fixed(),"total",ambiguous.total(),"daily",ambiguous.daily(),"lifetime",ambiguous.lifetime());
+  }
+
   @GetMapping("/reading")
   Object lifetime() { return reading.lifetime(owner.id()); }
 
@@ -33,7 +40,7 @@ class LibraryApi {
 
   @PostMapping("/library")
   long add(@RequestBody Add a) {
-    return service.add(owner.id(), a);
+    return service.create(owner.id(), a, "Website");
   }
 
   @GetMapping("/library/{id}")
@@ -64,7 +71,26 @@ class LibraryApi {
 
   @GetMapping("/history")
   Object history(@RequestParam(required = false) Long id) {
-    return service.history(owner.id(), id);
+    var rows=service.visibleHistory(owner.id(), id);
+    // Evidence belongs to recovery and undo. The reader needs only the basis and amounts here.
+    rows.forEach(ReadingSequence::describeCredit);
+    return rows;
+  }
+
+  @GetMapping("/history/{id}/evidence")
+  Object checkReport(@PathVariable long id){return service.checkReport(owner.id(),id);}
+
+  @GetMapping("/history/preferences")
+  HistoryView historyView(){return service.historyView(owner.id());}
+
+  @PutMapping("/history/preferences")
+  void chooseHistory(@RequestBody HistoryChoice choice){
+    service.setHistoryView(owner.id(),choice,false);
+  }
+
+  @PutMapping("/admin/history/default")
+  void defaultHistory(@RequestBody HistoryChoice choice){
+    service.setHistoryView(owner.id(),choice,true);
   }
 
   @GetMapping("/library/{id}/chapters")

@@ -63,3 +63,26 @@ test("numbering patterns require independent anchors and never shift chapter des
   );
   expect(joinChapters(left, right)[0].readerUrl).toBeFalsy();
 });
+
+import {resolveCoverage} from "./chapterLinks";
+test("29 labels with no English results stay visible without inventing range links",()=>{
+  const primary=["0","0-1","0-6","86a",...Array.from({length:25},(_,i)=>String(i+1))].map(label=>ch(label));
+  const before=resolveCoverage(primary,[],false);
+  expect(before.rows).toEqual(primary);
+  expect(before.linked).toBe(0);
+  expect(before.flags).toContain("Ranges or split releases");
+  const after=resolveCoverage(primary,[{series:"one",items:[ch("0",url),ch("6",url+"6"),ch("86",url+"86")]}],false);
+  expect(after.linked).toBe(2);
+  expect(after.rows.filter(r=>r.readerUrl).map(r=>r.label)).toEqual(["0","6"]);
+});
+test("conflicting page IDs and saved conflicts survive padding without losing direct links",()=>{
+  const primary=[ch("007"),ch("8"),ch("9",url+"direct")];
+  const pages=[{series:"one",items:[ch("7",url),ch("08",url+"8")]},
+    {series:"one",items:[ch("7",url+"new"),ch("007",url+"007")],conflicts:["8"]}];
+  const result=resolveCoverage(primary,pages,false);
+  expect(result.disputed("007")).toBe(true);
+  expect(result.blocked.size).toBe(2);
+  expect(result.linked).toBe(1);
+  expect(result.added).toBe(0);
+  expect(result.rows[2].readerUrl).toBe(url+"direct");
+});

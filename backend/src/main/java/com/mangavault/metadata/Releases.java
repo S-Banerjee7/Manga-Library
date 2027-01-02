@@ -23,6 +23,37 @@ public class Releases {
   final MetadataProvider provider;
   final ObjectMapper mapper;
 
+  @org.springframework.beans.factory.annotation.Autowired
+  private ReadingEvidence readingEvidence;
+  @org.springframework.beans.factory.annotation.Autowired
+  private Destinations destinations;
+
+  Destinations.Panel choices(Map<String,Object> entry){
+    if(destinations==null||!(entry.get("owner") instanceof Number owner)||!(entry.get("id") instanceof Number id))return null;
+    return destinations.personal(owner.longValue(),id.longValue());
+  }
+
+  Destinations.Decision decision(Map<String,Object> entry,String label){
+    var panel=choices(entry);
+    return panel==null?null:panel.decisions().stream().filter(d->label.equals(d.label())).findFirst().orElse(null);
+  }
+
+  private static List<Release> routed(List<Release> rows,Destinations.Panel panel){
+    if(panel==null||panel.decisions().isEmpty())return rows;
+    var selected=new HashMap<String,Destinations.Decision>();
+    for(var d:panel.decisions())selected.put(d.label(),d);
+    return rows.stream().map(r->{
+      var d=selected.get(r.label());
+      return d==null?r:new Release(r.label(),r.date(),r.title(),d.url());
+    }).toList();
+  }
+
+  public List<Release> forDelivery(long owner,Long entry,String feed){
+    var rows=read(feed);
+    if(entry==null||destinations==null)return rows;
+    return routed(rows,destinations.personal(owner,entry));
+  }
+
   record Shared(String title,long version){}
   List<Shared> shared(String term){
     return db.query("""
@@ -60,6 +91,11 @@ public class Releases {
 
   public static BigDecimal order(String s) {
     return position(s).base;
+  }
+
+  // A deliberate first reading has a known zero baseline. Do not reinterpret old blank labels.
+  public static BigDecimal recordedGain(String source,String from,String to) {
+    return forwardGain("first".equals(source) && "".equals(from) ? "0" : from,to);
   }
 
   /** Recorded movement only. Blank is unknown and literal zero is a valid baseline. */
@@ -164,6 +200,8 @@ public class Releases {
   }
 
   public String reader(Map<String,Object> entry, String label) {
+    var selected=decision(entry,label);
+    if(selected!=null)return selected.url();
     var rows = ChapterReaders.apply(read((String)entry.get("feed")), (String)entry.get("reader_pattern"));
     for (var row : rows)
       if (label.equals(row.label())) return row.readerUrl();
@@ -303,13 +341,16 @@ public class Releases {
     res.put("enabled", remote ? enabled(key.split(":",2)[0]) : provider.enabled());
     res.put("url", ReleaseClient.link(key));
     var rows = read(key);
-    res.put("items", ChapterReaders.apply(rows, (String)entry.get("reader_pattern")));
+    var panel=choices(entry);
+    res.put("destinations",panel);
+    res.put("items",routed(ChapterReaders.apply(rows,(String)entry.get("reader_pattern")),panel));
     res.put(
         "readLabels",
         rows.stream()
             .map(Release::label)
             .filter(s -> s.equals(chapter) || order(s).signum() >= 0 && compare(chapter, s) >= 0)
             .toList());
+    com.mangavault.library.ReadingSequence.describe(db,readingEvidence,entry,res,rows.stream().map(Release::label).toList());
     res.put(
         "more",
         key != null

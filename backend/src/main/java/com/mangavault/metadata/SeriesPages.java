@@ -82,7 +82,21 @@ class SeriesPages {
     return new ReleaseClient.Page(read(input).releases(),false);
   }
 
-  private synchronized ReleaseClient.Page archive(Target t, int page) throws java.io.IOException {
+  // The discovery feed has an RSS fallback. Corrections need the actual paginated listing.
+  ReleaseClient.Page evidencePage(String input,int page){
+    Target t=target(URI.create(ReleaseClient.url(input)));
+    if(t==null||!t.kind().equals("wt")||!t.endpoint().contains("/en/")||!provider.enabled())
+      throw new IllegalArgumentException("No English episode list.");
+    MangaBaka.requireSource("wt");
+    try{return archive(t,page,true);}
+    catch(java.io.IOException ex){throw new IllegalArgumentException("Episode list unavailable.");}
+  }
+
+  private ReleaseClient.Page archive(Target t,int page) throws java.io.IOException {
+    return archive(t,page,false);
+  }
+
+  private synchronized ReleaseClient.Page archive(Target t, int page,boolean evidence) throws java.io.IOException {
     String url = t.endpoint().replace("/rss?", "/list?")+"&page="+page;
     long wait = next - System.currentTimeMillis();
     try {
@@ -92,10 +106,14 @@ class SeriesPages {
       throw new IllegalStateException();
     }
     next = System.currentTimeMillis()+2500;
-    return listing(download(url,true), t.endpoint().split("title_no=")[1], page);
+    return listing(download(url,true), t.endpoint().split("title_no=")[1], page,evidence);
   }
 
   static ReleaseClient.Page listing(Document doc, String series, int page) {
+    return listing(doc,series,page,false);
+  }
+
+  static ReleaseClient.Page listing(Document doc,String series,int page,boolean evidence) {
     var rows = new ArrayList<Release>();
     for (var a : doc.select("li a[href*='/viewer']")) {
       String url = reader(a.absUrl("href"),true);
@@ -115,7 +133,7 @@ class SeriesPages {
     if (rows.isEmpty()) throw new IllegalArgumentException("No public episode list.");
     boolean more = page < 1000 && doc.select("a[href*='page=']").stream()
         .anyMatch(a -> a.attr("href").matches(".*[?&]page="+(page+1)+"(?:&.*)?$"));
-    return new ReleaseClient.Page(Releases.sorted(rows), more);
+    return new ReleaseClient.Page(evidence?List.copyOf(rows):Releases.sorted(rows), more);
   }
 
   private synchronized Series fetch(Target t) {
