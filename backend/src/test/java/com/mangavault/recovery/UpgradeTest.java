@@ -66,6 +66,9 @@ class UpgradeTest {
         s.executeUpdate("insert into delivery_settings(name,value_json,reader) values('sample','{}',1)");
         s.executeUpdate("insert into reading_delivery(owner,channel,kind,event_key,state,due) values(1,'Email','Chapter','test','Queued',now())");
       }
+      if(Integer.parseInt(version)>=33){
+        s.executeUpdate("update history set credit_labels=json_object('boundary','বিশেষ ⭐','interval',json_array()) where entry_id=2 and source='reread'");
+      }
       if("34".equals(version)){
         s.executeUpdate("update entries set reader_destinations=json_object('stamp',uuid(),'editions',json_object()) where id=1");
         s.executeUpdate("update catalogue set default_destinations=json_object('stamp',uuid(),'editions',json_object()) where id=123");
@@ -111,6 +114,9 @@ class UpgradeTest {
         assertTrue(r.next());
         int expected="34".equals(version)?1:0;
         assertEquals(expected,r.getInt(1));assertEquals(expected,r.getInt(2));
+      }
+      if(Integer.parseInt(version)>=33)try(var r=s.executeQuery("select json_unquote(json_extract(credit_labels,'$.boundary')) from history where entry_id=2 and source='reread'")){
+        assertTrue(r.next());assertEquals("বিশেষ ⭐",r.getString(1));
       }
       assertEquals("34",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){

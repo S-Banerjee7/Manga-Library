@@ -363,3 +363,5 @@ The comparison fixture exercises a changed label and order, substitution under a
 - Restore a populated V34 snapshot and compare both preference column counts. Test stale source changes between preview and save. In the Source Manager fixture, select both a title and a chapter, and verify that neither request is sent before Apply.
 
 Workflow 53293258991 on 1df85168 ran 168 backend tests. One fixture omitted SourceMapping.pages and failed deserialization. The new fixture supplies all primitive fields. Invalid optional registry records are excluded from destination menus without relaxing mapping validation. Browser and frontend stages did not run on that commit.
+
+Workflow 53294091272 on 03797137 passed 171 backend tests. The new populated V34 archive failed on a binary literal inserted into a native JSON column. Keep this fixture. Retest V33 and V34 with a multilingual JSON receipt, both destination columns, earlier upgrade paths and binary art. Verify the exact final build independently.

@@ -240,3 +240,7 @@ Both V27 and V28 run on a V26 upgrade even with all switches off. Follow the [re
 5. Personal JSON transfers reading data only within its documented scope. It cannot transfer Moriarty settings or undo receipts. Replacing entries can remove associated history. A reader undo reverses the eligible link or collection membership, leaving the shared catalogue intact.
 
 A failure after DDL requires isolation, inventory review and a clean replacement target. Keep the failed copy for diagnosis. Restore the verified V26 archive with its matching build, reconcile intervening writes and confirm one writer before reopening. Never delete a Flyway record or run an older build on the changed database as a shortcut.
+
+### Native JSON during recovery
+
+The V34 draft writer checks for native JSON columns before it streams rows. It emits UTF-8 text converted from hex for those values. Binary artwork and archive encryption are unchanged. A previous draft archive containing a non-null native JSON value can fail to import on MySQL even if it decrypted correctly. Preserve the original archive, restore a copy in isolation and verify known receipt text, preference fields and counts. Never retry into a partially populated target. When possible take a fresh archive with the corrected writer before any approved maintenance. Do not assume a historic backup contains the correction.

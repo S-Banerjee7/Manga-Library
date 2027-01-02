@@ -191,3 +191,5 @@ Match Review can check unlinked entries in groups of 12 using the existing rate-
 ### Follow-up checks
 
 The next V34 tests exercise reader locks during the inactivity sweep, idle wake, shared-source confirmation and recovery of populated source preferences. The reading ledger can freeze a later exact match to a reader-reported interval on a subsequent receipt. This protects against duplicate credit when source IDs move or labels change. A report without matching evidence stays aggregated. The active English ordering adapters exclude unavailable, untested and template-only managed sources. Broader multilingual evidence coverage remains open.
+
+The populated V34 recovery rehearsal exposed a native JSON import error in the earlier snapshot writer. The correction converts only those hex literals to utf8mb4. Rehearse with nonempty JSON independently from encryption and integrity verification. No production archive was accessed.
