@@ -137,6 +137,7 @@ model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
 model("Entry","id:integer title original_title custom_alert:flag canonical format chapter started:flag reading_start edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
+model("EvidenceCheck","state recorded:integer missing:integer renamed:integer reordered:boolean spacingChanged:boolean sourcesChanged:boolean example")
 model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses activity_basis active_gain:number original_gain:number count_before:number count_after:number credit_from:number credit_to:number credit_labels")
 model("Release","label date title readerUrl")
 model("SourceMapping","key method edition format language remote endpoint chapter rows label title synopsis identity permission pages:integer hours:integer priority:integer bearer:boolean")
@@ -191,7 +192,7 @@ for path,name in {
     "session":"Session","access/options":"AccessOptions","account/appearance":"Accent","account/topics":"Topics",
     "me":"Reader","telegram":"AlertState","notices":"Notices","inbox":"ChapterAlert[]","comments/{series}":"Threads",
     "library/{id}":"Entry","library/{id}/chapters":"ChapterRow[]","library/{id}/releases":"ReleasePage",
-    "history":"HistoryItem[]","labels":"Labels","analytics":"Analytics","insights":"Insights","collections":"Counters",
+    "history":"HistoryItem[]","history/{id}/evidence":"EvidenceCheck","labels":"Labels","analytics":"Analytics","insights":"Insights","collections":"Counters",
     "editions/{uid}":"Comic","recommendations":"Comic[]","explore":"Comic[]","updates":"Update[]","staff":"Staff",
     "admin/bans":"Comic[]","admin/catalogue-options":"CatalogueSettings","admin/database/health":"Health",
     "admin/database/history":"Points","admin/database/progress":"Progress","admin/departures":"Reader[]",

@@ -113,3 +113,9 @@ The original award stays in the evidence for its day. The active amount can be s
 ### Count-only correction
 
 To correct an overstated reader report, choose **Fix a reported count** for the ordinary pass or active reread. The same action is available in Lily. Choose the dated report, enter a lower count and check the day, pass and lifetime impact. Saving reduces that report alone. This leaves the current position, verified chapter list, other reports and reread eligibility untouched. Removing the last credit on a day can affect streaks. Undo restores the original amounts. The original report and subsequent correction stay in history. This option never changes a verified award or reallocates credit to a different date. To change the position itself use the consecutive position correction instead.
+
+### Recheck a verified report
+
+Use **Recheck evidence** in reading history if a chapter may have been mislabelled or replaced. This compares the original credited identities, labels, sequence and source associations against the linked list available now. It may use a cached list. A match means the linked data agrees with the saved interval, not independent proof that the provider was right. A missing, conflicting or incomplete list cannot confirm the report. If the edition changed, check the edition mapping first.
+
+The comparison is read-only. It preserves the original verification evidence, credit, reading dates, progress, chapter flags and undo stack. Confirm a corrected source mapping separately. Use the existing position correction or undo when appropriate. A source discrepancy never unlocks a count-only edit of verified credit.

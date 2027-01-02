@@ -123,7 +123,7 @@ public final class ReadingSequence {
 
   public record Delta(String event,BigDecimal before,BigDecimal after) {}
   public record Receipt(String edition,String boundary,List<Unit> interval,List<Delta> changes,
-                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport,boolean countOnly) {}
+                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport,Boolean countOnly) {}
   public record Report(String id,String day,String end,int maximum,BigDecimal original) {}
   public record Effect(String day,String end,BigDecimal original,BigDecimal before,BigDecimal after) {}
   public static final class Ambiguous extends IllegalArgumentException {
@@ -165,7 +165,7 @@ public final class ReadingSequence {
       if("reported".equals(row.get("activity_basis")))row.put("original_gain",original(row));
       if("correction".equals(row.get("activity_basis"))){
         var r=receipt(row.get("credit_labels"));
-        if(r!=null&&r.countOnly()&&r.changes().size()==1){
+        if(r!=null&&Boolean.TRUE.equals(r.countOnly())&&r.changes().size()==1){
           row.put("count_before",r.changes().getFirst().before());
           row.put("count_after",r.changes().getFirst().after());
         }
@@ -192,6 +192,52 @@ public final class ReadingSequence {
   private static Receipt receipt(Object raw){
     if(raw==null || !raw.toString().stripLeading().startsWith("{"))return null;
     return JSON.readValue(raw.toString(),Receipt.class);
+  }
+
+  public record EvidenceCheck(String state,int recorded,int missing,int renamed,boolean reordered,
+                              boolean spacingChanged,boolean sourcesChanged,String example) {}
+
+  static EvidenceCheck unavailable(String state,int recorded){
+    return new EvidenceCheck(state,recorded,0,0,false,false,false,"");
+  }
+
+  static EvidenceCheck compareEvidence(Object raw,String edition,List<Unit> available){
+    Receipt snapshot;
+    try{snapshot=receipt(raw);}catch(RuntimeException incomplete){return unavailable("unavailable",0);}
+    if(snapshot==null||snapshot.interval()==null||snapshot.interval().isEmpty())return unavailable("unavailable",0);
+    var saved=snapshot.interval();
+    if(!edition.equals(snapshot.edition()))return unavailable("edition",saved.size());
+    if(available.isEmpty())return unavailable("unavailable",saved.size());
+    var order=new HashMap<String,Integer>();
+    for(int i=0;i<available.size();i++){
+      if(order.put(available.get(i).identity(),i)!=null)return unavailable("unavailable",saved.size());
+    }
+    int missing=0,renamed=0,prior=-1;
+    boolean reordered=false,spacing=false,sources=false;
+    String example="";
+    for(Unit old:saved){
+      if(old==null||old.identity()==null||old.identity().isBlank()||old.sources()==null)
+        return unavailable("unavailable",saved.size());
+      Integer at=order.get(old.identity());
+      if(at==null){
+        missing++;
+        if(example.isEmpty())example=old.label()+" · missing";
+        continue;
+      }
+      var current=available.get(at);
+      if(!Objects.equals(current.label(),old.label())){
+        renamed++;
+        if(example.isEmpty())example=old.label()+" → "+current.label();
+      }
+      if(prior>=0){
+        reordered|=at<=prior;
+        spacing|=at>prior+1;
+      }
+      sources|=!new HashSet<>(current.sources()).equals(new HashSet<>(old.sources()));
+      prior=at;
+    }
+    boolean changed=missing>0||renamed>0||reordered||spacing||sources;
+    return new EvidenceCheck(changed?"changed":"match",saved.size(),missing,renamed,reordered,spacing,sources,example);
   }
 
   private List<Unit> interval(int left,int right){
@@ -370,7 +416,7 @@ public final class ReadingSequence {
     if(!editionKey.equals(saved.edition())||!start.equals(saved.boundary()))
       throw new IllegalArgumentException("Reading edition or starting chapter has changed.");
     adjust(saved.changes(),true);
-    if(saved.countOnly()&&session==null)return;
+    if(Boolean.TRUE.equals(saved.countOnly())&&session==null)return;
     if(session==null){
       var read=new HashSet<>(saved.checked());
       var updates=new ArrayList<Object[]>();
@@ -405,12 +451,17 @@ public final class ReadingSequence {
       options.add(new Report((String)row.get("event_uid"),row.get("report_day").toString(),
           (String)row.get("current_label"),value.intValueExact(),original(row)));
     }
-    if(options.isEmpty())throw new IllegalArgumentException("No adjustable reader reports in this pass.");
-    return question(options,List.of(),rows);
+    return options.isEmpty()?null:question(options,List.of(),rows);
+  }
+
+  Ambiguous requireReports(){
+    var result=countOptions();
+    if(result==null)throw new IllegalArgumentException("No adjustable reader reports in this pass.");
+    return result;
   }
 
   void reduce(String event,String reportId,Integer remaining,boolean eligible){
-    var choices=countOptions();
+    var choices=requireReports();
     if(reportId==null&&remaining==null)throw choices;
     Report report=choices.reports().stream().filter(r->r.id().equals(reportId)).findFirst()
         .orElseThrow(()->new IllegalArgumentException("Choose a reader report from this pass."));

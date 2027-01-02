@@ -77,6 +77,9 @@ class LibraryApi {
     return rows;
   }
 
+  @GetMapping("/history/{id}/evidence")
+  Object checkReport(@PathVariable long id){return service.checkReport(owner.id(),id);}
+
   @GetMapping("/history/preferences")
   HistoryView historyView(){return service.historyView(owner.id());}
 

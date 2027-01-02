@@ -1469,7 +1469,62 @@ class DatabaseTest {
     var f=linkedPass();
     library.move(f.reader(),new Library.Step(f.entry(),0,"set","C",null));
     assertPrefix(f,"C",3);
+    assertNull(library.countOptions(f.reader(),f.entry(),1,null));
     String event=(String)library.history(f.reader(),f.entry()).getFirst().get("event_uid");
     assertThrows(IllegalArgumentException.class,()->library.move(f.reader(),new Library.Step(f.entry(),1,"reduce",null,1,event)));
+  }
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void recheckUsesSavedIdentitiesAndNeverChangesVerifiedCredit() throws Exception {
+    var f=linkedPass();
+    library.move(f.reader(),new Library.Step(f.entry(),0,"set","C",null));
+    var row=library.history(f.reader(),f.entry()).getFirst();
+    long event=((Number)row.get("id")).longValue();
+    // Receipts written by the previous V33 code did not have these two fields.
+    jdbc.update("update history set credit_labels=json_remove(credit_labels,'$.countOnly','$.selectedReport') where id=?",event);
+    var original=library.history(f.reader(),f.entry());
+    assertEquals("match",library.checkReport(f.reader(),event).state());
+    var list=f.units();
+    var renamed=Map.of("label","Second","readerUrl",list.get(1).get("readerUrl"));
+    jdbc.update("update release_feeds set releases=? where feed_key=?",
+        jsonMapper.writeValueAsString(List.of(list.get(3),renamed,list.get(2),list.get(0))),f.key());
+    var changed=library.checkReport(f.reader(),event);
+    assertEquals("changed",changed.state());
+    assertEquals(1,changed.renamed());
+    assertTrue(changed.reordered());
+    assertEquals(3,changed.recorded());
+    var replacement=Map.of("label","B","readerUrl","https://mangadex.org/chapter/"+UUID.randomUUID());
+    jdbc.update("update release_feeds set releases=? where feed_key=?",
+        jsonMapper.writeValueAsString(List.of(list.get(3),list.get(2),replacement,list.get(0))),f.key());
+    assertEquals(1,library.checkReport(f.reader(),event).missing());
+    jdbc.update("update release_feeds set problem='unavailable' where feed_key=?",f.key());
+    assertEquals("unavailable",library.checkReport(f.reader(),event).state());
+    assertEquals(original,library.history(f.reader(),f.entry()));
+    assertPrefix(f,"C",3);
+    assertEquals(1,jdbc.queryForObject("select revision from entries where id=?",Integer.class,f.entry()));
+    long other=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    assertThrows(org.springframework.dao.EmptyResultDataAccessException.class,()->library.checkReport(other,event));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void countOnlyUndoSurvivesPersonalRestoreWithoutMovingPosition() throws Exception {
+    jdbc.update("insert into accounts(username,password_hash,role) values('count-archive','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='count-archive'",Long.class);
+    long id=library.create(owner,new Library.Add("Archive reports","100",null),"Import");
+    library.move(owner,new Library.Step(id,0,"report","112",12));
+    library.move(owner,new Library.Step(id,1,"report","120",8));
+    var choices=library.countOptions(owner,id,2,null);
+    library.move(owner,new Library.Step(id,2,"reduce",null,7,choices.reports().getLast().id()));
+    var backup=jsonMapper.readValue(portability.export(owner,"json"),com.mangavault.backup.Portability.Backup.class);
+    library.remove(owner,id,3);
+    assertEquals(1,portability.restore(owner,backup));
+    long restored=jdbc.queryForObject("select id from entries where owner=?",Long.class,owner);
+    long revision=jdbc.queryForObject("select revision from entries where id=?",Long.class,restored);
+    assertEquals(15,library.countOptions(owner,restored,revision,null).lifetime().intValueExact());
+    library.move(owner,new Library.Step(restored,revision,"undo",null,null),"Telegram");
+    assertEquals("120",library.one(owner,restored).get("chapter"));
+    assertEquals(20,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+    assertEquals(0,jdbc.queryForObject("select count(*) from chapters where entry_id=?",Integer.class,restored));
   }
 }

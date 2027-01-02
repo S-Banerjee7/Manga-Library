@@ -141,6 +141,7 @@ All paths below use the /api prefix. Send JSON unless a route specifies otherwis
 | /progress | POST | Array of id, revision, action and optional amount or label. Actions are set, reset, add and undo. |
 | /ratings | PUT | titles array of id and revision pairs plus a common rating. Null clears a rating. |
 | /library/{id}/chapters | GET, PUT, DELETE | PUT takes label, read and order. Supply key in query for edits and deletes. |
+| /history/{id}/evidence | GET | Compare one owned verified history event with the linked sequence. Returns match, changed, edition, loading or unavailable, with counts and a label example. May use cached evidence. No write or reclassification. |
 | /history | GET | Optional id filter. Returns the most recent 200 changes. Events with source=status use display labels and never change the chapter. |
 | /imports/preview | POST | text and format, one of txt, csv and json |
 | /imports | POST, GET | POST rows from preview with policy keep, replace, higher, skip or ask. GET recent job counts and states. |

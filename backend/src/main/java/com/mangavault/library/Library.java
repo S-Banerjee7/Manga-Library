@@ -39,7 +39,7 @@ public class Library {
   void reduce(long owner,long id,String session,String position,Integer retained,String reportId,
               String origin,String event,boolean eligible){
     var sequence=new ReadingSequence(db,id,session,evidence);
-    if(retained==null&&reportId==null)throw sequence.countOptions();
+    if(retained==null&&reportId==null)throw sequence.requireReports();
     if(db.update("""
         insert into history(entry_id,previous,current_label,source,origin,prior_read)
         select id,?,?,?,?,last_read from entries where id=? and owner=?
@@ -706,6 +706,18 @@ public class Library {
 
   public record HistoryView(String preference,boolean defaultVisible) {}
   public record HistoryChoice(String preference) {}
+
+  @Transactional(readOnly=true)
+  public ReadingSequence.EvidenceCheck checkReport(long owner,long event){
+    var row=db.queryForMap("""
+        select h.entry_id,h.credit_labels from history h join entries e on h.entry_id=e.id
+        where e.owner=? and h.id=? and h.activity_basis='verified' and h.source in ('first','manual','reread')
+        """,owner,event);
+    long id=((Number)row.get("entry_id")).longValue();
+    evidence.prepare(owner,id);
+    if(evidence.loading(id,owner))return ReadingSequence.unavailable("loading",0);
+    return ReadingSequence.compareEvidence(row.get("credit_labels"),ReadingSequence.edition(db,id),evidence.sequence(id,owner));
+  }
 
   public HistoryView historyView(long owner){
     return db.queryForObject("""

@@ -341,3 +341,7 @@ C1.12 database regressions exercise a whole undone award (undoCThenSelectDRecred
 ### Dated report and inactivity checks
 
 For three separate reports of four, eight and six, reducing the middle count to five leaves 15 credits and the third position. A position correction ending in the middle report leaves nine credits. Verify the daily amounts, original evidence, one undo, invalid entry revision, unknown report ID and rejection for verified awards. DatabaseTest also checks ordinary activity time after correction and undo, more than one batch of inactive titles, active reread protection and grace after resuming. Check the workflow for the tested revision before relying on these additions.
+
+[Run 53250495134](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53250495134) passed for 3a98ae43, tree `03bc889562ad9e3de2913100adc69a54ba428abc`, schema 33. It ran 159 backend tests including 15 upgrade and three restore cases, 23 frontend tests and 27 browser passes with two skips. This precedes count-only reductions and read-only comparison.
+
+The comparison fixture exercises a changed label and order, substitution under an identical label, unavailable evidence, ownership and retained history. The frontend test uses intercepted synthetic history and comparison responses. A separate MySQL test covers undo after restoring a count-only correction. These checks do not establish live provider quality.

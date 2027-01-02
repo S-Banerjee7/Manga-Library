@@ -360,6 +360,10 @@ Open **Reading progress → Fix a mistake** and enter the last chapter you actua
 
 In Lily, use the revision shown by the title controls. Use `fix` for ordinary reading or `correct` for a separate reread. Supply a suffix such as ` / 5` only if Lily asks how many remain. An explicit reread count uses a command such as `read Winter special / 8`. A saved starting position by itself adds no activity.
 
+### Reviewing a verified report
+
+Open a title’s reading history and choose **Recheck evidence** beside the report. Compare any changed labels, ordering or missing chapters with the linked edition. A matching list can still contain a provider error. Rechecking leaves all reading records and totals intact.
+
 ### Correcting progress across several reading days
 
 Use **Fix a mistake** and enter the correct chapter. When the chapter order is clear, Glypharyn adjusts activity automatically. If the order is unclear, choose the report that contains the corrected chapter and enter how many chapters in that report are still read. Use the endpoint to distinguish two reports on the same date. Earlier reports keep their credit. Later ones lose their credit but remain in history. **Undo correction** restores all of them together.

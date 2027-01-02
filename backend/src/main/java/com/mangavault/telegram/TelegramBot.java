@@ -901,6 +901,7 @@ public class TelegramBot {
         if(!countOnly&&Objects.equals(current,Parser.clean(destination)))return message(chat,"Already at that position.");
         var question=countOnly?library.countOptions(owner,id,revision,session):
             library.clarification(owner,id,revision,session,destination);
+        if(countOnly&&question==null)return message(chat,"No adjustable reader reports in this pass.");
         Integer retained=null;
         String reportId=null;
         Review impact=null;

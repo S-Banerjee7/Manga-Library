@@ -1806,6 +1806,35 @@
         },
         "type": "object"
       },
+      "EvidenceCheck": {
+        "properties": {
+          "example": {
+            "type": "string"
+          },
+          "missing": {
+            "type": "integer"
+          },
+          "recorded": {
+            "type": "integer"
+          },
+          "renamed": {
+            "type": "integer"
+          },
+          "reordered": {
+            "type": "boolean"
+          },
+          "sourcesChanged": {
+            "type": "boolean"
+          },
+          "spacingChanged": {
+            "type": "boolean"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "Fields": {
         "properties": {
           "art": {
@@ -12993,6 +13022,79 @@
         "security": [
           {
             "csrf": [],
+            "session": []
+          }
+        ],
+        "tags": [
+          "library-api"
+        ],
+        "x-access": "authenticated"
+      }
+    },
+    "/api/history/{id}/evidence": {
+      "get": {
+        "operationId": "checkReport",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "format": "int64",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EvidenceCheck"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Invalid request"
+          },
+          "401": {
+            "description": "Sign in again. May return an empty body."
+          },
+          "403": {
+            "description": "Check access, CSRF or webhook credentials. May return an empty body."
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Resource unavailable"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            },
+            "description": "Duplicate or stale revision"
+          }
+        },
+        "security": [
+          {
             "session": []
           }
         ],

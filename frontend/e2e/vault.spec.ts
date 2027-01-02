@@ -452,3 +452,33 @@ test("choose the affected reading report and undo the whole correction", async (
   expect((await restored).ok()).toBe(true);
   expect(await gains()).toEqual([6,8,4]);
 });
+
+test("verified history offers a read-only evidence comparison",async({page})=>{
+  const title="Evidence review "+Date.now();
+  await page.route(/\/api\/history\?id=\d+$/,async route=>{
+    const entry=Number(new URL(route.request().url()).searchParams.get("id"));
+    await route.fulfill({json:[{id:90001,entry_id:entry,title,previous:"A",current_label:"C",
+      source:"manual",activity_basis:"verified",active_gain:2,happened:"2026-12-01T13:00:00Z"}]});
+  });
+  let calls=0;
+  await page.route("**/api/history/90001/evidence",async route=>{
+    expect(route.request().method()).toBe("GET");
+    calls++;
+    await route.fulfill({json:{state:calls===1?"changed":"unavailable",recorded:2,
+      renamed:1,missing:0,example:"B → Second",reordered:false,sourcesChanged:false,spacingChanged:false}});
+  });
+  await page.getByRole("button",{name:"Add title",exact:true}).click();
+  const modal=page.locator("dialog.titleDialog");
+  await modal.getByLabel("Title",{exact:true}).fill(title);
+  await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+  const check=page.getByRole("button",{name:"Recheck evidence",exact:true});
+  await expect(check).toBeVisible();
+  expect(calls).toBe(0);
+  await check.click();
+  await expect(page.getByText(/B → Second.*History unchanged/)).toBeVisible();
+  await page.setViewportSize({width:360,height:800});
+  await check.click();
+  await expect(page.getByText(/available list can’t confirm this report/)).toBeVisible();
+  await expect(page.getByText(/Verified chapters · \+2/)).toBeVisible();
+  expect(calls).toBe(2);
+});

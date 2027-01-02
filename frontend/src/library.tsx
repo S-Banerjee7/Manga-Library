@@ -37,6 +37,7 @@ import {
   type Page,
   type Stats,
   statuses,
+  request,
   save,
   update,
   useData,
@@ -1075,6 +1076,38 @@ function TitleDetails({entry,match,set}:{entry:Entry;match:boolean;set:(value:bo
     </div>
   );
 }
+type EvidenceCheck={
+  state:string;recorded:number;missing:number;renamed:number;reordered:boolean;
+  spacingChanged:boolean;sourcesChanged:boolean;example:string;
+};
+
+function RecheckEvidence({event,entry}:{event:number;entry:number}){
+  const [result,setResult]=useState<EvidenceCheck>();
+  const [busy,setBusy]=useState(false);
+  async function check(){
+    setBusy(true);
+    try{setResult(await request<EvidenceCheck>("history/"+event+"/evidence"))}
+    catch{setResult(undefined);setFailed(true)}
+    finally{setBusy(false)}
+  }
+  const [failed,setFailed]=useState(false);
+  const message=result?.state==="match"?`Available list matches all ${result.recorded} recorded chapters.`:
+    result?.state==="changed"?[
+      result.missing&&result.missing+" missing",result.renamed&&result.renamed+" renamed",
+      result.reordered&&"Order changed",result.spacingChanged&&"Chapter gaps changed",
+      result.sourcesChanged&&"Source changed",result.example
+    ].filter(Boolean).join(" · "):
+    result?.state==="edition"?"Edition changed. Check the linked edition.":
+    result?.state==="loading"?"Still checking chapter lists. Try again shortly.":
+    "The available list can’t confirm this report.";
+  return <div style={{minWidth:0,overflowWrap:"anywhere"}}>
+    <button type="button" disabled={busy} onClick={check}>{busy?"Checking…":"Recheck evidence"}</button>
+    {!busy&&(result||failed)&&<small role="status" style={{display:"block"}}>{message} History unchanged.{" "}
+      <Link to={"/title/"+entry+"#chapters"} onClick={()=>document.getElementById("chapters")?.scrollIntoView({block:"start"})}>Review sources</Link>
+    </small>}
+  </div>;
+}
+
 export function HistoryPage({ id }: { id?: number }) {
   const { data } = useData<
     {
@@ -1106,6 +1139,7 @@ export function HistoryPage({ id }: { id?: number }) {
               {h.original_gain!=null&&h.original_gain!==h.active_gain?
                 " · "+h.original_gain+" original · "+(h.undone?0:h.active_gain)+" active":
                 !!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
+            {h.activity_basis==="verified"&&<RecheckEvidence event={h.id} entry={h.entry_id}/>}
             <time dateTime={h.happened} style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>
               {eventTime(h.happened||h.report_day)}{h.undone ? " · Undone" : ""}
               {h.report_day&&h.happened&&h.report_zone&&h.report_zone!==readerZone&&
