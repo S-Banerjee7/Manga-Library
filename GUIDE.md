@@ -1,5 +1,11 @@
 # Glypharyn · Reader and operator guide
 
+## Choosing where to read
+
+Under **Released chapters**, choose a title source or select a different one on a chapter. Auto clears only the choice beside it. These controls appear for eligible linked feeds. If a title source fails, an equivalent verified link may open instead. An individual chapter always asks before switching. Choosing a link once leaves your preference and progress alone.
+
+In **Admin → Source Manager**, find and select an edition. Open **Reading defaults**, choose a title source or a chapter and select **Apply for everyone**. Check the language first. Personal choices take priority. Choose Auto and apply to clear that default.
+
 ## Saving a position and recording reading
 
 Adding a title or importing a list saves your current position. A saved 158 alone earns zero chapters. If you read from the beginning today, select that option when adding the title. Use the batch checkbox only if that is true for every new title.

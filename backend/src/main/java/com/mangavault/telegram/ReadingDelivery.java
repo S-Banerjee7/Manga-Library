@@ -51,7 +51,7 @@ class ReadingDelivery {
       "select count(*) from release_feeds where feed_key=? and problem is null",Integer.class,feed)!=1))return null;
     Map<String,String> links=new TreeMap<>(Releases::compare);
     if(!feed.isBlank()&&db.queryForObject("select count(*) from release_feeds where feed_key=? and problem is null",Integer.class,feed)>0){
-      for(var r:releases.read(feed)){
+      for(var r:releases.forDelivery(event.owner,number(row,"entry_id"),feed)){
         if(r.label()==null||!r.label().matches("[0-9]{1,18}(?:[.][0-9]{1,12})?[a-zA-Z]?")||safe(r.readerUrl())==null)continue;
         links.merge(r.label(),r.readerUrl(),(x,y)->x.equals(y)?x:"");
       }

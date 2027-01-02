@@ -1,5 +1,11 @@
 # REST API
 
+## Reading destinations
+
+GET `/api/library/{id}/releases` includes an optional destinations panel. PUT `/api/library/{id}/destinations` for the current reader. Administrators use GET and PUT `/api/admin/sources/{id}/destinations` with a catalogue ID instead. Send edition, language, revision (decimal string), stamp, key and label from the current panel. Use an empty label for a title and empty key to clear just that choice. Shared writes also require confirm set to yes. All writes need session and CSRF. Reload after a stale selection.
+
+Options list currently usable exact labels. A decision with ask permits an explicit single-use link. A null url must never be filled by a supplemental match or a notification. Choice tokens are independent of progress revisions. No supplied URL is accepted as a destination.
+
 ## Draft reading ledger
 
 Existing session and CSRF rules apply. Omit `readNow` or set it to false for a position. True means the new title was read through the supplied position today. Import jobs use `creditToday`, default false for new titles. Restore does not opt in.

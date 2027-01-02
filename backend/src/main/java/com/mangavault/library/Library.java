@@ -245,6 +245,7 @@ public class Library {
   }
 
   static Map<String, Object> releaseState(Map<String, Object> e) {
+    e.remove("reader_destinations");
     var total = (Number) e.get("total");
     String listed = (String) e.get("latest");
     boolean higher = !"off".equals(e.get("feed")) && total != null && total.intValue() > 0
@@ -429,10 +430,14 @@ public class Library {
       throw new IllegalArgumentException("Use half stars from 1 to 5");
   }
 
+  @org.springframework.beans.factory.annotation.Autowired
+  com.mangavault.metadata.Destinations destinations;
+
   public List<?> updates(long owner) {
-    return db.queryForList(
+    var rows=db.queryForList(
         """
         select e.id,e.title,e.chapter,u.before_total,u.after_total,u.detected,c.url,e.reader_pattern,
+          if(e.reader_destinations is not null or c.default_destinations is not null,1,0) has_selection,
           json_unquote(json_extract(rf.releases,replace(json_unquote(
             json_search(rf.releases,'one',cast(u.after_total as char),null,'$[*].label')
           ),'.label','.readerUrl'))) chapter_url
@@ -442,6 +447,8 @@ public class Library {
         where e.owner=? and e.status<>'Dropped' and u.detected>=e.added order by u.detected desc limit 100
         """,
         owner);
+    destinations.applyUpdates(owner,rows);
+    return rows;
   }
 
   public record Quick(long revision, String status, Boolean favorite, Boolean bookmark, boolean confirmed) {}

@@ -1,5 +1,9 @@
 # Development status · Current release
 
+## V34 · destination preferences in draft
+
+Shared title and chapter defaults are useful for a broken link affecting many readers. The first implementation scopes them to a catalogue edition and its active language, with separate reader choices. Source Manager administers them. They do not rewrite the primary release feed. Scope currently covers eligible tested registry feeds. Standalone saved evidence, unrelated editions, template URLs and guessed links are excluded. Check workflow evidence before release.
+
 ## PR 21 · C1.13–16 follow-up
 
 [Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.

@@ -1,5 +1,11 @@
 # Reading progress and edition sources
 
+## V34 destination precedence
+
+Reading destinations are separate from release tracking and sequence evidence. Disabled tracking, local lists, manual addresses, reader patterns and existing feed overrides keep their original behavior. For an eligible edition, resolve personal chapter, personal title, shared chapter, shared title, then existing automatic behavior. A personal title therefore wins over a shared exception. Choices have separate edition and language scopes. Saving a choice never resets the feed cursor, approvals, chapter records or analytics.
+
+Only tested active registry feeds with unique direct links participate. A source problem disqualifies its links for opening. A known stable chapter identity or identical direct destination may establish a fallback. Matching labels alone cannot. Title fallback is temporary. A chapter fallback is an explicit one-time action and unattended channels omit it. No reliable substitute means unavailable. Clear one choice with Auto. Shared changes require administrator confirmation, are logged and can be reversed by reselecting the previous option. No historical evidence is reclassified.
+
 In the V28 candidate a repeated supplemental chapter label with different destinations cannot establish a direct link. Keep the primary link when one already exists. Check the edition and use the source index when uncertain. [Moriarty review](MORIARTY.md#approval-and-recovery) can order checks and record approved links. It cannot infer a URL, approve a source or change reading progress.
 
 ## Reader controls

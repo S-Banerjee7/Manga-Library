@@ -76,6 +76,15 @@ def body(path,name,verb="post"):
     operation(path,verb)["requestBody"]={"required":True,"content":content(name)}
 def output(path,name,verb="get"):
     operation(path,verb)["responses"]["200"]["content"]=content(name)
+model("SourcePick","key label edition language revision stamp confirm")
+model("SourceOption","key name labels:string[]")
+model("SourceDecision","label url ask via")
+model("DestinationPanel","edition language stamp revision:integer options:SourceOption[] decisions:SourceDecision[]")
+schemas["DestinationPanel"]["properties"]["selected"]={"type":"object","additionalProperties":shape("string")}
+for route in ("admin/sources/{id}/destinations","library/{id}/destinations"):
+    body(route,"SourcePick","put")
+    output(route,"DestinationPanel","put")
+output("admin/sources/{id}/destinations","DestinationPanel")
 model("CreditReport","id day end maximum:integer original:number")
 model("CreditEffect","day end original:number before:number after:number")
 model("Error","message error status:integer path timestamp code reports:CreditReport[] fixed:CreditEffect[] total:number lifetime:number")
@@ -161,7 +170,7 @@ output("reading","Lifetime")
 schemas["Backup"]["properties"]["sessions"]=shape("ReadingPass[]")
 model("ChapterRow","id:integer label title date readerUrl read:flag sort_order:integer")
 model("EnglishEvidence","items:Release[] series conflicts:string[]")
-model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] coverage series conflicts:string[] saved:EnglishEvidence")
+model("ReleasePage","items:ChapterRow[] more:boolean url enabled:boolean readLabels:string[] coverage series conflicts:string[] saved:EnglishEvidence destinations:DestinationPanel")
 model("Update","id:integer title manga:integer label detected chapter")
 model("Metadata","title genre tags publication summary manga:integer externalCover manual")
 model("Recommendations","items:Comic[] more:boolean needsPreferences:boolean")

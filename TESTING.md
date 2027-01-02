@@ -1,5 +1,11 @@
 # Verification report
 
+## V34 source selection checks
+
+Run 53292345744 reached both stacked undo assertions and then rejected stale revision 9 in the following clarification. The test now supplies 11 after two additional mutations. The revision guard is unchanged.
+
+Check DestinationsTest and DatabaseTest.editionDefaultsAndPersonalChoicesAreIndependent for personal precedence, wrong languages, unavailable providers, same-label conflicts, stale writes, permission boundaries, delivery links and personal restore. Run the browser fixture for a blocked supplemental substitution at 360 and 1280 pixels. UpgradeTest now includes a V33 starting point and checks that old entries inherit no new preferences. All fixtures are offline. A fixture pass does not establish live provider accuracy.
+
 ## PR 21 · C1.13–16 follow-up
 
 [Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.

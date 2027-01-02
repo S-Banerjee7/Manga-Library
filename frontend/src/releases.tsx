@@ -37,7 +37,9 @@ export const status = (e: Entry) =>
   publications[e.publication || ""] || e.publication || "Unknown";
 import {Explain,useMoriarty} from "./Moriarty";
 import { resolveCoverage, type Chapter } from "./chapterLinks";
+import { SourceChoice, type DestinationPanel } from "./Destinations";
 type Feed = {
+  destinations?:DestinationPanel|null;
   saved?:EnglishPage;
   enabled: boolean;
   url?: string;
@@ -488,8 +490,12 @@ export function Releases({ e }: { e: Entry }) {
   const primary = data?.items || [];
   const sources=[...(pages||[]),...(saved?[saved]:[])];
   const conflict=sources.some(s=>s.series && s.series!==readerSeries)||!!(saved&&!saved.series);
-  const {rows,linked,fromSource,added,blocked,disputed,flags,uncertain,english}=
+  const {rows:rawRows,fromSource,added,blocked,disputed,flags,uncertain,english}=
     resolveCoverage(primary,sources,conflict);
+  // A supplemental page must never bypass an explicit chapter decision.
+  const decisions=new Map(data?.destinations?.decisions.map(d=>[d.label,d]));
+  const rows=rawRows.map(row=>decisions.has(row.label)?{...row,readerUrl:decisions.get(row.label)?.url??null}:row);
+  const linked=rows.filter(row=>row.readerUrl).length;
   const checking=!!data?.more || (supplement && (readers.isFetching||readers.hasNextPage||readers.isError));
   const gapsOnly=gaps && linked<rows.length;
   useEffect(()=>{showGaps(false)},[e.id,e.feed]);
@@ -522,6 +528,7 @@ export function Releases({ e }: { e: Entry }) {
       <div className="row between wrap">
         <div>
           <h2>Released chapters</h2>
+          <SourceChoice panel={data?.destinations} id={e.id}/>
           {data && <small>Chapter coverage · {data.coverage==="verified"?"Verified list":"Unknown"}</small>}
           {e.feed && /^(nu|mad):/.test(e.feed) &&
             <small>Recent listings only. Older chapters may be missing.</small>}
@@ -657,6 +664,7 @@ export function Releases({ e }: { e: Entry }) {
           <div className="releaseList" tabIndex={0} aria-label="Chapter list">
             {!matches.length && <p>No match in loaded chapters.</p>}
             {matches.slice(0, limit).map((r) => {
+              const decision=decisions.get(r.label);
               const current = e.chapter === r.label;
               const read = current || readLabels.has(r.label);
               const caption = <>{read && <Check size={14} />} Ch. {r.label}{r.title && " · " + r.title}</>;
@@ -671,7 +679,11 @@ export function Releases({ e }: { e: Entry }) {
                       {caption} <ExternalLink size={14}/>
                     </a> : caption}
                   </span>
-                  <small>{r.date} {r.readerUrl?"":uncertain||disputed(r.label)||checking?"Unresolved":"Missing link"}</small>
+                  <small>{r.date} {r.readerUrl?"":decision?.ask?
+                    <a href={decision.ask} target="_blank" rel="noopener noreferrer">Use {new URL(decision.ask).hostname} once?</a>
+                    :decision?"Source unavailable":uncertain||disputed(r.label)||checking?"Unresolved":"Missing link"}
+                    <SourceChoice panel={data?.destinations} id={e.id} label={r.label}/>
+                  </small>
                   <button
                     disabled={current||e.status==="Dropped"} title={e.status==="Dropped"?"Change status to unlock progress":undefined}
                     onClick={() =>

@@ -1,5 +1,11 @@
 # Moriarty 2.0 and Lily coverage
 
+## C2.4 · provider preferences
+
+- [ ] Test shared edition and chapter defaults in Source Manager with an administrator and two readers. Check confirmation, audit, stale writes, clear and recovery.
+- [ ] Test personal title and independent chapter choices across website, Lily and delivery. Use an equivalent alternative automatically for title preferences only. Ask before substituting an explicit chapter. Keep both settings after failure. Validate unknown identity, language changes and primary feed isolation.
+- [ ] Measure real linked-source overlap separately. This implementation covers tested registry destinations, without treating equal labels or direct links as proof of sequence. C1 and the remaining C2 work stay open.
+
 ## PR 21 · C1.13–16 follow-up
 
 [Run 53252843021](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53252843021) on 0455d0e6 passed 164 backend and 23 frontend tests. Browser results were 27 passed, two skipped and one sign-in timeout before the dated correction test. The HTTP status was unavailable. The disposable fixture now checks login status and waits one nginx slot only on 429. The dashboard assertion and production throttling remain intact. Check DatabaseTest.datedReportsKeepEarlierDaysAndUndoAcrossChannels for 4/8/6 → 4/5/6 → 4/3/0 and both undos, including unchanged original dates and receipts. Re-run the workflow to verify.

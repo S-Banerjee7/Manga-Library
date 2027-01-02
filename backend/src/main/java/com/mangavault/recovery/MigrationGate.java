@@ -110,7 +110,7 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
       check="schema";
       var current=flyway.info().current();
       if(current==null && !setting("BACKUP_KEY").isEmpty())throw new SQLException();
-      if(current!=null && Set.of("16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32").contains(current.getVersion().getVersion())){
+      if(current!=null && Set.of("16","17","18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33").contains(current.getVersion().getVersion())){
         check="migration permissions";
         if(!grants(c))throw new SQLException();
         check="legacy database clock";
@@ -120,9 +120,9 @@ record MigrationGate(Environment env) implements FlywayMigrationStrategy {
         check="pre-upgrade recovery point";
         var db=new org.springframework.jdbc.core.JdbcTemplate(ds);
         long admin=db.queryForObject("select id from accounts where role='ADMIN' and not banned order by id limit 1",Long.class);
-        String outcome=new RecoveryService(db,env,null).administrativeBackup(admin,"Before V33");
+        String outcome=new RecoveryService(db,env,null).administrativeBackup(admin,"Before V34");
         if(!outcome.startsWith("Backup verified"))throw new SQLException();
-        LOG.info("Pre-V33 recovery point verified");
+        LOG.info("Pre-V34 recovery point verified");
       }
       if(current!=null && "12".equals(current.getVersion().getVersion())){
         check="migration permissions";

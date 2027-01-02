@@ -1,5 +1,9 @@
 # Database backup and disaster recovery
 
+## Draft V34 destinations
+
+V34 adds nullable JSON fields on entries and catalogue. It leaves every old source and reading event intact. The hosted gate now covers V33 upgrades. Keep one writer, obtain approval and verify an independent archive before any hosted migration. In isolation, compare both selection columns and all linked source versions after a full restore. A personal v5 JSON export carries only that reader's choices. Restoring rotates the preference token. A missing source never creates a registry record. Older backups have no destination preference. For rollback use the original build and its verified pre-upgrade copy in an empty target. Never downgrade in place.
+
 ## Draft V33 recovery
 
 The additive migration introduces per-entry starting boundaries, activity intervals, their original labels and basis, import intent and history visibility. Earlier rows keep their original meaning. Do not rerun historical migrations. A full snapshot includes the history defaults table, account overrides and queued job flags. A personal JSON export carries entry starts and credit events. It does not set site-wide defaults.

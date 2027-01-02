@@ -41,6 +41,72 @@ class DatabaseTest {
 
   @Autowired MockMvc mvc;
   @Autowired com.mangavault.metadata.ChapterEvidence chapters;
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void editionDefaultsAndPersonalChoicesAreIndependent(
+      @Autowired com.mangavault.metadata.Destinations destinations,
+      @Autowired com.mangavault.metadata.Releases routes,
+      @Autowired com.mangavault.metadata.LilySources lily) throws Exception {
+    long admin=jdbc.queryForObject("select id from accounts where username='admin'",Long.class);
+    jdbc.update("insert into accounts(username,password_hash,role) values('source-reader','fixture','READER')");
+    long reader=jdbc.queryForObject("select id from accounts where username='source-reader'",Long.class);
+    long id=library.create(reader,new Library.Add("Lake Editions","",null),"Import");
+    long other=library.create(admin,new Library.Add("Lake Editions","",null),"Import");
+    String uid=UUID.randomUUID().toString();
+    jdbc.update("insert into catalogue(id,title,format,edition_uid) values(948122,'Lake Editions','manga',?)",uid);
+    jdbc.update("update entries set manga=948122 where id in (?,?)",id,other);
+    String a="https://one.example/chapter/one",b="https://two.example/chapter/first";
+    for(String key:List.of("one","two","foreign_lang")){
+      String config=jsonMapper.writeValueAsString(Map.of("key",key,"edition",uid,"format","manga","method","json",
+          "language",key.equals("foreign_lang")?"fr":"en","remote","book","endpoint","https://"+key.replace('_','-')+".example/book","chapter","{link}"));
+      jdbc.update("insert into source_registry(source_key,edition_uid) values(?,?)",key,uid);
+      jdbc.update("insert into source_versions(source_key,config_json,tested) values(?,?,now())",key,config);
+      long version=jdbc.queryForObject("select id from source_versions where source_key=?",Long.class,key);
+      jdbc.update("update source_registry set state='active',live_id=?,checked=now() where source_key=?",version,key);
+      String link=key.equals("one")?a:key.equals("two")?b:"https://foreign-lang.example/1";
+      jdbc.update("insert into release_feeds(feed_key,checked,releases,ordered_parts) values(?,now(),?,true)",
+          "registry:"+version,jsonMapper.writeValueAsString(List.of(Map.of("label","1","readerUrl",link))));
+      if(key.equals("one"))jdbc.update("update catalogue set managed_feed=? where id=948122","registry:"+version);
+    }
+    var role=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("source-reader").roles("READER");
+    String adminPath="/api/admin/sources/948122/destinations";
+    mvc.perform(get(adminPath).with(role)).andExpect(status().isForbidden());
+    var command=new HashMap<String,String>(Map.of("edition",uid,"revision","0","language","en","stamp","","key","two","label","","confirm","yes"));
+    assertThrows(IllegalArgumentException.class,()->destinations.save(reader,948122,true,command));
+    destinations.save(admin,948122,true,command);
+    assertEquals(b,routes.reader(library.one(reader,id),"1"));
+    assertEquals(b,routes.reader(library.one(admin,other),"1"));
+    assertThrows(IllegalArgumentException.class,()->destinations.save(admin,948122,true,command));
+    var response=mvc.perform(get("/api/library/"+id+"/releases").with(role)).andExpect(status().isOk())
+        .andExpect(jsonPath("$.destinations.options.length()").value(2)).andExpect(jsonPath("$.items[0].readerUrl").value(b)).andReturn();
+    var panel=jsonMapper.readTree(response.getResponse().getContentAsString()).path("destinations");
+    command.put("stamp",panel.path("stamp").asString());
+    command.put("revision",Long.toString(panel.path("revision").asLong()));
+    command.put("label","1");
+    command.put("key","foreign_lang");
+    assertThrows(IllegalArgumentException.class,()->destinations.save(reader,id,false,command));
+    command.put("key","one");
+    assertThrows(IllegalArgumentException.class,()->destinations.save(admin,id,false,command));
+    destinations.save(reader,id,false,command);
+    assertThrows(IllegalArgumentException.class,()->destinations.save(reader,id,false,command));
+    var book=library.one(reader,id);
+    assertEquals(a,routes.reader(book,"1"));
+    assertTrue(lily.links(book,"1",false).toString().contains(a));
+    assertEquals(a,routes.forDelivery(reader,id,(String)book.get("feed")).getFirst().readerUrl());
+    assertEquals(b,routes.reader(library.one(admin,other),"1"));
+    assertEquals("",book.get("chapter"));
+    var backup=jsonMapper.readValue(portability.export(reader,"json"),com.mangavault.backup.Portability.Backup.class);
+    assertNotNull(backup.entries().getFirst().get("reader_destinations"));
+    library.remove(reader,id,((Number)book.get("revision")).longValue());
+    assertEquals(1,portability.restore(reader,backup));
+    long restored=jdbc.queryForObject("select id from entries where owner=?",Long.class,reader);
+    assertEquals(a,routes.reader(library.one(reader,restored),"1"));
+    jdbc.update("update source_registry set problem='fixture' where source_key='one'");
+    assertNull(routes.reader(library.one(reader,restored),"1"));
+    jdbc.update("update entries set feed_override='off' where id=?",restored);
+    assertNull(routes.reader(library.one(reader,restored),"1"));
+  }
+
   @Autowired com.mangavault.moriarty.Governance policy;
 
   @Test
@@ -1373,7 +1439,7 @@ class DatabaseTest {
     assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
     library.move(owner,new Library.Step(id,9,"correct","Middle scene",5,q.reports().get(1).id()));
     library.move(owner,new Library.Step(id,10,"report","Another extra",2));
-    assertNull(library.clarification(owner,id,9,null,"Middle scene"));
+    assertNull(library.clarification(owner,id,11,null,"Middle scene"));
     library.move(owner,new Library.Step(id,11,"correct","Middle scene",null));
     assertEquals(List.of(4,5,0,0),jdbc.queryForList(gains,Integer.class,id));
     library.move(owner,new Library.Step(id,12,"undo",null,null));

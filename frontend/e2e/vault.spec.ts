@@ -479,3 +479,28 @@ test("verified history offers a read-only evidence comparison",async({page})=>{
   await expect(page.getByText(/Verified chapters · \+2/)).toBeVisible();
   expect(calls).toBe(2);
 });
+
+test("chapter fallback requires a deliberate choice on small screens",async({page})=>{
+  await page.setViewportSize({width:360,height:800});
+  const alternate="https://reader.example/chapter/1";
+  await page.route("**/api/library/*/releases",route=>route.fulfill({json:{
+    enabled:false,readLabels:[],items:[{label:"1",title:"",date:""}],
+    saved:{series:"https://reader.example/series",items:[{label:"1",readerUrl:alternate}],conflicts:[]},
+    destinations:{edition:"fixture",language:"en",stamp:"fixture",revision:0,selected:{"1":"old"},
+      options:[{key:"other",name:"reader.example",labels:["1"]}],
+      decisions:[{label:"1",url:null,ask:alternate,via:"other"}]}
+  }}));
+  await page.getByRole("button",{name:"Add title",exact:true}).click();
+  const modal=page.locator("dialog.titleDialog");
+  await modal.getByLabel("Title",{exact:true}).fill("Source control "+Date.now());
+  await modal.getByRole("button",{name:"Add to library",exact:true}).click();
+  const row=page.locator(".releaseRow").first();
+  await expect(row.getByRole("link",{name:"Use reader.example once?"})).toHaveAttribute("href",alternate);
+  await expect(row.locator(".readChapter")).toHaveCount(0);
+  await expect(row.getByLabel("Source for chapter 1")).toHaveValue("old");
+  await expect(page.getByLabel("Source for this title")).toHaveValue("");
+  for(const width of [360,1280]){
+    await page.setViewportSize({width,height:800});
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});

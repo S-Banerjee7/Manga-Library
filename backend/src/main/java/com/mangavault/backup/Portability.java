@@ -35,7 +35,7 @@ public class Portability {
         db.queryForList(
             "select c.edition_uid,c.aliases source_aliases,c.authors source_authors,c.artists source_artists,c.published source_year,c.summary source_summary,c.publication source_publication,c.total"
                 + " source_total,c.mu_id,e.summary_override,e.publication_override,e.source_url"
-                + " reading_url,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
+                + " reading_url,cast(e.reader_destinations as char character set utf8mb4) reader_destinations,e.reader_pattern,e.external_cover,e.feed_override,a.image art,rf.releases"
                 + " manual_json,e.reading_start,e.start_edition,e.original_title,e.alerts_excluded,exists(select 1 from lily_tracking t where t.entry_id=e.id)+0 custom_alert,e.local_bookmark,e.status_since,e.edition,e.sync_state,e.id,e.title,e.chapter,e.rating,e.status,e.favorite,e.notes,e.shelves,e.manga,e.added,e.modified,e.last_read,e.genre_override,e.tag_override,c.title"
                 + " source_title,c.genres source_genres,c.tags source_tags,c.format"
                 + " source_format,c.url source_url,c.cover"
@@ -239,6 +239,8 @@ public class Portability {
         StringJoiner chapters = new StringJoiner(",");
         if (r.get("manual_json") instanceof String json)
           for (var ch : mapper.readTree(json)) chapters.add(ch.path("label").asString(""));
+        if (r.get("reader_destinations") instanceof String pins)
+          com.mangavault.metadata.Destinations.restore(db,mapper,id,pins);
         if (r.get("reader_pattern") instanceof String pattern)
           db.update("update entries set reader_pattern=? where id=?", ChapterReaders.pattern(pattern), id);
         releases.source(
