@@ -504,3 +504,47 @@ test("chapter fallback requires a deliberate choice on small screens",async({pag
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   }
 });
+
+test("shared source changes require a selected edition and an explicit apply",async({page})=>{
+  const edition="00000000-0000-4000-8000-000000000297";
+  await page.route("**/api/admin/sources",async route=>{
+    if(route.request().method()!=="POST")return route.continue();
+    return route.fulfill({json:{editions:[{id:297,edition_uid:edition,title:"River fixture",format:"manga"}]}});
+  });
+  let stamp="initial";
+  const selected:Record<string,string>={};
+  const writes:string[]=[];
+  await page.route("**/api/admin/sources/297/destinations",async route=>{
+    if(route.request().method()==="PUT"){
+      const body=route.request().postDataJSON();
+      expect(body).toMatchObject({confirm:"yes",edition,stamp,language:"en",key:"river"});
+      writes.push(body.label);
+      selected[body.label]=body.key;
+      stamp="saved"+writes.length;
+    }
+    await route.fulfill({json:{edition,stamp,revision:0,language:"en",selected,decisions:[],
+      options:[{key:"river",name:"reader.example",labels:["Extra"]}]}});
+  });
+  await page.goto("/admin?tab=sources");
+  await page.getByLabel("Find the edition").fill("River fixture");
+  await page.getByRole("button",{name:"Check link and find titles"}).click();
+  await page.getByRole("button",{name:/River fixture.*297/}).click();
+  await page.getByText(/Reading defaults/).click();
+  const title=page.getByLabel("Source for this title");
+  await title.selectOption("river");
+  expect(writes).toEqual([]);
+  const apply=page.getByRole("button",{name:"Apply for everyone"});
+  await apply.click();
+  await expect(apply).toHaveCount(0);
+  await expect(title).toHaveValue("river");
+  expect(writes).toEqual([""]);
+  await page.getByLabel("Chapter to override").selectOption("Extra");
+  const chapter=page.getByLabel("Source for chapter Extra");
+  await chapter.selectOption("river");
+  expect(writes).toEqual([""]);
+  await apply.click();
+  await expect(apply).toHaveCount(0);
+  await expect(title).toHaveValue("river");
+  await expect(chapter).toHaveValue("river");
+  expect(writes).toEqual(["","Extra"]);
+});

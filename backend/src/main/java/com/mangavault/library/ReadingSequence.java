@@ -123,7 +123,8 @@ public final class ReadingSequence {
 
   public record Delta(String event,BigDecimal before,BigDecimal after) {}
   public record Receipt(String edition,String boundary,List<Unit> interval,List<Delta> changes,
-                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport,Boolean countOnly) {}
+                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport,Boolean countOnly,
+                        Map<String,List<Unit>> matchedReports) {}
   public record Report(String id,String day,String end,int maximum,BigDecimal original) {}
   public record Effect(String day,String end,BigDecimal original,BigDecimal before,BigDecimal after) {}
   public static final class Ambiguous extends IllegalArgumentException {
@@ -312,6 +313,45 @@ public final class ReadingSequence {
         """,id,session);
   }
 
+  // Freeze later corroboration on the new operation only. An old report stays
+  // reported, including its original amount, day and lack of evidence at entry.
+  private final Map<String,List<Unit>> matched=new HashMap<>();
+  private final Map<String,List<Unit>> discovered=new HashMap<>();
+  private boolean loaded;
+  private List<Unit> corroborated(Map<String,Object> row,Receipt saved){
+    if(!verified||saved==null||!editionKey.equals(saved.edition())||!start.equals(saved.boundary()))return List.of();
+    if(!loaded){
+      loaded=true;
+      var evidence=db.queryForList("""
+          select credit_labels from history where entry_id=? and session_uid <=> ? and not undone
+            and json_type(json_extract(credit_labels,'$.matchedReports'))='OBJECT' order by id
+          """,String.class,id,session);
+      for(var raw:evidence){
+        var snapshot=receipt(raw);
+        if(snapshot!=null&&editionKey.equals(snapshot.edition())&&start.equals(snapshot.boundary())
+            &&snapshot.matchedReports()!=null)snapshot.matchedReports().forEach(matched::putIfAbsent);
+      }
+    }
+    String event=(String)row.get("event_uid");
+    if(event==null)return List.of();
+    if(matched.containsKey(event))return matched.get(event);
+    if(discovered.containsKey(event))return discovered.get(event);
+    String before=Objects.toString(row.get("previous"),"");
+    String end=Objects.toString(row.get("current_label"),"");
+    if(!ranked(before)||rank(end)<0||!ranked(start))return List.of();
+    int first=Math.max(0,rank(start));
+    int left=Math.max(first,offset(before)),right=offset(end);
+    BigDecimal count=original(row);
+    if(count==null||right<=left||count.compareTo(BigDecimal.valueOf(right-left))!=0
+        ||count.compareTo((BigDecimal)row.get("active_gain"))!=0)return List.of();
+    var span=interval(left,right);
+    // A previous local chapter list must also agree exactly, including specials.
+    if(!saved.interval().isEmpty()&&!saved.interval().stream().map(Unit::label).toList()
+        .equals(span.stream().map(Unit::label).toList()))return List.of();
+    discovered.put(event,span);
+    return span;
+  }
+
   private record Prefix(Set<String> credited, List<Delta> cut) {}
 
   // A later feed can move an already-credited chapter across the cursor. Its
@@ -326,11 +366,12 @@ public final class ReadingSequence {
       String uid=(String)row.get("event_uid");
       Receipt receipt=receipt(row.get("credit_labels"));
       if(receipt!=null&&!editionKey.equals(receipt.edition()))break;
-      if("verified".equals(row.get("activity_basis"))){
-        if(receipt!=null){
-          int limit=Math.min(amount.intValueExact(),receipt.interval().size());
+      if(receipt!=null){
+        var known="verified".equals(row.get("activity_basis"))?receipt.interval():corroborated(row,receipt);
+        if(!known.isEmpty()&&amount.stripTrailingZeros().scale()<=0){
+          int limit=Math.min(amount.intValueExact(),known.size());
           for(int i=0;i<limit;i++){
-            String identity=receipt.interval().get(i).identity();
+            String identity=known.get(i).identity();
             credited.add(identity);
             if(identity.equals(key)){
               BigDecimal keep=BigDecimal.valueOf(i+1);
@@ -467,7 +508,7 @@ public final class ReadingSequence {
         .orElseThrow(()->new IllegalArgumentException("Choose a reader report from this pass."));
     if(remaining==null||remaining<0||remaining>=report.maximum())throw new IllegalArgumentException("Enter a lower count, including zero.");
     var delta=List.of(new Delta(reportId,BigDecimal.valueOf(report.maximum()),BigDecimal.valueOf(remaining)));
-    var saved=new Receipt(editionKey,start,List.of(),delta,List.of(),remaining,eligible,reportId,true);
+    var saved=new Receipt(editionKey,start,List.of(),delta,List.of(),remaining,eligible,reportId,true,null);
     adjust(delta,false);
     restoreActivityTime(delta);
     db.update("""
@@ -524,7 +565,8 @@ public final class ReadingSequence {
       }
     }
     if(verified&&!deltas.isEmpty())evidence=units;
-    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible,reportId,false);
+    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible,reportId,false,
+        discovered.isEmpty()?null:Map.copyOf(discovered));
     reconcile(after);
     adjust(deltas,false);
     restoreActivityTime(deltas);

@@ -17,7 +17,7 @@ class UpgradeTest {
   @Container MySQLContainer copy=new MySQLContainer("mysql:8.4");
 
   @ParameterizedTest
-  @ValueSource(strings={"18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33"})
+  @ValueSource(strings={"18","19","20","21","22","23","24","25","26","27","28","29","30","31","32","33","34"})
   void restoreAndUpgradeTheCopy(String version) throws Exception {
     Flyway.configure().dataSource(origin.getJdbcUrl(),origin.getUsername(),origin.getPassword()).target("18").load().migrate();
     byte[] key=new byte[32];
@@ -66,6 +66,10 @@ class UpgradeTest {
         s.executeUpdate("insert into delivery_settings(name,value_json,reader) values('sample','{}',1)");
         s.executeUpdate("insert into reading_delivery(owner,channel,kind,event_key,state,due) values(1,'Email','Chapter','test','Queued',now())");
       }
+      if("34".equals(version)){
+        s.executeUpdate("update entries set reader_destinations=json_object('stamp',uuid(),'editions',json_object()) where id=1");
+        s.executeUpdate("update catalogue set default_destinations=json_object('stamp',uuid(),'editions',json_object()) where id=123");
+      }
       before=MigrationGate.counts(c);
       try(var out=VaultArchive.encode(archive,key)){MysqlSnapshot.write(c,out,stage->{});}
     }
@@ -100,8 +104,13 @@ class UpgradeTest {
       if(Integer.parseInt(version)>=30)try(var r=s.executeQuery("select count(*) from reading_delivery d join delivery_settings s on s.reader=d.owner where d.state='Queued'")){
         assertTrue(r.next());assertEquals(1,r.getInt(1));
       }
-      try(var r=s.executeQuery("select count(*) from entries where reader_destinations is not null or reading_start is not null or start_edition is not null")){
+      try(var r=s.executeQuery("select count(*) from entries where reading_start is not null or start_edition is not null")){
         assertTrue(r.next());assertEquals(0,r.getInt(1));
+      }
+      try(var r=s.executeQuery("select count(reader_destinations), (select count(default_destinations) from catalogue) from entries")){
+        assertTrue(r.next());
+        int expected="34".equals(version)?1:0;
+        assertEquals(expected,r.getInt(1));assertEquals(expected,r.getInt(2));
       }
       assertEquals("34",flyway.info().current().getVersion().getVersion());
       try(var r=s.executeQuery("select count(*) from accounts where welcome_step is not null")){

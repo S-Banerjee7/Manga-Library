@@ -125,3 +125,7 @@ To correct an overstated reader report, choose **Fix a reported count** for the 
 Use **Recheck evidence** in reading history if a chapter may have been mislabelled or replaced. This compares the original credited identities, labels, sequence and source associations against the linked list available now. It may use a cached list. A match means the linked data agrees with the saved interval, not independent proof that the provider was right. A missing, conflicting or incomplete list cannot confirm the report. If the edition changed, check the edition mapping first.
 
 The comparison is read-only. It preserves the original verification evidence, credit, reading dates, progress, chapter flags and undo stack. Confirm a corrected source mapping separately. Use the existing position correction or undo when appropriate. A source discrepancy never unlocks a count-only edit of verified credit.
+
+### Later evidence for a reader report
+
+A later reading operation can record a link from an existing report to a verified interval when the pass, boundary, both endpoints and full active amount agree. A saved manual list must also match in order. This association belongs to the later receipt. The report keeps its original basis, amount and date. An unmatched aggregate stays unassigned. Only the active prefix protects identities against duplicate credit after a reorder. Undoing the later operation removes its association from active accounting.

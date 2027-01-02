@@ -38,13 +38,25 @@ public class ReadingEvidence {
     if("off".equals(explicit)||explicit.startsWith("local:"))return List.of();
     var keys=new LinkedHashSet<String>();
     if(!explicit.isEmpty())keys.add(explicit);
-    if(e.get("managed_feed") instanceof String managed)keys.add(managed);
+    // The current canonical adapters prove English IDs only. Never mix a
+    // different managed language into the pass or verify a template link.
+    if(e.get("managed_feed") instanceof String managed&&!managed.startsWith("registry:"))keys.add(managed);
     if(e.get("mu_id")!=null)keys.add("mu:"+e.get("mu_id"));
     if(e.get("edition_uid")!=null){
       keys.addAll(db.queryForList("""
-          select concat('registry:',live_id) from source_registry
-          where edition_uid=? and state='active' and live_id is not null and link_url is null
+          select concat('registry:',s.live_id) from source_registry s
+          join source_versions v on v.id=s.live_id and v.source_key=s.source_key
+          where s.edition_uid=? and s.state='active' and s.problem is null and s.link_url is null
+          and v.tested is not null and lower(json_unquote(json_extract(v.config_json,'$.language')))='en'
+          and (json_unquote(json_extract(v.config_json,'$.method'))='series'
+            or json_unquote(json_extract(v.config_json,'$.chapter'))='{link}')
+          order by s.priority,s.source_key
           """,String.class,e.get("edition_uid")));
+      if(explicit.isEmpty()&&e.get("managed_feed") instanceof String feed&&feed.startsWith("registry:")
+          &&!keys.contains(feed)&&db.queryForList("""
+            select id from source_versions where concat('registry:',id)=?
+            and lower(json_unquote(json_extract(config_json,'$.language')))='en'
+            """,Long.class,feed).isEmpty())return List.of();
       String key=Objects.toString(e.get("mu_id")==null?"mb:"+e.get("manga"):"mu:"+e.get("mu_id"));
       var matches=db.queryForList("""
           select distinct series from chapter_evidence where edition=? and source_key=? limit 2

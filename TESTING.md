@@ -355,3 +355,11 @@ For three separate reports of four, eight and six, reducing the middle count to 
 [Run 53250495134](https://github.com/S-Banerjee7/Manga-Library/actions/runs/53250495134) passed for 3a98ae43, tree `03bc889562ad9e3de2913100adc69a54ba428abc`, schema 33. It ran 159 backend tests including 15 upgrade and three restore cases, 23 frontend tests and 27 browser passes with two skips. This precedes count-only reductions and read-only comparison.
 
 The comparison fixture exercises a changed label and order, substitution under an identical label, unavailable evidence, ownership and retained history. The frontend test uses intercepted synthetic history and comparison responses. A separate MySQL test covers undo after restoring a count-only correction. These checks do not establish live provider quality.
+
+### Additional V34 checks
+
+- DatabaseTest.verifiedReorderCannotReissueAnEarlierReportOrChangeItsProvenance begins with two reported chapters, attaches a source, reads C, moves A and B past C and renames B. Selecting D, undoing it and selecting it again must leave two reported and two verified credits.
+- InactivityWindowTest checks an idle tick, wake and next tick. DatabaseTest.activeReaderLockWinsAgainstInactivitySweep holds a reader lock while a separate transaction processes an idle control. It rolls back sweep writes and verifies the reader's next update.
+- Restore a populated V34 snapshot and compare both preference column counts. Test stale source changes between preview and save. In the Source Manager fixture, select both a title and a chapter, and verify that neither request is sent before Apply.
+
+Workflow 53293258991 on 1df85168 ran 168 backend tests. One fixture omitted SourceMapping.pages and failed deserialization. The new fixture supplies all primitive fields. Invalid optional registry records are excluded from destination menus without relaxing mapping validation. Browser and frontend stages did not run on that commit.

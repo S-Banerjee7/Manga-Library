@@ -31,7 +31,14 @@ public class Destinations {
       return (shared?defaults:mine).editions.getOrDefault(scope(),Map.of());
     }
     String token(boolean shared){
-      return (shared?"":mine.stamp+"/")+defaults.stamp;
+      // Include the displayed sources so a refresh between preview and save
+      // cannot silently pin a replaced destination. This is a revision, not an authorization token.
+      var state=new StringBuilder(scope()).append('|').append(shared?"shared":mine.stamp).append('|').append(defaults.stamp);
+      for(var p:providers){
+        state.append('|').append(p.key).append('|').append(p.healthy).append('|').append(p.name);
+        p.urls.forEach((label,url)->state.append('|').append(label.length()).append(':').append(label).append('|').append(url));
+      }
+      return UUID.nameUUIDFromBytes(state.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString();
     }
   }
 
@@ -68,7 +75,7 @@ public class Destinations {
   }
 
   private List<Provider> providers(String uid,String language){
-    return db.query("""
+    List<Provider> candidates=db.query("""
         select s.source_key, v.config_json, f.releases,
           s.problem is null and f.problem is null and f.checked is not null
         from source_registry s join source_versions v on v.id=s.live_id and v.source_key=s.source_key
@@ -79,25 +86,31 @@ public class Destinations {
             or json_unquote(json_extract(v.config_json,'$.chapter'))='{link}')
         order by s.priority,s.source_key
         """,(r,i)->{
-          var mapping=json.readValue(r.getString(2),SourceMapping.class);
-          String name=SourceManager.sampleHost(mapping);
-          var urls=new LinkedHashMap<String,String>();
-          if(uid.equals(mapping.edition())&&r.getString(3)!=null){
-            var rows=Arrays.asList(json.readValue(r.getString(3),Release[].class));
-            var unique=SourceManager.measure(rows).links();
-            for(var row:rows){
-              String link=row.readerUrl();
-              if(link==null||link.length()>1600||!unique.contains(row.label()))continue;
-              try{
-                var uri=java.net.URI.create(link);
-                if("https".equals(uri.getScheme())&&uri.getUserInfo()==null&&uri.getHost()!=null
-                    && (mapping.method().equals("series")?ReadingEvidence.unit("registry:",row.label(),link)!=null:
-                        name.equalsIgnoreCase(uri.getHost())))urls.put(row.label(),link);
-              }catch(IllegalArgumentException invalid){ /* unavailable */ }
+          // A damaged optional registry entry must not block ordinary title access.
+          String key=r.getString(1),config=r.getString(2),releases=r.getString(3);
+          boolean healthy=r.getBoolean(4);
+          try{
+            var mapping=json.readValue(config,SourceMapping.class);
+            String name=SourceManager.sampleHost(mapping);
+            var urls=new LinkedHashMap<String,String>();
+            if(uid.equals(mapping.edition())&&releases!=null){
+              var rows=Arrays.asList(json.readValue(releases,Release[].class));
+              var unique=SourceManager.measure(rows).links();
+              for(var row:rows){
+                String link=row.readerUrl();
+                if(link==null||link.length()>1600||!unique.contains(row.label()))continue;
+                try{
+                  var uri=java.net.URI.create(link);
+                  if("https".equals(uri.getScheme())&&uri.getUserInfo()==null&&uri.getHost()!=null
+                      && (mapping.method().equals("series")?ReadingEvidence.unit("registry:",row.label(),link)!=null:
+                          name.equalsIgnoreCase(uri.getHost())))urls.put(row.label(),link);
+                }catch(IllegalArgumentException invalid){ /* unavailable */ }
+              }
             }
-          }
-          return new Provider(r.getString(1),name,r.getBoolean(4),urls);
+            return new Provider(key,name,healthy,urls);
+          }catch(RuntimeException invalid){return null;}
         },uid,language);
+    return candidates.stream().filter(Objects::nonNull).toList();
   }
 
   private Context load(long actor,long id,boolean shared,boolean lock){
@@ -137,12 +150,14 @@ public class Destinations {
     labels.addAll(defaults.keySet());
     labels.remove("");
     var decisions=new ArrayList<Decision>();
+    var available=new HashMap<String,Provider>();
+    c.providers.forEach(p->available.put(p.key,p));
     for(String label:labels){
       var scope=own.containsKey(label)||own.containsKey("")?own:defaults;
       boolean explicit=scope.containsKey(label);
       var pin=scope.getOrDefault(label,scope.get(""));
       if(pin==null)continue;
-      var chosen=c.providers.stream().filter(p->p.key.equals(pin.key)).findFirst().orElse(null);
+      var chosen=available.get(pin.key);
       String url=chosen==null?null:chosen.urls.get(label);
       String expected=explicit?pin.identity:identity(label,url);
       if(chosen!=null&&chosen.healthy&&url!=null&&identity(label,url).equals(expected)){
@@ -150,14 +165,14 @@ public class Destinations {
         continue;
       }
       // Compare stable IDs, never infer equivalence just from a shared label.
+      Decision route=new Decision(label,null,null,pin.key);
       for(var p:c.providers){
         String other=p.urls.get(label);
         if(!p.healthy||other==null||!identity(label,other).equals(expected))continue;
-        decisions.add(new Decision(label,explicit?null:other,explicit?other:null,p.key));
+        route=new Decision(label,explicit?null:other,explicit?other:null,p.key);
         break;
       }
-      if(decisions.isEmpty()||!decisions.getLast().label.equals(label))
-        decisions.add(new Decision(label,null,null,pin.key));
+      decisions.add(route);
     }
     return decisions;
   }

@@ -57,8 +57,11 @@ class DatabaseTest {
     jdbc.update("update entries set manga=948122 where id in (?,?)",id,other);
     String a="https://one.example/chapter/one",b="https://two.example/chapter/first";
     for(String key:List.of("one","two","foreign_lang")){
-      String config=jsonMapper.writeValueAsString(Map.of("key",key,"edition",uid,"format","manga","method","json",
-          "language",key.equals("foreign_lang")?"fr":"en","remote","book","endpoint","https://"+key.replace('_','-')+".example/book","chapter","{link}"));
+      var mapping=new LinkedHashMap<String,Object>(Map.of("key",key,"edition",uid,"format","manga","method","json",
+          "language",key.equals("foreign_lang")?"fr":"en","remote","book","endpoint","https://"+key.replace('_','-')+".example/book","chapter","{link}","pages",1,"hours",12));
+      mapping.put("priority",1);
+      mapping.put("bearer",false);
+      String config=jsonMapper.writeValueAsString(mapping);
       jdbc.update("insert into source_registry(source_key,edition_uid) values(?,?)",key,uid);
       jdbc.update("insert into source_versions(source_key,config_json,tested) values(?,?,now())",key,config);
       long version=jdbc.queryForObject("select id from source_versions where source_key=?",Long.class,key);
@@ -73,6 +76,9 @@ class DatabaseTest {
     mvc.perform(get(adminPath).with(role)).andExpect(status().isForbidden());
     var command=new HashMap<String,String>(Map.of("edition",uid,"revision","0","language","en","stamp","","key","two","label","","confirm","yes"));
     assertThrows(IllegalArgumentException.class,()->destinations.save(reader,948122,true,command));
+    var roleAdmin=org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user("admin").roles("ADMIN");
+    var overview=mvc.perform(get(adminPath).with(roleAdmin)).andExpect(status().isOk()).andReturn();
+    command.put("stamp",jsonMapper.readTree(overview.getResponse().getContentAsString()).path("stamp").asString());
     destinations.save(admin,948122,true,command);
     assertEquals(b,routes.reader(library.one(reader,id),"1"));
     assertEquals(b,routes.reader(library.one(admin,other),"1"));
@@ -87,6 +93,9 @@ class DatabaseTest {
     assertThrows(IllegalArgumentException.class,()->destinations.save(reader,id,false,command));
     command.put("key","one");
     assertThrows(IllegalArgumentException.class,()->destinations.save(admin,id,false,command));
+    jdbc.update("update source_registry set problem='test outage' where source_key='two'");
+    assertThrows(IllegalArgumentException.class,()->destinations.save(reader,id,false,command));
+    jdbc.update("update source_registry set problem=null where source_key='two'");
     destinations.save(reader,id,false,command);
     assertThrows(IllegalArgumentException.class,()->destinations.save(reader,id,false,command));
     var book=library.one(reader,id);
@@ -600,6 +609,40 @@ class DatabaseTest {
   }
 
   @Test
+  void activeReaderLockWinsAgainstInactivitySweep(
+      @Autowired org.springframework.transaction.support.TransactionTemplate tx) throws Exception {
+    String name="hold-"+UUID.randomUUID().toString().substring(0,8);
+    jdbc.update("insert into accounts(username,password_hash,role) values(?,'fixture','READER')",name);
+    long user=jdbc.queryForObject("select id from accounts where username=?",Long.class,name);
+    try(var executor=java.util.concurrent.Executors.newSingleThreadExecutor()){
+      long id=library.create(user,new Library.Add("Active lock","100",null),"Website");
+      long other=library.create(user,new Library.Add("Idle control","10",null),"Website");
+      jdbc.update("update entries set status='Reading',last_read=timestampadd(month,-4,now()),status_since=null where owner=?",user);
+      tx.executeWithoutResult(status->{
+        library.lock(user,id,0);
+        var sweep=executor.submit(()->tx.executeWithoutResult(otherTx->{
+          library.holdInactive();
+          assertEquals("On Hold",library.one(user,other).get("status"));
+          otherTx.setRollbackOnly();
+        }));
+        try{sweep.get(15,java.util.concurrent.TimeUnit.SECONDS);}
+        catch(Exception failure){throw new AssertionError("A locked title must not stall the sweep",failure);}
+        library.move(user,new Library.Step(id,0,"report","101",1),"Telegram");
+      });
+      tx.executeWithoutResult(status->{
+        library.holdInactive();
+        assertEquals("Reading",library.one(user,id).get("status"));
+        assertEquals("101",library.one(user,id).get("chapter"));
+        assertEquals("On Hold",library.one(user,other).get("status"));
+        status.setRollbackOnly();
+      });
+    }finally{
+      jdbc.update("delete from entries where owner=?",user);
+      jdbc.update("delete from accounts where id=? and username=?",user,name);
+    }
+  }
+
+  @Test
   void twoReadersOfTheSameRevisionCanAwardOnlyOneInterval() throws Exception {
     String name="race-"+UUID.randomUUID().toString().substring(0,8);
     jdbc.update("insert into accounts(username,password_hash,role) values(?,'fixture','READER')",name);
@@ -778,6 +821,35 @@ class DatabaseTest {
     library.bulk(f.reader(),List.of(new Library.Step(f.entry(),2,"set","D",null)));
     assertPrefix(f,"D",4);
     assertEquals(2,((Number)library.history(f.reader(),f.entry()).getFirst().get("active_gain")).intValue());
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void verifiedReorderCannotReissueAnEarlierReportOrChangeItsProvenance() throws Exception {
+    var f=linkedPass();
+    long id=f.entry(),reader=f.reader();
+    jdbc.update("update entries set feed_override='off' where id=?",id);
+    jdbc.update("delete from chapters where entry_id=?",id);
+    library.move(reader,new Library.Step(id,0,"report","B",2),"Telegram");
+    String archive="select event_uid,credit_labels,credit_to,report_day,report_zone from history where entry_id=? and activity_basis='reported'";
+    var report=jdbc.queryForMap(archive,id);
+    jdbc.update("update entries set feed_override=? where id=?",f.key(),id);
+    library.move(reader,new Library.Step(id,1,"set","C",null),"Website");
+    var units=f.units();
+    // A and B move past C, with a new label for B but the same stable ID.
+    var renamed=Map.of("label","Bonus","readerUrl",units.get(1).get("readerUrl"));
+    jdbc.update("update release_feeds set releases=? where feed_key=?",jsonMapper.writeValueAsString(
+        List.of(units.get(3),renamed,units.get(0),units.get(2))),f.key());
+    library.move(reader,new Library.Step(id,2,"set","D",null),"Telegram");
+    var totals=(Map<?,?>)reading.lifetime(reader).get("activity");
+    assertEquals(4,((Number)totals.get("total")).intValue());
+    assertEquals(2,((Number)totals.get("reported")).intValue());
+    assertEquals(2,((Number)totals.get("verified")).intValue());
+    assertEquals(report,jdbc.queryForMap(archive,id));
+    library.move(reader,new Library.Step(id,3,"undo",null,null),"Website");
+    library.move(reader,new Library.Step(id,4,"set","D",null),"Website");
+    assertEquals(1,((Number)library.history(reader,id).getFirst().get("active_gain")).intValue());
+    assertEquals(report,jdbc.queryForMap(archive,id));
   }
 
   @Test

@@ -187,3 +187,7 @@ Reader activity uses page scrolling. Password fields have individual visibility 
 ## Assisted matching · 20 December 2026
 
 Match Review can check unlinked entries in groups of 12 using the existing rate-limited MangaBaka client. Manual review stays available. Server-side approvals require an exact name and an explicit selection. Apply and undo use transactions and revision guards. No new database migration, scheduled task, external subscription or configuration is needed. The existing V18 recovery procedure covers saved matches. See [reader steps](GUIDE.md#assisted-matching) and [verification](TESTING.md).
+
+### Follow-up checks
+
+The next V34 tests exercise reader locks during the inactivity sweep, idle wake, shared-source confirmation and recovery of populated source preferences. The reading ledger can freeze a later exact match to a reader-reported interval on a subsequent receipt. This protects against duplicate credit when source IDs move or labels change. A report without matching evidence stays aggregated. The active English ordering adapters exclude unavailable, untested and template-only managed sources. Broader multilingual evidence coverage remains open.
