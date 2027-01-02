@@ -123,19 +123,73 @@ public final class ReadingSequence {
 
   public record Delta(String event,BigDecimal before,BigDecimal after) {}
   public record Receipt(String edition,String boundary,List<Unit> interval,List<Delta> changes,
-                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport) {}
-  public record Report(String id,String day,String end,int maximum) {}
+                        List<String> checked,Integer retained,boolean priorEligible,String selectedReport,boolean countOnly) {}
+  public record Report(String id,String day,String end,int maximum,BigDecimal original) {}
+  public record Effect(String day,String end,BigDecimal original,BigDecimal before,BigDecimal after) {}
   public static final class Ambiguous extends IllegalArgumentException {
     private final List<Report> reports;
-    Ambiguous(List<Report> reports){
+    private final List<Effect> fixed;
+    private final BigDecimal total;
+    private final BigDecimal lifetime;
+    private final Map<String,BigDecimal> daily;
+    Ambiguous(List<Report> reports,List<Effect> fixed,BigDecimal total,Reading.Totals totals){
       super(reports.size()==1?"How many chapters remain from this report? Enter 0 to "+reports.getFirst().maximum()+"."
           :"Choose the report containing the corrected chapter.");
       this.reports=List.copyOf(reports);
+      this.fixed=List.copyOf(fixed);
+      this.total=total;
+      this.lifetime=totals.gains().get("total");
+      var impacted=new TreeMap<String,BigDecimal>();
+      var dates=new HashSet<String>();
+      for(var r:reports)dates.add(r.day());
+      for(var r:fixed)dates.add(r.day());
+      for(var day:dates)if(!day.isBlank())impacted.put(day,totals.daily().getOrDefault(java.time.LocalDate.parse(day),ZERO));
+      this.daily=Map.copyOf(impacted);
     }
     public List<Report> reports(){return reports;}
+    public List<Effect> fixed(){return fixed;}
+    public BigDecimal total(){return total;}
+    public BigDecimal lifetime(){return lifetime;}
+    public Map<String,BigDecimal> daily(){return daily;}
   }
 
-  private Receipt receipt(Object raw){
+  private static BigDecimal original(Map<String,Object> row){
+    var saved=receipt(row.get("credit_labels"));
+    if(saved!=null&&!saved.interval().isEmpty())return BigDecimal.valueOf(saved.interval().size());
+    BigDecimal from=(BigDecimal)row.get("credit_from"),to=(BigDecimal)row.get("credit_to");
+    return from==null||to==null?to:to.subtract(from);
+  }
+
+  static void describeCredit(Map<String,Object> row){
+    try{
+      if("reported".equals(row.get("activity_basis")))row.put("original_gain",original(row));
+      if("correction".equals(row.get("activity_basis"))){
+        var r=receipt(row.get("credit_labels"));
+        if(r!=null&&r.countOnly()&&r.changes().size()==1){
+          row.put("count_before",r.changes().getFirst().before());
+          row.put("count_after",r.changes().getFirst().after());
+        }
+      }
+    }catch(RuntimeException legacy){
+      // Older or incomplete evidence is not a reason to invent an amount.
+    }finally{row.remove("credit_labels");}
+  }
+
+  private Ambiguous question(List<Report> possible,List<Delta> changes,List<Map<String,Object>> rows){
+    Map<String,Delta> byId=new HashMap<>();
+    for(var d:changes)byId.put(d.event(),d);
+    var fixed=new ArrayList<Effect>();
+    BigDecimal total=ZERO;
+    for(var row:rows){
+      total=total.add((BigDecimal)row.get("active_gain"));
+      Delta d=byId.get(row.get("event_uid"));
+      if(d!=null)fixed.add(new Effect(Objects.toString(row.get("report_day"),""),
+          (String)row.get("current_label"),original(row),d.before(),d.after()));
+    }
+    return new Ambiguous(possible,fixed,total,Reading.totals(db,owner));
+  }
+
+  private static Receipt receipt(Object raw){
     if(raw==null || !raw.toString().stripLeading().startsWith("{"))return null;
     return JSON.readValue(raw.toString(),Receipt.class);
   }
@@ -253,7 +307,8 @@ public final class ReadingSequence {
     }
     var deltas=new ArrayList<Delta>();
     var possible=new ArrayList<Report>();
-    for(var row:awards()){
+    var rows=awards();
+    for(var row:rows){
       BigDecimal prior=(BigDecimal)row.get("active_gain");
       String event=(String)row.get("event_uid");
       BigDecimal keep=retained(row,after);
@@ -264,7 +319,7 @@ public final class ReadingSequence {
           throw new IllegalArgumentException("Check the original chapter mapping before correcting this pass.");
         }
         possible.add(new Report(event,Objects.toString(row.get("report_day"),""),
-            (String)row.get("current_label"),prior.intValueExact()));
+            (String)row.get("current_label"),prior.intValueExact(),original(row)));
         continue;
       }
       // An exact older endpoint resolves newer unknown reports automatically.
@@ -274,17 +329,21 @@ public final class ReadingSequence {
         possible.clear();
       }
       if(keep.compareTo(prior)!=0)deltas.add(new Delta(event,prior,keep));
-      if(keep.signum()>0)break;
+      // The saved incoming cursor can itself be an earlier correction.
+      // Reaching it reverses this report without reopening older aggregates.
+      if(keep.signum()>0||after.equals(row.get("previous")))break;
     }
     if(possible.isEmpty()){
       if(remaining!=null||reportId!=null)throw new IllegalArgumentException("The chapter order is known. Retry without a count.");
       return deltas;
     }
-    if(remaining==null||remaining<0||reportId==null&&possible.size()>1)throw new Ambiguous(possible);
+    if(remaining==null||remaining<0||reportId==null&&possible.size()>1)
+      throw question(possible,deltas,rows);
+    int fixedSize=deltas.size();
     for(var option:possible){
       boolean selected=reportId==null||option.id().equals(reportId);
       int keep=selected?remaining:0;
-      if(keep>option.maximum())throw new Ambiguous(possible);
+      if(keep>option.maximum())throw question(possible,deltas.subList(0,fixedSize),rows);
       if(keep<option.maximum())deltas.add(new Delta(option.id(),BigDecimal.valueOf(option.maximum()),BigDecimal.valueOf(keep)));
       if(selected)return deltas;
     }
@@ -311,12 +370,59 @@ public final class ReadingSequence {
     if(!editionKey.equals(saved.edition())||!start.equals(saved.boundary()))
       throw new IllegalArgumentException("Reading edition or starting chapter has changed.");
     adjust(saved.changes(),true);
+    if(saved.countOnly()&&session==null)return;
     if(session==null){
       var read=new HashSet<>(saved.checked());
       var updates=new ArrayList<Object[]>();
       for(var row:records)updates.add(new Object[]{read.contains(row.get("label")),id,row.get("id")});
       if(!updates.isEmpty())db.batchUpdate("update chapters set is_read=? where entry_id=? and id=?",updates);
     }else db.update("update rereads set eligible=? where entry_id=? and uid=?",saved.priorEligible(),id,session);
+  }
+
+  // A count-only edit can remove an older award while leaving later ones
+  // active. Only rewind the clock across a completely reversed suffix.
+  private void restoreActivityTime(List<Delta> deltas){
+    if(session!=null||deltas.stream().noneMatch(d->d.after().signum()==0))return;
+    var suffix=db.queryForList("""
+        select prior_read from history where entry_id=? and session_uid is null and not undone
+          and activity_basis in ('reported','verified') and active_gain=0
+          and id>(select coalesce(max(id),0) from history where entry_id=? and session_uid is null
+            and not undone and activity_basis in ('reported','verified') and active_gain>0)
+        order by id limit 1
+        """,id,id);
+    if(!suffix.isEmpty())db.update("update entries set last_read=? where id=?",suffix.getFirst().get("prior_read"),id);
+  }
+
+  Ambiguous countOptions(){
+    var rows=awards();
+    var options=new ArrayList<Report>();
+    for(var row:rows){
+      if(!"reported".equals(row.get("activity_basis"))||row.get("report_day")==null)continue;
+      var saved=receipt(row.get("credit_labels"));
+      BigDecimal value=(BigDecimal)row.get("active_gain");
+      if(saved==null||!editionKey.equals(saved.edition())||!start.equals(saved.boundary())
+          ||value.stripTrailingZeros().scale()>0||value.compareTo(BigDecimal.valueOf(999999999))>0)continue;
+      options.add(new Report((String)row.get("event_uid"),row.get("report_day").toString(),
+          (String)row.get("current_label"),value.intValueExact(),original(row)));
+    }
+    if(options.isEmpty())throw new IllegalArgumentException("No adjustable reader reports in this pass.");
+    return question(options,List.of(),rows);
+  }
+
+  void reduce(String event,String reportId,Integer remaining,boolean eligible){
+    var choices=countOptions();
+    if(reportId==null&&remaining==null)throw choices;
+    Report report=choices.reports().stream().filter(r->r.id().equals(reportId)).findFirst()
+        .orElseThrow(()->new IllegalArgumentException("Choose a reader report from this pass."));
+    if(remaining==null||remaining<0||remaining>=report.maximum())throw new IllegalArgumentException("Enter a lower count, including zero.");
+    var delta=List.of(new Delta(reportId,BigDecimal.valueOf(report.maximum()),BigDecimal.valueOf(remaining)));
+    var saved=new Receipt(editionKey,start,List.of(),delta,List.of(),remaining,eligible,reportId,true);
+    adjust(delta,false);
+    restoreActivityTime(delta);
+    db.update("""
+        update history set active_gain=0,activity_basis='correction',credit_labels=?
+        where entry_id=? and event_uid=?
+        """,JSON.writeValueAsString(saved),id,event);
   }
 
   void record(String event,String before,String after,boolean earned,boolean undo,Integer amount,boolean priorEligible,String reportId){
@@ -367,9 +473,10 @@ public final class ReadingSequence {
       }
     }
     if(verified&&!deltas.isEmpty())evidence=units;
-    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible,reportId);
+    var snapshot=new Receipt(editionKey,start,evidence,deltas,checked(),!earned?amount:null,priorEligible,reportId,false);
     reconcile(after);
     adjust(deltas,false);
+    restoreActivityTime(deltas);
     db.update("""
         update history set credit_from=?,credit_to=?,active_gain=?,activity_basis=?,credit_labels=?
         where entry_id=? and event_uid=?

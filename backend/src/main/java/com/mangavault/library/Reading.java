@@ -67,9 +67,11 @@ public class Reading {
         """,reader,id);
   }
 
-  public Map<String,Object> lifetime(long reader) {
+  record Totals(Map<String,BigDecimal> gains,Map<LocalDate,BigDecimal> daily) {}
+
+  static Totals totals(JdbcTemplate db,long reader) {
     var gains=new TreeMap<String,BigDecimal>();
-    var days=new TreeSet<LocalDate>();
+    var daily=new TreeMap<LocalDate,BigDecimal>();
     for(String key:List.of("ordinary","reread","legacy")) gains.put(key,BigDecimal.ZERO);
     db.query("""
         select h.previous,h.current_label,h.source,h.report_day,h.active_gain,h.activity_basis from history h
@@ -77,7 +79,7 @@ public class Reading {
         """.formatted(ACTIVE),rs->{
       String bucket=rs.getDate(4)==null?"legacy":"reread".equals(rs.getString(3))?"reread":"ordinary";
       BigDecimal amount=rs.getBigDecimal(5)!=null?rs.getBigDecimal(5):Releases.recordedGain(rs.getString(3),rs.getString(1),rs.getString(2));
-      if(amount.signum()>0&&rs.getDate(4)!=null)days.add(rs.getDate(4).toLocalDate());
+      if(amount.signum()>0&&rs.getDate(4)!=null)daily.merge(rs.getDate(4).toLocalDate(),amount,BigDecimal::add);
       gains.merge(bucket,amount,BigDecimal::add);
       String basis=rs.getString(6);
       if("reported".equals(basis)||"verified".equals(basis))gains.merge(basis,amount,BigDecimal::add);
@@ -85,6 +87,13 @@ public class Reading {
     gains.put("total",gains.get("ordinary").add(gains.get("reread")).add(gains.get("legacy")));
     gains.putIfAbsent("verified",BigDecimal.ZERO);
     gains.putIfAbsent("reported",BigDecimal.ZERO);
+    return new Totals(gains,daily);
+  }
+
+  public Map<String,Object> lifetime(long reader) {
+    var totals=totals(db,reader);
+    var gains=totals.gains();
+    var days=totals.daily().keySet();
     int longest=0,run=0;
     LocalDate last=null;
     for(LocalDate day:days){
@@ -100,7 +109,7 @@ public class Reading {
 
   public void apply(long reader,long id,Command c,String origin) {
     String reportId=c.reportId;
-    if(reportId!=null&&!"retain".equals(c.action))throw new IllegalArgumentException("Unexpected report selection.");
+    if(reportId!=null&&!"retain".equals(c.action)&&!"reduce".equals(c.action))throw new IllegalArgumentException("Unexpected report selection.");
     Integer amount=null;
     if("report".equals(c.action)||"retain".equals(c.action)){
       require(c.target!=null&&c.target.matches("[0-9]{1,9}"),"Enter the chapter count.");
@@ -154,6 +163,13 @@ public class Reading {
           after=position(c.target);
           require(Releases.ahead(after,target),"Choose a later comparable endpoint.");
           db.update("update rereads set target=?,eligible=false where entry_id=? and uid=?",after,id,session);
+        }
+        case "reduce" -> {
+          require(c.label==null||c.label.isBlank(),"A count correction cannot change position.");
+          require(c.target==null||c.target.matches("[0-9]{1,9}"),"Enter the count still read.");
+          library.reduce(reader,id,c.uid,before,c.target==null?null:Integer.valueOf(c.target),
+              reportId,origin,event,priorEligible);
+          return;
         }
         case "read","correct","undo" -> {
           if("undo".equals(c.action)) {

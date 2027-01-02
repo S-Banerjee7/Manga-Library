@@ -1086,6 +1086,7 @@ export function HistoryPage({ id }: { id?: number }) {
       origin?: string;
       source: string;
       happened: string;
+      original_gain?:number; count_before?:number; count_after?:number;
       report_day?:string; activity_basis?:string; active_gain?:number; report_zone?:string; undone?:boolean; reverses?:string;
     }[]
   >("history" + (id ? "?id=" + id : ""));
@@ -1096,12 +1097,15 @@ export function HistoryPage({ id }: { id?: number }) {
           <div className="activityItem" key={h.id}>
             <Link to={"/title/" + h.entry_id}>{h.title}</Link>
             <span>
-              {h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b>
+              {h.count_before!=null?<>Report credit · {h.count_before} → <b>{h.count_after}</b></>:
+                <>{h.previous || "Unread"} → <b>{h.current_label || "Unread"}</b></>}
             </span>
             <small>{h.origin || (h.source === "manual" ? "Source unknown" : h.source)}
               {h.reverses?" · Undo":h.source==="initial"?" · Starting position":h.origin && h.source!=="manual" && h.source!=="first" && " · "+h.source}
               {h.activity_basis==="reported"?" · Reader-reported":h.activity_basis==="verified"?" · Verified chapters":""}
-              {!!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
+              {h.original_gain!=null&&h.original_gain!==h.active_gain?
+                " · "+h.original_gain+" original · "+(h.undone?0:h.active_gain)+" active":
+                !!h.active_gain&&!h.undone && " · +"+h.active_gain}</small>
             <time dateTime={h.happened} style={{whiteSpace:"normal",overflowWrap:"anywhere"}}>
               {eventTime(h.happened||h.report_day)}{h.undone ? " · Undone" : ""}
               {h.report_day&&h.happened&&h.report_zone&&h.report_zone!==readerZone&&

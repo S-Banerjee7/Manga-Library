@@ -354,8 +354,8 @@ public class LilyNews {
   private Instant nextHold=Instant.MIN;
   private void holdWhenDue(){
     if(Instant.now().isBefore(nextHold)) return;
-    library.holdInactive();
-    nextHold=Instant.now().plusSeconds(3600);
+    boolean fullBatch=library.holdInactive();
+    nextHold=Instant.now().plusSeconds(fullBatch?60:3600);
   }
 
   // Republish once per deployment and after a role change, even for existing chats.

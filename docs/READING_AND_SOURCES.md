@@ -99,3 +99,17 @@ A chapter counts once while it has active credit in a pass. If you undo C to ret
 Use the saved identities and linked ordering first. If the corrected chapter lies in an unresolved group of reports, list the possible reports newest first with the original reading day, endpoint and remaining active amount. Choose the report containing the corrected position and enter only the count still read in that report. Keep older reports intact, reverse later affected credits, and subtract only the difference from the chosen report. A report with five active chapters may retain zero through five. Never spread a count across dates. No write occurs while the question is open.
 
 The server repeats the check under the reader's title lock, using the same revision, edition and reading pass. Reject stale selections or overrides of a determined result. Store the selection and all changed amounts on one correction receipt. Undo restores the prior cursor, checked chapters and original awards together. No new reading, alert or new reporting day is created by a correction.
+
+### Inactivity and corrections
+
+An ordinary gain sets the last-read timestamp. A partial reduction keeps the time of that activity. Fully reversing a suffix restores the timestamp saved immediately before the earliest fully reversed gain, including an unknown value. Undo uses the prior timestamp on the correction. A position-only import supplies no activity date. Never backfill a date from an edit or a provider.
+
+Automatic On Hold uses the database clock and calendar months. Reading titles with a known last-read time and a saved chapter qualify three calendar months after the later of ordinary activity and resuming Reading. An active, credited reread within those months also prevents a hold. Unknown ordinary activity dates stay out of automatic changes. The first active scheduler sweep after startup checks eligibility. A full batch of 50 allows another check on the next active sweep, otherwise checks are hourly. Idle or sleeping hosts catch up after waking. The existing entry lock and status history apply. No new alert is sent by this check.
+
+### Reviewing a dated correction
+
+The original award stays in the evidence for its day. The active amount can be smaller after a reversal. For a manual position correction, compare the current and proposed amounts and the pass total before saving. A later report that falls beyond the corrected endpoint cannot retain credit. Earlier reports remain unchanged. If you cannot identify the affected report, leave the selection blank and check the dates or chapter names. Nothing is allocated to another day.
+
+### Count-only correction
+
+To correct an overstated reader report, choose **Fix a reported count** for the ordinary pass or active reread. The same action is available in Lily. Choose the dated report, enter a lower count and check the day, pass and lifetime impact. Saving reduces that report alone. This leaves the current position, verified chapter list, other reports and reread eligibility untouched. Removing the last credit on a day can affect streaks. Undo restores the original amounts. The original report and subsequent correction stay in history. This option never changes a verified award or reallocates credit to a different date. To change the position itself use the consecutive position correction instead.

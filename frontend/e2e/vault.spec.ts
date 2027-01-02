@@ -402,7 +402,20 @@ test("choose the affected reading report and undo the whole correction", async (
   await page.locator("summary").filter({hasText:"Fix a mistake"}).first().click();
   await page.getByLabel("Correct chapter",{exact:true}).fill("Middle scene");
   const correct=page.getByRole("button",{name:"Correct position",exact:true});
+  const blocked=page.waitForResponse(r=>r.url().endsWith("/api/progress")&&r.request().method()==="POST");
   await correct.click();
+  const conflict=await blocked;
+  expect(conflict.status()).toBe(409);
+  const options=(await conflict.json()).reports;
+  expect(options.map((r:any)=>r.maximum)).toEqual([6,8,4]);
+  const [step]=conflict.request().postDataJSON();
+  const retry=(reportId?:string)=>page.request.post("/api/progress",{
+    headers:{"X-CSRF-TOKEN":conflict.request().headers()["x-csrf-token"]},
+    data:[{...step,amount:5,reportId}]
+  });
+  // No current-report assumption, no cross-pass or invented ID, no partial writes.
+  expect((await retry()).status()).toBe(409);
+  expect([400,409,422]).toContain((await retry("00000000-0000-4000-8000-000000000000")).status());
   const report=page.getByRole("combobox",{name:/Reading report/});
   await expect(report.locator("option").nth(2)).toContainText("Second extra");
   await expect(correct).toBeDisabled();
@@ -412,11 +425,30 @@ test("choose the affected reading report and undo the whole correction", async (
   await remaining.fill("9");
   await expect(correct).toBeDisabled();
   await remaining.fill("5");
+  const preview=page.getByRole("region",{name:"Correction preview"});
+  await expect(preview).toContainText("Pass credit · 18 → 9");
+  await expect(preview).toContainText("8 original · 8 → 5 active");
   await correct.click();
   const undo=page.getByRole("button",{name:"Undo correction",exact:true});
   await expect(undo).toBeVisible();
   expect(await gains()).toEqual([0,5,4]);
+  expect((await retry(options[1].id)).status()).toBe(409);
+  expect(await gains()).toEqual([0,5,4]);
   await undo.click();
   await expect(page.getByText(/Ordinary · Third extra/)).toBeVisible();
+  expect(await gains()).toEqual([6,8,4]);
+  await page.getByRole("button",{name:"Fix a reported count",exact:true}).click();
+  await report.selectOption({index:2});
+  await remaining.fill("5");
+  await expect(preview).toContainText("Pass credit · 18 → 15");
+  await expect(preview).toContainText("Lifetime");
+  await expect(preview).toContainText("Position and coverage stay unchanged");
+  await page.getByRole("button",{name:"Save lower count",exact:true}).click();
+  await expect(undo).toBeVisible();
+  await expect(page.getByText(/Ordinary · Third extra/)).toBeVisible();
+  expect(await gains()).toEqual([6,5,4]);
+  const restored=page.waitForResponse(r=>r.url().endsWith("/api/progress")&&r.request().method()==="POST");
+  await undo.click();
+  expect((await restored).ok()).toBe(true);
   expect(await gains()).toEqual([6,8,4]);
 });

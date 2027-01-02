@@ -151,7 +151,7 @@ async function perform<T>(
       throw Error(`${document.title} is starting up or temporarily unavailable. Refresh in a minute and check whether your changes were saved.`);
     const error = await res.json().catch(() => ({}));
     if(res.status===409 && error?.code==="remaining_credit")
-      throw Object.assign(Error(error.message),{code:error.code,reports:error.reports});
+      throw Object.assign(Error(error.message),{code:error.code,impact:error});
     throw Error(
       (res.status < 500 && error?.message) ||
         (url === "login"
@@ -206,13 +206,18 @@ export function useData<T>(url: string, poll?: number, enabled = true) {
     refetchInterval: !poll || localStorage.vaultRefresh === "Manual" ? false : localStorage.vaultRefresh === "Data saver" ? Math.max(60000, poll) : poll,
   });
 }
-export type CreditReport={id:string;day:string;end:string;maximum:number};
+type Award={day:string;end:string;original:number|null};
+export type CreditImpact={
+  reports:(Award&{id:string;maximum:number})[];
+  fixed:(Award&{before:number;after:number})[];
+  total:number; lifetime:number; daily:Record<string,number>;
+};
 export async function save(
   url: string,
   body?: unknown,
   method = "POST",
   message = "Saved",
-  onRemaining?: (question:string,reports:CreditReport[])=>void,
+  onRemaining?: (question:string,impact:CreditImpact)=>void,
 ) {
   if (useUI.getState().saving) return false;
   useUI.setState({ saving: true });
@@ -224,7 +229,7 @@ export async function save(
     });
     return result ?? true;
   } catch (err) {
-    if(onRemaining && (err as {code?:string})?.code==="remaining_credit")onRemaining((err as Error).message,(err as {reports?:CreditReport[]}).reports??[]);
+    if(onRemaining && (err as {code?:string})?.code==="remaining_credit")onRemaining((err as Error).message,(err as {impact:CreditImpact}).impact);
     else notify((err as Error).message);
     return false;
   } finally {

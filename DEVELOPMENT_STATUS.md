@@ -2,7 +2,7 @@
 
 ## PR 21 · reading integrity in progress
 
-V33 commit 0fc2bc56 passed the branch workflow. The next change adds multi-day report selection for unresolved corrections on the web and in Lily. It uses the existing V33 history receipt, with no new migration. The broader C1 checks remain open.
+V33 commit 0fc2bc56 passed the branch workflow. The next change adds multi-day report selection for unresolved corrections on the web and in Lily. It uses the existing V33 history receipt, with no new migration. The draft also separates unverified count reductions from position changes, previews the affected dates and lifetime impact, and checks inactivity in bounded batches. The broader C1 checks remain open.
 
 On 2 January 2027 the corrected import contract passed V33 CI at d941f8d0. The next draft, 416d89ad, added linked chapter evidence and undo receipts. Follow-up changes preserve archive order, support bounded pagination and add cross-channel recovery checks. Verify the newest head independently. No production change is authorized.
 

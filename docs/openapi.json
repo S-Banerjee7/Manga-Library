@@ -1316,6 +1316,26 @@
         },
         "type": "object"
       },
+      "CreditEffect": {
+        "properties": {
+          "after": {
+            "type": "number"
+          },
+          "before": {
+            "type": "number"
+          },
+          "day": {
+            "type": "string"
+          },
+          "end": {
+            "type": "string"
+          },
+          "original": {
+            "type": "number"
+          }
+        },
+        "type": "object"
+      },
       "CreditReport": {
         "properties": {
           "day": {
@@ -1329,6 +1349,9 @@
           },
           "maximum": {
             "type": "integer"
+          },
+          "original": {
+            "type": "number"
           }
         },
         "type": "object"
@@ -1709,8 +1732,23 @@
           "code": {
             "type": "string"
           },
+          "daily": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object"
+          },
           "error": {
             "type": "string"
+          },
+          "fixed": {
+            "items": {
+              "$ref": "#/components/schemas/CreditEffect"
+            },
+            "type": "array"
+          },
+          "lifetime": {
+            "type": "number"
           },
           "message": {
             "type": "string"
@@ -1729,6 +1767,9 @@
           },
           "timestamp": {
             "type": "string"
+          },
+          "total": {
+            "type": "number"
           }
         },
         "type": "object"
@@ -2015,6 +2056,12 @@
           "chapter": {
             "type": "string"
           },
+          "count_after": {
+            "type": "number"
+          },
+          "count_before": {
+            "type": "number"
+          },
           "credit_from": {
             "type": "number"
           },
@@ -2041,6 +2088,9 @@
           },
           "origin": {
             "type": "string"
+          },
+          "original_gain": {
+            "type": "number"
           },
           "previous": {
             "type": "string"

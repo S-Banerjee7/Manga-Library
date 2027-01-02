@@ -28,6 +28,28 @@ public class Library {
     }catch(ReadingSequence.Ambiguous needed){return needed;}
   }
 
+  public ReadingSequence.Ambiguous countOptions(long owner,long id,long revision,String session){
+    lock(owner,id,revision);
+    if(session!=null&&db.queryForList("select uid from rereads where entry_id=? and uid=? and open_slot=1 and phase='active'",
+        id,session).isEmpty())throw new IllegalArgumentException("Reopen the active reread.");
+    return new ReadingSequence(db,id,session,evidence).countOptions();
+  }
+
+  // Both callers already hold the owner/revision lock and validate the active pass.
+  void reduce(long owner,long id,String session,String position,Integer retained,String reportId,
+              String origin,String event,boolean eligible){
+    var sequence=new ReadingSequence(db,id,session,evidence);
+    if(retained==null&&reportId==null)throw sequence.countOptions();
+    if(db.update("""
+        insert into history(entry_id,previous,current_label,source,origin,prior_read)
+        select id,?,?,?,?,last_read from entries where id=? and owner=?
+        """,position,position,session==null?"correction":"pass-correct",origin,id,owner)!=1)
+      throw new IllegalStateException("The title changed.");
+    Reading.stamp(db,id,event,session,null);
+    sequence.reduce(event,reportId,retained,eligible);
+    db.update("update entries set modified=now(6),revision=revision+1 where id=?",id);
+  }
+
   public record Page(List<Map<String, Object>> rows, long total) {}
 
   public record Add(String title, String chapter, Long manga, String format, Boolean readNow) {
@@ -488,16 +510,20 @@ public class Library {
     Reading.stamp(db,id,event,null,reversal);
   }
 
-  public void holdInactive() {
-    // Only actual reading activity qualifies. An explicit return to Reading restarts the clock.
-    for(var e:db.queryForList("""
-        select * from entries where status='Reading' and chapter<>'' and last_read is not null
-        and greatest(last_read,coalesce(status_since,last_read)) <= timestampadd(month,-3,now())
-        order by id limit 50 for update skip locked
-        """)) {
+  public boolean holdInactive() {
+    // Add months to the actual date so a month-end anniversary can land in February.
+    var due=db.queryForList("""
+        select e.* from entries e where e.status='Reading' and e.chapter<>'' and e.last_read is not null
+        and timestampadd(month,3,greatest(e.last_read,coalesce(e.status_since,e.last_read)))<=now(6)
+        and not exists(select 1 from history h where h.entry_id=e.id and h.source='reread'
+            and not h.undone and h.active_gain>0 and timestampadd(month,3,h.happened)>now(6))
+        order by e.id limit 50 for update skip locked
+        """);
+    for(var e:due) {
       transition(e,"On Hold",false,"Automatic");
       db.update("update entries set status='On Hold',modified=now(6),revision=revision+1 where id=?",e.get("id"));
     }
+    return due.size()==50;
   }
 
   public void edit(long owner, long id, Edit a) {
@@ -542,11 +568,16 @@ public class Library {
   public void move(long owner, Step s) { move(owner,s,"Website"); }
 
   public void move(long owner, Step s,String origin) {
-    if(s.reportId!=null&&!"correct".equals(s.action))throw new IllegalArgumentException("Unexpected report selection.");
+    if(s.reportId!=null&&!"correct".equals(s.action)&&!"reduce".equals(s.action))throw new IllegalArgumentException("Unexpected report selection.");
     if("correct".equals(s.action))evidence.prepare(owner,s.id);
     var e = lock(owner, s.id, s.revision);
     checkProgress(e.get("status"));
     String old = (String) e.get("chapter");
+    if("reduce".equals(s.action)){
+      if(s.label!=null&&!s.label.isBlank())throw new IllegalArgumentException("A count correction cannot change position.");
+      reduce(owner,s.id,null,old,s.amount,s.reportId,origin,UUID.randomUUID().toString(),false);
+      return;
+    }
     if("report".equals(s.action)){
       String end=Parser.clean(s.label);
       if(s.amount==null||s.amount<=0||end.isBlank()||old.equals(end))
@@ -595,7 +626,7 @@ public class Library {
           }
           default -> throw new IllegalArgumentException("Unknown action");
         };
-    if (!old.equals(label)) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal,"correct".equals(s.action)?s.amount:null,s.reportId);
+    if (!old.equals(label)||reversal!=null) change(s.id, old, label, s.action.equals("undo") ? "undo" : s.action.equals("correct")?"correction":"manual",origin,reversal,"correct".equals(s.action)?s.amount:null,s.reportId);
   }
 
   private void restorePairedStatus(long id,Map<String,Object> entry,Map<String,Object> progress,String operation,String origin) {

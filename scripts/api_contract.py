@@ -76,8 +76,10 @@ def body(path,name,verb="post"):
     operation(path,verb)["requestBody"]={"required":True,"content":content(name)}
 def output(path,name,verb="get"):
     operation(path,verb)["responses"]["200"]["content"]=content(name)
-model("CreditReport","id day end maximum:integer")
-model("Error","message error status:integer path timestamp code reports:CreditReport[]")
+model("CreditReport","id day end maximum:integer original:number")
+model("CreditEffect","day end original:number before:number after:number")
+model("Error","message error status:integer path timestamp code reports:CreditReport[] fixed:CreditEffect[] total:number lifetime:number")
+schemas["Error"]["properties"]["daily"]={"type":"object","additionalProperties":shape("number")}
 model("Tour","step:integer edition:integer","step")
 schemas["Tour"]["properties"]["step"].update(minimum=0,maximum=6)
 schemas["Tour"]["properties"]["edition"].update(minimum=1,example=2)
@@ -135,7 +137,7 @@ model("Threads","admin:boolean page:integer rows:Comment[] threads:integer")
 model("Activity","library:Entry[] progress:HistoryItem[] comments:Comment[]")
 model("Comic","id:integer title format edition_uid authors artists tags genres aliases summary cover url total:integer publication published:integer community:number score:number reason")
 model("Entry","id:integer title original_title custom_alert:flag canonical format chapter started:flag reading_start edition title_key manga:integer status favorite:flag bookmark:flag revision:integer notes shelves rating:number summary authors artists publication cover feed highest_position managed_link latest genres tags total:integer alerts_excluded:flag modified added")
-model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses activity_basis active_gain:number credit_from:number credit_to:number credit_labels")
+model("HistoryItem","id:integer entry_id:integer title previous current_label chapter happened undone:flag origin source report_day report_zone event_uid session_uid reverses activity_basis active_gain:number original_gain:number count_before:number count_after:number credit_from:number credit_to:number credit_labels")
 model("Release","label date title readerUrl")
 model("SourceMapping","key method edition format language remote endpoint chapter rows label title synopsis identity permission pages:integer hours:integer priority:integer bearer:boolean")
 model("SourceAction","action key revision:integer version:integer config:SourceMapping data reviewed:boolean","action key revision")

@@ -18,7 +18,8 @@ class LibraryApi {
   @ExceptionHandler(ReadingSequence.Ambiguous.class)
   @ResponseStatus(org.springframework.http.HttpStatus.CONFLICT)
   Map<String,Object> remaining(ReadingSequence.Ambiguous ambiguous) {
-    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit","reports",ambiguous.reports());
+    return Map.of("message",ambiguous.getMessage(),"code","remaining_credit","reports",ambiguous.reports(),
+        "fixed",ambiguous.fixed(),"total",ambiguous.total(),"daily",ambiguous.daily(),"lifetime",ambiguous.lifetime());
   }
 
   @GetMapping("/reading")
@@ -72,7 +73,7 @@ class LibraryApi {
   Object history(@RequestParam(required = false) Long id) {
     var rows=service.visibleHistory(owner.id(), id);
     // Evidence belongs to recovery and undo. The reader needs only the basis and amounts here.
-    rows.forEach(row->row.remove("credit_labels"));
+    rows.forEach(ReadingSequence::describeCredit);
     return rows;
   }
 

@@ -1327,7 +1327,13 @@ class DatabaseTest {
     assertTrue(telegram.handle(1,32001,982,cmd).toString().contains("2026-11-02"));
     assertTrue(telegram.handle(1,32002,982,cmd+" / 2 / 9").toString().contains("2026-11-02"));
     assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
-    assertTrue(telegram.handle(1,32003,982,cmd+" / 2 / 5").toString().contains("Undo"));
+    var preview=telegram.handle(1,32003,982,cmd+" / 2 / 5").toString();
+    assertTrue(preview.contains("Lifetime · 18 → 9"));
+    assertTrue(preview.contains("8 original · 8 → 5 active"));
+    assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
+    var approval=java.util.regex.Pattern.compile("apply [a-f0-9]{8}").matcher(preview);
+    assertTrue(approval.find());
+    assertTrue(telegram.handle(1,32004,982,cmd+" / 2 / 5 / "+approval.group()).toString().contains("Undo"));
     assertEquals(List.of(4,5,0),jdbc.queryForList(gains,Integer.class,id));
     assertEquals(original,jdbc.queryForList(audit,id));
     assertEquals(9,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
@@ -1338,6 +1344,29 @@ class DatabaseTest {
     assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
     assertEquals(original,jdbc.queryForList(audit,id));
     assertEquals(18,((Number)((Map<?,?>)reading.lifetime(owner).get("activity")).get("total")).intValue());
+    String lower="/reread #"+id+"@5 counts 2 / 5";
+    var countPreview=telegram.handle(1,32005,982,lower).toString();
+    assertTrue(countPreview.contains("Lifetime · 18 → 15"));
+    assertTrue(countPreview.contains("2026-11-02 total · 8 → 5"));
+    var stamp=java.util.regex.Pattern.compile("apply [a-f0-9]{8}").matcher(countPreview);
+    assertTrue(stamp.find());
+    assertTrue(telegram.handle(1,32006,982,lower+" / "+stamp.group()).toString().contains("Undo"));
+    assertEquals(List.of(4,5,6),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals(original,jdbc.queryForList(audit,id));
+    assertEquals("Third extra",library.one(owner,id).get("chapter"));
+    var adjusted=library.countOptions(owner,id,6,null);
+    assertEquals(5,adjusted.reports().get(1).maximum());
+    assertEquals(8,adjusted.reports().get(1).original().intValueExact());
+    assertEquals(15,adjusted.lifetime().intValueExact());
+    library.move(owner,new Library.Step(id,6,"undo",null,null));
+    assertEquals(List.of(4,8,6),jdbc.queryForList(gains,Integer.class,id));
+    library.move(owner,new Library.Step(id,7,"correct","Middle scene",5,q.reports().get(1).id()));
+    library.move(owner,new Library.Step(id,8,"report","Another extra",2));
+    assertNull(library.clarification(owner,id,9,null,"Middle scene"));
+    library.move(owner,new Library.Step(id,9,"correct","Middle scene",null));
+    assertEquals(List.of(4,5,0,0),jdbc.queryForList(gains,Integer.class,id));
+    library.move(owner,new Library.Step(id,10,"undo",null,null));
+    assertEquals(List.of(4,5,0,2),jdbc.queryForList(gains,Integer.class,id));
   }
 
   @Test
@@ -1361,6 +1390,86 @@ class DatabaseTest {
     reading.apply(owner,id,new Reading.Command(5,"undo",uid,null,null,false,false,UUID.randomUUID().toString()),"Telegram");
     assertEquals(List.of(3,4,6),jdbc.queryForList(gains,Integer.class,id));
     assertEquals("Last extra",jdbc.queryForObject("select current_label from rereads where entry_id=? and uid=?",String.class,id,uid));
+    String report=q.reports().getLast().id();
+    reading.apply(owner,id,new Reading.Command(6,"reduce",uid,null,"2",false,false,UUID.randomUUID().toString(),report),"Website");
+    assertEquals(List.of(3,2,6),jdbc.queryForList(gains,Integer.class,id));
+    assertEquals("Last extra",jdbc.queryForObject("select current_label from rereads where entry_id=? and uid=?",String.class,id,uid));
+    reading.apply(owner,id,new Reading.Command(7,"undo",uid,null,null,false,false,UUID.randomUUID().toString()),"Telegram");
+    assertEquals(List.of(3,4,6),jdbc.queryForList(gains,Integer.class,id));
+    assertThrows(IllegalArgumentException.class,()->library.move(owner,new Library.Step(id,8,"reduce",null,1,report)));
   }
 
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void correctionRestoresTheLastSurvivingReadingTimeAndUndoRestoresTheNewerTime() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('clock-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='clock-reader'",Long.class);
+    long id=library.create(owner,new Library.Add("Reading clock","100",null),"Import");
+    String clock="select last_read from entries where id=?";
+    assertNull(jdbc.queryForObject(clock,String.class,id));
+    library.move(owner,new Library.Step(id,0,"report","110",10));
+    jdbc.update("update entries set last_read='2025-09-25 12:34:56' where id=?",id);
+    String first=jdbc.queryForObject(clock,String.class,id);
+    library.move(owner,new Library.Step(id,1,"report","120",10));
+    library.move(owner,new Library.Step(id,2,"report","130",10));
+    String latest=jdbc.queryForObject(clock,String.class,id);
+    assertNotEquals(first,latest);
+    library.move(owner,new Library.Step(id,3,"correct","105",null));
+    assertEquals(first,jdbc.queryForObject(clock,String.class,id));
+    library.move(owner,new Library.Step(id,4,"undo",null,null));
+    assertEquals(latest,jdbc.queryForObject(clock,String.class,id));
+    library.move(owner,new Library.Step(id,5,"correct","100",null));
+    assertNull(jdbc.queryForObject(clock,String.class,id));
+    library.move(owner,new Library.Step(id,6,"undo",null,null));
+    assertEquals(latest,jdbc.queryForObject(clock,String.class,id));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void inactivitySweepCatchesUpInBatchesAndRespectsReadingAndResumeGrace() {
+    jdbc.update("insert into accounts(username,password_hash,role) values('idle-reader','fixture','USER')");
+    long owner=jdbc.queryForObject("select id from accounts where username='idle-reader'",Long.class);
+    for(int i=0;i<53;i++)library.add(owner,new Library.Add("Quiet shelf "+i,"10",null));
+    long anniversary=library.add(owner,new Library.Add("Anniversary","9",null));
+    long unknown=library.add(owner,new Library.Add("Unknown date","9",null));
+    long recent=library.add(owner,new Library.Add("Recent activity","9",null));
+    long resumed=library.add(owner,new Library.Add("Resumed recently","9",null));
+    long complete=library.add(owner,new Library.Add("Finished title","9",null));
+    long active=library.add(owner,new Library.Add("Active reread","9",null));
+    jdbc.update("update entries set status='Reading',last_read=timestampadd(month,-4,now()),status_since=null where owner=?",owner);
+    jdbc.update("update entries set last_read=timestampadd(month,-3,current_date()) where id=?",anniversary);
+    jdbc.update("update entries set last_read=null where id=?",unknown);
+    jdbc.update("update entries set last_read=now() where id=?",recent);
+    jdbc.update("update entries set status_since=now() where id=?",resumed);
+    jdbc.update("update entries set status='Completed' where id=?",complete);
+    String uid=UUID.randomUUID().toString();
+    reading.apply(owner,active,new Reading.Command(0,"start",null,"0","9",false,false,uid),"Website");
+    reading.apply(owner,active,new Reading.Command(1,"read",uid,"2",null,false,false,UUID.randomUUID().toString()),"Website");
+    assertTrue(library.holdInactive());
+    String held="select count(*) from entries where owner=? and status='On Hold'";
+    assertTrue(jdbc.queryForObject(held,Integer.class,owner)<=50);
+    library.holdInactive();
+    library.holdInactive();
+    assertEquals(54,jdbc.queryForObject(held,Integer.class,owner));
+    assertEquals("On Hold",library.one(owner,anniversary).get("status"));
+    assertEquals(54,jdbc.queryForObject("""
+        select count(*) from history h join entries e on h.entry_id=e.id
+        where e.owner=? and h.source='status' and h.origin='Automatic'
+        """,Integer.class,owner));
+    for(long id:List.of(unknown,recent,resumed,active))assertEquals("Reading",library.one(owner,id).get("status"));
+    assertEquals("Completed",library.one(owner,complete).get("status"));
+    reading.apply(owner,active,new Reading.Command(2,"undo",uid,null,null,false,false,UUID.randomUUID().toString()),"Website");
+    library.holdInactive();
+    assertEquals("On Hold",library.one(owner,active).get("status"));
+  }
+
+  @Test
+  @org.springframework.transaction.annotation.Transactional
+  void verifiedAwardsCannotBeReducedByCount() throws Exception {
+    var f=linkedPass();
+    library.move(f.reader(),new Library.Step(f.entry(),0,"set","C",null));
+    assertPrefix(f,"C",3);
+    String event=(String)library.history(f.reader(),f.entry()).getFirst().get("event_uid");
+    assertThrows(IllegalArgumentException.class,()->library.move(f.reader(),new Library.Step(f.entry(),1,"reduce",null,1,event)));
+  }
 }

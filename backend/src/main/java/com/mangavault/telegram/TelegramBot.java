@@ -795,6 +795,75 @@ public class TelegramBot {
     return buttons(chat,name(e)+" · "+e.get("status")+"\nChoose your reading status.",rows);
   }
 
+  private static String credit(java.math.BigDecimal n){
+    return n==null?"?":n.stripTrailingZeros().toPlainString();
+  }
+
+  private static String reportLine(String day,String end,java.math.BigDecimal original){
+    return (day.isBlank()?"Earlier":day)+" · "+end+" · "+credit(original)+" original";
+  }
+
+  private static Map<String,Object> reportOptions(long chat,com.mangavault.library.ReadingSequence.Ambiguous q,
+      String prefix,String choice,boolean countOnly){
+    var reports=q.reports();
+    int page=choice.matches("page [1-9][0-9]{0,6}")?Integer.parseInt(choice.substring(5)):1;
+    int first=Math.min(page-1,(reports.size()-1)/10)*10;
+    var list=new StringBuilder(countOnly?"Choose a report to reduce. Position stays unchanged.":q.getMessage());
+    for(int i=first;i<Math.min(first+10,reports.size());i++){
+      var r=reports.get(i);
+      list.append("\n").append(i+1).append(". ").append(reportLine(r.day(),r.end(),r.original()))
+          .append(" · ").append(r.maximum()).append(" active");
+    }
+    if(first>0)list.append("\nPrevious · ").append(prefix).append("page ").append(first/10);
+    if(first+10<reports.size())list.append("\nNext · ").append(prefix).append("page ").append(first/10+2);
+    return message(chat,list+"\nUnsure? Check the report date and chapter first. No credits changed.\n"
+        +prefix+"report number / count remaining");
+  }
+
+  private record Review(String summary,List<String> lines,String stamp) {}
+
+  private static Review review(com.mangavault.library.ReadingSequence.Ambiguous q,int index,int remaining,boolean countOnly){
+    var changes=new ArrayList<>(q.fixed());
+    for(int i=0;i<=index;i++){
+      if(countOnly&&i!=index)continue;
+      var r=q.reports().get(i);
+      changes.add(new com.mangavault.library.ReadingSequence.Effect(r.day(),r.end(),r.original(),
+          java.math.BigDecimal.valueOf(r.maximum()),java.math.BigDecimal.valueOf(i==index?remaining:0)));
+    }
+    var loss=java.math.BigDecimal.ZERO;
+    var daily=new TreeMap<String,java.math.BigDecimal>();
+    var lines=new ArrayList<String>();
+    for(var r:changes){
+      var change=r.before().subtract(r.after());
+      loss=loss.add(change);
+      if(!r.day().isBlank())daily.merge(r.day(),change,java.math.BigDecimal::add);
+      lines.add(reportLine(r.day(),r.end(),r.original())+" · "+credit(r.before())+" → "+credit(r.after())+" active");
+    }
+    daily.forEach((day,amount)->{
+      var before=q.daily().get(day);
+      lines.add(day+" total · "+credit(before)+" → "+credit(before.subtract(amount)));
+    });
+    String summary="Pass · "+credit(q.total())+" → "+credit(q.total().subtract(loss))+
+        "\nLifetime · "+credit(q.lifetime())+" → "+credit(q.lifetime().subtract(loss))+
+        (countOnly?"\nPosition and coverage unchanged.":"")+" Other reports unchanged.";
+    String stamp=UUID.nameUUIDFromBytes((q.reports().get(index).id()+summary+lines)
+        .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().substring(0,8);
+    return new Review(summary,lines,stamp);
+  }
+
+  private static Map<String,Object> preview(long chat,Review review,String base,String suffix){
+    var lines=review.lines();
+    int page=suffix.matches("page [1-9][0-9]{0,6}")?Integer.parseInt(suffix.substring(5)):1;
+    int first=Math.min(page-1,(lines.size()-1)/10)*10;
+    String apply=base+" / apply "+review.stamp();
+    String text="Review correction\n"+review.summary()+"\n"+String.join("\n",lines.subList(first,Math.min(first+10,lines.size())));
+    if(first>0)text+="\nPrevious · "+base+" / page "+first/10;
+    if(first+10<lines.size())text+="\nNext · "+base+" / page "+(first/10+2);
+    if(apply.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>64)
+      return message(chat,text+"\nApply with "+apply);
+    return buttons(chat,text,List.of(List.of(tap("Apply correction",apply))));
+  }
+
   private Map<String,Object> reread(long owner,long chat,String arg) {
     String[] parts=arg.split(" ",3);
     if(!parts[0].matches("#[0-9]{1,17}(@[0-9]{1,17})?"))
@@ -819,57 +888,54 @@ public class TelegramBot {
         library.move(owner,new Library.Step(id,revision,"boundary",value,null),"Telegram");
       else if(action.equals("undo-fix"))
         library.move(owner,new Library.Step(id,revision,"undo",null,null),"Telegram");
-      else if((action.equals("fix")||action.equals("correct")) && !value.isBlank()){
-        boolean ordinary=action.equals("fix");
-        if(!ordinary&&open.isEmpty())return detail(chat,entry,"No open pass.\n");
+      else if(action.equals("counts")||action.equals("recounts")||
+              (action.equals("fix")||action.equals("correct"))&&!value.isBlank()){
+        boolean countOnly=action.equals("counts")||action.equals("recounts");
+        boolean ordinary=action.equals("fix")||action.equals("counts");
+        if(!ordinary&&(open.isEmpty()||!"active".equals(open.get().get("phase"))))
+          return detail(chat,entry,"No active pass.\n");
         String session=ordinary?null:(String)open.get().get("uid");
         String[] fields=value.split(" / ",2);
         Object current=ordinary?entry.get("chapter"):open.get().get("current_label");
-        if(Objects.equals(current,com.mangavault.importer.Parser.clean(fields[0])))
-          return message(chat,"Already at that position.");
-        var question=library.clarification(owner,id,revision,session,fields[0]);
+        String destination=countOnly?null:fields[0];
+        if(!countOnly&&Objects.equals(current,Parser.clean(destination)))return message(chat,"Already at that position.");
+        var question=countOnly?library.countOptions(owner,id,revision,session):
+            library.clarification(owner,id,revision,session,destination);
         Integer retained=null;
         String reportId=null;
+        Review impact=null;
         if(question!=null){
           var reports=question.reports();
-          String base=cmd+action+" "+fields[0];
-          if(reports.size()==1){
-            if(fields.length!=2||!fields[1].matches("[0-9]{1,9}")||
-                Integer.parseInt(fields[1])>reports.getFirst().maximum())
-              return message(chat,question.getMessage()+"\n"+base+" / count");
-            retained=Integer.valueOf(fields[1]);
+          String prefix=cmd+action+" "+(countOnly?"":destination+" / ");
+          String choice=countOnly?value:fields.length==2?fields[1]:"";
+          boolean single=!countOnly&&reports.size()==1&&question.fixed().isEmpty();
+          if(single){
+            var r=reports.getFirst();
+            if(!choice.matches("[0-9]{1,9}")||Integer.parseInt(choice)>r.maximum())
+              return message(chat,reportLine(r.day(),r.end(),r.original())+" · "+r.maximum()+" active\n"
+                  +question.getMessage()+"\n"+prefix+"count");
+            retained=Integer.valueOf(choice);
+            impact=review(question,0,retained,false);
           }else{
-            String choice=fields.length==2?fields[1]:"";
-            if(choice.matches("[1-9][0-9]{0,7} / [0-9]{1,9}")){
-              String[] pair=choice.split(" / ");
-              int selected=Integer.parseInt(pair[0])-1;
-              int count=Integer.parseInt(pair[1]);
-              if(selected<reports.size()&&count<=reports.get(selected).maximum()){
-                reportId=reports.get(selected).id();
-                retained=count;
-              }
-            }
-            if(retained==null){
-              int page=choice.matches("page [1-9][0-9]{0,6}")?Integer.parseInt(choice.substring(5)):1;
-              int first=Math.min(page-1,(reports.size()-1)/10)*10;
-              StringBuilder list=new StringBuilder(question.getMessage());
-              for(int i=first;i<Math.min(first+10,reports.size());i++){
-                var r=reports.get(i);
-                list.append("\n").append(i+1).append(". ").append(r.day().isEmpty()?"Earlier":r.day())
-                    .append(" · ").append(r.end()).append(" · ").append(r.maximum()).append(" active");
-              }
-              if(first>0)list.append("\nPrevious · ").append(base).append(" / page ").append(first/10);
-              if(first+10<reports.size())list.append("\nNext · ").append(base).append(" / page ").append(first/10+2);
-              return message(chat,list+"\nLater credits will be reversed. Enter the report number and how many remain.\n"
-                  +base+" / report number / count");
-            }
+            String[] pair=choice.split(" / ",3);
+            if(pair.length<2||!pair[0].matches("[1-9][0-9]{0,7}")||!pair[1].matches("[0-9]{1,9}"))
+              return reportOptions(chat,question,prefix,choice,countOnly);
+            int selected=Integer.parseInt(pair[0])-1;
+            retained=Integer.valueOf(pair[1]);
+            if(selected>=reports.size()||retained>reports.get(selected).maximum()-(countOnly?1:0))
+              return reportOptions(chat,question,prefix,choice,countOnly);
+            reportId=reports.get(selected).id();
+            impact=review(question,selected,retained,countOnly);
+            String suffix=pair.length==3?pair[2]:"";
+            if(!suffix.equals("apply "+impact.stamp()))return preview(chat,impact,prefix+pair[0]+" / "+retained,suffix);
           }
         }else if(fields.length>1)return message(chat,"Use "+cmd+action+" "+fields[0]+" without a count.");
-        if(ordinary)library.move(owner,new Library.Step(id,revision,"correct",fields[0],retained,reportId),"Telegram");
+        if(ordinary)library.move(owner,new Library.Step(id,revision,countOnly?"reduce":"correct",destination,retained,reportId),"Telegram");
         else reading.apply(owner,id,new com.mangavault.library.Reading.Command(revision,
-            retained==null?"correct":"retain",session,fields[0],Objects.toString(retained,""),
+            countOnly?"reduce":retained==null?"correct":"retain",session,destination,Objects.toString(retained,""),
             false,false,UUID.randomUUID().toString(),reportId),"Telegram");
-        return buttons(chat,"Position corrected.",List.of(List.of(tap("Undo", "/reread #"+id+"@"+number(library.one(owner,id),"revision")+" "+(ordinary?"undo-fix":"undo")))));
+        return buttons(chat,(countOnly?"Report corrected.":"Position corrected.")+(impact==null?"":"\n"+impact.summary()),
+            List.of(List.of(tap("Undo", "/reread #"+id+"@"+number(library.one(owner,id),"revision")+" "+(ordinary?"undo-fix":"undo")))));
       }else {
         boolean start=action.equals("start")||action.equals("begin");
         String[] bounds=value.split(" / ",2);
@@ -887,6 +953,7 @@ public class TelegramBot {
         "\nLog reading today · last chapter / chapters read\n"+cmd+"report 158 / 58"+
         "\nFix ordinary position without activity\n"+cmd+"fix 20";
     var rows=new ArrayList<List<Map<String,String>>>();
+    if(Library.started(entry))rows.add(List.of(tap("Fix a reported count",cmd+"counts")));
     if(open.isEmpty()&&!Library.started(entry)) info+="\nSave reading progress before starting a reread.\nOptional first chapter · "+cmd+"boundary 20";
     else if(open.isEmpty()) info+="\nStart a passage\n"+cmd+"start 50 / 200"+
         "\nConfirm this edition’s beginning and endpoint for a full pass\n"+cmd+"begin 0 / 200";
@@ -895,6 +962,7 @@ public class TelegramBot {
       info+="\nReread · "+p.get("current_label")+" / "+p.get("target")+" · "+p.get("phase");
       if("active".equals(p.get("phase"))){
         info+="\nUpdate · "+cmd+"read 75\nFix without activity · "+cmd+"correct 70\nExtend · "+cmd+"extend 210";
+        rows.add(List.of(tap("Fix a reread count",cmd+"recounts")));
         rows.add(List.of(tap("Pause",cmd+"pause"),tap("Undo reread update",cmd+"undo")));
         if(Boolean.TRUE.equals(p.get("eligible")) && Boolean.TRUE.equals(p.get("full_pass")))
           rows.add(List.of(tap("Confirm full pass",cmd+"full confirm")));
